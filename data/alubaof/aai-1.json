@@ -1,0 +1,40 @@
+{
+  "schema": 2,
+  "id": "Alubaof/AAI-1",
+  "slug": "alubaof-aai-1",
+  "author": "Alubaof",
+  "url": "https://huggingface.co/Alubaof/AAI-1",
+  "created_at": "2026-12-30T12:23:52.000Z",
+  "updated_at": "2027-01-01T09:25:15.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "region:us"
+  ],
+  "likes": 2,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 7283262577,
+  "storage_human": "7.3 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

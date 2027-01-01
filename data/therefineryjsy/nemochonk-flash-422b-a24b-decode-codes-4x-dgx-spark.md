@@ -2,97 +2,95 @@
 
 ## Resumen
 
-NemoChonk-Flash-422B-A24B-Decode-Codes-4x-DGX-Spark no es un modelo completo, sino un conjunto de codigos de decodificacion cuantizados en GPTQ (4 y 5 bits) de las capas densas de mistralai/NemoChonk-Flash-422B-A24B-Preview, un modelo MoE de 422.000 millones de parametros totales y 24.000 millones activos. Lo publica el usuario therefineryjsy para su uso con el motor nemochonk-flash-4x-dgx-spark, disenado para ejecutar el modelo sobre cuatro DGX Spark en paralelo mediante tensor parallelism.
+NemoChonk-Flash-422B-A24B-Decode-Codes-4x-DGX-Spark es un conjunto de códigos de decodificación enteros (4 y 5 bits) publicados por el usuario therefineryjsy para las capas densas del modelo base mistralai/NemoChonk-Flash-422B-A24B-Preview, un modelo Mistral de tipo mixture-of-experts con 422B parámetros totales y 24B activos según la nomenclatura del identificador. No es un modelo completo: contiene únicamente copias GPTQ de las capas densas y requiere los pesos originales de Mistral y el motor nemochonk-flash-4x-dgx-spark para funcionar.
 
-El paquete contiene cuatro ficheros safetensors, uno por cada DGX Spark (rank 0 a 3), de 3,9 GB cada uno, con codigos uint8, escalas en BF16 y puntos cero asimetricos por cada 64 pesos. Las capas de mezcla de expertos no se incluyen: permanecen con los pesos originales de Mistral. El motor usa estos codigos durante la escritura (decode) en pasos de hasta 48 tokens y lee los prompts con sus pesos de 8 bits.
+Su propósito es acelerar la fase de escritura (decodificación) en despliegues de cuatro DGX Spark conectados mediante un switch de 200G, sustituyendo las copias de 6 bits que el motor genera por defecto al arrancar. Según la model card, la mejora de throughput es moderada (de 80 a 87 tokens/s con 1 usuario y de 339 a 352 con 16) a cambio de un aumento de perplejidad de +0.31% frente a +0.26% en escritura, y de un tamaño de repositorio de 15,5 GB repartido en cuatro ficheros de 3,9 GB.
 
-Su relevancia es practica: permite reducir el coste de memoria y mejorar el rendimiento de decodificacion en despliegues multi-nodo con DGX Spark, pasando de 71-73 tokens por segundo con un usuario a 80-81 tokens por segundo con estos codigos, con un aumento de perplejidad de solo +0,30 % en la ruta de decodificacion.
+Es relevante ahora porque ilustra una tendencia práctica: publicar artefactos de cuantización específicos para topologías de hardware concretas (tensor parallelism sobre 4 nodos) en lugar de checkpoints completos, lo que reduce el coste de transferencia y permite ajustar la precisión a las limitaciones de memoria de cada despliegue.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | MoE derivada de NemoChonk-Flash-422B-A24B-Preview (transformer con proyecciones de atencion lineal en 40 capas) |
-| Parametros totales | 422.000 millones (modelo base) |
-| Parametros activos | 24.000 millones (modelo base) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GPTQ 4 bits (40 capas de proyeccion de entrada de atencion lineal) y 5 bits (236 capas); escalas BF16, puntos cero uint8, agrupacion de 64 pesos |
-| Idiomas soportados | no disponible |
-| Licencia | mistral-5-ecosystem-open-weight-license |
-| Formato de pesos | safetensors (4 ficheros, uno por rank, 3,9 GB cada uno; codigos uint8, escalas BF16, puntos cero uint8) |
+| Arquitectura | Mixture-of-experts derivada del modelo base (capas densas cuantizadas con GPTQ; capas MoE intactas en los pesos originales) |
+| Parámetros totales | 422B (según el identificador del modelo base) |
+| Parámetros activos | 24B (según el identificador del modelo base) |
+| Longitud de contexto | No disponible (la model card menciona pruebas de recuperación de hechos a 30K y 120K tokens) |
+| Tipos de cuantización | 4 bits (40 capas de proyecciones de entrada de atención lineal) y 5 bits (236 capas), GPTQ asimétrico con un scale y un zero point por cada 64 pesos |
+| Idiomas soportados | No disponible |
+| Licencia | mistral-5-ecosystem-open-weight-license (derivada, con condiciones para servicios model-as-a-service y empresas de más de 1.000 millones de dólares de ingresos) |
+| Formato de pesos | safetensors divididos por rango (codes-rank0-of-4.safetensors a codes-rank3-of-4.safetensors, 3,9 GB cada uno), con tensores `q` (uint8), `s` (BF16), `z` (uint8) y `sum` (comprobación de integridad) |
 
 ## Arquitectura y entrenamiento
 
-Este repositorio no entrena un modelo nuevo: contiene codigos de decodificacion GPTQ generados a partir de los pesos BF16 originales de NemoChonk-Flash-422B-A24B-Preview. El proceso cubre 276 capas: 40 a 4 bits (las proyecciones de entrada de atencion lineal) y 236 a 5 bits. La cuantizacion GPTQ se realizo con 8.192 filas de entrada registradas por capa y un factor de amortiguamiento de 0,1, con una escala y un punto cero asimetricos por cada 64 pesos; las escalas se fijaron en BF16 antes de ejecutar GPTQ. Las capas divididas por entrada se corrigieron como matrices completas antes de dividirlas.
+El artefacto no entrena un modelo nuevo: aplica GPTQ a los originales en BF16 del modelo base, con 8.192 filas de entrada registradas por capa y un damping de 0,1. La estructura resultante es asimétrica, con un scale y un zero point compartidos por cada grupo de 64 pesos, scales en BF16 fijados antes de ejecutar GPTQ y reconstrucción de cada peso como `(q - z) * s`. Las capas divididas por entrada se corrigieron como matrices completas antes de particionarlas en los cuatro rangos.
 
-El formato de cada capa `L` incluye `L.q` (codigos uint8), `L.s` (escalas BF16), `L.z` (puntos cero uint8) y `L.sum` (primera y ultima fila del original, para verificar la coincidencia al cargar). El peso se reconstruye como `(q - z) * s`. El script `gptq_export.py` del repositorio de GitHub genero estos ficheros; las entradas registradas por capa no se incluyen en el repositorio. La arquitectura subyacente es un transformer MoE con atencion lineal en parte de las capas, segun se deduce de la descripcion de las 40 capas a 4 bits.
+El motor nemochonk-flash-4x-dgx-spark emplea estos códigos solo durante la escritura, en pasos de hasta 48 tokens, mientras que la lectura de prompts usa pesos de 8 bits. Los pesos del mixture-of-experts no se incluyen y permanecen tal como los distribuyó Mistral. El script `gptq_export.py` generó los códigos a partir de entradas de capa registradas que no se publican. La model card no describe datos de entrenamiento, RLHF, DPO ni innovaciones de atención más allá de la separación lectura/escritura.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en el motor nemochonk-flash-4x-dgx-spark, con decodificacion en pasos de hasta 48 tokens.
-- Lectura de prompts con pesos de 8 bits del motor; los codigos GPTQ se usan solo en la fase de escritura.
-- Soporte de tool calling: la model card indica que no hubo llamadas a herramientas malformadas en el conjunto de prueba.
-- Razonamiento y generacion de codigo: se superaron 120 de 120 tareas de programacion en el conjunto de prueba.
-- Capacidades multilingues: no disponible.
-- Modo thinking, vision o audio: no disponible.
+- Generación de texto autoregresiva con los pesos originales de Mistral, optimizada en la fase de decodificación.
+- Razonamiento y recuperación de información de contexto largo (la model card reporta localización de cinco hechos a 30K y 120K tokens).
+- Generación de código: 120 de 120 tareas superadas en el conjunto de prueba del autor.
+- Tool calling en formato nativo (sin llamadas mal formadas en el conjunto de prueba).
+- Lectura de prompts con pesos de 8 bits separada de la escritura con códigos de 4 y 5 bits.
+- Soporte multilingüe: no disponible en la información proporcionada.
+- Capacidades de visión o audio: no disponibles.
 
 ## Casos de uso
 
-- Despliegue de inferencia MoE de gran escala en cuatro DGX Spark: el paquete esta dividido por rank para tensor parallelism sobre cuatro nodos, con un fichero de 3,9 GB por nodo, lo que simplifica la distribucion y reduce el espacio en disco frente a los pesos completos.
-- Servicio de chat multi-usuario con baja latencia: con 16 usuarios concurrentes el motor alcanza 282-295 tokens por segundo frente a 281-285 con los pesos de 6 bits por defecto, manteniendo el aumento de perplejidad por debajo del 0,3 % en decodificacion.
-- Generacion de codigo en produccion: el modelo supero 120 de 120 tareas de programacion en las pruebas del autor, por lo que es adecuado para tareas de autocompletado y generacion de codigo en pipelines internos.
-- Agentes con tool calling: la ausencia de llamadas malformadas en el conjunto de prueba lo hace apto para flujos de agentes que invocan funciones externas.
-- Evaluacion comparativa de tecnicas de cuantizacion: los ficheros permiten comparar directamente GPTQ 4/5 bits frente a las copias de 6 bits generadas por el motor, con metricas de perplejidad y throughput documentadas.
-- Investigacion sobre decodificacion especulativa y codigos enteros: el formato `(q - z) * s` con verificacion de primera y ultima fila sirve como referencia reproducible para estudiar el impacto de la cuantizacion en la ruta de decode.
-- Optimizacion de memoria en nodos con VRAM limitada: al mantener los pesos MoE originales y cuantizar solo las capas densas, se reduce la huella de memoria sin tocar los expertos, lo que facilita ajustar el despliegue a la memoria disponible por Spark.
+- Despliegue de inferencia en clústeres de cuatro DGX Spark: el artefacto está preparticionado por rango para tensor parallelism sobre cuatro nodos, de modo que cada equipo solo descarga su fichero de 3,9 GB junto con los pesos originales de Mistral.
+- Servicio de chat multi-usuario con alta concurrencia: con 16 usuarios el motor alcanza 352 tokens/s frente a 339 con las copias de 6 bits, una mejora del 3,8% en la fase de escritura.
+- Procesamiento de prompts muy largos en lectura: la model card reporta 4.110 tokens/s leyendo un prompt de 46K, lo que favorece tareas de resumen o extracción sobre documentos extensos.
+- Asistentes con tool calling en producción: la ausencia de llamadas mal formadas en el conjunto de prueba y la comprobación de integridad de la primera y última fila de cada capa reducen el riesgo de desalineación de pesos.
+- Investigación sobre cuantización GPTQ asimétrica por grupos de 64 pesos, con scripts reproducibles (`gptq_export.py`) y métricas de perplejidad documentadas.
+- Generación de código en pipelines de CI/CD, siempre que se disponga de nodos de cuatro DGX Spark y del motor getrefined/nemochonk-flash-4x-dgx-spark.
+- Ahorro de ancho de banda en la distribución de modelos: 15,5 GB frente al tamaño completo de los pesos originales, al publicar solo la delta cuantizada.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor en la model card (imagen `s19`, cuatro DGX Spark por switch de 200G, sin limite de reloj de GPU, medidos el mismo dia tras reinicio):
+| Configuración | 1 usuario | 4 usuarios | 16 usuarios | Lectura de prompt de 46K | Perplejidad lectura / escritura |
+|---|---|---|---|---|---|
+| Copias de 6 bits por defecto | 80 tok/s | 180 tok/s | 339 tok/s | 4.130 tok/s | +0,56% / +0,26% |
+| Códigos de este repositorio | 87 tok/s | 192 tok/s | 352 tok/s | 4.110 tok/s | +0,56% / +0,31% |
 
-| Configuracion | 1 usuario (tok/s) | 4 usuarios (tok/s) | 16 usuarios (tok/s) | Cambio de perplejidad lectura / escritura |
-|---|---|---|---|---|
-| Copias de 6 bits por defecto | 71 a 73 | 152 a 157 | 281 a 285 | +0,55 % / +0,26 % |
-| Estos codigos GPTQ | 80 a 81 | 158 a 168 | 282 a 295 | +0,55 % / +0,30 % |
+Mediciones en imagen `s23`, cuatro DGX Spark por switch de 200G, sin límite de reloj de GPU, sobre equipos reiniciados. Los valores de escritura corresponden a la mediana de seis ejecuciones (tres a temperatura 0 y tres a temperatura 1).
 
-- Velocidad de lectura: aproximadamente 3.000 tokens por segundo con un prompt de 46K.
-- Perplejidad frente a los pesos originales de Mistral en la configuracion `s19` completa: +0,55 % en prefill, +0,30 % en decode y +0,33 % con ocho peticiones simultaneas, con intervalos de confianza del 95 % dentro de +1 %.
-- Calidad funcional: 0 llamadas a herramientas malformadas y 120 de 120 tareas de programacion superadas en el conjunto de prueba.
+Precisión adicional reportada: perplejidad de +0,31% en escritura con una petición simultánea y +0,37% con ocho, con intervalos de confianza del 95% dentro de +1%. Sobre 592 ficheros escritos por personas, el motor pierde un 0,40% (IC 95%: 0,35%–0,45%) al leerlos como texto plano y un 9,9% (9,2%–10,5%) cuando aparecen dentro de un mensaje de chat del usuario; ambas cifras se midieron sin estos códigos, por lo que atribuyen a la configuración de menor precisión del motor.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; cada fichero de codigos ocupa 3,9 GB y se carga en un DGX Spark distinto en configuracion de cuatro nodos.
-- GPU recomendadas: cuatro NVIDIA DGX Spark interconectados mediante un switch de 200G, con tensor parallelism sobre cuatro ranks.
-- GPU de consumo: no disponible; el despliegue documentado esta pensado para DGX Spark.
-- Opciones de despliegue: motor nemochonk-flash-4x-dgx-spark (imagen `s19` recomendada, `s11` o posterior compatible), con vLLM y GPTQ como tecnologias de soporte segun las etiquetas del repositorio. El motor tambien puede generar copias de 6 bits si no se proporcionan estos codigos.
-- Latencia y throughput: 80-81 tok/s con un usuario, 158-168 tok/s con cuatro y 282-295 tok/s con dieciseis; lectura de aproximadamente 3.000 tok/s en prompts de 46K.
-- Verificacion al arranque: el motor compara la primera y ultima fila de cada capa con los pesos originales y detiene la carga si no coinciden.
+- VRAM: no disponible de forma explícita; cada rango ocupa 3,9 GB en disco y se diseña para un DGX Spark por rango (el repositorio completo suma 15,5 GB).
+- GPU recomendadas: NVIDIA DGX Spark en número de cuatro, conectados mediante switch de 200G (imagen `s23`) o en anillo (imagen `s20`; `s11` o posterior también funciona).
+- Consumer GPU: no aplica; el despliegue previsto requiere el clúster de cuatro equipos y los pesos originales de Mistral.
+- Opciones de despliegue: motor getrefined/nemochonk-flash-4x-dgx-spark mediante `deploy/serve-fast.sh start` con la variable `DECODE_CODES`, y descarga con `hf download` por rango.
+- Latencia y throughput: 87/192/352 tokens/s con 1/4/16 usuarios en escritura y 4.110 tokens/s en lectura de un prompt de 46K, según la tabla de la model card.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NemoChonk-Flash-422B-A24B-Preview (base) | 422B totales / 24B activos | no disponible | Referencia de perplejidad | mistral-5-ecosystem-open-weight-license | Hugging Face (mistralai) |
-| Copias de 6 bits generadas por el motor | 422B totales / 24B activos | no disponible | 71-73 tok/s (1 usuario), +0,26 % perplejidad en decode | mistral-5-ecosystem-open-weight-license | Generadas en tiempo de arranque por el motor |
-| Este repositorio (codigos GPTQ 4/5 bits) | 422B totales / 24B activos | no disponible | 80-81 tok/s (1 usuario), +0,30 % perplejidad en decode | mistral-5-ecosystem-open-weight-license | Hugging Face (therefineryjsy) |
-
-No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
+| NemoChonk-Flash-422B-A24B-Decode-Codes-4x-DGX-Spark (este) | 422B totales / 24B activos (base) | No disponible | +0,31% de perplejidad en escritura; 87–352 tok/s en 4 DGX Spark | Mistral 5 Ecosystem Open-Weight | Hugging Face, requiere pesos originales |
+| mistralai/NemoChonk-Flash-422B-A24B-Preview | 422B totales / 24B activos | No disponible | Base de referencia para las métricas anteriores | Mistral 5 Ecosystem Open-Weight | Hugging Face |
+| Copias de 6 bits generadas por el motor | 422B totales / 24B activos | No disponible | 80–339 tok/s; +0,26% de perplejidad en escritura | Igual que la del modelo base | Generadas en el arranque del motor |
+| Otros modelos comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- No es un modelo completo: requiere los pesos originales de mistralai/NemoChonk-Flash-422B-A24B-Preview y el motor nemochonk-flash-4x-dgx-spark para funcionar.
-- Las capas MoE no estan incluidas; solo se cuantizan las capas densas.
-- El despliegue documentado esta restringido a cuatro DGX Spark con tensor parallelism por rank; no hay datos de funcionamiento en otras configuraciones de hardware.
-- Sesgos conocidos: no disponible.
-- Riesgo de alucinacion: no evaluado en la informacion proporcionada; el aumento de perplejidad de hasta +0,55 % en prefill indica una degradacion pequena pero medible frente a los pesos originales.
-- Idiomas soportados: no disponible.
-- Restricciones de licencia: la Mistral 5 Ecosystem Open-Weight License incluye condiciones para negocios de modelo como servicio y para empresas con ingresos superiores a 1.000 millones de dolares. El modelo no esta hecho ni respaldado por Mistral; se requiere atribucion (2026 - Mistral).
-- Las entradas registradas por capa usadas para GPTQ no se distribuyen, por lo que la reproducibilidad exacta de la cuantizacion no esta garantizada.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validacion independiente de la comunidad.
+- No es un modelo completo: sin los pesos originales de mistralai/NemoChonk-Flash-422B-A24B-Preview y el motor nemochonk-flash-4x-dgx-spark no puede ejecutarse.
+- Los pesos del mixture-of-experts no están incluidos y permanecen en la distribución original de Mistral.
+- La cuantización degrada la perplejidad en escritura (+0,31% con un usuario, +0,37% con ocho) respecto a la configuración de 6 bits (+0,26%).
+- La evaluación sobre texto escrito por personas dentro de mensajes de chat muestra una pérdida del 9,9%, aunque el autor indica que no ha observado impacto en código, tool calling o recuperación.
+- Sesgos conocidos: no disponibles en la información proporcionada; al ser un derivado de Mistral, hereda los del modelo base.
+- Riesgo de alucinación: no cuantificado en la model card; las métricas publicadas se centran en perplejidad, recuperación de hechos y tool calling.
+- Restricciones de licencia: la Mistral 5 Ecosystem Open-Weight License impone condiciones a negocios de model-as-a-service y a empresas con ingresos superiores a 1.000 millones de dólares. El artefacto no está hecho ni respaldado por Mistral.
+- La comprobación de integridad compara la primera y la última fila de cada capa con los pesos originales y detiene la ejecución si no coinciden; cualquier modificación de los ficheros invalida el despliegue.
+- El script `gptq_export.py` requiere entradas de capa registradas que no se publican, por lo que la reproducción exacta de los códigos no es posible con el material disponible.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/therefineryjsy/NemoChonk-Flash-422B-A24B-Decode-Codes-4x-DGX-Spark
+- Modelo en Hugging Face: https://huggingface.co/therefineryjsy/NemoChonk-Flash-422B-A24B-Decode-Codes-4x-DGX-Spark
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview
 - Motor de inferencia: https://github.com/getrefined/nemochonk-flash-4x-dgx-spark
-- Licencia: LICENSE.md en el repositorio de Hugging Face
+- Licencia: LICENSE.md en el repositorio de Hugging Face (ruta relativa a la raíz del repo)
+- Paper, blog o demo: no disponibles en la información proporcionada

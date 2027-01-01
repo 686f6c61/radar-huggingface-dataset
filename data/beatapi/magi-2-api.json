@@ -9,7 +9,7 @@
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-to-video",
-  "library": null,
+  "library": "magi-2",
   "languages": [
     "en",
     "zh",

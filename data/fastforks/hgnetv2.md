@@ -2,97 +2,110 @@
 
 ## Resumen
 
-HGNetV2 (PP-HGNetV2) es una familia de clasificadores de imagen convolucionales desarrollada originalmente en PaddlePaddle y portada al ecosistema PyTorch/timm. Emplea bloques de agregacion con convoluciones ligeras de 5x5, fue destilada mediante SSLD (Self-Supervised Learning Distillation) sobre ImageNet-21k y afinada posteriormente sobre ImageNet-1k. Esta ficha describe el repositorio `fastforks/hgnetv2`, que no aloja pesos propios sino que actua como tarjeta de modelo y verificador: descarga los pesos de los repositorios oficiales de timm y comprueba su integridad mediante SHA-256.
+HGNetV2 es una familia de clasificadores de imagen convolucionales publicada originalmente en PaddlePaddle (PP-HGNetV2). El repositorio `fastforks/hgnetv2` no aloja pesos: es una model card que documenta cómo la librería fastforks descarga los pesos de los autores desde Hugging Face (repos `timm/hgnetv2_b*`) y los valida mediante SHA-256.
 
-El modelo resuelve clasificacion de imagenes en 1000 clases (ImageNet-1k) a partir de una unica imagen RGB de 224x224. Es relevante porque ofrece una relacion precision/coste muy favorable para tareas de vision en produccion: los modelos van desde B0 hasta B6, con consumo de memoria que arranca por debajo de 50 MiB en el backend portable y tiempos de inferencia de pocos milisegundos, lo que permite desplegarlo en GPU de consumo.
+La arquitectura emplea bloques de agregación con convoluciones ligeras de 5x5, destilación SSLD y ajuste fino posterior sobre ImageNet-1k. Se distribuye en siete variantes (b0 a b6) de tamaño creciente, todas con entrada fija de 224x224 y salida de logits para las 1.000 clases de ImageNet-1k.
 
-La integracion en `fastforks` (libreria experimental, tier "experimental") anade dos backends: `portable` y `kernels`, el segundo con kernels optimizados que aceleran la inferencia entre 4,5x y 6,1x respecto al backend portable y hasta 8,9x respecto a la implementacion original en fp32. La licencia Apache-2.0 permite uso comercial.
+Su relevancia actual es de infraestructura: fastforks ofrece dos backends (`portable` y `kernels`) con aceleraciones medidas de entre 9,5x y 11,4x frente a la implementación original en fp32, lo que reduce el tiempo de inferencia por imagen a menos de 1 ms en las variantes pequeñas y por debajo de 2 ms en la mayor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN (HGNetV2 / PP-HGNetV2) con bloques de agregacion y convoluciones ligeras 5x5 |
-| Parametros totales | no disponible (varia por variante B0-B6; no se publican cifras en la informacion) |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | CNN con bloques de agregacion y convoluciones ligeras 5x5 (HGNetV2 / PP-HGNetV2) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no aplica (clasificacion de imagen; entrada fija 224x224) |
-| Tipos de cuantizacion | no disponible; probado en fp16 en el backend portable |
-| Idiomas soportados | no aplica (modelo de vision) |
-| Licencia | Apache-2.0 (codigo y pesos) |
-| Formato de pesos | safetensors (pesos alojados en repos de timm, no en este repo) |
+| Tipos de cuantizacion | fp16 (probado); no se documentan otras |
+| Idiomas soportados | no disponible (modelo de vision, sin procesamiento de lenguaje) |
+| Licencia | Apache-2.0 (codigo y pesos de las siete variantes) |
+| Formato de pesos | safetensors (alojados en los repos `timm/hgnetv2_b*`) |
 
 ## Arquitectura y entrenamiento
 
-HGNetV2 es una red neuronal convolucional disenada para clasificacion de imagenes. Su bloque distintivo es un modulo de agregacion que combina convoluciones ligeras de 5x5 con conexiones residuales, buscando un equilibrio entre campo receptivo amplio y coste computacional reducido. La familia cubre siete variantes (B0 a B6) de complejidad creciente.
+HGNetV2 es una red convolucional diseñada como backbone de clasificación. Su bloque característico combina agregación de características con convoluciones ligeras de 5x5, un compromiso entre el campo receptivo de un kernel grande y el coste computacional de uno pequeño. La familia cubre siete escalas (b0 a b6), pensadas para distintos presupuestos de cómputo.
 
-El entrenamiento parte de ImageNet-21k / ImageNet-22k (version completa de ImageNet, publicada en otono de 2011) y se afina sobre ImageNet-1k (ILSVRC 2012). La destilacion SSLD (Self-Supervised Learning Distillation) se aplica en dos etapas, siendo la segunda la que da nombre a las variantes (`ssld_stage2_ft_in1k`). No se especifican en la informacion disponible el numero exacto de tokens ni detalles de RLHF/DPO (no aplicables a un clasificador de vision). La entrada es fija: redimensionado con lado corto 232 y recorte central a 224x224.
+El entrenamiento combina destilación SSLD (preentrenamiento con datos de ImageNet-21k / ImageNet-22k, versión completa de otoño de 2011) y ajuste fino posterior sobre ImageNet-1k (ILSVRC 2012). No se documenta en la información disponible el uso de RLHF, DPO ni técnicas de alineación, algo esperable en un modelo de visión.
 
 ## Capacidades
 
-- Clasificacion de imagenes en 1000 clases de ImageNet-1k; salida de logits.
-- Entrada de una unica imagen RGB de 224x224 (tamano fijo).
-- Backends `portable` (implementacion generica) y `kernels` (kernels optimizados para CUDA).
-- Verificacion de integridad de pesos mediante SHA-256.
-- No soporta tool calling, generacion de texto, agentes ni capacidades multilingues.
-- No dispone de modo thinking, vision generativa, audio ni multimodalidad.
+- Clasificación de imágenes en las 1.000 clases de ImageNet-1k, con salida de logits.
+- Siete variantes de escala (b0 a b6) para ajustar el equilibrio entre precisión y coste.
+- Entrada RGB de una sola imagen, redimensionada por el lado corto a 232 píxeles y recortada al centro a 224x224.
+- Dos backends de ejecución: `portable` y `kernels`, con verificación de integridad de pesos mediante SHA-256.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües.
 
 ## Casos de uso
 
-- Moderacion de contenido visual: clasificar imagenes subidas por usuarios en categorias ImageNet para filtrar contenido no deseado antes de su publicacion, aprovechando la baja latencia (3,46 ms en B0 con backend portable).
-- Etiquetado automatico de catalogos de producto: asignar categorias a fotos de inventario usando las 1000 clases de ImageNet o mediante fine-tuning sobre las clases propias del negocio.
-- Preprocesamiento en pipelines de vision por computador: usar HGNetV2 como extractor de caracteristicas o clasificador previo en un sistema mayor, con consumo de memoria inferior a 50 MiB en B0 portable.
-- Clasificacion en dispositivos de borde: las variantes B0 y B1 caben en GPU de consumo con cuantizacion fp16 y tiempos de inferencia por debajo de 4 ms, adecuadas para camaras inteligentes o sistemas embebidos con GPU.
-- Deteccion de defectos en linea de fabricacion: fine-tuning sobre imagenes de producto para clasificar piezas correctas frente a defectuosas, con throughput alto gracias al bajo coste por inferencia.
-- Investigacion en vision: servir como baseline CNN en experimentos de destilacion, transferencia de aprendizaje o comparativas de arquitecturas, dado que los pesos son Apache-2.0 y verificables por hash.
+- Clasificación masiva de catálogos de producto: con tiempos de 0,44 a 1,73 ms por imagen en el backend `kernels` y consumo de memoria de 46 a 185 MiB, la familia permite etiquetar millones de imágenes en un único servidor con una GPU de gama media.
+- Filtrado previo en pipelines de visión: usar b0 o b1 como etapa de descarte rápido (0,442 ms y 0,478 ms por imagen) antes de pasar las imágenes relevantes a un modelo mayor o a un detector.
+- Validación de calidad de imagen en procesos industriales: la entrada fija de 224x224 simplifica el preprocesado y el bajo coste de memoria (77 MiB asignados en b0 con el backend portable) permite ejecutar varios modelos en paralelo en una sola GPU.
+- Prototipado con timm: los pesos son los originales de `timm/hgnetv2_b*.ssld_stage2_ft_in1k`, de modo que un modelo entrenado con fastforks puede trasladarse a un entorno basado en timm sin conversión de pesos.
+- Clasificación en el borde con requisitos de memoria estrictos: la variante b0 en fp16 ocupa 0,0 GiB de pico asignado según las mediciones del autor en una RTX 5060 Ti de 16 GB, lo que deja margen para otros procesos.
+- Servicio de inferencia de baja latencia: el backend `kernels` arranca en 1,66 s (b0) y reduce el tiempo por llamada entre 9,5x y 11,4x respecto a la implementación original, adecuado para APIs con SLA por debajo del milisegundo por imagen.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de precision (top-1, top-5) en la informacion disponible. Si se incluyen datos de velocidad y memoria medidos en una RTX 5060 Ti 16 GB:
+No se han publicado resultados de precisión (top-1/top-5) en la información disponible. Los únicos datos medidos que aporta la model card son de velocidad y memoria, obtenidos con el backend portable y fp16 en una RTX 5060 Ti de 16 GB:
 
-| Variante | Entrada | Original fp32 (ms) | Portable (ms) | Kernels (ms) | Aceleracion kernels vs portable | Memoria pico portable (MiB alloc/res) |
-|---|---|---|---|---|---|---|
-| B0 | 224x224 | 4,45 | 3,46 | 0,568 | 6,1x | 48 / 70 |
-| B1 | 224x224 | 4,57 | 3,47 | 0,603 | 5,7x | 50 / 68 |
-| B2 | 224x224 | 6,25 | 4,55 | 0,765 | 5,9x | 59 / 94 |
-| B3 | 224x224 | 7,16 | 5,22 | 0,909 | 5,7x | 76 / 114 |
-| B4 | 224x224 | 7,06 | 4,53 | 0,864 | 5,2x | 82 / 116 |
-| B5 | 224x224 | 11,4 | 7,04 | 1,29 | 5,5x | 114 / 150 |
-| B6 | 224x224 | 16,5 | 9,44 | 2,10 | 4,5x | 198 / 224 |
+| Variante | Tiempo original fp32 (ms) | Portable (ms) | Kernels (ms) | Aceleracion kernels vs original | Memoria pico kernels (MiB asignados / reservados) |
+|---|---|---|---|---|---|
+| b0 | 4,45 | 0,660 | 0,442 | 10,1x | 46 / 70 |
+| b1 | 4,57 | 0,698 | 0,478 | 9,6x | 48 / 92 |
+| b2 | 6,25 | 0,916 | 0,549 | 11,4x | 57 / 92 |
+| b3 | 7,16 | 1,04 | 0,644 | 11,1x | 67 / 96 |
+| b4 | 7,06 | 1,10 | 0,724 | 9,8x | 74 / 98 |
+| b5 | 11,4 | 1,65 | 1,05 | 10,9x | 113 / 132 |
+| b6 | 16,5 | 2,77 | 1,73 | 9,5x | 185 / 206 |
+
+Tiempos de carga y primera llamada (segundos):
+
+| Variante | Carga original | Carga portable | Carga kernels | Primera llamada original | Primera llamada portable |
+|---|---|---|---|---|---|
+| b0 | 0,19 | 1,61 | 1,66 | 1,36 | 0,36 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: entre 48 y 224 MiB de memoria pico en el backend portable (fp16) segun variante, desde B0 hasta B6.
-- GPU recomendadas: cualquier GPU CUDA moderna; probado en RTX 5060 Ti 16 GB. Las variantes B0-B2 son viables en GPU de consumo de gama baja; B5 y B6 requieren algo mas de memoria pero siguen siendo ligeras.
-- Cabe en GPU de consumo: si, todas las variantes, incluidas las mas grandes, con amplio margen.
-- Opciones de despliegue: libreria `fastforks` (backends `portable` y `kernels`); los pesos originales son compatibles con timm y PyTorch. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un clasificador de vision).
-- Latencia: de 0,568 ms (B0, kernels) a 2,10 ms (B6, kernels) por imagen en RTX 5060 Ti 16 GB. El primer arranque con backend kernels tarda 1,74 s en B0 (carga) y 0,05 s la primera llamada.
+- VRAM estimada: de 46 a 185 MiB de memoria pico asignada con el backend `kernels` en fp16 (b0 a b6), y hasta 490 MiB con la implementación original fp32 en b6.
+- GPU recomendadas: las mediciones del autor se hicieron en una RTX 5060 Ti de 16 GB; la familia cabe holgadamente en cualquier GPU consumer moderna, incluidas RTX 3060 y superiores.
+- Cabe en GPU consumer: sí, todas las variantes, incluso con memoria muy limitada en las gamas b0 a b4.
+- Opciones de despliegue: librería fastforks con backends `portable` o `kernels` (CUDA/PyTorch); los pesos son compatibles con timm (`timm/hgnetv2_b*.ssld_stage2_ft_in1k`), por lo que también pueden cargarse desde timm. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, herramientas pensadas para modelos de lenguaje.
+- Latencia y throughput estimados: 0,442 ms por imagen en b0 con kernels y 1,73 ms en b6, sin incluir el preprocesado; el arranque es de 1,66 s con kernels frente a 0,19 s con la implementación original. El throughput bruto se sitúa por encima de 2.000 imágenes por segundo en b0 en una sola GPU, sin tener en cuenta el batching real.
 
 ## Comparativa con modelos similares
 
-No se dispone en la informacion proporcionada de datos de precision de HGNetV2 ni de modelos comparables (por ejemplo, otras familias CNN de clasificacion como ResNet, EfficientNet o MobileNet) que permitan una comparacion rigurosa. Se indica "no disponible" para los campos de rendimiento y precision. A nivel de licencia y disponibilidad, HGNetV2 se distribuye bajo Apache-2.0 con pesos verificables por SHA-256, lo que facilita su adopcion comercial, pero no se aportan cifras de exactitud frente a alternativas.
+| Modelo | Familia | Variantes | Entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| HGNetV2 (este repo) | CNN con bloques de agregacion y conv. 5x5 | b0 a b6 | 224x224 fija | Apache-2.0 | Pesos en repos `timm/hgnetv2_b*`; card en fastforks |
+| ResNet (referencia clasica) | CNN residual | 50, 101, 152 | 224x224 | BSD-3 / Apache-2.0 segun variante | Amplia en timm y torchvision |
+| EfficientNet | CNN con compound scaling | b0 a b7 | 224x224 (configurable) | Apache-2.0 | Amplia en timm y torchvision |
+| ConvNeXt | CNN modernizada, diseno tipo transformer | tiny a huge | 224x224 (configurable) | CC-BY-NC-4.0 en variantes originales; otras en timm | timm y Hugging Face |
+
+No se dispone de datos de precision para HGNetV2 en la informacion proporcionada, por lo que la comparativa se limita a arquitectura, licencia y disponibilidad. La ventaja diferencial documentada de este repo es el backend `kernels` con aceleraciones de 9,5x a 11,4x sobre la implementación de referencia.
 
 ## Limitaciones y advertencias
 
-- Limitado a clasificacion de imagenes en 1000 clases de ImageNet-1k; no genera texto ni realiza tareas generativas.
-- Entrada fija de 224x224: no admite resoluciones variables sin adaptacion.
-- No se publican cifras de precision (top-1/top-5) en la informacion disponible, lo que impide evaluar su calidad frente a alternativas.
-- El repositorio es una tarjeta de modelo sin pesos: requiere descargar los pesos de los repositorios de timm y verificar el SHA-256.
-- Tier "experimental" en fastforks: la libreria se describe como paquete de uso en investigacion; conviene revisar las condiciones antes de usarla en produccion.
-- Riesgo de sesgos inherentes al dataset ImageNet-21k/1k (clases y distribucion desequilibradas, sesgos culturales y de representacion).
-- Aunque la licencia es Apache-2.0 y permite uso comercial, la model card advierte que las cadenas de licencia del codigo original se registran tal cual y deben comprobarse antes de cualquier otro uso.
+- El repositorio no contiene pesos: la model card explica que fastforks descarga los archivos de los repos `timm/*` y los valida con SHA-256. Si esos repos desaparecen o cambian, la descarga falla.
+- La entrada es fija de 224x224 con un preprocesado concreto (lado corto 232 y recorte central); no se documenta soporte para resoluciones superiores ni tareas de detección o segmentación.
+- Los resultados de precisión no se publican en la información disponible; no debe asumirse una precisión concreta sobre ImageNet-1k sin consultar la model card original de las variantes en timm.
+- Es un modelo solo de visión: no procesa texto, no dispone de ventana de contexto ni de capacidades multilingües.
+- La model card se etiqueta como "Tier: experimental", por lo que conviene validar el comportamiento en producción antes de adoptarlo.
+- La sección de licencia advierte de que el paquete es de uso de investigación y recomienda revisar las condiciones antes de otros usos, aunque tanto el código como los pesos figuran como Apache-2.0.
+- Riesgo de sesgo y de alucinación: no se documentan análisis de sesgo en los datos disponibles; como clasificador, el riesgo de "alucinación" se traduce en etiquetas erróneas con confianza alta, por lo que se recomienda calibrar los logits antes de usarlos en decisiones automáticas.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/fastforks/hgnetv2
-- Codigo de fastforks: https://github.com/kleinicke/fastforks
-- Kernels para backend `kernels`: https://huggingface.co/fastforks/kernels
-- Codigo original (timm): https://github.com/huggingface/pytorch-image-models (commit `0df212b369a5`)
-- Pesos B0: https://huggingface.co/timm/hgnetv2_b0.ssld_stage2_ft_in1k
-- Pesos B1: https://huggingface.co/timm/hgnetv2_b1.ssld_stage2_ft_in1k
-- Pesos B2: https://huggingface.co/timm/hgnetv2_b2.ssld_stage2_ft_in1k
-- Pesos B3: https://huggingface.co/timm/hgnetv2_b3.ssld_stage2_ft_in1k
-- Pesos B4: https://huggingface.co/timm/hgnetv2_b4.ssld_stage2_ft_in1k
-- Pesos B5: https://huggingface.co/timm/hgnetv2_b5.ssld_stage2_ft_in1k
-- Pesos B6: https://huggingface.co/timm/hgnetv2_b6.ssld_stage2_ft_in1k
+- Repositorio en Hugging Face: https://huggingface.co/fastforks/hgnetv2
+- Código de fastforks: https://github.com/kleinicke/fastforks
+- Kernels del backend: https://huggingface.co/fastforks/kernel-libs
+- Código original en timm (commit `0df212b369a5`): https://github.com/huggingface/pytorch-image-models
+- `card.toml` con hashes completos: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/classification/models/hgnetv2/card.toml
+- Pesos por variante:
+  - https://huggingface.co/timm/hgnetv2_b0.ssld_stage2_ft_in1k
+  - https://huggingface.co/timm/hgnetv2_b1.ssld_stage2_ft_in1k
+  - https://huggingface.co/timm/hgnetv2_b2.ssld_stage2_ft_in1k
+  - https://huggingface.co/timm/hgnetv2_b3.ssld_stage2_ft_in1k
+  - https://huggingface.co/timm/hgnetv2_b4.ssld_stage2_ft_in1k
+  - https://huggingface.co/timm/hgnetv2_b5.ssld_stage2_ft_in1k
+  - https://huggingface.co/timm/hgnetv2_b6.ssld_stage2_ft_in1k
 - Evidencia de licencia: https://huggingface.co/timm/hgnetv2_b0.ssld_stage2_ft_in1k/blob/9e0a904b210d65e4fcd6582f8ca6e0921fac2650/README.md
-- Hashes completos: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/classification/models/hgnetv2/card.toml

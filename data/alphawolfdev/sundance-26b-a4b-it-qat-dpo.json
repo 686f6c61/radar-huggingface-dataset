@@ -35,8 +35,8 @@
     "region:us",
     "not-for-all-audiences"
   ],
-  "likes": 5,
-  "downloads_30d": 155,
+  "likes": 6,
+  "downloads_30d": 163,
   "trending_score": 0,
   "parameters": 25805933872,
   "parameters_human": "25.81B",
@@ -55,6 +55,43 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Text Generation",
+      "dataset": "IFEval",
+      "metric": "Prompt-Level Strict Accuracy",
+      "value": 92.42
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "IFEval",
+      "metric": "prompt_level_strict_acc_stderr,none",
+      "value": 1.14
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "IFEval",
+      "metric": "Instruction-Level Strict Accuracy",
+      "value": 94.84
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "IFEval",
+      "metric": "Prompt-Level Loose Accuracy",
+      "value": 93.35
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "IFEval",
+      "metric": "prompt_level_loose_acc_stderr,none",
+      "value": 1.07
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "IFEval",
+      "metric": "Instruction-Level Loose Accuracy",
+      "value": 95.68
+    }
+  ],
   "sources": []
 }

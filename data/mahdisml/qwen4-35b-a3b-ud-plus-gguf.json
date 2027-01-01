@@ -5,7 +5,7 @@
   "author": "mahdisml",
   "url": "https://huggingface.co/mahdisml/Qwen4-35B-A3B-UD-PLUS-GGUF",
   "created_at": "2026-12-18T01:10:44.000Z",
-  "updated_at": "2026-12-31T02:00:11.000Z",
+  "updated_at": "2026-12-31T18:46:47.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 8,
-  "downloads_30d": 5862,
+  "downloads_30d": 5904,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

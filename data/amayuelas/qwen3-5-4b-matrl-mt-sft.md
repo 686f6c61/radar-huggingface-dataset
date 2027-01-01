@@ -2,79 +2,100 @@
 
 ## Resumen
 
-`Qwen3.5-4B-MatRL-MT-SFT` es un checkpoint de *cold start* desarrollado por `amayuelas` sobre el modelo base `Qwen/Qwen3.5-4B`. Su propósito es entrenar a un agente de lenguaje para el diseño inverso de estructuras cristalinas mediante un bucle de uso de herramientas multi-turno: proponer candidatos, evaluarlos con herramientas externas, refinar las propuestas y, sobre todo, cerrar el episodio con una llamada `submit`. El modelo base apenas comete (solo 3 llamadas `submit` en 2.880 rollouts), por lo que este ajuste fino por supervisión (SFT) instala la competencia de compromiso que la fase posterior de aprendizaje por refuerzo (RL) explotará para aprender la química subyacente.
+Qwen3.5-4B-MatRL-MT-SFT es un ajuste fino supervisado (SFT) de Qwen/Qwen3.5-4B orientado a descubrimiento de cristales y ciencia de materiales. Lo publica el usuario amayuelas sobre el conjunto de datos amayuelas/matrl-sft-mt, compuesto por 1.123 episodios multi-turno de uso de herramientas generados con Gemini 3.1 Pro dentro del entorno MatRL.
 
-El modelo se entrena sobre el dataset `amayuelas/matrl-sft-mt`, compuesto por 1.123 episodios multi-turno de tool-use, con pérdida solo sobre las respuestas del asistente. Arquitectónicamente hereda el diseño híbrido de Qwen3.5, que combina capas de atención softmax con capas de atención lineal (DeltaNet), lo que permite longitudes de contexto largas (16.384 tokens en entrenamiento) con un coste computacional reducido. Es un modelo de 4.539 millones de parámetros, con licencia Apache-2.0 y pesos en formato `safetensors`.
+El modelo resuelve un problema concreto: enseñar a un agente de 4.539.265.536 parámetros a encadenar llamadas a herramientas del entorno matrl-multiturn (recuperar materiales, proponer estructuras, sustituir elementos, comprobar novedad, evaluar estabilidad, predecir band gap, calcular módulo de volumen y enviar la propuesta final) hasta completar una búsqueda. Sin esas herramientas el modelo no resulta útil, según advierte el propio autor.
 
-La relevancia de este checkpoint radica en que es el primer eslabón de un pipeline de RL para ciencia de materiales: sin un cold start que enseñe el formato y el bucle de herramienta, el agente nunca llega a cerrar episodios y el RL no puede optimizar la química. Además, al ser un modelo con capacidades vision-language (VL), requiere una configuración especial de preprocesador para servirse con vLLM, detalle que el autor documenta explícitamente.
+Es relevante ahora por dos motivos: demuestra la aplicación de un flujo SFT seguido de RL (la etapa RL se publica aparte como amayuelas/Qwen3.5-4B-MatRL-MT-RL) a una tarea científica agéntica, y publica resultados cuantitativos de tasa S.U.N. (estructuras estables, únicas y novedosas) medidos contra la convex hull de Materials Project con dos jueces distintos (Orb-v3 y eSEN).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido con atención lineal (DeltaNet) y atención softmax; capacidades vision-language |
-| Parametros totales | 4.539.265.536 (4,54 B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 16.384 tokens (longitud de secuencia de entrenamiento; la del modelo base no se especifica) |
-| Tipos de cuantizacion | No disponible (solo pesos en bf16) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer (familia Qwen3.5; multimodal image-text-to-text con procesador de imagen/vídeo para vLLM) |
+| Parametros totales | 4.539.265.536 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 16.384 tokens durante el entrenamiento; el ejemplo de despliegue usa --max-model-len 32768 |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (librería transformers; repo de 9,1 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `Qwen/Qwen3.5-4B`, una arquitectura híbrida que intercala capas de atención softmax con capas de atención lineal basadas en DeltaNet. Esta combinación reduce el coste cuadrático de la atención en secuencias largas, lo que permite entrenar con una longitud de secuencia de 16.384 tokens. El ajuste fino se realiza mediante SFT supervisado sobre 1.123 episodios multi-turno de tool-use del dataset `amayuelas/matrl-sft-mt`, con pérdida únicamente sobre las respuestas del asistente (assistant-only loss). Se entrenan 423 pasos (3 épocas) con un batch global de 8, optimizador AdamW con learning rate constante de 2e-5, precisión bf16 y paralelización FSDP junto con context parallelism de tipo *ulysses* (no ring, porque ring attention no aplica a capas de atención lineal). El entrenamiento se ejecutó en 4 GPU A100-40GB con el trainer `prime-rl`, alcanzando una pérdida final de aproximadamente 0,36.
+El modelo parte de Qwen/Qwen3.5-4B y se ha ajustado mediante SFT con enmascarado de pérdida solo sobre tokens del asistente (la pérdida no cuenta los tokens de herramienta ni de sistema). El entrenamiento consistió en 423 pasos, equivalentes a 3 épocas con tamaño de lote 8, optimizador AdamW con tasa de aprendizaje constante 2e-5 y longitud de contexto de 16.384 tokens, usando como framework el entrenador prime-rl (PrimeIntellect-ai).
 
-El objetivo explícito de este checkpoint es enseñar el formato del bucle de herramienta —proponer, evaluar, refinar y, sobre todo, *commit* dentro del presupuesto de turnos—. El modelo base falla en el compromiso: en 2.880 rollouts multi-turno solo realizó 3 llamadas `submit`, proponiendo una media de 5,6 candidatos por rollout y evaluando de forma escasa, hasta agotar los turnos. Este SFT instala la capacidad de cerrar episodios, dejando el aprendizaje de la química para la fase de RL posterior (`amayuelas/Qwen3.5-4B-MatRL-MT-RL`).
+Los datos son 1.123 episodios multi-turno de Gemini 3.1 Pro recogidos en el entorno MatRL de descubrimiento de cristales, con hasta 10 turnos y 8 evaluaciones de estabilidad por episodio. El ajuste enseña al agente a invocar las herramientas y a llevar la búsqueda hasta el envío final. Una particularidad destacable es que el razonamiento se conserva en el canal nativo de pensamiento (etiquetas think) a lo largo de las llamadas a herramientas; desactivar ese canal con enable_thinking=false empeora el comportamiento esperado. El mismo repositorio incluye los configs de procesador de imagen y vídeo porque la clase del modelo los exige en vLLM incluso para servicio solo de texto.
 
 ## Capacidades
 
-- Generación de texto con razonamiento en el canal de pensamiento nativo (`reasoning_content` → ` thinking`), preservado a través de las llamadas a herramientas.
-- Uso de herramientas (tool-use / function calling) para diseño inverso de estructuras cristalinas: el agente propone candidatos, los evalúa con herramientas externas y refina sus propuestas.
-- Comportamiento agéntico multi-turno: el modelo aprende a gestionar el presupuesto de turnos y a cerrar episodios con una llamada `submit`.
-- Capacidades vision-language (image-text-to-text) heredadas del modelo base Qwen3.5, aunque no se detallan en la documentación del checkpoint.
-- Soporte de conversación multi-turno con contexto largo (16.384 tokens).
-- Idiomas: no especificados; se desconoce el alcance multilingüe.
+- Generación de texto con razonamiento explícito en canal nativo de pensamiento (etiquetas think), mantenido entre llamadas a herramientas.
+- Uso de herramientas (tool calling) específico para el entorno matrl-multiturn: retrieve_materials, propose_structure, substitute_element, check_novelty, evaluate_structure, predict_band_gap, calculate_bulk_modulus y submit.
+- Comportamiento agéntico multi-paso: episodios de hasta 10 turnos con 8 evaluaciones de estabilidad y envío final de la propuesta.
+- Generación y manipulación de estructuras cristalinas con celdas de hasta 20 átomos.
+- Resolución de tareas de descubrimiento de materiales guiadas por composición, tanto en dominio (MP-20) como fuera de dominio (WBM).
+- Compatible con endpoints estándar de Hugging Face y con vLLM mediante los parsers qwen3 (reasoning) y qwen3_coder (tool call).
+- El tag de pipeline del Hub es image-text-to-text, aunque la model card no describe capacidades de visión funcionales más allá de los configs de procesador.
 
 ## Casos de uso
 
-- Diseño inverso de estructuras cristalinas: el modelo actúa como agente que propone estructuras candidatas, las evalúa mediante herramientas de cálculo o bases de datos y refina iterativamente hasta converger a una solución válida, cerrando el episodio con `submit`.
-- Automatización de pipelines de descubrimiento de materiales: integrado en flujos que combinan simulaciones DFT, bases de datos cristalográficas y validación estructural, el modelo orquesta las llamadas a herramientas y gestiona el ciclo completo de propuesta-evaluación-refinamiento.
-- Asistente de investigación en ciencia de materiales: un investigador puede conversar con el modelo en lenguaje natural, pedirle que explore composiciones o estructuras y que ejecute evaluaciones externas, recibiendo resultados intermedios y propuestas refinadas.
-- Generación de hipótesis de materiales: el modelo propone combinaciones de elementos y geometrías cristalinas, las somete a validación computacional y prioriza las más prometedoras según los resultados de las herramientas.
-- Punto de partida para entrenamiento por refuerzo: investigadores que quieran reproducir o extender el pipeline MatRL pueden usar este checkpoint como cold start antes de aplicar RL, evitando el problema de compromiso del modelo base.
-- Evaluación de agentes tool-use en dominios científicos: sirve como banco de pruebas para estudiar el comportamiento de compromiso, la gestión de turnos y la interacción con herramientas en tareas de razonamiento multi-paso.
+- Búsqueda de materiales en bucle cerrado: el agente propone composiciones, evalúa su estabilidad con el módulo de evaluación, sustituye elementos y reenvía candidatos; el ajuste SFT eleva la tasa de envío válido de 32,6 % del base a 94,0 % (in-domain).
+- Generación de candidatos para validación DFT posterior: la tasa de estructuras con E_hull < 0,1 según eSEN pasa de 2,9 % en el base a 15,4 % en el SFT, lo que permite prefiltrar por bajo coste antes de cálculos de alto nivel.
+- Asistente de diseño de aleaciones y sustituciones químicas: la herramienta substitute_element permite al modelo explorar vías de sustitución a partir de estructuras existentes recuperadas con retrieve_materials.
+- Automatización de cribado con criterios de novedad: check_novelty permite descartar estructuras ya conocidas sin salir del bucle agéntico.
+- Estimación inicial de propiedades: predicciones de band gap y módulo de volumen como cribado temprano mediante modelos surrogate durante el episodio.
+- Integración en pipelines de experimentación científica con vLLM: el comando vllm serve con --reasoning-parser qwen3 y --enable-auto-tool-choice --tool-call-parser qwen3_coder permite servir el modelo como servicio compatible con OpenAI.
+- Investigación sobre agentes científicos: punto de partida reproducible para comparar la contribución del SFT frente a la del RL (modelo hermano MatRL-MT-RL).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor no reporta métricas como MMLU, HumanEval o GSM8K para este checkpoint, ni comparaciones con otros modelos. El único dato de rendimiento es la pérdida final de entrenamiento (~0,36), que no es comparable entre modelos.
+Tasa S.U.N. (estable, única, novedosa) en %, expresada como in-domain / out-of-domain. Las composiciones in-domain provienen del split de validación de MP-20 y las out-of-domain de WBM. Por tarea: 100 prompts x 8 episodios = 800. Las estructuras se relajan hasta 500 pasos (fmax 0,02) y se puntúan frente a la convex hull de Materials Project. "Consensus" exige que Orb-v3 y eSEN llamen estable a la estructura.
+
+| Modelo | Enviadas | Consensus, E_hull ≤ 0 | Consensus, E_hull < 0,1 | eSEN, E_hull ≤ 0 | eSEN, E_hull < 0,1 |
+|---|---:|---:|---:|---:|---:|
+| Qwen3.5-4B (base) | 32,6 / 31,1 | 0,0 / 0,1 | 1,6 / 1,2 | 0,6 / 0,2 | 2,9 / 1,9 |
+| SFT (este modelo) | 94,0 / 95,2 | 2,0 / 3,6 | 11,4 / 11,5 | 3,0 / 4,2 | 15,4 / 14,2 |
+| SFT + RL | 99,4 / 99,8 | 2,8 / 5,4 | 20,5 / 20,1 | 3,9 / 6,9 | 24,4 / 23,0 |
+| SFT, datos Argon | 89,8 / 90,5 | 4,1 / 6,1 | 23,5 / 20,5 | 4,9 / 7,1 | 27,1 / 23,9 |
+| SFT + RL, datos Argon | 94,1 / 95,6 | 4,4 / 7,1 | 25,9 / 25,0 | 5,1 / 8,1 | 29,5 / 27,9 |
+
+Nota del autor: Orb-v3 formó parte de la recompensa de RL del modelo con datos Argon, por lo que para ese modelo solo la columna eSEN es realmente out-of-sample; en el resto ambos jueces lo son. No se han publicado resultados de MMLU, HumanEval ni GSM8K en la información disponible.
 
 ## Requisitos de hardware
 
-- Entrenamiento: 4×A100-40GB (según la model card).
-- Inferencia en bf16: se estiman ~9 GB de VRAM para los pesos (4,54 B × 2 bytes), más overhead de activaciones y KV cache; cabe en GPUs consumer de 12 GB o más (p. ej., RTX 3060 12GB, RTX 4070, RTX 4090).
-- Inferencia con cuantización: no se proporcionan cuantizaciones oficiales; si se generan GGUF o AWQ, el modelo podría ejecutarse en GPUs con 4-6 GB de VRAM, pero no hay datos confirmados.
-- Despliegue recomendado: vLLM (requiere `preprocessor_config.json` y `video_preprocessor_config.json` incluidos en el repo; sin ellos vLLM falla al cargar). También es compatible con `transformers` estándar.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en BF16: en torno a 9-10 GB solo para pesos (4.539.265.536 parámetros a 2 bytes), más caché KV; el repo ocupa 9,1 GB.
+- Con cuantización de 8 bits o 4 bits cabría en GPUs de consumo con 12 GB (por ejemplo RTX 3060 12 GB) o 8-10 GB, respectivamente, siempre que se compruebe el soporte del formato de cuantización, no documentado en la ficha.
+- GPU recomendadas para servicio en BF16: RTX 4090 (24 GB), A40 (48 GB), L40S (48 GB), A100 (40/80 GB) y H100 (80 GB); las GPUs de centro de datos son las indicadas si se quiere maximizar el tamaño de lote y la longitud de contexto de 32.768 tokens.
+- Opciones de despliegue: vLLM (opción documentada por el autor con los parsers qwen3 y qwen3_coder), TGI y transformers son compatibles por tipo de checkpoint; llama.cpp y Ollama no están documentados en la ficha y dependerían de generar conversiones GGUF.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (agentes de tool-use para ciencia de materiales con arquitectura híbrida). El checkpoint RL posterior (`Qwen3.5-4B-MatRL-MT-RL`) es el complemento natural, pero no se dispone de datos de rendimiento para comparar.
+| Modelo | Parámetros | Contexto | Rendimiento S.U.N. (eSEN, E_hull < 0,1, in/out) | Licencia | Disponibilidad |
+|---|---|---:|---:|---|---|
+| Qwen3.5-4B (base) | 4,54 B | 16.384 en entrenamiento | 2,9 / 1,9 | no indicada en esta ficha | Hugging Face (Qwen/Qwen3.5-4B) |
+| Qwen3.5-4B-MatRL-MT-SFT (este) | 4,54 B | 16.384 en entrenamiento | 15,4 / 14,2 | Apache 2.0 | Hugging Face |
+| Qwen3.5-4B-MatRL-MT-RL | 4,54 B | no disponible | 24,4 / 23,0 | Apache 2.0 (según ficha del modelo) | Hugging Face |
+| Qwen3.5-4B-MatRL-MT-SFT-Argon | 4,54 B | no disponible | 27,1 / 23,9 | Apache 2.0 (según ficha del modelo) | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Es un checkpoint de cold start: no ha aprendido química de materiales, solo el formato y el bucle de herramienta. La capacidad de proponer estructuras químicamente válidas se adquiere en la fase de RL posterior.
-- No debe evaluarse con `enable_thinking=false`: desactiva el canal de razonamiento nativo que este entrenamiento instala, invalidando el comportamiento esperado.
-- Para servir con vLLM es imprescindible incluir los archivos de configuración de preprocesador de imagen y vídeo, aunque se use solo texto; sin ellos la carga falla.
-- No se han publicado benchmarks ni métricas de calidad, por lo que el rendimiento real en tareas de ciencia de materiales es desconocido.
-- Los idiomas soportados no están documentados; es probable que el entrenamiento se haya realizado principalmente en inglés, pero no se confirma.
-- La licencia Apache-2.0 permite uso comercial, pero se recomienda verificar la licencia del modelo base Qwen3.5-4B para asegurar compatibilidad en productos comerciales.
-- El dataset de entrenamiento es específico de un dominio (estructuras cristalinas); el modelo no está diseñado para tareas generales de conversación o generación de código fuera de ese ámbito.
+- La estabilidad se determina con potenciales interatómicos aprendidos por máquina, no con DFT: las salidas deben tratarse como candidatos a verificar y no como materiales confirmados.
+- Las predicciones de propiedades hechas durante el episodio provienen de modelos surrogate, con el error asociado a esos estimadores.
+- Solo se entrenó con celdas de hasta 20 átomos, lo que restringe la aplicabilidad a sistemas unitarios más grandes.
+- El modelo depende estrictamente del prompt de sistema y de las herramientas del entorno matrl-multiturn; sin ellas no se espera un comportamiento útil.
+- Mantener activado el canal de pensamiento (etiquetas think) es necesario para reproducir el rendimiento reportado; enable_thinking=false lo desactiva.
+- Riesgo de alucinación en la propuesta de estructuras y en la argumentación intermedias; la validación final queda en manos de las herramientas y del filtro DFT posterior.
+- Sesgos conocidos y cobertura idiomática: no disponibles en la información proporcionada.
+- Licencia Apache 2.0, permisiva para uso comercial; deben cumplirse las obligaciones de atribución y, en su caso, las restricciones heredadas del modelo base Qwen/Qwen3.5-4B.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/amayuelas/Qwen3.5-4B-MatRL-MT-SFT
-- Dataset de entrenamiento: https://huggingface.co/datasets/amayuelas/matrl-sft-mt
-- Checkpoint RL posterior: https://huggingface.co/amayuelas/Qwen3.5-4B-MatRL-MT-RL
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Trainer utilizado: https://github.com/PrimeIntellect-ai/prime-rl
+- Dataset de SFT: https://huggingface.co/datasets/amayuelas/matrl-sft-mt
+- Modelo SFT + RL: https://huggingface.co/amayuelas/Qwen3.5-4B-MatRL-MT-RL
+- Modelo SFT con datos Argon: https://huggingface.co/amayuelas/Qwen3.5-4B-MatRL-MT-SFT-Argon
+- Modelo SFT + RL con datos Argon: https://huggingface.co/amayuelas/Qwen3.5-4B-MatRL-MT-RL-Argon
+- Repositorio del entorno MatRL: https://github.com/amayuelas/mat-rl
+- Entrenador prime-rl: https://github.com/PrimeIntellect-ai/prime-rl

@@ -5,7 +5,7 @@
   "author": "Trelis",
   "url": "https://huggingface.co/Trelis/dark-arbor-tool-guard-0.8b",
   "created_at": "2026-12-16T03:37:18.000Z",
-  "updated_at": "2026-12-17T16:08:34.000Z",
+  "updated_at": "2026-12-31T12:51:46.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -34,7 +34,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 697,
+  "downloads_30d": 712,
   "trending_score": 0,
   "parameters": 852985920,
   "parameters_human": "853.0M",
@@ -55,11 +55,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "20 Home Coffee Bar Ideas for Every Space and Style",
-      "url": "https://methodicalcoffee.com/blogs/coffee-culture/20-home-coffee-bar-ideas-for-every-space-and-style",
-      "snippet": "Dec 22, 2025 · These home coffee bar ideas show how thoughtful design, smart storage, and the right tools can transform everything …Read more"
-    }
-  ]
+  "sources": []
 }

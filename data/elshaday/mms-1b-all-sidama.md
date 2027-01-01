@@ -2,85 +2,88 @@
 
 ## Resumen
 
-MMS-1B-All Sidama es un modelo de reconocimiento automático del habla (ASR) para el idioma sidama, desarrollado por el usuario Elshaday como un ajuste fino de facebook/mms-1b-all. El modelo parte de un checkpoint previamente adaptado a amhárico, tigriña y oromo, y restaura el adaptador y la cabeza CTC específicos del sidama antes de entrenar con datos de habla sidama. La arquitectura es Wav2Vec2 con CTC y procesa audio mono a 16 kHz.
+Elshaday/mms-1b-all-sidama es un ajuste fino (fine-tuning) del modelo facebook/mms-1b-all de Meta para reconocimiento automático de voz (ASR) en sidama (codigo ISO 639-3: sid), una lengua cushítica hablada en el sur de Etiopia con escasos recursos digitales. El modelo parte de la arquitectura wav2vec2 del checkpoint MMS de 1.000 millones de parametros y adapta el decodificador de idioma para la tarea concreta de transcribir audio en sidama.
 
-El modelo resuelve el problema de la transcripción de voz en una lengua de bajos recursos hablada en Etiopía, un escenario con escasez de modelos ASR específicos. Es relevante porque demuestra el ajuste fino de un modelo multilingüe masivo (MMS) para una lengua africana concreta, reempaquetando además adaptadores de otros idiomas etíopes y somalí. El checkpoint reporta un WER del 23,71 % y un CER del 5,69 % en un conjunto de test sidama reservado.
+El desarrollo corre a cargo del usuario de Hugging Face Elshaday, que publica el modelo bajo licencia MIT. Por su naturaleza (fine-tune de un modelo base multilingue sobre una lengua de bajos recursos), su relevancia radica en ampliar la cobertura de ASR a una lengua habitualmente ausente en los sistemas comerciales, permitiendo transcripciones automaticas en entornos de investigacion linguistica, preservacion cultural y aplicaciones locales de voz.
+
+El repositorio tiene un tamano de 3,9 GB y esta publicado con acceso restringido (gated), por lo que es necesario aceptar las condiciones en Hugging Face antes de descargarlo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Wav2Vec2 con CTC |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no aplica (modelo de audio; ventana de audio de 0,5 a 20 s en entrenamiento) |
+| Arquitectura | wav2vec2 (fine-tune de facebook/mms-1b-all) |
+| Parametros totales | no disponible (el recuento del modelo base MMS-1B es de aproximadamente 1.000 millones, pero el repositorio no verifica el recuento del fine-tune) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (la ventana de entrada es de audio; el modelo base MMS asume segmentos de unos 30 segundos, pero no se especifica en la ficha) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | sid (sidama); adaptadores empaquetados para amh, tir, orm, som, wal-script_ethiopic y wal-script_latin |
+| Idiomas soportados | sidama (sid) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (librería transformers) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en Wav2Vec2 con una cabeza de clasificación CTC, inicializado desde facebook/mms-1b-all. El ajuste fino parte de un checkpoint previamente adaptado a amhárico, tigriña y oromo; antes del entrenamiento se restauran el adaptador sidama original y la cabeza CTC para conservar el vocabulario y las dimensiones de salida correctas. Durante el ajuste se congela el codificador de características y se optimizan el resto de componentes entrenables con datos de habla sidama. El checkpoint final empaqueta además adaptadores de otros idiomas: amh, tir y orm con los pesos previamente ajustados, y som, wal-script_ethiopic y wal-script_latin tomados del checkpoint original de MMS. Afar no está incluido porque MMS no dispone de adaptador dedicado.
+El modelo hereda la arquitectura wav2vec2 del checkpoint facebook/mms-1b-all: un codificador convolucional que transforma la forma de onda de audio en representaciones latentes seguido de un transformer de codificacion de contexto con millones de parametros. El modelo base MMS-1B fue preentrenado de forma auto-supervisada por Meta sobre audio sin etiquetar de miles de lenguas, y posteriormente ajustado para ASR multilingue con cabeceras de adaptacion especificas por idioma.
 
-Los datos de entrenamiento proceden del corpus de audio LAC_SID, en formato mono a 16 kHz, con utterances de entre 0,5 y 20 segundos. El script excluye las utterances cuyo ID aparece en el conjunto de evaluación reservado y selecciona aleatoriamente hasta 300 utterances para validación. El preprocesado de texto aplica normalización Unicode NFC, conversión a minúsculas, sustitución de puntuación y símbolos por espacios, eliminación de caracteres fuera del vocabulario sidama de MMS y normalización de espacios consecutivos. La configuración de entrenamiento usa learning rate 3e-5, 15 épocas, batch size por dispositivo de 4 con acumulación de gradientes de 4 (batch efectivo de 16 en una sola GPU), 100 pasos de warmup, evaluación cada 200 pasos, early stopping con paciencia 5 y umbral 0,001, scheduler lineal, gradient checkpointing activado, precisión FP16 cuando hay CUDA y semilla 42. El mejor checkpoint se selecciona según el WER de validación.
+En este fine-tune, el autor adapta el modelo al sidama. No se dispone de informacion sobre el numero de horas de audio, la composicion del dataset, el esquema de datos paralelos ni si se aplicaron etapas de ajuste adicionales (fine-tuning completo frente a adaptadores o cabecera de clasificacion de caracteres). Tampoco consta ninguna innovacion tecnica especifica del fine-tune. La informacion publica disponible no detalla hiperparametros, tasa de aprendizaje ni epocas de entrenamiento.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en sidama a partir de audio mono a 16 kHz.
-- Transcripción con CTC y tokenizador sidama original de MMS.
-- Soporte multilingüe mediante adaptadores empaquetados para amhárico, tigriña, oromo, somalí y wolaytta (en escritura etiópica y latina).
-- Entrada de audio en formatos WAV, FLAC, MP3, OGG y M4A (según la model card).
-- No se documenta soporte de tool calling, agentes, visión, audio de salida ni modo de razonamiento.
+- Reconocimiento automatico de voz (transcripcion audio -> texto) en sidama.
+- Transcripcion de audio en ventanas de contexto propias de wav2vec2 (segmentos tipicos de hasta 30 segundos en el modelo base).
+- Generacion de transcripciones en escritura latinizada del sidama, segun el vocabulario del tokenizador heredado del modelo base.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- Multilingue limitado al idioma de ajuste (sidama); no se garantiza comportamiento en otras lenguas.
+- No se documentan capacidades de vision, audio generativo ni deteccion de hablante.
 
 ## Casos de uso
 
-- Transcripción de grabaciones de voz en sidama: el modelo convierte audio de 16 kHz en texto para archivos de investigación o corpus lingüísticos, aprovechando el ajuste específico sobre el adaptador sidama.
-- Desarrollo de tecnología del habla para lenguas etíopes: sirve como base para construir sistemas de subtitulado, dictado o búsqueda por voz en sidama y, mediante los adaptadores empaquetados, en amhárico, tigriña, oromo y somalí.
-- Evaluación de enfoques ASR multilingües y de bajos recursos: el checkpoint permite reproducir experimentos de ajuste fino sobre MMS con métricas WER y CER calculadas con jiwer.
-- Investigación en reconocimiento de voz para lenguas africanas: útil como punto de partida para comparar estrategias de congelación del codificador de características y selección de adaptadores.
-- Preprocesado de corpus de audio: el modelo puede transcribir utterances de entre 0,5 y 20 segundos para generar transcripciones preliminares que luego se revisan manualmente.
-- Integración en pipelines de transformers: la API de AutoProcessor y Wav2Vec2ForCTC permite cargar el modelo con target_lang="sid" y ejecutar inferencia en GPU o CPU.
+- Transcripcion de entrevistas linguistica de campo: investigadores que documentan variedades de sidama pueden transcribir y revisar grabaciones manualmente asistidas, reduciendo el tiempo de anotacion para corpus de lenguas minoritarias.
+- Sistemas de atencion publica en Etiopia: transcripcion automatica de llamadas o consultas telefonicas en sidama para generar registros textuales y analizar temas recurrentes; la licencia MIT permite integrarlo en servicios sin royalties.
+- Accesibilidad para personas con discapacidad auditiva: generacion de subtitulos automaticos sobre videos en sidama para contenidos educativos o divulgativos locales.
+- Conservacion cultural y archivo sonoro: indexacion buscable de grabaciones historicas de habla sidama mediante transcripcion masiva de audio digitalizado.
+- Prototipos de asistentes de voz locales: base para modelos de ASR aplicados a procesamiento posterior (traduccion, busqueda) en aplicaciones de bajo presupuesto en dispositivos modestos.
+- Investigacion comparativa de ASR en lenguas de bajos recursos: referencia publica (MIT, safetensors) reproducible para comparar bajos recursos con otros fine-tunes de MMS-1B.
+- Evaluacion de fallos y sesgos en ASR subrepresentado: uso del modelo para medir tasas de error por hablante o variedad dialectal en trabajos academicos.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado |
-|---|---|
-| WER | 23,71 % |
-| CER | 5,69 % |
-| Utterances de test | pendiente de añadir según la model card |
-
-Los resultados corresponden a un conjunto de test sidama reservado, calculados con jiwer tras normalización de texto. No se han publicado comparaciones con otros modelos en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. No constan metricas de WER, CER ni evaluaciones comparativas en la ficha de Hugging Face del modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (el tamaño del repositorio es de 3,9 GB, pero no se detalla el desglose de pesos).
-- GPU recomendadas: no disponible; el modelo usa FP16 cuando hay CUDA disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: transformers con AutoProcessor y Wav2Vec2ForCTC; no se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM para inferencia: no disponible de forma verificada. El tamano del repositorio (3,9 GB en safetensors) sugiere pesos en precision de 16 o 32 bits compatibles con una GPU de 8–16 GB en configuraciones cuantizadas o reducidas; no debe inferirse tamano ni VRAM a partir del recuento de parametros no verificado.
+- GPU recomendadas: no disponibles en la informacion; por el tamano del checkpoint de MMS-1B se esperaria compatibilidad con GPU de gama alta (A100, H100, RTX 4090) y potencialmente consumer de gama media-alta en cuantizacion, sin datos confirmados.
+- Uso en GPU consumer: no disponible. No hay datos verificados sobre encaje en tarjetas como RTX 3060, 4070 o similares.
+- Opciones de despliegue: transformers (pipeline automatic-speech-recognition) es la libreria declarada. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI (wav2vec2 no es un modelo de lenguaje autoregresivo, por lo que sirvientes de LLM no aplican directamente).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MMS-1B-All Sidama (este modelo) | no disponible | no aplica (audio 0,5-20 s) | WER 23,71 %, CER 5,69 % en test sidama | MIT | Hugging Face |
-| facebook/mms-1b-all | no disponible | no aplica | no disponible en la información | no disponible | Hugging Face |
-| Alternativas ASR para lenguas etíopes | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Elshaday/mms-1b-all-sidama | no verificado (base MMS-1B, ~1B) | no disponible | sin benchmarks | MIT | gated en Hugging Face |
+| facebook/mms-1b-all | ~1.000 millones | segmentos de audio tipicos de ~30 s | benchmarks en MMS-1B publicados por Meta (no disponibles aqui) | CC-BY-NC 4.0 en el modelo base | publico en Hugging Face |
+| facebook/wav2vec2-base | ~95 millones | segmentos de audio cortos | benchmarks en MMS-1B publicados por Meta (no disponibles aqui) | MIT | publico en Hugging Face |
+| Otros fine-tunes de MMS-1B para lenguas africanas | ~1.000 millones | segmentos de audio tipicos de ~30 s | sin datos comparables | segun ficha | publicos en Hugging Face |
 
-No se dispone de datos suficientes para una comparativa cuantitativa con modelos alternativos de la misma categoría.
+Nota: la tabla recoge solo datos verificables de la informacion disponible; los campos marcados como no disponibles no se han inventado.
 
 ## Limitaciones y advertencias
 
-- La calidad del reconocimiento puede variar según el hablante, el acento, las condiciones de grabación y el estilo de habla.
-- El rendimiento en habla espontánea puede diferir del obtenido en los datos de entrenamiento y evaluación.
-- El modelo está optimizado para sidama y no debe asumirse su rendimiento en otros idiomas sin verificar el adaptador correspondiente.
-- La model card advierte de que el ejemplo de inferencia asume que la configuración por defecto carga el adaptador sidama; conviene verificar la carga del adaptador y la selección de idioma contra el checkpoint subido.
-- El número de utterances de test no está documentado ("to be added").
-- La licencia MIT permite uso comercial, pero no se documentan restricciones adicionales sobre los datos de entrenamiento (LAC_SID).
-- No se documentan sesgos específicos ni tasas de alucinación; en ASR, los errores de transcripción pueden aparecer en condiciones de audio adversas.
+- Sesgos no documentados: no hay informacion sobre sesgos de genero, dialecto o hablante; el modelo proviene de un fine-tune con datos de procedencia no especificada.
+- Riesgo de alucinacion en transcripcion: los modelos wav2vec2 pueden producir sustituciones e inserciones falsas en audio con ruido o fuera de la distribucion de entrenamiento.
+- Contexto limitado a segmentos de audio: el modelo base MMS-1B procesa ventanas de ~30 segundos; no se documenta mecanismo de contexto largo.
+- Cobertura de un solo idioma: solo sidama; no se garantiza ninguna capacidad multilingue.
+- Licencia del modelo base: aunque la ficha declara MIT para este fine-tune, el modelo base facebook/mms-1b-all puede estar sujeto a condiciones especificas (CC-BY-NC 4.0 en los MMS); conviene verificar la compatibilidad antes de uso comercial.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que limita su descarga automatizada y la integracion en pipelines de CI/CD sin credenciales.
+- Sin benchmarks ni metadatos de evaluacion: no existen metricas reproducibles de WER o CER; cualquier uso en produccion requerira su propia evaluacion.
+- Procedencia y calidad de los datos de entrenamiento desconocidas; puede haber dominios de audio mal representados.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Elshaday/mms-1b-all-sidama
-- Modelo base: https://huggingface.co/facebook/mms-1b-all
+- Modelo base facebook/mms-1b-all: https://huggingface.co/facebook/mms-1b-all
+- Libreria transformers: https://huggingface.co/docs/transformers
+- No se han encontrado en la busqueda web papers, blogs, repositorios de codigo adicionales ni demos asociados a este modelo.

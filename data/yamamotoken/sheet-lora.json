@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "yamamotoken/sheet-lora",
+  "slug": "yamamotoken-sheet-lora",
+  "author": "yamamotoken",
+  "url": "https://huggingface.co/yamamotoken/sheet-lora",
+  "created_at": "2027-01-01T05:51:15.000Z",
+  "updated_at": "2027-01-01T06:41:31.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "mlx",
+  "languages": [
+    "ja"
+  ],
+  "tags": [
+    "mlx",
+    "lora",
+    "spreadsheet",
+    "google-sheets",
+    "text-to-sql",
+    "text-generation",
+    "ja",
+    "base_model:lmstudio-community/gemma-4-E4B-it-MLX-4bit",
+    "base_model:adapter:lmstudio-community/gemma-4-E4B-it-MLX-4bit",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 24792192,
+  "storage_human": "25 MB",
+  "context_length": null,
+  "base_model": "lmstudio-community/gemma-4-E4B-it-MLX-4bit",
+  "formats": [
+    "mlx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -1,62 +1,52 @@
 # ggufvault/TwIL-LM3-GGUF
 
 ## Resumen
+TwIL-LM3-GGUF es la distribucion cuantizada en formato GGUF del modelo TwIL-LM3, desarrollado por webAI-Official y empaquetado por ggufvault para su ejecucion local con llama.cpp, Ollama, LM Studio y herramientas compatibles. El modelo contien 3,08 mil millones de parametros, una ventana de contexto maxima de 65.536 tokens y una arquitectura SmolLM3ForCausalLM heredada de HuggingFaceTB/SmolLM3-3B.
 
-TwIL-LM3-GGUF es la version cuantizada en formato GGUF del modelo webAI-Official/TwIL-LM3, una adaptacion de SmolLM3-3B orientada al razonamiento formal y logico. Lo publica el usuario ggufvault, que genera conversiones estaticas K-Quant con llama.cpp para su uso en entornos locales como Ollama, LM Studio, llama.cpp, Jan o Open WebUI. El modelo base tiene 3,08 mil millones de parametros, arquitectura SmolLM3ForCausalLM y una ventana de contexto maxima de 65.536 tokens.
+El objetivo del modelo es el razonamiento formal y el razonamiento general en un tamano compacto: la model card menciona afinado mediante LoRA, fusion de modelos (model merging), Wise-FT y aprendizaje por refuerzo con GRPO, lo que sugiere una especializacion en tareas logicas y de cadena de pensamiento. Se distribuye en cuantizaciones estaticas K-Quants (Q6_K, Q5_K_M, Q4_K_M), pensadas para reducir la huella de memoria en equipos de consumo sin salir del ecosistema llama.cpp.
 
-El problema que resuelve es doble: por un lado, ofrecer una variante de SmolLM3 afinada con tecnicas de LoRA, model merging, wise-ft y refuerzo con GRPO especificamente orientada a tareas de logica formal y razonamiento; por otro, facilitar su ejecucion en hardware de consumo mediante cuantizaciones Q6_K, Q5_K_M y Q4_K_M. El repositorio ocupa 6,9 GB e incluye la plantilla de chat ChatML de Qwen adaptada para pensamiento y tool calling.
-
-Es relevante ahora porque demuestra que un modelo de 3B puede mejorar de forma medible sobre su base en benchmarks de razonamiento logico (logicbench, drop, csqa) manteniendo tasas de generacion muy altas (15.880 tokens por segundo segun las cifras del autor) y ocupando un espacio manejable en disco, lo que lo hace apto para despliegues locales sin GPU de datacenter.
+Es relevante ahora porque permite desplegar un modelo de razonamiento de ~3B con plantilla ChatML compatible con modos de pensamiento y llamada a herramientas en hardware muy modesto, aunque su licencia "other" exige revisar las condiciones del autor antes de usarlo en produccion comercial.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | SmolLM3ForCausalLM (transformer causal) |
-| Parametros totales | 3,08B |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | SmolLM3ForCausalLM (transformer decoder-only) |
+| Parametros totales | 3,08 B |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 65.536 tokens |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (K-Quants estaticos); variantes IQ (IQ4_NL, IQ4_XS, IQ3_M) en repositorio aparte |
-| Idiomas soportados | Ingles (en) |
+| Tipos de cuantizacion | Q6_K, Q5_K_M, Q4_K_M (K-Quants estaticos); IQ4_NL, IQ4_XS, IQ3_M en repositorio hermano ggufvault/TwIL-LM3-i1-GGUF |
+| Idiomas soportados | ingles (en) |
 | Licencia | other |
-| Formato de pesos | GGUF (generado con llama.cpp) |
-| Modelo base | webAI-Official/TwIL-LM3 (linaje HuggingFaceTB/SmolLM3-3B) |
-| Plantilla de chat | ChatML (Qwen / Thinking-Ready), lista para --jinja |
+| Formato de pesos | GGUF; safetensors en el modelo base webAI-Official/TwIL-LM3 |
+| Libreria / runtime | transformers, llama.cpp, Ollama, LM Studio, Jan, Open WebUI |
+| Plantilla de chat | ChatML (Qwen / Thinking-Ready), 5.498 caracteres, compatible con --jinja |
 | Tokens de parada | `<|im_end|>`, `<|im_start|>` |
-| Muestreo por defecto | temperature=0.6, top_p=0.95 |
-| Tamano del repositorio | 6,9 GB |
-| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
+TwIL-LM3 parte de SmolLM3-3B y se presenta como un modelo decoder-only de 3,08 B parametros con ventana de 65.536 tokens. La model card del modelo cuantizado no detalla el numero de tokens de entrenamiento ni la composicion completa del dataset original; si enumera tecnicas aplicadas en el upstream: adaptadores LoRA, fusion de modelos, Wise-FT y optimizacion por refuerzo con GRPO. Tambien indica etiquetas de razonamiento mediante un modo de pensamiento activado o desactivado con las cadenas `/think` y `/no_think` en la plantilla Jinja.
 
-El modelo sigue la arquitectura SmolLM3ForCausalLM, un transformer causal decoder-only de 3,08B de parametros con contexto de 65.536 tokens. Segun los tags del repositorio, el afinado del modelo base se realizo combinando LoRA, model merging, wise-ft y refuerzo con GRPO, tecnicas orientadas a mejorar el razonamiento sobre una base ya preentrenada. No se detalla el numero de tokens de entrenamiento ni la composicion del dataset original de afinado en la informacion disponible.
-
-La cuantizacion se realizo con llama.cpp mediante conversiones K-Quant estaticas (Q8_0, Q6_K, Q5_K_M, Q4_K_M). El corpus de calibracion empleado por ggufvault es bartowski_v6 (GGUFVault v6 Hybrid), una mezcla de Bartowski calibration_datav5.txt con OpenHermes-2.5, gsm8k y python_code_instructions_18k_alpaca, disenada para cubrir chat multi-turno, tool calling, razonamiento matematico chain-of-thought y codigo. Existen cuantizaciones ponderadas tipo iMatrix (IQ) en el repositorio ggufvault/TwIL-LM3-i1-GGUF.
+Para la cuantizacion, ggufvault emplea una conversion K-Quant estatica con llama.cpp usando el corpus de calibracion "bartowski_v6" en su variante GGUFVault v6 Hybrid (chat, herramientas, codigo y cadena de pensamiento). El dataset de calibracion combina Bartowski calibration_datav5.txt, teknium/OpenHermes-2.5, openai/gsm8k e iamtarun/python_code_instructions_18k_alpaca, lo que explica la mezcla multitematica usada para preservar precision en conversacion, llamadas a herramientas, matematicas y codigo.
 
 ## Capacidades
-
-- Generacion de texto conversacional con la plantilla ChatML.
-- Razonamiento formal y logico, con mejoras medibles en logicbench, bbh_logic, drop y csqa frente a SmolLM3-3B.
-- Razonamiento matematico y aritmetico con cadena de pensamiento (gsm8k, svamp, math500, gsm_symbolic).
-- Modo de pensamiento activable o desactivable mediante la plantilla de chat (modo /think y /no_think).
-- Tool calling y function calling con el formato `<tool_call>` documentado en la model card.
-- Generacion de codigo, segun el corpus de calibracion (python_code_instructions) y los tags del modelo.
-- Razonamiento multietapa de tipo chain-of-thought y estrategia (strategyqa, musr).
-- Capacidad multilingue limitada al ingles.
-- Compatibilidad con endpoints y runtimes de llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
+- Generacion de texto y razonamiento en cadena de pensamiento con modo de pensamiento conmutable mediante `/think` y `/no_think` en la plantilla ChatML.
+- Razonamiento formal y logico, segun las etiquetas `formal-logic` y `reasoning` del repositorio y los benchmarks de logica informados.
+- Resolucion de problemas matematicos y aritmeticos, con evaluaciones publicadas en gsm8k, svamp, gsm_symbolic y math500.
+- Generacion de codigo y seguimiento de instrucciones, segun el dataset de calibracion y las tareas generales evaluadas.
+- Soporte de llamada a herramientas y funciones mediante el bloque `<tool_call>` documentado en la plantilla y `tools` en el prompt del sistema.
+- Conversacion multirronda con plantilla ChatML compatible con `--jinja` y tokenizacion estandar de llama.cpp.
+- Capacidad multilingue limitada al ingles declarado.
 
 ## Casos de uso
-
-- Asistente local de razonamiento logico: en un entorno sin conexion, el modelo puede resolver problemas de logica proposicional y simbolica usando la ventana de 65.536 tokens para incluir el enunciado completo y ejemplos previos sin truncar; logicbench (0,7167) y bbh_logic (0,6633) muestran rendimiento superior a la base.
-- Automatizacion de atencion al cliente con herramientas externas: la plantilla ChatML admite tool calling, por lo que el modelo puede invocar consultas a bases de datos o APIs para resolver incidencias multi-turno.
-- Generacion de codigo en entornos de desarrollo local: ocupa poco espacio (repo de 6,9 GB) y se puede integrar en Ollama o LM Studio junto a editores como continuacion de codigo, aprovechando su corpus de calibracion con instrucciones Python.
-- Tareas de extraccion y respuesta sobre documentos: el benchmark drop (0,7467) indica cierta capacidad de razonamiento sobre texto, util para sistemas de preguntas y respuestas sobre pasajes largos.
-- Motor de agentes de bajo coste: con tool calling y modo de pensamiento configurable, sirve para agentes ligeros que planifican varios pasos y actuan sobre herramientas.
-- Prototipado e investigacion de tecnicas de entrenamiento (GRPO, merging): al ser un modelo ligero que cabe en GPU de consumo, permite experimentar con fine-tuning y evaluacion de razonamiento formal sin infraestructura pesada.
+- Razonamiento logico y formal en local: ideal para validar cadenas de deduccion o resolver problemas simbolicos en un portatil sin GPU dedicada, gracias a su tamano de 3 B y a sus cuantizaciones Q4_K_M a partir de las cuales cabe en CPU.
+- Asistente de matematicas para estudiantes: el modelo puede emitir soluciones con cadena de pensamiento activada (`/think`), util en aplicaciones educativas donde se requiere el proceso intermedio y no solo la respuesta.
+- Integracion en pipelines de automatizacion con llamada a herramientas: la plantilla con `<tool_call>` permite conectar el modelo a APIs (busqueda, calculadora, bases de datos) en flujos multi-paso.
+- Prototipado de agentes conversacionales: combinando el modo de pensamiento con bloques de herramientas se pueden construir agentes de investigacion local en entornos con Ollama o LM Studio.
+- Despliegue en entornos sin nube: al estar en GGUF, se ejecuta integramente en local con llama.cpp, algo relevante en administraciones o entornos con requisitos de privacidad estrictos.
+- Evaluacion de cuantizaciones y comparativas internas: el repositorio ofrece tres niveles de K-Quants y un repositorio hermano con iQuants, lo que facilita elegir el compromiso memoria/precision en pruebas de I+D.
+- Fine-tuning ligero sobre el modelo base: los pesos GGUF no son adecuados para reentrenamiento, pero sirven para evaluar la calidad de las respuestas del upstream antes de invertir en adapters LoRA sobre safetensors.
 
 ## Benchmarks y rendimiento
-
-Los datos proceden del modelo base (webAI-Official/TwIL-LM3) antes de la cuantizacion y comparan con SmolLM3-3B base, Llama-3.2-3B, LFM2-2.6B, LFM2.5-8B-A1B, Qwen3-8B y gpt-oss-120b.
+Los resultados publicados corresponden al modelo base webAI-Official/TwIL-LM3 (sin cuantizar) y se copian como referencia. No hay resultados especificos para las versiones GGUF.
 
 | Dataset | TwIL-LM3 | SmolLM3-3B base | Llama-3.2-3B | LFM2-2.6B | LFM2.5-8B-A1B | Qwen3-8B | gpt-oss-120b |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -74,52 +64,47 @@ Los datos proceden del modelo base (webAI-Official/TwIL-LM3) antes de la cuantiz
 | rudas_ood | 0,0365 | 0,0209 | 0,0733 | 0,0017 | 0,0061 | 0,0468 | 0,0000 |
 | bbh_logic | 0,6633 | 0,6667 | 0,5333 | 0,5713 | 0,7700 | 0,6367 | 0,9980 |
 | math500 | 0,6900 | 0,7000 | 0,4233 | 0,7133 | 0,7800 | 0,6100 | 0,8433 |
-| Macro (10 datasets CoT) | 0,7339 | 0,7193 | 0,6997 | 0,7523 | 0,7884 | 0,8493 | 0,8689 |
-| Macro (14 datasets) | 0,6694 | 0,6612 | 0,6245 | 0,6814 | 0,7378 | 0,7591 | 0,8086 |
-| tok/s | 15880 | 15564 | 16160 | 25230 | 22480 | 9420 | 3374 |
-| Longitud media generada | 482 | 626 | 510 | ~796 | ~1327 | ~1931 | 801 |
+| macro (10 CoT) | 0,7339 | 0,7193 | 0,6997 | 0,7523 | 0,7884 | 0,8493 | 0,8689 |
+| macro (14) | 0,6694 | 0,6612 | 0,6245 | 0,6814 | 0,7378 | 0,7591 | 0,8086 |
+| tok/s | 15.880 | 15.564 | 16.160 | 25.230 | 22.480 | 9.420 | 3.374 |
 | ans/s | 32,9 | 24,9 | 31,7 | ~31,7 | ~16,9 | 4,9 | 4,2 |
 
-Nota: estas cifras corresponden al modelo sin cuantizar; las cuantizaciones GGUF introducen degradacion adicional, no calculada en la informacion disponible.
+Observaciones: frente a SmolLM3-3B base, TwIL-LM3 mejora en logicbench (+0,07), drop (+0,0467) y arc_cot, mientras reduce la huella de tokens generados (482 de media frente a 626), lo que aumenta las respuestas por segundo. Se queda por debajo de Qwen3-8B y gpt-oss-120b en casi todas las tareas, lo que es coherente con la diferencia de tamano.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: con 3,08B de parametros, Q4_K_M ronda los 2 GB, Q5_K_M unos 2,3-2,5 GB, Q6_K unos 2,7-3 GB y Q8_0 cerca de 3,5 GB (estimaciones orientativas a partir del tamano de pesos; no verificadas en la informacion disponible).
-- GPU recomendadas: cualquier GPU con 4-6 GB de VRAM o mas (RTX 3060, RTX 4060, RTX 4070, RTX 4090, A10G, A100, H100); en GPU de datacenter se puede ejecutar en precision completa o Q8_0.
-- Cabe en GPU de consumo: si, practicamente en cualquier GPU moderna con 4 GB o mas; tambien es viable en CPU con cuantizaciones Q4_K_M mediante llama.cpp.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI; la plantilla ChatML requiere soporte --jinja.
-- Latencia y throughput: el autor del modelo base reporta 15.880 tokens/s y 32,9 respuestas/s en su entorno de evaluacion; la latencia concreta en GPU de consumo no esta disponible.
-- Tamano en disco: repositorio completo de 6,9 GB con los distintos niveles de cuantizacion.
+- VRAM estimada para inferencia segun cuantizacion (3,08 B parametros mas overhead de contexto): aproximadamente 2,6 GB para Q4_K_M, 3,1 GB para Q5_K_M y 3,6 GB para Q6_K. El contexto largo a 65.536 tokens encarece la memoria por la cache KV; con contexto de 8K la huella es sensiblemente menor.
+- GPU recomendadas: cualquier GPU con 6-8 GB de VRAM (RTX 3060, RTX 4060, GTX 1660 Super) ejecuta Q4_K_M y Q5_K_M con holgura. Para Q6_K con contexto largo conviene 8-12 GB (RTX 4070, RTX 3080). Tarjetas de servidor como A10, L4 o A100 no son necesarias, pero permiten mayor batch y throughput.
+- Compatibilidad en GPU de consumo: si, cabe en RTX 3060 12 GB, RTX 4060 8 GB y similares; tambien corre sobre iGPU y CPU (con menor tok/s).
+- Opciones de despliegue: llama.cpp (llama-server, llama-cli), Ollama (importando el GGUF con Modelfile), LM Studio, Jan, Open WebUI y cualquier runtime compatible con GGUF; la plantilla ChatML embebida requiere `--jinja` en llama.cpp.
+- Latencia y throughput: la model card reporta para el modelo upstream (sin cuantizar) 15.880 tok/s y 32,9 ans/s en un entorno de evaluacion desconocido; las cifras concretas para las cuantizaciones GGUF en GPU de consumo no se han publicado en la informacion disponible.
 
 ## Comparativa con modelos similares
+| Modelo | Parametros | Contexto | Razonamiento (macro 14) | Licencia | Disponibilidad |
+|---|---:|---:|---:|---|---|
+| TwIL-LM3-GGUF | 3,08 B | 65.536 | 0,6694 (base sin cuantizar) | other | GGUF y safetensors, HF |
+| SmolLM3-3B | ~3 B | hasta 65.536 | 0,6612 | Apache 2.0 | HF, transformers, GGUF |
+| Llama-3.2-3B | ~3 B | hasta 128.000 | 0,6245 | Llama 3.2 Community License | HF, GGUF, Ollama |
+| Qwen3-8B | ~8 B | hasta 32.000 | 0,7591 | Apache 2.0 | HF, GGUF, Ollama |
+| LFM2-2.6B | ~2,6 B | no disponible | 0,6814 | no disponible | HF |
 
-| Modelo | Parametros | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| TwIL-LM3 (GGUF) | 3,08B | 65.536 | Macro 14 datasets 0,6694 | other | GGUF via ggufvault; base en webAI-Official |
-| SmolLM3-3B (base) | 3B | 65.536 | Macro 14: 0,6612 | license indicada en su repo (no disponible aqui) | Hugging Face |
-| Llama-3.2-3B | 3,2B | 128.000 (segun su model card) | Macro 14: 0,6245 | Llama 3.2 Community License (no disponible en esta ficha) | Hugging Face |
-| LFM2-2.6B | 2,6B | no disponible | Macro 14: 0,6814 | no disponible | Hugging Face |
-| Qwen3-8B | 8B | no disponible | Macro 14: 0,7591 | no disponible | Hugging Face |
-
-TwIL-LM3 supera a SmolLM3-3B base y a Llama-3.2-3B en razonamiento logico (logicbench, drop, csqa), pero queda por detras de Qwen3-8B y gpt-oss-120b en la mayoria de las metricas generales, y por debajo de LFM2-2.6B en als metricas de groserias como gsm_symbolic.
+Frente a SmolLM3-3B base, TwIL-LM3 gana en tareas de razonamiento y logica a costa de una licencia menos permisiva ("other"). Frente a Llama-3.2-3B, ofrece mejor macro y mayor contexto, aunque este ultimo tiene una licencia mas clara. Qwen3-8B rinde mejor pero triplica aproximadamente el tamano, algo relevante en entornos con poca VRAM.
 
 ## Limitaciones y advertencias
-
-- Solo soporta ingles de forma oficial; respuestas en castellano pueden ser de menor calidad.
-- Licencia "other": deben revisarse las condiciones exactas del repositorio base antes de cualquier uso comercial.
-- Las cuantizaciones GGUF Q4_K_M y Q5_K_M pueden degradar la precision en tareas de razonamiento formal; el autor no publica evaluaciones especificas de las versiones cuantizadas.
-- Sesgos y alucinaciones propios de un modelo de 3B entrenado principalmente con datos en ingles.
-- Rendimiento bajo en musr (0,4957), rudas_ood (0,0365) e ifeval (0,6433): no es adecuado para instruccion compleja estricta ni para razonamiento fuera de distribucion.
-- Contexto de 65.536 tokens nominales, pero el rendimiento en ventanas muy largas puede degradarse y no esta documentado.
-- En benchmarks de razonamiento puro (gsm8k, mmlu_redux) no supera a su base SmolLM3-3B, por lo que el beneficio se limita a tareas logicas y de extraccion.
-- Requiere la plantilla ChatML y los tokens de parada correctos; sin ella pueden aparecer generaciones mal formadas.
-- El marcado "Alcance del recuento de parametros sin verificar"; se toma el dato 3,08B de la model card del autor.
+- Licencia "other": no equivale a Apache 2.0 ni MIT; es obligatorio revisar las condiciones originales del upstream webAI-Official/TwIL-LM3 antes de un uso comercial o redistribucion.
+- Idioma: solo ingles; el rendimiento en castellano no esta evaluado y probablemente sea inferior al ingles en tareas de razonamiento.
+- Sensibilidad al modo de pensamiento: la plantilla activa el modo "think" por defecto; en tareas de baja latencia conviene usar `/no_think` explicitamente, a costa de calidad.
+- Alucinacion: en tareas de sentido comun como musr (0,4957) y en tareas fuera de distribucion como rudas_ood (0,0365) el rendimiento es bajo; no debe usarse como fuente de verdad sin verificacion externa.
+- Cifras de rendimiento y throughput publicadas corresponden al modelo sin cuantizar; las versiones GGUF introducen una perdida de precision adicional, mas notable en Q4_K_M.
+- El aviso oficial del repositorio advierte de que el recuento de parametros no esta verificado; el tamano exacto de los pesos debe comprobarse en cada archivo.
+- Compatibilidad estricta con llama.cpp `--jinja` para la plantilla ChatML; en runtimes sin soporte Jinja hay que aplicar manualmente la plantilla y los tokens de parada.
+- No adecuado para fine-tuning directo en formato GGUF: para reentrenamiento hay que partir del repositorio safetensors del modelo base.
 
 ## Enlaces
-
-- Repositorio GGUF: https://huggingface.co/ggufvault/TwIL-LM3-GGUF
-- Modelo base: https://huggingface.co/webAI-Official/TwIL-LM3
-- Linaje SmolLM3-3B: https://huggingface.co/HuggingFaceTB/SmolLM3-3B
-- Cuantizaciones iMatrix: https://huggingface.co/ggufvault/TwIL-LM3-i1-GGUF
+- Repositorio Hugging Face del GGUF: https://huggingface.co/ggufvault/TwIL-LM3-GGUF
+- Modelo base en Hugging Face: https://huggingface.co/webAI-Official/TwIL-LM3
+- Repositorio hermano con iQuants: https://huggingface.co/ggufvault/TwIL-LM3-i1-GGUF
 - Perfil del cuantizador: https://huggingface.co/ggufvault
+- Modelo upstream original: https://huggingface.co/HuggingFaceTB/SmolLM3-3B
 - llama.cpp: https://github.com/ggml-org/llama.cpp
+- Asset de marca de ggufvault: https://huggingface.co/datasets/ggufvault/brand-assets/resolve/main/ggufvault_logo.png
+- Imagen de benchmarks del modelo base: https://huggingface.co/webAI-Official/TwIL-LM3/resolve/main/benchmarks.jpg

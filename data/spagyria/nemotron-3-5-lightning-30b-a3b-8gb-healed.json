@@ -5,7 +5,7 @@
   "author": "Spagyria",
   "url": "https://huggingface.co/Spagyria/Nemotron-3.5-Lightning-30B-A3B-8GB-HEALED",
   "created_at": "2026-12-30T20:33:44.000Z",
-  "updated_at": "2026-12-30T21:48:34.000Z",
+  "updated_at": "2026-12-31T14:12:24.000Z",
   "license": "openmdw-1.1-with-the-process-scale-v3.4-traveling-runtime",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -45,7 +45,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 0,
+  "downloads_30d": 11,
   "trending_score": 0,
   "parameters": 7193012672,
   "parameters_human": "7.19B",

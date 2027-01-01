@@ -5,7 +5,7 @@
   "author": "latincy",
   "url": "https://huggingface.co/latincy/la_core_web_trf",
   "created_at": "2026-03-25T01:24:12.000Z",
-  "updated_at": "2026-12-27T20:45:14.000Z",
+  "updated_at": "2026-12-31T14:44:23.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "token-classification",
@@ -23,12 +23,12 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 33864,
+  "downloads_30d": 31666,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 20264101547,
-  "storage_human": "20.3 GB",
+  "storage_bytes": 21121011579,
+  "storage_human": "21.1 GB",
   "context_length": null,
   "base_model": null,
   "formats": [],
@@ -45,61 +45,61 @@
       "task": "NER",
       "dataset": null,
       "metric": "NER Precision",
-      "value": 0.9169
+      "value": 0.9418
     },
     {
       "task": "NER",
       "dataset": null,
       "metric": "NER Recall",
-      "value": 0.9222
+      "value": 0.9472
     },
     {
       "task": "NER",
       "dataset": null,
       "metric": "NER F Score",
-      "value": 0.9195
+      "value": 0.9445
     },
     {
       "task": "TAG",
       "dataset": null,
       "metric": "TAG (XPOS) Accuracy",
-      "value": 0.9442
+      "value": 0.9737
     },
     {
       "task": "POS",
       "dataset": null,
       "metric": "POS (UPOS) Accuracy",
-      "value": 0.9738
+      "value": 0.9754
     },
     {
       "task": "MORPH",
       "dataset": null,
       "metric": "Morph (UFeats) Accuracy",
-      "value": 0.9428
+      "value": 0.9462
     },
     {
       "task": "LEMMA",
       "dataset": null,
       "metric": "Lemma Accuracy",
-      "value": 0.9739
+      "value": 0.9722
     },
     {
       "task": "UNLABELED_DEPENDENCIES",
       "dataset": null,
       "metric": "Unlabeled Attachment Score (UAS)",
-      "value": 0.8756
+      "value": 0.8719
     },
     {
       "task": "LABELED_DEPENDENCIES",
       "dataset": null,
       "metric": "Labeled Attachment Score (LAS)",
-      "value": 0.8269
+      "value": 0.8229
     },
     {
       "task": "SENTS",
       "dataset": null,
       "metric": "Sentences F-Score",
-      "value": 0.93
+      "value": 0.9315
     }
   ],
   "sources": []

@@ -5,7 +5,7 @@
   "author": "QUASAR-QAT",
   "url": "https://huggingface.co/QUASAR-QAT/Qwen3.8-27B-QUASAR-NVFP4",
   "created_at": "2026-08-23T08:21:46.000Z",
-  "updated_at": "2026-12-13T04:26:00.000Z",
+  "updated_at": "2027-01-01T00:42:19.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -72,29 +72,29 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "Quasar Framework",
-      "url": "https://quasar.dev/",
-      "snippet": "What our community thinks of Quasar You've never heard of Quasar? It's the framework that made a mobile app, desktop app and …Read more"
+      "title": "Quasar — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Quasar",
+      "snippet": "Le quasar qui apparaît le plus brillant dans notre ciel est 3C 273, dans la constellation de la Vierge. Il a une magnitude apparente …"
     },
     {
       "title": "GitHub - quasar/Quasar: Remote Administration Tool for Windows",
       "url": "https://github.com/quasar/Quasar",
-      "snippet": "Quasar is a fast and light-weight remote administration tool coded in C#. The usage ranges from user support through day-to-day …Read more"
+      "snippet": "Quasar is a fast and light-weight remote administration tool coded in C#. The usage ranges from user support through day-to-day …"
     },
     {
-      "title": "Quasar — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Quasar",
-      "snippet": "Un quasar (source de rayonnement quasi-stellaire, quasi-stellar radiosource en anglais, ou plus récemment « source de …Read more"
+      "title": "Quasar Framework",
+      "url": "https://quasar.dev/",
+      "snippet": "What our community thinks of Quasar You've never heard of Quasar? It's the framework that made a mobile app, desktop app and …"
     },
     {
       "title": "Quasar - Wikipedia",
       "url": "https://en.wikipedia.org/wiki/Quasar",
-      "snippet": "Quasar redshifts are measured from the strong spectral lines that dominate their visible and ultraviolet emission spectra. These lines …Read more"
+      "snippet": "Quasar redshifts are measured from the strong spectral lines that dominate their visible and ultraviolet emission spectra. These lines …"
     },
     {
-      "title": "Why Quasar? | Quasar Framework",
-      "url": "https://quasar.dev/introduction-to-quasar/",
-      "snippet": "Quasar (pronounced /ˈkweɪ.zɑɹ/) is an MIT licensed open-source framework based on Vue.js. It is a UI library of more than 120 …Read more"
+      "title": "Définition | Quasar : qu'est-ce que c'est ? | sciences - Futura",
+      "url": "https://www.futura-sciences.com/sciences/definitions/astronomie-quasar-305/",
+      "snippet": "Aug 20, 2022 · Le quasar réside au cœur d’une galaxie elliptique géante de la constellation de la Vierge, à une distance d'environ …"
     }
   ]
 }

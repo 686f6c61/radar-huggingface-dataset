@@ -2,67 +2,62 @@
 
 ## Resumen
 
-Thaki-KoPII-Guard-v1 es un modelo de clasificación de tokens (token classification) especializado en la detección de información personal identificable (PII) en texto libre en coreano. Lo desarrolla ThakiCloud como un fine-tune de `klue/roberta-base` sobre el corpus sintético K-PII-Bench, y etiqueta 18 tipos distintos de datos personales (nombres, teléfonos, números de registro de residente, direcciones, cuentas bancarias, etc.) a nivel de span de caracteres, de modo que sistemas posteriores puedan enmascararlos.
+Thaki-KoPII-Guard-v1 es un modelo de etiquetado de tokens (token-classification) en coreano especializado en la deteccion de informacion personal identificable (PII). Lo desarrolla ThakiCloud como un fine-tune de `klue/roberta-base` sobre el corpus sintetico K-PII-Bench, con 110.055.973 parametros totales y un tamano de repositorio de 0,4 GB en formato safetensors.
 
-El modelo resuelve un problema concreto de cumplimiento y privacidad: la anonimización automática de documentos en coreano antes de almacenarlos, procesarlos o enviarlos a otros sistemas. Frente a una línea base de expresiones regulares, que obtiene un F1 de entidad de 0,3232, el modelo alcanza un F1 de 0,9840 en el conjunto de test sellado de K-PII-Bench, con una mejora de recall especialmente marcada (0,1928 frente a 0,9935).
-
-Se trata de un lanzamiento de investigación, no de un filtro de PII certificado para producción. Todos los números publicados provienen de un benchmark sintético y no se ha validado sobre documentos operativos reales. Con 110 millones de parámetros, es un modelo ligero que puede ejecutarse en CPU con latencias de decenas de milisegundos por documento.
+El modelo etiqueta 18 tipos de PII coreana (nombres, telefonos, numeros de registro de residente, direcciones, cuentas bancarias, etc.) a nivel de span de caracteres con esquema BIO, de modo que sistemas posteriores puedan enmascararlos. Su relevancia ahora radica en que ofrece una linea base abierta y reproducible para filtrado de PII en coreano, un idioma con relativamente pocos recursos publicos de este tipo, aunque el propio autor lo etiqueta explicitamente como una release de investigacion no certificada para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (RoBERTa), fine-tune de `klue/roberta-base` |
+| Arquitectura | Transformer encoder tipo RoBERTa (`klue/roberta-base`), token classification con etiquetas BIO |
 | Parametros totales | 110.055.973 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 384 tokens por ventana (ventanas de 550 caracteres, stride 400) |
-| Tipos de cuantizacion | no disponible (solo se publican pesos FP32; no hay variantes INT8 ni mixtas) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 512 tokens (tokenizer BERT heredado de KLUE); ventanas de 550 caracteres con stride 400 y <=384 tokens en modo hibrido |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | coreano (ko) |
-| Licencia | CC BY-SA 4.0 |
-| Formato de pesos | safetensors (FP32), mas `config.json`, `tokenizer.json`, `tokenizer_config.json` |
+| Licencia | cc-by-sa-4.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune de clasificación de tokens sobre `klue/roberta-base`, un encoder transformer de tipo RoBERTa adaptado al coreano. La cabeza de clasificación aplica un esquema BIO sobre 18 tipos de entidad: `PERSON`, `EMAIL_ADDRESS`, `KR_PHONE_NUMBER`, `KR_RRN`, `KR_BANK_ACCOUNT`, `KR_DRIVER_LICENSE`, `KR_PASSPORT`, `KR_NHIS`, `KR_VEHICLE_PLATE`, `KR_LOCATION`, `CREDIT_CARD`, `IP_ADDRESS`, `URL`, `USERNAME`, `ORGANIZATION`, `NRP`, `DATE_OF_BIRTH` y `PERSONAL_ATTRIBUTE`. El tokenizador es `BertTokenizer`, heredado de KLUE.
+El modelo es un fine-tune de `klue/roberta-base`, un encoder de transformers unidireccional en el sentido de que es bidireccional pero no autoregresivo, orientado a clasificacion de secuencias y etiquetado de tokens. Sobre la cabeza de token classification se definen 18 tipos en esquema BIO: `PERSON, EMAIL_ADDRESS, KR_PHONE_NUMBER, KR_RRN, KR_BANK_ACCOUNT, KR_DRIVER_LICENSE, KR_PASSPORT, KR_NHIS, KR_VEHICLE_PLATE, KR_LOCATION, CREDIT_CARD, IP_ADDRESS, URL, USERNAME, ORGANIZATION, NRP, DATE_OF_BIRTH, PERSONAL_ATTRIBUTE`. El tokenizador es `BertTokenizer`, heredado de KLUE.
 
-El entrenamiento y la evaluación se realizaron sobre el corpus sintético K-PII-Bench (revisión `844f92f7`, licencia CC BY 4.0), que no contiene datos de personas reales ni registros de AI Hub. No se documenta en la información disponible el número de tokens de entrenamiento ni si hubo fases de RLHF o DPO, algo esperable en un modelo de clasificación. La innovación operativa destacable es el llamado modo híbrido, implementado en `kopii_guard.py`: combina el NER entrenado con reglas deterministas para RRN, correo electrónico, teléfono móvil e IPv4, donde las reglas prevalecen en caso de solapamiento. El procesamiento se hace por ventanas de 550 caracteres con stride 400 y un máximo de 384 tokens. En dev, el modo solo NER y el híbrido quedaron a 0,0001 de F1 (0,98532 frente a 0,98533), por lo que los pesos por sí solos reproducen prácticamente la misma calidad.
+El entrenamiento se realizo sobre el corpus sintetico K-PII-Bench, con 28.147 documentos de desarrollo y 28.142 de test. No se documentan en la informacion disponible el numero total de tokens de entrenamiento, la composicion detallada del dataset ni si se usaron tecnicas de RLHF o DPO (sugerido por la naturaleza de token classification, se trata de fine-tuning supervisado clasico). El autor describe un modo hibrido en `kopii_guard.py` que combina el NER entrenado con reglas deterministas para RRN, correo electronico, telefono movil e IPv4 (las reglas ganan en caso de solapamiento), evaluado en ventanas de 550 caracteres con stride 400 y un maximo de 384 tokens. En el split de desarrollo, el modo NER puro y el hibrido difieren en 0,0001 de F1 (0,98532 frente a 0,98533), pero en frases sinteticas adicionales el modo hibrido produce mas etiquetas de tipo correctas (75,9 % frente a 71,7 %).
 
 ## Capacidades
 
-- Detección y etiquetado de 18 tipos de PII coreana a nivel de span de caracteres, con salida BIO.
-- Enmascaramiento (redacción) de texto mediante el pipeline híbrido `KoPIIGuard.review()`, que devuelve `redacted_text` y la lista de `spans`.
-- Reconocimiento de entidades nombradas genéricas: personas, organizaciones y localizaciones.
-- Detección de identificadores estructurados: tarjetas de crédito, RRN, pasaporte, permiso de conducir, matrícula de vehículo, número de seguro médico (NHIS), cuenta bancaria, correo, IP y URL.
-- Procesamiento de documentos largos mediante ventanas deslizantes de 550 caracteres con solapamiento.
-- Integración directa con `transformers` mediante `pipeline("token-classification", ...)` con `aggregation_strategy="simple"`.
-- No soporta tool calling, agentes, razonamiento multi-paso, visión ni audio: es exclusivamente un etiquetador de tokens.
-- Capacidad multilingüe limitada al coreano.
+- Deteccion y etiquetado de PII en coreano a nivel de span de caracteres con 18 categorias BIO.
+- Reconocimiento de entidades de tipo numero (RRN, telefono, cuenta bancaria, tarjeta de credito, pasaporte, permiso de conducir, matricula de vehiculo, numero de seguro de salud) y de texto libre (nombre, organizacion, ubicacion, fecha de nacimiento, atributo personal).
+- Deteccion de identificadores tecnicos: direccion IP, URL, nombre de usuario y correo electronico.
+- Soporte de enmascaramiento posterior mediante el wrapper `KoPIIGuard.review()`, que devuelve `redacted_text` y `spans`.
+- Modo hibrido con reglas deterministas para RRN, correo electronico, telefono movil e IPv4.
+- No documenta soporte de tool calling, function calling, agentes, multi-step reasoning, vision, audio ni modo de razonamiento.
 
 ## Casos de uso
 
-- Anonimización previa al almacenamiento: antes de guardar conversaciones de atención al cliente o correos en una base de datos, se pasa el texto por el pipeline híbrido para sustituir nombres, teléfonos y cuentas por marcadores; el recall de 0,9935 reduce el riesgo de dejar PII sin enmascarar.
-- Cumplimiento normativo en pipelines de datos: como paso de preprocesado en un ETL que prepara documentos coreanos para analítica o entrenamiento, aplicando enmascaramiento selectivo por tipo de entidad (por ejemplo, conservar `ORGANIZATION` y ocultar `PERSON` y `KR_RRN`).
-- Redacción de documentos antes de enviarlos a modelos externos: interponer el guard entre la aplicación y una API de LLM para que el texto que sale del perímetro no contenga identificadores personales.
-- Moderación y revisión de contenido generado por usuarios: detectar y ocultar datos personales publicados en foros, reseñas o formularios antes de mostrarlos a otros usuarios.
-- Auditoría de privacidad sobre corpus: ejecutar el etiquetador sobre un lote de documentos para cuantificar cuántos contienen PII y de qué tipos, usando los spans devueltos como base para informes.
-- Enmascaramiento en flujos de OCR o digitalización: como etapa posterior al OCR de documentos escaneados en coreano, con la advertencia de que el modelo no se ha validado con ruido de OCR y puede requerir revisión humana.
-- Preetiquetado para anotación humana: generar spans candidatos que un revisor corrige, aprovechando la latencia de 4,07 ms por documento en GPU para procesar grandes volúmenes.
+- Enmascaramiento de PII en documentos internos: el modelo etiqueta spans y permite sustituirlos por marcadores antes de almacenar o enviar texto a sistemas de terceros. Es adecuado porque su modo hibrido alcanza 0,9840 de F1 en el test de K-PII-Bench con recall de 0,9935.
+- Redaccion previa a logs y telemetria: en pipelines de observabilidad puede procesar ventanas de 550 caracteres con stride 400 a 4 ms por documento en GPU, suficiente para filtrar flujos de texto antes de indexarlos.
+- Anonimizacion en tareas de anotacion humana: el modelo reduce el esfuerzo de revision humana al devolver spans con offsets de caracteres, aunque requiere revisar falsos positivos (10,9 % de documentos con al menos uno).
+- Filtro de PII en tuberias de ingestión de datos para entrenamiento en coreano: con 0,9935 de recall en el benchmark sintetico, captura casi todas las entidades de los documentos de prueba, lo que ayuda a excluir datos personales antes de construir datasets.
+- Deteccion de credenciales y datos sensibles en texto libre (correos, IPs, URLs, numeros de tarjeta) en aplicaciones de moderacion o cumplimiento; los identificadores estructurados alcanzan F1 1,000 en el test.
+- Preprocesado de corpus legales o sanitarios coreanos: el modelo reconoce RRN, NHIS y nombres de personas y organizaciones, lo que permite construir indices de acceso restringido separando contenido identificable del anonimizado.
 
 ## Benchmarks y rendimiento
 
-Resultados en K-PII-Bench `test_track_a` (conjunto sellado, evaluado una sola vez). Métrica: coincidencia exacta de span `(start, end, type)`, micro-promediada, sin crédito parcial.
+Metrica: coincidencia exacta de span `(start, end, type)`, micro-promediada, sin credito parcial. Test `track_a` de K-PII-Bench (28.142 documentos), evaluado una sola vez.
 
-| Metrica | Baseline regex | KoPII-Guard (hibrido) |
+| Metrica | Regex baseline | KoPII-Guard (hibrido) |
 |---|---|---|
 | Precision de entidad | 0,9995 | 0,9747 |
 | Recall de entidad | 0,1928 | 0,9935 |
 | F1 de entidad | 0,3232 | 0,9840 |
-| Documentos con al menos una entidad omitida | 1,000 | 0,0274 |
-| Documentos con al menos un falso positivo | 0,0004 | 0,1088 |
+| Documentos con >=1 entidad perdida | 1,000 | 0,0274 |
+| Documentos con >=1 falso positivo | 0,0004 | 0,1088 |
 
-Desglose por tipo en test:
+Desglose por tipo (test):
 
-| Tipo | Precision | Recall | F1 |
+| Tipo | P | R | F1 |
 |---|---|---|---|
 | CREDIT_CARD, DATE_OF_BIRTH, EMAIL_ADDRESS, IP_ADDRESS, KR_BANK_ACCOUNT, KR_DRIVER_LICENSE, KR_PASSPORT, KR_RRN, KR_VEHICLE_PLATE, URL | 1,000 | 1,000 | 1,000 |
 | KR_PHONE_NUMBER | 0,999 | 1,000 | 0,999 |
@@ -72,51 +67,47 @@ Desglose por tipo en test:
 | ORGANIZATION | 0,926 | 0,985 | 0,955 |
 | KR_LOCATION | 0,876 | 0,986 | 0,928 |
 
-Latencia:
+Segunda comprobacion sobre frases sinteticas propias (576 frases con palabra de contexto + 200 frases normales, sin revision humana):
 
-| Configuracion | Por documento |
-|---|---|
-| GPU, hibrido, ejecucion completa de test | p50 4,07 ms / p95 4,22 ms |
-| CPU 4 hilos, forward NER, entrada de 34 tokens | p50 26 ms / p95 30 ms |
+| Medida | Modelo | Hibrido |
+|---|---|---|
+| Deteccion de algun dato personal | 99,7 % | 99,7 % |
+| Enmascarado completo | 84,2 % | 84,2 % |
+| Tipo correcto (cualquier etiqueta solapada) | 71,7 % | 75,9 % |
+| Frases normales con algo enmascarado | 10 % | 10 % |
+| Telefonos con tipo correcto (48) | 27 | 39 |
+| RRN con tipo correcto (48) | 36 | 48 |
 
-F1 en dev: 0,9853; F1 en test: 0,9840.
+Latencia: GPU en modo hibrido, p50 4,07 ms / p95 4,22 ms por documento; CPU con 4 hilos, forward NER con entrada de 34 tokens, p50 26 ms / p95 30 ms.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: alrededor de 0,5 GB en FP32 para los 110 millones de parámetros, más el overhead del runtime; cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: no se especifican modelos concretos; por tamaño, funciona en RTX 3060, RTX 4090, A100 o H100 sin problema. La latencia reportada en GPU (p50 4,07 ms por documento) corresponde a la ejecución del autor.
-- Cabe en GPU consumer: sí, en cualquier GPU con al menos 1-2 GB de VRAM libre; también en CPU.
-- Despliegue: `transformers` con `pipeline("token-classification")` o el script `kopii_guard.py` del repositorio. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, y al ser un modelo encoder de clasificación no aplican los formatos GGUF habituales de los LLM generativos.
-- Latencia y throughput: CPU con 4 hilos, p50 26 ms / p95 30 ms para una entrada de 34 tokens; GPU en modo híbrido, p50 4,07 ms / p95 4,22 ms por documento.
-- Entorno probado: `torch 2.12.0` y `transformers 5.12.0`.
+- VRAM estimada para inferencia: aproximadamente 0,44 GB en float32 (110 M parametros) y aproximadamente 0,22 GB en fp16; no se documentan valores medidos por el autor.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM puede servir; en el benchmark hibrido se reportan 4,07 ms por documento en GPU, aunque no se especifica el modelo de GPU empleado.
+- Cabe en GPU de consumo: si, en cualquier GPU consumer (RTX 3060, RTX 4090, etc.) e incluso en CPU con 4 hilos (26 ms por forward de 34 tokens).
+- Opciones de despliegue: `transformers` con `pipeline("token-classification")`, wrapper `kopii_guard.py` de este repositorio. No se mencionan vLLM, llama.cpp, Ollama ni TGI; el formato safetensors no es GGUF, por lo que llama.cpp no es una via directa sin conversión.
+- Latencia y throughput estimados: los reportados arriba; no se proporciona throughput agregado en tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Thaki-KoPII-Guard-v1 | 110 M | 384 tokens por ventana | NER de PII en coreano | CC BY-SA 4.0 | Hugging Face |
-| `klue/roberta-base` (base) | 110 M aprox. | 512 tokens | Modelo base de lenguaje coreano | no declarada en la model card | Hugging Face |
-| Baseline regex (referencia del propio benchmark) | no aplica | no aplica | Deteccion de PII por patrones | no aplica | no aplica |
-
-No se dispone en la información proporcionada de otros modelos comparables de detección de PII en coreano con métricas publicadas sobre el mismo benchmark, por lo que la comparación con alternativas de la misma categoría queda como no disponible.
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (deteccion de PII en coreano) ni resultados de terceros.
 
 ## Limitaciones y advertencias
 
-- Estado de investigación: no es un filtro de PII certificado para producción; no se ha validado sobre documentos operativos reales.
-- Sobreenmascaramiento: el 10,9 % de los documentos de test contienen al menos un falso positivo, concentrados en `PERSON` (1.757), `KR_LOCATION` (719) y `ORGANIZATION` (634). Para enmascarar el error va hacia ocultar de más, pero conviene revisarlo si se usa el etiquetador para otros fines.
-- Omisiones concentradas en nombres: 579 de las 784 entidades omitidas (74 %) son `PERSON`.
-- Solo datos sintéticos: los documentos de K-PII-Bench son generados; documentos reales con ruido de OCR, escrituras mixtas, formas de nombre poco frecuentes o contexto superior a 512 tokens pueden obtener peores resultados.
-- Sin intervalos de confianza: no se calcularon IC emparejados frente al baseline porque no se almacenaron las predicciones por documento en la ejecución sellada.
-- No se ha ejecutado una auditoría de extracción para descartar memorización de información personal, aunque el entrenamiento sea sintético.
-- Licencia CC BY-SA 4.0: permite uso comercial, pero exige atribución y que las obras derivadas se distribuyan bajo la misma licencia (ShareAlike), lo que puede condicionar su integración en productos propietarios.
-- Idioma: únicamente coreano; no cubre PII en otros idiomas ni formatos internacionales más allá de los tipos definidos.
-- No se publican variantes cuantizadas (INT8 o precisión mixta), solo pesos FP32.
+- Estado de investigacion: el propio autor no certifica el modelo para produccion; los numeros provienen exclusivamente del benchmark sintetico K-PII-Bench y no de documentos reales.
+- Sobreenmascarado: 10,9 % de los documentos de test contienen al menos un falso positivo; los FP se concentran en PERSON (1.757), KR_LOCATION (719) y ORGANIZATION (634).
+- Perdidas concentradas en nombres: 579 de las 784 entidades perdidas (74 %) son PERSON.
+- Defectos conocidos sobre frases sinteticas adicionales: etiqueta de cuenta bancaria con precision 25 % (36 aciertos, 109 predicciones incorrectas); numero de seguro de salud con tipo correcto solo en 16 de 48 y, en un conjunto de 1.032 frases, solo 17 de 132 predicciones correctas (12,9 %); tarjeta de credito con tipo correcto en 10 de 48; matriculas con digitos de ancho completo con 0 de 13 detectadas.
+- Datos sinteticos: documentos reales con ruido de OCR, scripts mixtos, formas de nombre poco frecuentes y contexto superior a 512 tokens pueden degradar el rendimiento.
+- Sin intervalos de confianza: no se calculo IC emparejado frente a la linea base por no conservarse predicciones por documento en la ejecucion sellada.
+- Memorizacion: la model card no afirma que el modelo no haya memorizado informacion personal (los datos de entrenamiento son sinteticos, segun la informacion disponible).
+- Licencia CC-BY-SA-4.0: obliga a atribucion y a compartir adaptaciones bajo la misma licencia, lo que condiciona el uso comercial derivado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ThakiCloud/Thaki-KoPII-Guard-v1
-- Model card en coreano: https://huggingface.co/ThakiCloud/Thaki-KoPII-Guard-v1/blob/main/MODEL_CARD.ko.md
-- Script del modo híbrido: https://huggingface.co/ThakiCloud/Thaki-KoPII-Guard-v1/blob/main/kopii_guard.py
-- Dataset K-PII-Bench: https://huggingface.co/datasets/woohyun212/k-pii-bench
-- Modelo base KLUE RoBERTa: https://huggingface.co/klue/roberta-base
-- Paper de KLUE (arXiv:2105.09680): https://arxiv.org/abs/2105.09680
+- Hugging Face: https://huggingface.co/ThakiCloud/Thaki-KoPII-Guard-v1
+- Model card en coreano (referenciada): https://huggingface.co/ThakiCloud/Thaki-KoPII-Guard-v1/blob/main/MODEL_CARD.ko.md
+- Script de modo hibrido (referenciado en el repo): https://huggingface.co/ThakiCloud/Thaki-KoPII-Guard-v1/blob/main/kopii_guard.py
+- Dataset K-PII-Bench (referenciado): https://huggingface.co/datasets/woohyun212/k-pii-bench
+- Modelo base KLUE RoBERTa (referenciado): https://huggingface.co/klue/roberta-base
+- Paper referenciado en tags: https://arxiv.org/abs/2105.09680

@@ -2,110 +2,114 @@
 
 ## Resumen
 
-Temple-Medium-Muse-Glimmer-1.5-30B-Neutrino es un checkpoint de la familia Muse-Glimmer 1.5 (30 000 millones de parametros, segun la nomenclatura del autor) publicado por LeonidasTGBU bajo licencia Apache 2.0. Se trata de una variante cuantizada en 8 bits del modelo Temple-Medium-Muse-Glimmer-1.5-30B-Complete, empaquetada en el formato propietario SuperTern-v3.5 `vq4d_256` (cuantizacion vectorial 4D con 256 centroides y transformada de Hadamard de 128) para caber en una unica GPU de 24 GB. El repo ocupa 16,4 GB y el peso empaquetado declarado es de 15,91 GB.
+Temple-Medium-Muse-Glimmer-1.5-30B-Neutrino es un modelo de lenguaje de la familia Temple-Medium-Muse-Glimmer-1.5-30B, publicado por el usuario LeonidasTGBU en Hugging Face bajo el nombre de espacio de proyecto `temple-models` / `runa-os` / `muse-glimmer`. Se trata de un ajuste fino (finetune) del checkpoint `Temple-Medium-Muse-Glimmer-1.5-30B-Complete`, del mismo autor, que integra un conjunto de tecnicas propietarias etiquetadas como `supertern-v3.5`, `engram-v2`, `ws-loop` y cuantizacion `nvfp4`. El modelo esta orientado a razonamiento de dominio cientifico, generacion de codigo e instrucciones multi-turno.
 
-La version descrita en la model card es la v4, un "soup" con factor `alpha=0.40` construido sobre el checkpoint v3 y ajustado con un LoRA SFT (`Riemann-8K-SFT`) fusionado en FP32 sobre los 566 tensores del modelo. El autor reporta un incremento de +5,06 pp en GPQA-Diamond (de 45,45 % a 50,51 %), paridad exacta en HumanEval (89,63 %) y una macro media de cinco benchmarks de 64,76 % (+0,48 pp respecto a v3). Es un modelo de investigacion de autor individual, con cero descargas y cero likes en el momento de redactar la ficha.
+El checkpoint base (v4, `alpha=0.40` Soup) se entreno mediante un ajuste fino supervisado con mascara solo en las respuestas del asistente y anclaje KL (`KL_BETA=0.50`) sobre un conjunto de datos llamado `Riemann-8K-SFT`, fusionado en FP32 con escala `alpha=0.40` sobre 566/566 tensores. El autor reporta mejoras sobre la version `v3` en GPQA-Diamond (+5,06 pp) y en el promedio macro de cinco benchmarks (+0,48 pp), con paridad en HumanEval.
 
-Su relevancia es limitada pero tecnica: ejemplifica una cadena de cuantizacion agresiva (BF16 -> NVFP4 -> QAT -> SuperTern 4D-VQ) con verificacion de coseno de pesos, un "Engram" de memoria externa con compuerta `HotSwapEngramGate` y un borrador de decodificacion especulativa (`dflash_drafter.pt`). No hay documentacion independiente que valide estas afirmaciones.
+Es relevante ahora porque combina un empaquetado BF16 completo (59,55 GB), una variante NVFP4 (23,38 GB) y una variante SuperTern-v3.5 (15,91 GB) que cabe en una unica RTX 3090 de 24 GB, junto con un bundle de servido con decodificacion especulativa (`dflash_drafter.pt`) y soporte K3 de lazo (`WS-Loop-K3`). La model card no detalla la arquitectura interna ni el tamano exacto de parametros; el identificador sugiere 30B, pero el recuento de parametros figura como no verificado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Muse-Glimmer 1.5); sin detalles de capas, atencion ni dimensiones publicados |
-| Parametros totales | 30B segun la nomenclatura del nombre del modelo (recuento sin verificar) |
+| Arquitectura | no disponible (no se detalla en la model card; tags asociados `muse-glimmer`, `supertern-v3.5`, `engram-v2`, `ws-loop`) |
+| Parametros totales | no disponible (el nombre indica 30B, pero el autor senala que el alcance del recuento de parametros es no verificado) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 (59,553 GB), NVFP4A16 (23,380 GB, coseno de pesos 0,9955), SuperTern-v3.5 `vq4d_256` (15,911 GB, coseno de pesos 0,9474); 8-bit |
+| Longitud de contexto | no disponible (la model card menciona un ajuste `Riemann-8K-SFT`, sin declarar ventana de contexto) |
+| Tipos de cuantizacion | BF16 (59,55 GB), NVFP4 base `22,0 -> 23,38 GB` (coseno de pesos 0,9955), SuperTern-v3.5 `vq4d_256` (15,911 GB, coseno 0,9474) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (variante empaquetada `vq4d_256`); sidecars: `kv_qat_fhead_sidecar.safetensors`, `v4_engram_l2_gate.safetensors`, `dflash_drafter.pt` |
+| Formato de pesos | safetensors (repo de 78,8 GB); bundle adicional con `kv_qat_fhead_sidecar.safetensors`, `v4_engram_l2_gate.safetensors` y `dflash_drafter.pt` |
 
 ## Arquitectura y entrenamiento
 
-La model card no documenta la arquitectura base del transformer (cabezas, capas, atencion, contexto). Lo que si describe es la cadena de modificaciones propias: un LoRA SFT denominado `Riemann-8K-SFT`, con mascara solo sobre el turno del asistente y anclaje KL (`KL_BETA=0.50`), fusionado en FP32 con escala de soup `alpha=0.40` sobre 566/566 tensores. El autor reporta una NLL en el conjunto de test de Riemann-8K-SFT que baja de 1,14773 a 1,06532 (`true_test_kl = 0,22194`).
+La model card disponible no describe en detalle la arquitectura del transformer ni su configuracion (numero de capas, dimension oculta, mecanismo de atencion). Si identifica componentes propietarios: un sistema `Engram v2` con una compuerta `HotSwapEngramGate` que en la version v4 se ha movido al `layer_idx=2` (antes del lazo) en lugar de `layer_idx=26`, y un soporte `WS-Loop-K3` (lazo de reutilizacion de pesos) cuyo funcionamiento no se detalla. Estos componentes sugieren una arquitectura modificada respecto a un transformer denso convencional.
 
-Ademas incorpora un modulo "Engram v2" de memoria externa con compuerta `HotSwapEngramGate`, reubicada de `layer_idx=26` (donde la v3 mostraba una regresion de +0,219 NLL) a `layer_idx=2` antes del bucle de capas; sobre 1211 aciertos de cartucho la NLL pasa a ser estrictamente positiva (`1,38574 < 1,38628 off < 1,38649 shuffled`). Tambien se menciona soporte `WS-Loop-K3` y un borrador de decodificacion especulativa `dflash_drafter.pt` con MSE reducido de 3,8176 a 3,2016. Las etiquetas think aparecen en la evaluacion de "greedy sanity" (3/3 frente a 0/3 degenerados). No se indican el numero de tokens de entrenamiento ni la composicion del dataset.
+El ajuste fino se realizo sobre el checkpoint `Temple-Medium-Muse-Glimmer-1.5-30B-Complete` aplicando un LoRA con mascara apenas en los turnos del asistente, anclaje KL (`KL_BETA=0.50`) y un conjunto SFT llamado `Riemann-8K-SFT`, fusionado en FP32 a escala de soup `alpha=0.40` (566/566 tensores actualizados). El autor verifica el resultado con evaluacion head-to-head en `lm_eval` servido en `vllm tp=2` sobre dos RTX 3090. Se reportan metricas de convergencia: NLL en `Riemann-8K-SFT` de 1,14773 a 1,06532 (reduccion de 0,08241; KL de test 0,22194), `dflash_drafter.pt` con MSE de 3,8176 a 3,2016, y una prueba de cordura de generacion greedy con 3 de 3 salidas etiquetadas con etiquetas think y 0 degeneraciones. La model card no reporta el numero de tokens de entrenamiento ni la composicion del dataset.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento de opcion multiple (GPQA-Diamond).
-- Generacion de codigo en formato instruccion (HumanEval, pass@1 de 89,63 % reportado por el autor).
-- Seguimiento de instrucciones formateadas (IFEval strict e inst-level loose).
-- Razonamiento aritmetico de varios pasos (GSM8K strict-match de 92,27 % reportado).
-- Modo de razonamiento con etiquetas think, con sanity check de plantilla en 3/3.
-- Memoria externa mediante "Engram v2" activable o desactivable por compuerta.
-- Decodificacion especulativa con borrador `dflash_drafter.pt`.
-- Tool calling, capacidades de agente, vision, audio y soporte multilingue: no disponibles en la informacion proporcionada.
+- Generacion de texto y ajuste a instrucciones: soporta `IFEval` estricto a nivel de prompt (27,73%) y suelto a nivel de instruccion (45,80%).
+- Razonamiento cientifico y de dominio: evaluado en GPQA-Diamond (`50,51%` zero-shot).
+- Generacion y understanding de codigo: `HumanEval pass@1` de `89,63%`.
+- Razonamiento matematico elemental: `GSM8K` strict-match `92,27%`.
+- Razonamiento de sentido comun: `ARC-Challenge` `63,65%`.
+- Decodificacion especulativa: bundle con `dflash_drafter.pt` para acelerar la generacion.
+- Soporte de lazo de reutilizacion (`WS-Loop-K3`) y de compuerta Engram v2 en capa 2.
+- Modo de razonamiento: la model card verifica la emision de etiquetas think en generacion greedy (3/3).
+- Capacidad multilingue: no disponible.
+- Tool calling / function calling: no disponible (no se menciona en la model card).
+- Soporte de agentes: no disponible (no se menciona explicitamente).
 
 ## Casos de uso
 
-- Evaluacion experimental de cuantizacion 4D-VQ: el checkpoint SuperTern-v3.5 `vq4d_256` sirve como caso de estudio para medir la perdida de calidad a coseno de pesos 0,9474 frente al BF16 de 59,553 GB.
-- Inferencia en una unica RTX 3090 de 24 GB: el empaquetado de 15,911 GB deja margen para la cache KV y permite ejecutar un modelo de 30B en una GPU consumer de gama alta.
-- Investigacion sobre decodificacion especulativa: el par compuesto por el modelo y `dflash_drafter.pt` (MSE 3,2016) permite medir aceleracion de throughput y tasa de aceptacion de tokens.
-- Investigacion sobre memoria externa: `HotSwapEngramGate` con `v4_engram_l2_gate.safetensors` permite activar o desactivar cartuchos de conocimiento y medir el delta de NLL sobre conjuntos de codigo.
-- Punto de partida para fine-tuning con LoRA: licencia Apache 2.0 y pesos safetensors permiten continuar el ajuste sobre tareas de razonamiento o codigo propias.
-- Replicacion de benchmarks: la model card detalla el protocolo (`lm_eval`, `vllm tp=2` sobre dos RTX 3090) y los comandos de tarea, lo que facilita reproducir GPQA-Diamond, HumanEval, IFEval, GSM8K y ARC-Challenge.
+- Razonamiento cientifico asistido en investigacion: el modelo obtiene 50,51% en GPQA-Diamond, por lo que es adecuado para preguntas de nivel de posgrado en fisica, quimica y biologia en un bucle de verificacion humana.
+- Generacion de codigo en pipelines de desarrollo: con HumanEval pass@1 de 89,63%, puede actuar como asistente de autocompletado o de generacion de tests en un CI/CD con revision humana.
+- Automatizacion de matematicas basicas en aplicaciones educativas: GSM8K al 92,27% permite construir tutores de paso a paso con validacion posterior de la respuesta.
+- Cumplimiento de instrucciones complejas: IFEval al 27,73% estricto y 45,80% suelto lo situa como modelo aceptable para tareas de formateo condicionado, aunque con revision para produccion.
+- Evaluacion comparativa de frameworks de servido: al incluir variants BF16, NVFP4 y SuperTern-v3.5, permite reproducir experimentos de servido en una o dos RTX 3090 usando `vllm tp=2`, util para benchmarking de cuantizacion.
+- Aceleracion de inferencia mediante especulacion: el `dflash_drafter.pt` permite desplegar decodificacion especulativa sobre la variante BF16 o cuantizada, siendo un caso de estudio realista de optimizacion de latencia.
+- Experimentacion con reutilizacion de lazos (`WS-Loop-K3`) y memoria externa Engram: el modelo sirve como referencia para estudiar el rendimiento marginal del componente Engram v2 al activarlo y desactivarlo.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor con `lm_eval`, `vllm tp=2` y dos RTX 3090, comparando v3 NVFP4 frente a v4 alpha=0.40 soup NVFP4:
+Resultados reportados por el autor en la model card (evaluacion `lm_eval`, `vllm tp=2`, doble RTX 3090, comparando `v3` en NVFP4 frente a `v4 alpha=0.40 Soup` en NVFP4):
 
-| Benchmark | v3 NVFP4 | v4 NVFP4 | Delta |
+| Benchmark | Antes (`v3` NVFP4) | Despues (`v4` NVFP4) | Delta |
 |---|---:|---:|---:|
-| GPQA-Diamond (`gpqa_diamond_zeroshot`) | 45,45 % | 50,51 % | +5,06 pp |
-| HumanEval (`humaneval_instruct`, pass@1) | 89,63 % | 89,63 % | 0,00 pp |
-| IFEval strict (prompt-level) | 27,36 % | 27,73 % | +0,37 pp |
-| IFEval loose (inst-level) | 45,20 % | 45,80 % | +0,60 pp |
-| GSM8K strict-match | 93,18 % | 92,27 % | -0,91 pp |
-| ARC-Challenge | 65,78 % | 63,65 % | -2,13 pp |
-| Macro media de 5 benchmarks | 64,28 % | 64,76 % | +0,48 pp |
+| GPQA-Diamond (`gpqa_diamond_zeroshot`) | 45,45% | 50,51% | +5,06 pp |
+| HumanEval (`humaneval_instruct`, pass@1) | 89,63% | 89,63% | 0,00 pp |
+| IFEval (prompt-level strict) | 27,36% | 27,73% | +0,37 pp |
+| IFEval (inst-level loose) | 45,20% | 45,80% | +0,60 pp |
+| GSM8K (strict-match) | 93,18% | 92,27% | -0,91 pp |
+| ARC-Challenge | 65,78% | 63,65% | -2,13 pp |
+| Promedio macro 5 benchmarks | 64,28% | 64,76% | +0,48 pp |
 
-Metricas de verificacion a nivel de palanca (autor):
+Metricas adicionales de convergencia del ajuste:
 
-| Metrica | v3 | v4 |
+| Metrica | Antes (`v3`) | Despues (`v4`) |
 |---|---:|---:|
-| NLL en held-out Riemann-8K-SFT | 1,14773 | 1,06532 |
-| Engram v2 (on vs off) | +0,21912 (regresion en L26) | -0,00054 (L2) |
-| `dflash_drafter.pt` MSE oculto | 3,8176 | 3,2016 |
-| Tamano BF16 | 59,55 GB | 59,553 GB |
-| Cos de pesos NVFP4A16 | no disponible | 0,9955 |
-| Cos de pesos SuperTern-v3.5 | no disponible | 0,9474 |
-
-No hay resultados publicados por terceros ni comparacion con modelos externos a la familia.
+| NLL en `Riemann-8K-SFT` (held-out) | 1,14773 | 1,06532 (`-0,08241`) |
+| Engram v2 (NLL on vs off) | +0,21912 (regresion L26) | -0,00054 (L2, `-0,00075` vs shuffled) |
+| `dflash_drafter.pt` hidden MSE | 3,8176 | 3,2016 |
+| Talla BF16 Complete | 59,55 GB | 59,553 GB |
+| Talla NVFP4A16 y coseno | 22,0 GB | 23,380 GB (`cos = 0,9955`, 416/416 linears) |
+| SuperTern-v3.5 (`vq4d_256`) y coseno | v2 (`packed_5trit`) | 15,911 GB (`cos = 0,9474`) |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el autor reporta que la variante SuperTern-v3.5 de 15,911 GB cabe en una unica RTX 3090 de 24 GB y que la NVFP4 de 23,380 GB se sirve con `vllm tp=2`, es decir, repartida en dos GPU.
-- GPU recomendadas: 1x RTX 3090 (24 GB) para SuperTern-v3.5; 2x RTX 3090 para NVFP4 con tensor parallel 2, segun el protocolo de evaluacion del autor.
-- Cabida en GPU consumer: si, en RTX 3090 de 24 GB con la variante `vq4d_256`; no cabria en GPU de 16 GB sin cuantizacion adicional no documentada.
-- Opciones de despliegue: vLLM (`tp=2`) es la unica verificada en la model card; llama.cpp, Ollama y TGI no estan documentados para este formato propietario.
-- Latencia y throughput: no disponibles.
+- Variante BF16 completa: 59,55 GB, requiere al menos dos GPU de 40-80 GB para servido con `vllm tp=2` (el autor usa dos RTX 3090 para las pruebas, aunque 59,55 GB no cabe integro en 2 x 24 GB en BF16 sin offload).
+- Variante NVFP4: 23,38 GB, apta para una GPU de 24 GB si el overhead de servido es pequeno; mas comodo en dos GPU de 24 GB en `tp=2`.
+- Variante SuperTern-v3.5 (`vq4d_256`): 15,911 GB, cabe en 1x RTX 3090 (24 GB) segun el autor.
+- GPU recomendadas: RTX 3090 (24 GB) para SuperTern-v3.5; par de RTX 3090 para NVFP4 y BF16 segun la model card. No se han publicado recomendaciones explicitas para A100, H100 ni RTX 4090.
+- Opciones de despliegue: `vllm` con `tp=2` (utilizado en las evaluaciones); no se mencionan `llama.cpp`, Ollama ni TGI en la model card.
+- Latencia y throughput estimados: no disponible; no se reportan numeros de tokens por segundo ni latencia por token.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Temple-Medium-Muse-Glimmer-1.5-30B-Neutrino | 30B (sin verificar) | no disponible | Apache 2.0 | Hugging Face, 0 descargas | Variante cuantizada 4D-VQ de 15,911 GB |
-| Temple-Medium-Muse-Glimmer-1.5-30B-Complete | 30B (sin verificar) | no disponible | no disponible en la informacion | Hugging Face (modelo base) | BF16 de 59,553 GB, referencia de calidad |
-| Otros modelos abiertos de ~30B | no disponible | no disponible | no disponible | no disponible | No hay datos comparativos en la informacion de la ficha |
+No se han publicado en la model card comparaciones con modelos externos de la misma categoria y tamano. Por tanto, la comparativa con alternativas concretas (por ejemplo, modelos densos de ~30B en licencia Apache 2.0) no esta disponible. Se puede usar como referencia la propia evolucion interna del proyecto:
+
+| Modelo | Talla tras cuantizacion | GPQA-Diamond | HumanEval | Licencia |
+|---|---:|---:|---:|---|
+| `v3` NVFP4 | 22,0 GB | 45,45% | 89,63% | Apache 2.0 |
+| `v4` alpha=0.40 NVFP4 | 23,38 GB | 50,51% | 89,63% | Apache 2.0 |
+| `v4` SuperTern-v3.5 | 15,911 GB | no disponible | no disponible | Apache 2.0 |
 
 ## Limitaciones y advertencias
 
-- Modelo de autor individual sin revision por pares: todas las metricas de la model card son autodeclaradas y no hay evaluaciones independientes.
-- 0 descargas y 0 likes en el momento de la ficha: sin evidencia de uso en produccion ni comunidad de validacion.
-- La cuantizacion SuperTern-v3.5 `vq4d_256` degrada el coseno de pesos del modelo BF16 al 0,9474, con perdida de calidad no cuantificada en benchmarks publicados.
-- Regresiones no resueltas: -2,13 pp en ARC-Challenge y -0,91 pp en GSM8K frente a la version v3.
-- IFEval strict de 27,73 %: muy bajo, lo que sugiere poca fiabilidad en el seguimiento estricto de formatos de instruccion.
-- La model card no documenta sesgos, datos de entrenamiento, idiomas soportados ni longitud de contexto; cualquier despliegue en un caso sensible exige evaluacion propia.
-- Riesgo de alucinacion no medido: no hay evaluaciones de fidelidad, calibracion ni refusal.
-- Licencia Apache 2.0: permite uso comercial, pero el formato de cuantizacion propietario y la ausencia de documentacion de arquitectura dificultan verificar procedencia y reproducibilidad.
-- El recuento de parametros del nombre (30B) esta explicitamente sin verificar y no debe usarse para inferir el tamano real de los pesos ni la VRAM.
+- El repositorio pesa 78,8 GB, muy por encima de lo esperado para el checkpoint BF16 (59,55 GB), porque incluye multiples variantes, sidecars y el drafter. Conviene descargar solo los ficheros necesarios.
+- El autor advierte que la variante etiquetada como "30B" no lleva recuento de parametros verificado; no se debe asumir VRAM ni latencia a partir del nombre.
+- La model card no describe la arquitectura ni los datos de entrenamiento en el nivel habitual: no se especifica composicion del dataset, numero de tokens, ni ventana de contexto.
+- Los resultados de benchmarks se reportan en NVFP4, no en BF16, y solo con `vllm tp=2`; el rendimiento en otros motores de inferencia podria diferir.
+- Regresiones visibles respecto a `v3`: `GSM8K` cae 0,91 pp y `ARC-Challenge` cae 2,13 pp. El modelo apuesta por GPQA/IFEval/HumanEval en detrimento de estos dos benchmarks.
+- La evaluacion de cordura con etiquetas think es limitada (3/3 muestras), lo que no descarta desviaciones de plantilla en otros prompts.
+- Riesgo de alucinacion esperable en un modelo de lenguaje: no se han presentado evaluaciones especificas de factualidad ni de calibracion.
+- Las pruebas son sobre 5 benchmarks reducidos; puede sobredimensionar la calidad real en dominios abiertos.
+- Soporte multilingue, tool calling y capacidades de agentes no documentados: no hay garantia de que el modelo funcione para estos usos.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda validar el comportamiento del modelo antes de pasar a produccion (especialmente por la advertencia de parametros no verificados y la ausencia de documentacion de datos).
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/LeonidasTGBU/Temple-Medium-Muse-Glimmer-1.5-30B-Neutrino
+- Modelo en Hugging Face: https://huggingface.co/LeonidasTGBU/Temple-Medium-Muse-Glimmer-1.5-30B-Neutrino
 - Modelo base: https://huggingface.co/LeonidasTGBU/Temple-Medium-Muse-Glimmer-1.5-30B-Complete
-- Recibos citados en la model card (archivos del repo): `glimmer_v4_templehorse_receipt.json`, `glimmer_v4_soup040_receipt.json`, `v4_s1c_s2_receipt.json`, `glimmer_v4_lever5_receipt.json`
-- Ficheros auxiliares citados: `kv_qat_fhead_sidecar.safetensors`, `dflash_drafter.pt`, `v4_engram_l2_gate.safetensors`
-- Paper, blog, repositorio de codigo y demo: no disponibles.
+- No se han encontrado en la busqueda web otros enlaces relevantes (papers, blogs, repo, demos).

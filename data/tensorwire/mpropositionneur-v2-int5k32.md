@@ -2,91 +2,91 @@
 
 ## Resumen
 
-MPropositionneur-V2-int5k32 es una cuantización a 5 bits realizada por Tensorwire sobre el modelo Zual/MPropositionneur-V2, a su vez un fine-tune de Qwen/Qwen3-0.6B. No es un modelo nuevo: es un reformateo de pesos orientado exclusivamente al motor de inferencia Tensorwire, que cambia el formato numérico (int5k32, 5,5 bits por peso) y la disposición de ficheros (un safetensors por capa, 28 en total).
+MPropositionneur-V2-int5k32 es una version cuantizada a 5 bits del modelo Zual/MPropositionneur-V2, publicada por Tensorwire el 29 de diciembre de 2026. El modelo original es un fine-tune de Qwen/Qwen3-0.6B, de arquitectura transformer densa, con 28 capas, disenado para una unica tarea de extraccion: cortar un texto en afirmaciones cortas (atomizacion). No es un modelo de chat generalista.
 
-La tarea del modelo es acotada: segmentar o trocear un texto en afirmaciones cortas (proposiciones). No es un modelo conversacional generalista pese a la etiqueta "conversational" del repositorio. El valor práctico de esta ficha está en poder evaluar rápidamente si la cuantización es útil para despliegue: reduce el repo a 0,98 GB y mantiene la licencia Apache-2.0 del original.
+La relevancia de esta variante radica en su patron de cuantizacion: los pesos lineales y la cabeza de salida se almacenan en formato int5k32 (5 bits por peso mas escalas y minimos por bloque, unos 5,5 bits por peso), mientras que embeddings y normalizaciones permanecen en FP16. El conjunto ocupa 0,98 GB en el repositorio. Esta estructura es analoga a la de Q5_K de llama.cpp, pero con un orden de bytes propio y un empaquetado de un archivo safetensors por capa.
 
-Es relevante ahora porque el ecosistema de cuantizaciones alternativas a GGUF está creciendo, pero conviene advertir que este formato no es portable: ni transformers ni vLLM pueden cargarlo como modelo, y llama.cpp no lo reconoce. Solo el motor Tensorwire lo consume.
+Un aviso importante: estos pesos solo se cargan con el motor Tensorwire. Los archivos `.safetensors` son legibles por cualquier lector safetensors, pero transformers y vLLM no pueden cargar este layout como modelo; para esos frameworks debe usarse el repositorio original Zual/MPropositionneur-V2.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (fine-tune de Qwen/Qwen3-0.6B; 28 capas) |
-| Parametros totales | no disponible (el recuento está sin verificar; no se infiere del tamaño de pesos) |
-| Parametros activos | no disponible (no consta que sea MoE) |
+| Arquitectura | Transformer denso (fine-tune de Qwen/Qwen3-0.6B), 28 capas |
+| Parametros totales | no disponible (el recuento de parametros de la tarjeta no esta verificado; no se infiere del tamano del repo) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int5k32 (5,5 bits/peso, bloques de 32 con escala y mínimo de 6 bits, factores FP16 por grupo de 256) en capas lineales y cabeza de salida; FP16 en embeddings y normas; 197 tensores int5k32 (0,41 GB) y 114 tensores F16 (0,31 GB) |
+| Tipos de cuantizacion | int5k32 en capas lineales y cabeza de salida (5,5 bits por peso); embeddings y normas en FP16; ademas se recortaron de BF16 a FP16 los tensores que ya eran FP16 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors, con disposición propia de Tensorwire (L00000.safetensors a L00027.safetensors + skeleton.safetensors, chain-freeze.json, model.safetensors.index.json, MANIFEST.md5); no es GGUF |
+| Formato de pesos | safetensors con layout propio de Tensorwire: 28 archivos de capa (`L00000.safetensors` a `L00027.safetensors`) mas `skeleton.safetensors`; indice en `model.safetensors.index.json` y formato/forma en `chain-freeze.json` |
+
+Detalles del repositorio: 197 tensores en int5k32 (0,41 GB) y 114 tensores en F16 (0,31 GB); tamano total del conjunto 0,98 GB; tamano del repo 1,0 GB; verificacion con `MANIFEST.md5`.
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un fine-tune de Qwen/Qwen3-0.6B, de arquitectura transformer de tipo decoder-only con 28 capas. La model card de esta cuantización no aporta detalles sobre datos de entrenamiento, número de tokens, composición del dataset ni métodos de alineamiento (RLHF/DPO) aplicados por Zual.
+El modelo original Zual/MPropositionneur-V2 es un fine-tune de Qwen/Qwen3-0.6B, un transformer denso de 28 capas. Esta version solo modifica la representacion numerica y el empaquetado de archivos respecto al original:
 
-La innovación técnica de esta ficha es la propia cuantización: int5k32 segmenta cada fila de una matriz de pesos en grupos de 256, divididos en 8 bloques de 32 pesos; cada peso es un entero de 5 bits, cada bloque lleva una escala y un mínimo de 6 bits, y cada grupo dos factores FP16. El resultado son 5,5 bits por peso efectivos. Estructuralmente replica el bloque de Q5_K de llama.cpp, pero con un orden de bytes propio. Además, la embedding y la cabeza de salida se han separado en dos tensores (antes compartían matriz): la embedding queda en FP16 y la cabeza en int5k32. Los tensores BF16 de las partes FP16 pasan a FP16, con pérdida de precisión en valores muy pequeños.
+- Formato int5k32: cada fila de una matriz de pesos se divide en grupos de 256 pesos, y cada grupo en 8 bloques de 32. Cada peso es un entero de 5 bits. Cada bloque dispone de una escala de 6 bits y un minimo de 6 bits, y cada grupo tiene dos factores FP16 para ellos, lo que da 5,5 bits por peso. La estructura de bloques coincide con Q5_K de llama.cpp, pero el orden de bytes es propio de Tensorwire.
+- Capas lineales y cabeza de salida usan int5k32; embeddings y normalizaciones se mantienen en FP16. El original comparte una unica matriz entre embedding y cabeza de salida; aqui se separan en dos tensores, con el embedding en FP16 y la cabeza cuantizada.
+- Los tensores FP16 provienen de valores BF16 recortados a FP16, por lo que los valores muy pequenos pierden bits en ese paso.
+- No se dispone de informacion sobre el dataset de entrenamiento, numero de tokens, composicion ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Segmentación de texto en afirmaciones cortas o proposiciones: es la única tarea declarada del modelo. Sirve para descomponer párrafos en unidades semánticas mínimas.
-- No es un modelo de chat generalista; la model card lo advierte de forma explícita.
-- Soporte multilingüe: no disponible.
-- Tool calling, agentes y razonamiento multi-paso: no documentados.
-- Capacidades de visión o audio: no disponibles.
-- Etiquetas think: no disponibles (la model card no las menciona, pero se conserva su tokenizador y plantilla de chat del original).
+- Extraccion y atomizacion de texto: divide un texto en afirmaciones cortas. Es la unica tarea declarada del modelo.
+- Entrada especifica: el mensaje de usuario debe empezar con `Atomize: ` seguido del texto; la plantilla de chat no anade ese prefijo.
+- Generacion de texto en pipeline `text-generation`, con modo conversacional declarado en los tags.
+- No es un modelo de chat generalista segun la propia model card.
+- Tool calling, razonamiento agente y capacidades multilingues: no disponible / no declarado.
+- Vision y audio: no disponible / no aplicable.
+- Motor requerido: unicamente el motor Tensorwire.
 
 ## Casos de uso
 
-- Descomposición de documentos para extracción de conocimiento: el modelo trocea un texto largo en proposiciones atómicas que luego se indexan en una base vectorial para RAG. Al ser específico para esta tarea, evita las instrucciones de "segmenta en frases atómicas" que consumirían contexto en un modelo generalista.
-- Construcción de grafos de conocimiento: cada proposición resultante se puede mapear a un triplete sujeto-relación-objeto con un extractor posterior, reduciendo el ruido de las frases compuestas.
-- Verificación de hechos a nivel de afirmación: la salida en unidades atómicas permite comprobar cada proposición contra una fuente independiente en lugar de validar párrafos completos.
-- Preparación de conjuntos de datos para anotación: fragmentar reseñas, informes o transcripciones en proposiciones facilita el etiquetado posterior por anotadores humanos con menos ambigüedad.
-- Limpieza de contenido en pipelines de moderación: separar afirmaciones individuales ayuda a clasificar cada una contra políticas (por ejemplo, detectar afirmaciones médicas o legales) sin que una frase inocua contamine a una problemática.
-- Anonimización y redacción selectiva: tras trocear, se aplican reglas de eliminación de identificadores por proposición, reduciendo falsos positivos frente a un borrado por párrafo.
-- Análisis de argumentación: tomar cada proposición como unidad permite medir densidad de afirmaciones, citas o evidencia asociada en un documento.
+- Pipeline de descomposicion factual para recuperacion: dado un documento largo, el modelo lo segmenta en afirmaciones atomicas que despues se indexan o se verifican individualmente contra una base de hechos, porque la salida en sentencias cortas facilita la evaluacion por unidades.
+- Preprocesado de datasets para entrenamiento de verificadores: generar pares (texto, afirmacion atomica) a partir de corpus de noticias o informes legales, con el formato de salida controlado por el prefijo `Atomize: `.
+- Deteccion de afirmaciones en herramientas de fact-checking: integrar el modelo en un paso intermedio que convierte un parrafo en lista de unidades verificables antes de pasar cada una a un buscador o modelo de NLI.
+- Auditoria de documentos dentro de un.framework propio de inferencia: al requerir el motor Tensorwire, encaja en despliegues que ya cargan pesos en su layout, con un coste de disco de 0,98 GB por instancia.
+- Generacion de corpus sintetico de proposiciones: crear datos etiquetados a escala para tareas downstream de verificacion y extraccion de relaciones, con el preaviso de que los resultados pueden diferir de los del modelo original.
+- Pruebas comparativas de cuantizacion: servir como referencia para medir la perdida de calidad entre el original BF16 y una cuantizacion de 5,5 bits en una tarea acotada y reproducible.
 
 ## Benchmarks y rendimiento
 
-La model card indica expresamente que las puntuaciones del modelo original corresponden a sus pesos originales y a su software, no a esta cuantización, y no aporta resultados propios.
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica expresamente que las puntuaciones del modelo original corresponden a los pesos originales ejecutados en el software del creador, no a esta variante cuantizada.
 
 ## Requisitos de hardware
 
-- Tamaño total del repositorio: 0,98 GB (197 tensores int5k32 con 0,41 GB + 114 tensores F16 con 0,31 GB + metadatos). De aquí se deduce que la inferencia cabe sobradamente en VRAM de cualquier GPU consumer contemporánea, pero el dato exacto de VRAM en ejecución no está disponible.
-- No se infiere el número de parámetros del tamaño de pesos, por indicación expresa del proveedor de datos.
-- GPU recomendadas: no disponible en la información proporcionada.
-- Despliegue: exclusivamente con el motor Tensorwire. No es cargable por transformers, vLLM, llama.cpp, Ollama ni TGI; para esos programas hay que usar Zual/MPropositionneur-V2 original.
+- VRAM estimada: el conjunto de pesos ocupa 0,98 GB; la memoria adicional depende de la longitud de contexto y del motor, dato no disponible.
+- Motor obligatorio: Tensorwire; no es cargable en transformers ni en vLLM, y tampoco es un GGUF para llama.cpp.
+- GPU recomendadas: no disponibles en la documentacion; por tamano de pesos, cabe holgadamente en GPU de consumo, pero no se especifican modelos concretos.
 - Latencia y throughput: no disponibles.
+- Alternativa para despliegue estandar: usar Zual/MPropositionneur-V2 en el formato original si se necesita transformers, vLLM, TGI, llama.cpp u Ollama.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Motor de carga | Licencia |
+| Modelo | Parametros | Contexto | Formato | Licencia | Carga en |
 |---|---|---|---|---|---|
-| tensorwire/MPropositionneur-V2-int5k32 | no disponible (28 capas, base Qwen3-0.6B) | no disponible | safetensors con disposición Tensorwire | solo Tensorwire | Apache-2.0 |
-| Zual/MPropositionneur-V2 (original) | no disponible | no disponible | safetensors | transformers, vLLM (previsiblemente) | Apache-2.0 |
-| Qwen/Qwen3-0.6B | ~0,6 B | no disponible | safetensors, GGUF (versiones de la comunidad) | transformers, vLLM, llama.cpp | Apache-2.0 |
-
-No se dispone de más modelos comparables en la información proporcionada; no se inventan alternativas de misma tarea (segmentación en proposiciones) ni puntuaciones.
+| tensorwire/MPropositionneur-V2-int5k32 | no disponible (repo 0,98-1,0 GB) | no disponible | safetensors con layout Tensorwire (int5k32 + FP16) | Apache-2.0 | solo motor Tensorwire |
+| Zual/MPropositionneur-V2 | no disponible | no disponible | original del creador | Apache-2.0 | software del creador y frameworks estandar |
+| Qwen/Qwen3-0.6B (modelo base) | no disponible en la informacion proporcionada | no disponible en la informacion proporcionada | safetensors | Apache-2.0 | transformers y frameworks estandar, pero es un modelo generalista, no especializado en atomizacion |
 
 ## Limitaciones y advertencias
 
-- La cuantización a 5 bits aproxima los pesos originales: las respuestas pueden diferir de las del original. La model card lo advierte literalmente.
-- Pérdida de precisión adicional al recortar BF16 a FP16 en embeddings y normas, con afectación visible en valores muy pequeños.
-- AMD: la salida de la cuantización no se ha validado; es trabajo de Tensorwire y Zual no lo ha revisado.
-- El modelo hace una sola tarea (trocear textos en proposiciones). No es un chatbot generalista y usarlo como tal dará resultados pobres.
-- No es portable: transformers y vLLM no pueden cargar esta disposición. Solo el motor Tensorwire. Los `.safetensors` se abren con cualquier lector de safetensors, pero el layout no se interpreta como modelo.
-- Idiomas soportados: no disponibles; si se hereda del base (Qwen3), la cobertura multilingüe del original podría aplicarse, pero no está documentado para este fine-tune.
-- Licencia Apache-2.0 permite uso comercial, pero el repositorio no contiene `LICENSE` y esta es una copia del fichero de Qwen3 con copyright de Alibaba Cloud; conviene conservar los avisos del original.
-- Sesgos y riesgo de alucinación: no hay informes específicos en la model card; se aplican los del original.
-- No hay resultados de benchmarks para esta cuantización.
+- Incompatibilidad de despliegue: transformers y vLLM no pueden cargar este layout como modelo; solo sirve con el motor Tensorwire.
+- Los pesos de 5 bits son cercanos a los originales pero no iguales; las respuestas pueden diferir de las del modelo original.
+- El recorte de BF16 a FP16 hace que los valores muy pequenos pierdan bits.
+- Es un modelo de tarea unica (segmentacion en afirmaciones cortas), no un asistente general.
+- El prefijo `Atomize: ` debe anadirse manualmente en el mensaje de usuario; la plantilla de chat no lo incluye.
+- No hay datos de contexto, idiomas soportados ni sesgos; deben consultarse en la model card original.
+- Riesgo de alucinacion en la segmentacion y en la reformulacion de afirmaciones: no evaluado en esta version.
+- La licencia Apache-2.0 se hereda del modelo base Qwen/Qwen3-0.6B; el repositorio no contiene archivo de licencia y la model card preserva la linea de copyright de Alibaba Cloud.
+- Segun el autor de la cuantizacion, Zual no ha revisado estos cambios.
+- Verificar la integridad con `md5sum -c MANIFEST.md5`.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/tensorwire/MPropositionneur-V2-int5k32
-- Modelo base (Zual): https://huggingface.co/Zual/MPropositionneur-V2
-- Modelo original sobre el que se apoya: https://huggingface.co/Qwen/Qwen3-0.6B
-- Licencia referenciada del original: https://huggingface.co/Zual/MPropositionneur-V2/blob/f4fd04f8168925aeeef040a1ef605c2aee9419b7/README.md
-- Documentación de safetensors: no disponible en la información proporcionada
-- Motor Tensorwire y forma de uso: no disponible en la información proporcionada
+- Hugging Face (esta variante): https://huggingface.co/tensorwire/MPropositionneur-V2-int5k32
+- Modelo original: https://huggingface.co/Zual/MPropositionneur-V2
+- Modelo base de Qwen: https://huggingface.co/Qwen/Qwen3-0.6B
+- Licencia referenciada: https://huggingface.co/Zual/MPropositionneur-V2/blob/f4fd04f8168925aeeef040a1ef605c2aee9419b7/README.md

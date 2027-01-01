@@ -2,91 +2,101 @@
 
 ## Resumen
 
-MAGI-2-INT4 es una cuantización no oficial en GPTQ INT4 de MAGI-2, el modelo base de generación de vídeo y audio de Sand AI (repositorio original: `sand-ai/MAGI-2`). La modificación, publicada por RadixArk el 28 de diciembre de 2026, convierte el transformer Base de 482 000 millones de parámetros a pesos expertos en INT4 empaquetado, reduciendo el almacenamiento del componente principal a 41 shards que ocupan aproximadamente 291 GB (271 GiB). El modelo resuelve el problema de la inferencia de un MoE de vídeo-audio de gran escala en hardware de centro de datos con memoria limitada, manteniendo el pipeline de texto-a-vídeo con audio estéreo.
+MAGI-2-INT4 es una versión cuantizada a INT4 mediante GPTQ del modelo MAGI-2 de Sand AI, un modelo de generación conjunta de vídeo y audio a partir de texto (text-to-video y audio-generation). El repositorio está publicado por RadixArk como modificación no oficial destinada a evaluación privada, y se basa en el checkpoint público `sand-ai/MAGI-2`. Su arquitectura es de tipo mixture-of-experts (MoE): la variante V1 mantiene un transformer Base de 482.000 millones de parámetros con los expertos MoE comprimidos a 4 bits.
 
-La pieza clave es que los expertos MoE se cuantizan a INT4 con grupos asimétricos de 64, escalas y puntos cero, mientras que el resto de tensores se reempaquetan sin modificar sus valores. Durante la ejecución, el cargador de SGLang desempaqueta los expertos a BF16 para el cálculo, de modo que la ganancia está en el ancho de banda de memoria y en el tamaño del checkpoint, no en la precisión numérica de la capa. Su relevancia es limitada: se trata de una modificación privada para evaluación, con cero descargas y cero likes en el momento de la consulta, y bajo una licencia comunitaria que restringe el uso a fines no comerciales.
+La cuantización reduce el checkpoint del transformer a aproximadamente 291 GB (271 GiB), distribuidos en 41 shards safetensors. Según la model card, con el prefetch de expertos de SGLang es posible generar un clip de 5 segundos a 720p con audio en una única GPU RTX 5090 (32 GB) o RTX PRO 6000 Blackwell (96 GB), y también mediante streaming de pesos INT4 desde un SSD NVMe local.
+
+Es relevante porque demuestra la viabilidad práctica de ejecutar un modelo de generación de vídeo y audio de escala masiva en hardware de consumo o de estación de trabajo mediante cuantización agresiva combinada con carga selectiva de expertos. La licencia MAGI Model Community License v1.0 restringe el uso a fines no comerciales.
 
 ## Especificaciones tecnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer de difusión con mezcla de expertos (MoE); pipeline texto-a-vídeo con audio |
-| Parametros totales | 482 000 millones (transformer Base) |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer con mixture-of-experts (MoE); expertos cuantizados a INT4 mediante GPTQ |
+| Parámetros totales | 482.000 millones (transformer Base de la versión V1) |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GPTQ INT4 para expertos MoE; tensores densos reempaquetados sin cuantizar |
-| Idiomas soportados | no disponible |
+| Tipos de cuantización | INT4 (GPTQ), con expertos empaquetados en grupos asimétricos de 64 con escalas y puntos cero; los expertos se desempaquetan a BF16 para el cálculo |
+| Idiomas soportados | no disponible (la model card incluye ejemplos de prompt en inglés y chino, sin listado oficial de idiomas) |
 | Licencia | MAGI Model Community License Agreement v1.0 (solo uso no comercial) |
-| Formato de pesos | safetensors (41 shards + índice) |
+| Formato de pesos | safetensors (41 shards: 36 de expertos `experts-02` a `experts-37` y 5 densos `dense-0` a `dense-4`) |
 
 ## Arquitectura y entrenamiento
 
-El componente principal es el transformer Base de 482 000 millones de parámetros de MAGI-2, con expertos organizados en una arquitectura MoE. En esta modificación, los expertos de los shards `experts-02.safetensors` a `experts-37.safetensors` se almacenan como pesos INT4 empaquetados con grupos asimétricos de 64, escalas y puntos cero, mientras que `dense-0.safetensors` a `dense-4.safetensors` recogen el resto de tensores reempaquetados sin cambios de valor. El índice de pesos refleja la nueva disposición.
+MAGI-2-INT4 es una cuantización del modelo base `sand-ai/MAGI-2`. La variante V1 contiene el transformer Base de 482.000 millones de parámetros con los expertos MoE cuantizados mediante GPTQ a INT4: los pesos de experto se almacenan empaquetados con grupos asimétricos de 64, escalas y puntos cero, y se desempaquetan a BF16 en tiempo de ejecución. Los tensores restantes se reempaquetaron en cinco ficheros densos sin modificar sus valores.
 
-La conversión se realizó con el conversor de SGLang en la revisión `98ad4dc96a`, sobre la revisión upstream `3cd23d8bcd29870370a6c2a0c722c712ff446507`, que ya no es resoluble públicamente. Los metadatos de descarga de los 41 shards y de las estadísticas de audio coinciden en tamaño y SHA-256 con la publicación pública de MAGI-2 (revisión `43a3c128df8df62625dde2742306ce401c3cef34`). La calibración registrada en `v1/calibration.json` consta de ocho ejemplos texto-a-audio-vídeo; no se usaron entradas de imagen ni de referencia. No se dispone de información sobre el número de tokens de entrenamiento del modelo original, la composición de su dataset ni si aplicó RLHF o DPO.
+La calibración de GPTQ se realizó con ocho ejemplos de texto a audio-vídeo; no se emplearon entradas de imagen ni de referencia para la calibración de V1. La conversión usó el conversor de SGLang en la revisión `98ad4dc96a`, con revisión upstream `3cd23d8bcd29870370a6c2a0c722c712ff446507` (ya no resoluble públicamente). No se han publicado datos sobre el entrenamiento original del modelo base (tokens, composición del dataset, RLHF/DPO) en la información disponible.
+
+El modelo es multimodal en salida: genera vídeo y audio estéreo de forma conjunta. La model card cita componentes auxiliares en el checkpoint (`text_encoder/`, `vae/`, `ear_vae/`, `turbo_vae/` y `audio_latent_stats.safetensors`, este último descargado por separado del repositorio original). El pipeline admite pasos de denoising configurables (los ejemplos usan 16 pasos), FlashAttention y la opción Cache-DiT.
 
 ## Capacidades
 
-- Generación de vídeo a partir de texto con resolución de 1280 × 720 a 25 fps; los ejemplos publicados constan de 126 fotogramas por clip.
-- Generación de audio estéreo sincronizado con el vídeo, con instrucciones tanto de diálogo hablado como de sonido ambiente («A steady tick is audible», viento y olas en el ejemplo en chino).
-- Seguimiento de instrucciones complejas de cinematografía: plano medio cerrado, encuadre, movimiento de cámara estable («follow shot» en el ejemplo del cometa).
-- Capacidad multilingüe en los prompts: hay ejemplos en inglés y en chino.
-- Inferencia con 16 pasos de eliminación de ruido y Cache-DiT desactivado en los ejemplos publicados.
-- No consta soporte de tool calling, agentes ni razonamiento multi-paso: el modelo es generativo de medios, no un LLM conversacional.
+- Generación de vídeo a partir de texto (text-to-video) con resolución 1280 × 720, 25 fps y 126 frames (5 segundos) en los ejemplos publicados.
+- Generación conjunta de audio estéreo sincronizado con el vídeo, incluyendo diálogo hablado y sonido ambiente.
+- Prompting multilingüe: la model card demuestra prompts en inglés y en chino.
+- Control mediante semilla (seed) para reproducibilidad.
+- Ejecución en una sola GPU mediante SGLang con prefetch de expertos por capas (`--layerwise-prefetch-size experts=1`).
+- Streaming de pesos INT4 de expertos desde SSD NVMe local mediante SGLang.
+- No se documentan capacidades de tool calling, function calling, razonamiento multi-paso, agentes, visión de entrada ni modo thinking.
 
 ## Casos de uso
 
-- Producción de clips publicitarios cortos: prompts detallados de plano, vestuario y diálogo generan clips de 126 fotogramas a 720p con audio estéreo, suficiente para piezas de redes sociales sin cadena de postproducción adicional.
-- Doblaje y sonorización automatizada: la generación conjunta de vídeo y audio con diálogo hablado más ambiente permite sustituir pistas de audio en piezas existentes sin herramientas separadas de TTS y foley.
-- Prototipado de guiones gráficos (animática) para cine o televisión: permite validar encuadres, ritmo y texto hablado en inglés o chino antes del rodaje, a coste de GPU por hora en lugar de producción física.
-- Evaluación de modelos de vídeo en investigación: es un checkpoint INT4 útil para medir la pérdida de calidad frente al BF16 original con el mismo seed (17 en ambos ejemplos publicados) y 16 pasos de eliminación de ruido.
-- Generación de material didáctico localizado: la combinación de prompts en varios idiomas con diálogo y ambiente permite producir demostraciones para aulas o cursos internos en inglés y chino.
-- Pruebas de integración de pipelines de difusión en SGLang: el cargador GPTQ INT4 para Hopper (SM90) y RTX Blackwell (SM120) sirve para validar despliegues `sglang generate` con `--quality high --tp-size 1` y `--ulysses-degree` igual al número de GPUs.
+- Evaluación privada de modelos de vídeo generativo: investigadores y equipos pueden probar un modelo de escala 482B en una única GPU con cuantización INT4 para comparar calidad frente al checkpoint BF16.
+- Generación de clips cortos con diálogo sincronizado: el modelo produce vídeo de 720p con audio estéreo y voz hablada, adecuado para prototipos de escenas con personajes que hablan.
+- Investigación en eficiencia de inferencia: sirve como banco de pruebas para técnicas de prefetch de expertos, streaming desde NVMe y cuantización GPTQ en modelos MoE de gran tamaño.
+- Producción de material audiovisual de bajo coste en entornos académicos o sin ánimo de lucro, aprovechando la licencia no comercial.
+- Pruebas de prompts multilingües (inglés y chino) para evaluar la coherencia entre texto, vídeo y sonido generados.
+- Exploración de pipelines de difusión con SGLang: los ejemplos y comandos de la model card permiten validar integraciones con el loader GPTQ INT4 para Hopper (SM90) y RTX Blackwell (SM120).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Los únicos datos de rendimiento son cualitativos: ambos vídeos de ejemplo (semilla 17, 16 pasos de eliminación de ruido, Cache-DiT desactivado) se generaron en cuatro GPU H200 con FlashAttention.
+No se han publicado resultados de benchmarks en la información disponible. La model card únicamente reporta mediciones de VRAM máxima en generación de un clip de 5 segundos a 720p con 126 frames y 16 pasos de denoising:
+
+| GPU única | VRAM máxima |
+|---|---:|
+| RTX 5090 (32 GB) | 28,45 GiB |
+| RTX PRO 6000 Blackwell (96 GB) | 69,51 GiB |
 
 ## Requisitos de hardware
 
-- Almacenamiento: 291 GB (271 GiB) para los 41 shards e índice del transformer más los componentes adicionales (`text_encoder/`, `vae/`, `ear_vae/`, `turbo_vae/`) y `audio_latent_stats.safetensors`, que deben descargarse aparte.
-- GPUs verificadas: cuatro NVIDIA H200 con FlashAttention, según los ejemplos publicados. El cargador de SGLang documenta soporte para NVIDIA Hopper (SM90) y RTX Blackwell (SM120).
-- Memoria: no es viable en GPU de consumo de gama media; cualquier despliegue real requiere Hopper o Blackwell y multiproceso `--ulysses-degree` igual al número de GPUs.
-- Despliegue: exclusivamente mediante `sglang generate` con el cargador GPTQ INT4 de SGLang PR #62561. No se documenta soporte en vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
-- Los expertos se desempaquetan a BF16 para computar, por lo que el ahorro de VRAM depende del empaquetado en disco y no de un cálculo en INT4.
+- VRAM para inferencia en una sola GPU con prefetch de expertos de SGLang: 28,45 GiB en RTX 5090 y 69,51 GiB en RTX PRO 6000 Blackwell para un clip de 5 segundos a 720p.
+- Checkpoint en disco: aproximadamente 291 GB (271 GiB) para los 41 shards del transformer; el streaming desde NVMe requiere almacenar el checkpoint Base de 271 GiB y los componentes auxiliares en SSD.
+- GPUs recomendadas: RTX 5090 (32 GB), RTX PRO 6000 Blackwell (96 GB) y H200; los ejemplos de la model card se generaron con cuatro H200.
+- Compatibilidad de cálculo: el loader GPTQ INT4 de SGLang (PR #62561) soporta NVIDIA Hopper (SM90) y RTX Blackwell (SM120), desempaquetando expertos a BF16 para el cálculo.
+- Opciones de despliegue: SGLang (único runtime documentado), con `--quality high --tp-size 1` y `--ulysses-degree` igual al número de GPUs. No se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. La model card advierte de que, si la RAM del host no puede cachear los pesos, las lecturas repetidas desde NVMe pueden ralentizar la generación.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| MAGI-2-INT4 (este) | 482B en transformer Base, MoE en INT4 | no disponible | cualitativo: 126 fotogramas a 1280×720 y 25 fps con audio estéreo en 4× H200 | MAGI Model Community License v1.0, solo no comercial | HF, 0 descargas y 0 likes en el momento de la consulta |
-| sand-ai/MAGI-2 (BF16 original) | 482B | no disponible | referencia cuantitativa, no publicada | MAGI Model Community License v1.0 | HF, publicación oficial |
-| Alternativas texto-a-vídeo de escala comparable | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Cuantización | Ejecución en una GPU | Licencia |
+|---|---|---|---|---|
+| MAGI-2-INT4 (RadixArk) | 482B (transformer Base) | INT4 GPTQ | Sí, RTX 5090 (32 GB) con prefetch de expertos | MAGI Model Community License v1.0 (no comercial) |
+| sand-ai/MAGI-2 | 482B (transformer Base) | BF16 (original) | No disponible en la información | No disponible en la información |
+| Otros modelos de generación de vídeo y audio | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos de benchmarks ni de especificaciones de otros modelos de generación de vídeo con audio en la información proporcionada, por lo que no es posible establecer comparativas de rendimiento.
 
 ## Limitaciones y advertencias
 
-- Es una modificación no oficial de Sand AI, para evaluación privada: la atribución identifica el origen pero no implica respaldo del autor original.
-- Licencia solo no comercial: cualquier uso comercial, incluida evaluación interna o I+D de una organización con ánimo de lucro, uso comercial de las salidas o inferencia alojada para terceros aunque sea gratuita, requiere licencia escrita separada de Sand AI (opensource@sand.ai).
-- El desarrollo de modelos con este checkpoint está sujeto a la Sección V.2: formar o mejorar otros modelos de IA con el modelo o sus salidas exige autorización previa y específica; la única excepción cubre trabajo no comercial sobre derivados de los pesos de MAGI-2.
-- La redistribución está sujeta a la Sección IV: conservar licencia, copyright y NOTICE, identificar modificaciones y obligar a los destinatarios a cumplir las restricciones.
-- La calibración solo usó ocho ejemplos texto-a-audio-vídeo sin entradas de imagen ni de referencia; la calidad en esos modos no está verificada.
-- La revisión upstream `3cd23d8bcd29870370a6c2a0c722c712ff446507` ya no es resoluble públicamente, lo que limita la reproducibilidad exacta de la conversión.
-- Los expertos se desempaquetan a BF16 en tiempo de ejecución: la efectividad del ahorro depende del cargador de SGLang PR #62561 y de las arquitecturas SM90/SM120.
-- No hay datos de sesgos, tasa de alucinación, idiomas oficialmente soportados ni de contexto; la documentación solo demuestra prompts en inglés y chino.
-- El modelo no es un LLM: no existen capacidades de tool calling, agentes ni razonamiento multi-paso.
+- Licencia no comercial: la MAGI Model Community License Agreement v1.0 prohíbe el uso comercial, incluida la evaluación interna y el I+D por o para organizaciones con ánimo de lucro, el uso comercial de las salidas y la inferencia alojada para terceros aunque sea gratuita. El uso comercial requiere una licencia escrita separada de Sand AI (opensource@sand.ai).
+- Desarrollo de modelos: usar el modelo o sus salidas para desarrollar o mejorar otros modelos de IA requiere autorización escrita previa y específica, salvo derivados no comerciales basados en los pesos o parámetros de MAGI-2.
+- Redistribución: exige conservar licencia, copyright y aviso, identificar modificaciones y asegurar que los destinatarios cumplen las restricciones.
+- Versión no oficial: se trata de una modificación no oficial para evaluación privada; la atribución al modelo original no implica respaldo de Sand AI.
+- Reproducibilidad de la conversión: la revisión upstream usada en la conversión (`3cd23d8bcd29870370a6c2a0c722c712ff446507`) ya no es resoluble públicamente; la model card indica que los tamaños y SHA-256 de los 41 shards coinciden con la release pública de MAGI-2.
+- Calibración limitada: la calibración GPTQ de V1 usó solo ocho ejemplos de texto a audio-vídeo, sin entradas de imagen ni de referencia, lo que puede afectar a la fidelidad en dominios fuera de la distribución de calibración.
+- Rendimiento en disco: sin cacheo de pesos en RAM del host, las lecturas repetidas desde NVMe pueden degradar la velocidad de generación.
+- Riesgo de alucinación y sesgos: no disponibles en la información proporcionada; no debe asumirse fidelidad literal de texto, voz o sonido en producciones.
+- Idiomas: no hay listado oficial de idiomas soportados; solo se demuestran prompts en inglés y chino.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/RadixArk/MAGI-2-INT4
-- Modelo base: https://huggingface.co/sand-ai/MAGI-2
-- Revisión pública del base: https://huggingface.co/sand-ai/MAGI-2/tree/43a3c128df8df62625dde2742306ce401c3cef34
-- Licencia: https://huggingface.co/RadixArk/MAGI-2-INT4/blob/main/LICENSE
-- NOTICE: https://huggingface.co/RadixArk/MAGI-2-INT4/blob/main/NOTICE
-- Metadatos de calibración: ./v1/calibration.json (en el repositorio)
-- Ejemplo de vídeo (relojero): https://huggingface.co/RadixArk/MAGI-2-INT4/resolve/main/samples/int4-watch.mp4
-- Ejemplo de vídeo (cometa): https://huggingface.co/RadixArk/MAGI-2-INT4/resolve/main/samples/int4-kite.mp4
-- Cookbook de SGLang para MAGI-2: https://docs.sglang.io/cookbook/diffusion/SandAI/MAGI-2
-- Preparación del checkpoint: https://docs.sglang.io/cookbook/diffusion/SandAI/MAGI-2#prepare-the-checkpoint
-- PR de SGLang con el cargador GPTQ INT4: https://github.com/sgl-project/sglang/pull/62561
-- Contacto de licencias comerciales: opensource@sand.ai
+- [Modelo en Hugging Face: RadixArk/MAGI-2-INT4](https://huggingface.co/RadixArk/MAGI-2-INT4)
+- [Modelo base: sand-ai/MAGI-2](https://huggingface.co/sand-ai/MAGI-2)
+- [Licencia MAGI Model Community License Agreement v1.0](https://huggingface.co/RadixArk/MAGI-2-INT4/blob/main/LICENSE)
+- [NOTICE](https://huggingface.co/RadixArk/MAGI-2-INT4/blob/main/NOTICE)
+- [Metadatos de calibración](https://huggingface.co/RadixArk/MAGI-2-INT4/blob/main/v1/calibration.json)
+- [SGLang MAGI-2 Cookbook](https://docs.sglang.io/cookbook/diffusion/SandAI/MAGI-2)
+- [SGLang PR #62561 (loader GPTQ INT4)](https://github.com/sgl-project/sglang/pull/62561)
+- [SGLang PR #62942 (prefetch de expertos)](https://github.com/sgl-project/sglang/pull/62942)
+- [Release público de MAGI-2 (revisión de referencia)](https://huggingface.co/sand-ai/MAGI-2/tree/43a3c128df8df62625dde2742306ce401c3cef34)
+- Contacto para licencias comerciales: opensource@sand.ai

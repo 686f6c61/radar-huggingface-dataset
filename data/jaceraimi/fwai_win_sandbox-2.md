@@ -2,87 +2,94 @@
 
 ## Resumen
 
-FWAI_Win_Sandbox es un repositorio publicado en Hugging Face por el usuario jaceraimi el 26 de diciembre de 2026, actualizado el 28 de diciembre del mismo año. Su model card se limita a declarar la licencia GPL-3.0; no incluye descripción del modelo, arquitectura, propósito ni documentación técnica de ningún tipo.
+FWAI Win Sandbox no es un modelo de inteligencia artificial, sino una herramienta de escritorio para Windows x64 destinada a la personalizacion de medios de instalacion de Windows. La desarrolla Jace Raimi dentro de la comunidad FWAI y se distribuye bajo licencia GPL-3.0, con la version v1.2B marcada como desarrollo y pruebas. El repositorio de Hugging Face ocupa 0,3 GB y contiene el instalador, releases y copias de versiones anteriores.
 
-A partir de los metadatos y del nombre del repositorio podría tratarse de un entorno de tipo sandbox para Windows o de un componente relacionado con seguridad y ejecución aislada, pero se trata de una interpretación no confirmada: no hay información que permita verificar qué contiene el repositorio ni si aloja pesos de un modelo entrenado. El repositorio registra 0 descargas y 0 likes desde su publicación.
+La aplicacion combina un lanzador en C#, interfaces Windows Forms y un backend en Windows PowerShell 5.1. Permite importar imagenes WIM/ESD, editar metadatos con `wimlib-imagex.exe`, reordenar y respaldar indices, eliminar paquetes Appx provisionados en modo offline, generar ISOs con `oscdimg.exe` y preparar medios USB arrancables mediante un ejecutable basado en Rufus.
 
-La relevancia actual es reducida desde un punto de vista técnico: al carecer de pipeline declarado, datos de entrenamiento, especificaciones y documentación, no es posible evaluarlo como modelo de IA sin inspeccionar directamente el contenido de los archivos del repositorio.
+Su relevancia es practica para tecnicos y administradores de sistemas que necesitan construir medios de instalacion multi-edicion o multi-idioma sin herramientas de pago. No incluye imagenes ISO de Windows, claves de producto ni licencias de activacion: el usuario debe aportar sus propias fuentes obtenidas legalmente.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
+| Arquitectura | no disponible (no es un modelo de IA; aplicacion C# con WinForms y backend PowerShell 5.1) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | ingles (etiqueta `en` en la model card); existe un README en espanol |
 | Licencia | GPL-3.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | no disponible (distribucion como instalador `Setup.exe` y archivos de release) |
 
 ## Arquitectura y entrenamiento
 
-No hay información disponible sobre la arquitectura del repositorio. El autor no publica en la model card si contiene un transformer, MoE, SSM, modelo híbrido o cualquier otro tipo de componente. Tampoco se documenta el número de tokens de entrenamiento, la composición del dataset, si se aplicaron técnicas de alineación como RLHF o DPO, o si existen innovaciones técnicas destacables.
+No aplica: el proyecto es una utilidad de sistema operativo, no un modelo entrenado. La arquitectura del software es una aplicacion de escritorio Windows x64 compuesta por un lanzador en C#, interfaces WinForms y scripts de PowerShell 5.1. Se apoya en herramientas externas del sistema: DISM, comandos de gestion de imagenes de Windows, Robocopy, `oscdimg.exe` (Windows ADK Deployment Tools), `wimlib-imagex.exe` (wimlib) y `FWAI-Sandbox-Rufus.exe` para el modulo de escritura USB.
 
-El único dato técnico presente en la información disponible es la licencia GPL-3.0, declarada en el encabezado del README y en los tags del repositorio, junto con el tag de región `region:us`. No hay información sobre el proceso de entrenamiento ni sobre si el repositorio contiene pesos entrenados.
+El flujo de trabajo se organiza en seis modulos: importacion de ISO (`install.wim`/`install.esd`), actualizacion de metadatos WIM, gestion del orden de indices, eliminacion selectiva de paquetes Appx provisionados offline, construccion de ISO para UEFI, BIOS/MBR o ambos, y preparacion de USB arrancable. Tambien permite dividir `install.wim` en segmentos `.swm` de 1, 2 o 3 GB para compatibilidad con FAT32. No hay datos de entrenamiento, RLHF ni tecnicas de decodificacion porque no procede.
 
 ## Capacidades
 
-- Generación de texto: no disponible.
-- Razonamiento y matemáticas: no disponible.
-- Generación de código: no disponible.
-- Capacidades de visión: no disponible.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponibles (el campo de idiomas del repositorio está vacío).
-- Capacidades especiales (modo de razonamiento, audio, visión): no disponibles.
-
-No se ha documentado ninguna capacidad verificable en la información disponible.
+- Construccion de medios de instalacion con una o varias ediciones de Windows (por ejemplo, Home y Pro).
+- Organizacion de imagenes de dos o mas idiomas en un flujo de instalacion multi-index. La model card advierte que combinar imagenes en distintos idiomas no anade automaticamente paquetes de idioma a una misma edicion.
+- Edicion de nombres y descripciones de imagenes WIM.
+- Gestion, reordenacion, respaldo y restauracion de carpetas de imagenes de trabajo.
+- Inspeccion y eliminacion selectiva de paquetes Appx provisionados en imagenes offline mediante perfiles.
+- Generacion de ISOs UEFI, BIOS/MBR o mixtas cuando existen los archivos de arranque necesarios.
+- Division de `install.wim` en segmentos `.swm` de 1, 2 o 3 GB para medios FAT32.
+- Preparacion de medios USB con un ejecutable personalizado basado en Rufus, si se incluye.
+- No dispone de generacion de texto, razonamiento, codigo, vision, tool calling ni capacidades de agentes, al no ser un modelo de IA.
 
 ## Casos de uso
 
-No es posible proponer casos de uso concretos y realistas con la información disponible, ya que la model card no describe ninguna funcionalidad. A título orientativo y como hipótesis no verificada, si el repositorio resultase ser un entorno sandbox para Windows, podría plantearse su uso en los siguientes escenarios, siempre sujetos a revisión del contenido real:
-
-- Ejecución aislada de código generado por un LLM en un entorno Windows controlado, para limitar el impacto de comandos no confiables.
-- Pruebas automatizadas de software en un entorno desechable, reiniciando el estado entre ejecuciones.
-- Validación de scripts o binarios sospechosos antes de su despliegue en máquinas de producción.
-- Integración en pipelines de CI/CD para tareas que requieran aislamiento de sistema operativo.
-- Análisis dinámico de malware o comportamiento anómalo en un entorno contenido.
-- Prácticas de formación en seguridad ofensiva o defensiva con aislamiento por defecto.
-
-Estos casos no están respaldados por documentación del repositorio y deben confirmarse inspeccionando los archivos publicados.
+- Estandarizacion de medios de instalacion en departamentos de TI: un tecnico puede importar una ISO oficial de Windows 11 y construir una imagen con las ediciones Home y Pro en un unico medio, reduciendo el numero de llaves USB necesarias en despliegues masivos.
+- Creacion de medios multi-idioma para organizaciones internacionales: el flujo multi-index permite reunir imagenes de dos o mas idiomas en una sola ISO, util para soporte en paises con varios idiomas oficiales.
+- Reduccion de software preinstalado en imagenes corporativas: el modulo de eliminacion de bloatware inspecciona y retira selectivamente paquetes Appx provisionados offline, lo que permite aligerar la imagen antes de distribuirla.
+- Adaptacion de imagenes para equipos con arranque UEFI o BIOS/MBR: el modulo de construccion de ISO permite generar medios para ambos esquemas de arranque segun los archivos disponibles en la fuente.
+- Creacion de medios FAT32 para equipos con restricciones de firmware: la division de `install.wim` en `.swm` de 1, 2 o 3 GB permite sortear el limite de 4 GB por archivo de FAT32.
+- Preparacion de USB de instalacion en campo: el modulo ISO to USB lanza un ejecutable basado en Rufus para crear medios arrancables, util para tecnicos que despliegan sistemas en ubicaciones sin acceso a herramientas adicionales.
+- Gestion de versiones de imagenes de trabajo: las funciones de respaldo, restauracion y reordenacion de indices facilitan mantener variantes de imagen por departamento o por version de Windows.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. Al no tratarse de un modelo de IA, no aplican metricas como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al no conocerse el tamaño ni la naturaleza de los pesos.
-- GPU recomendadas: no disponible.
-- Ejecución en GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponibles; el repositorio no declara pipeline ni formato de pesos.
-- Latencia y throughput estimados: no disponibles.
-
-Si el repositorio contuviera únicamente código o scripts sin pesos, los requisitos serían los de una aplicación Windows convencional y no los de una inferencia de modelo, pero este punto no puede confirmarse con los datos disponibles.
+- VRAM estimada para inferencia: no aplica; el software no requiere GPU.
+- GPU recomendadas: no aplica.
+- Cabe en GPU consumer: no aplica.
+- Requisitos de sistema: Windows x64, Windows PowerShell 5.1, .NET/WinForms, DISM, comandos de gestion de imagenes de Windows y Robocopy.
+- Privilegios: se requieren permisos de administrador para las operaciones que necesitan elevacion.
+- Dependencias externas: Windows ADK Deployment Tools (`oscdimg.exe`), `wimlib-imagex.exe` y `FWAI-Sandbox-Rufus.exe` para el modulo USB.
+- Almacenamiento: espacio libre suficiente para imagenes, puntos de montaje, carpetas BUILD, OUTPUT y copias de seguridad.
+- Opciones de despliegue: instalacion mediante `Setup.exe` desde el repositorio de releases; no aplican vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No hay información suficiente para identificar modelos comparables, ya que no se conoce la categoría, el tamaño ni la función del repositorio.
+No disponible. No se han proporcionado alternativas comparables en la informacion de la busqueda.
 
 ## Limitaciones y advertencias
 
-- La model card carece por completo de documentación técnica: no hay descripción, arquitectura, datos de entrenamiento, uso previsto ni limitaciones declaradas.
-- El campo de idiomas está vacío, por lo que no se puede confirmar soporte multilingüe.
-- No se ha declarado pipeline ni formato de pesos, lo que impide verificar si el repositorio contiene un modelo utilizable.
-- Con 0 descargas y 0 likes, el repositorio no cuenta con validación comunitaria ni evidencia de uso en producción.
-- La licencia GPL-3.0 es copyleft: impone obligaciones de distribución del código derivado bajo la misma licencia, lo que puede resultar incompatible con productos propietarios. Es un aspecto a revisar antes de cualquier integración comercial.
-- No hay evidencia de evaluación de sesgos, alucinación o robustez; si el repositorio contiene un modelo, estas propiedades no están verificadas.
-- Se recomienda inspeccionar el contenido real del repositorio, incluidos posibles códigos ejecutables, antes de clonarlo o ejecutarlo.
+- No es un modelo de IA: no genera texto, codigo ni realiza tareas de razonamiento. Cualquier expectativa en ese sentido es erronea.
+- La version v1.2B es una release de desarrollo y pruebas; algunas funciones de instalacion, comprobacion de dependencias y desinstalacion pueden estar incompletas.
+- No incluye imagenes ISO de Windows, claves de producto ni licencias de activacion; el usuario debe aportar fuentes obtenidas legalmente.
+- El procesamiento de imagenes ARM no esta validado en esta release.
+- La compatibilidad declarada (Windows 11 22H2 a 26H2, Windows 10 20H2 a 22H2, Enterprise LTSC/LTSB y Windows Server 2016 a 2025) es el ambito de desarrollo declarado por el proyecto, no una certificacion de Microsoft ni una garantia para todas las builds.
+- Eliminar componentes o modificar ajustes de seguridad offline puede afectar a la estabilidad, las actualizaciones y la seguridad; la documentacion desaconseja deshabilitar protecciones de seguridad.
+- La escritura en USB puede borrar la unidad seleccionada; es necesario verificar el destino antes de continuar.
+- Algunas funciones requieren privilegios de administrador y scripts de PowerShell; la politica documentada solicita permiso antes de establecer `RemoteSigned` en `CurrentUser`.
+- Licencia GPL-3.0: el uso comercial esta permitido, pero la redistribucion de versiones modificadas debe cumplir las obligaciones de copyleft de la GPL.
+- Conviene conservar las imagenes originales y copias de seguridad, y probar los medios generados antes de desplegarlos.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/jaceraimi/FWAI_Win_Sandbox
-- Autor: https://huggingface.co/jaceraimi
-- No se han encontrado otros enlaces relevantes (papers, blogs, repositorios de código o demos) en la información disponible.
+- Hugging Face: https://huggingface.co/jaceraimi/FWAI_Win_Sandbox
+- Releases del instalador: https://huggingface.co/jaceraimi/FWAI_Win_Sandbox/tree/main/FWAI_Sandbox_Installer_Releases
+- Versiones anteriores y copias de seguridad: https://huggingface.co/jaceraimi/FWAI_Win_Sandbox/tree/main/FWAI_Sandbox_Version_Backups
+- README en espanol: https://huggingface.co/jaceraimi/FWAI_Win_Sandbox/blob/main/Readme_ES_.md
+- Apoyo al autor (Ko-fi): https://ko-fi.com/jaceraimi
+- Windows ADK: https://learn.microsoft.com/en-us/windows-hardware/get-started/adk-install
+- wimlib: https://wimlib.net/
+- Rufus (codigo fuente): https://github.com/pbatard/rufus
+- Descarga de medios de Windows: https://www.microsoft.com/software-download/

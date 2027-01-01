@@ -2,83 +2,83 @@
 
 ## Resumen
 
-Magibu-melez-vllm-4bit es una cuantizacion en 4 bits (formato w4a16 mediante compressed-tensors) del modelo multimodal alibayram/magibu-melez, publicada por el autor alibayram y empaquetada especificamente para su despliegue con vLLM. El modelo base emplea una arquitectura hibrida que combina capas Mamba (Mamba-3) con mecanismos de atencion, y esta orientado a tareas de imagen-texto-a-texto (image-text-to-text) de caracter conversacional.
+Magibu Melez es un modelo multimodal de arquitectura híbrida Mamba-3 y transformer, distribuido por el usuario alibayram en Hugging Face. Esta variante concreta, `magibu-melez-vllm-4bit`, es una cuantización de 4 bits (formato w4a16, comprimida con compressed-tensors) pensada para servirse con vLLM sobre el modelo base `alibayram/magibu-melez`. El modelo resuelve tareas de imagen-texto-a-texto (image-text-to-text) y conversación multi-turno, con soporte declarado para turco e inglés.
 
-La relevancia de esta variante radica en que reduce el peso del repositorio a 21,7 GB y habilita la inferencia de un modelo hibrido multimodal en GPUs de gama alta de consumo o profesional mediante vLLM, con soporte declarado para turco (tr) e ingles (en) y licencia Apache 2.0. El acceso al repositorio esta restringido (gated) y requiere aceptar las condiciones en Hugging Face antes de la descarga.
+Su relevancia actual radica en combinar una arquitectura híbrida basada en Mamba-3 con estándares de despliegue en producción ya puestos a punto en vLLM: pesos en safetensors, cuantización comprimida de 4 bits y una licencia permisiva Apache 2.0. La ficha se basa únicamente en los metadatos públicos de la model card; el tamaño del repo (21,7 GB) se indica como dato del repositorio, sin inferir de él el número de parámetros ni los requisitos de memoria, tal como advierte la propia fuente.
 
-## Especificaciones tecnicas
+El acceso al modelo está restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargarlo.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Hibrida Mamba (Mamba-3) con atencion; multimodal image-text-to-text |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4-bit w4a16 (compressed-tensors) |
-| Idiomas soportados | Turco (tr), ingles (en) |
+| Arquitectura | Híbrida Mamba-3 / transformer (tag `mamba`, `mamba-3`, `hybrid`) |
+| Parámetros totales | No disponible |
+| Parámetros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | 4 bits, w4a16 (compressed-tensors) |
+| Idiomas soportados | Turco (tr), inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (empaquetado para vLLM) |
+| Formato de pesos | safetensors (cuantizado con compressed-tensors; librería vLLM) |
+
+Datos adicionales del repositorio: pipeline `image-text-to-text`, multimodal, conversacional, `custom_code`, modelo base `alibayram/magibu-melez`, tamaño del repo 21,7 GB, descargas 55, likes 2, creado el 15-12-2026 y actualizado el 27-12-2026.
 
 ## Arquitectura y entrenamiento
 
-El modelo base alibayram/magibu-melez presenta una arquitectura hibrida que integra capas Mamba-3 (modelos de espacio de estados) con atencion, lo que en principio permite un coste de inferencia lineal en la longitud de secuencia para las capas Mamba y un manejo eficiente de contextos largos. El pipeline declarado es image-text-to-text, lo que indica capacidad multimodal de entrada (imagen y texto) y salida textual, con un estilo conversacional.
+Los tags indican una arquitectura híbrida que combina bloques Mamba-3 (SSM) con atención de tipo transformer, orientada a tareas multimodales de imagen y texto. Esta combinación busca reducir el coste cuadrático habitual de la atención completa en secuencias largas, manteniendo la capacidad de modelado de un transformer convencional. El modelo se distribuye como un modelo cuantizado de 4 bits con esquema w4a16, lo que indica pesos en 4 bits y activaciones en 16 bits, típico de despliegues en vLLM con kernels optimizados.
 
-Esta variante concreta no ha sido reentrenada: es una cuantizacion post-entrenamiento del modelo base a 4 bits en formato w4a16 usando compressed-tensors, con pesos en safetensors y libreria vllm. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas adicionales del modelo base en la informacion proporcionada.
+No se dispone de datos sobre corpus de entrenamiento, número de tokens, composición del dataset, ni uso de RLHF o DPO. Tampoco se especifican innovaciones técnicas adicionales como decodificación especulativa o attention lineal, más allá del propio diseño híbrido Mamba-3. La variante presentada requiere `custom_code`, por lo que su carga en vLLM depende de código personalizado.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno en turco e ingles.
-- Comprension de imagenes combinada con texto (image-text-to-text): el modelo recibe imagenes y prompts textuales y produce respuestas.
-- Razonamiento multimodal de tipo conversacional.
-- Soporte de codigo y matematicas: no disponible en la informacion proporcionada.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues limitadas a los idiomas declarados (tr, en).
-- Modo de razonamiento extendido (etiquetas think): no disponible en la informacion proporcionada.
-- Entrada de audio: no disponible.
+- Generación multimodal imagen-texto-a-texto: acepta imágenes y texto de entrada para producir respuestas textuales.
+- Conversación multi-turno con historial (pipeline `conversational`).
+- Soporte multilingüe declarado para turco e inglés.
+- Integración nativa con vLLM mediante cuantización compressed-tensors de 4 bits.
+- No se han publicado detalles sobre tool calling, function calling, agentes, razonamiento multi-paso, matemáticas, generación de código ni modo de razonamiento extendido; considérense no disponibles.
+- No se declaran capacidades de audio, vídeo ni otras modalidades distintas de la imagen.
 
 ## Casos de uso
 
-- Atencion al cliente multimodal en turco: el modelo puede gestionar conversaciones donde el usuario adjunta capturas de pantalla, fotos de productos o documentos y plantea preguntas; su pipeline image-text-to-text y su caracter conversacional lo hacen adecuado para soporte en turco.
-- Analisis de imagenes medicas o tecnicas con explicacion textual: se puede enviar una imagen y solicitar una descripcion o interpretacion en turco o ingles, integrándolo en un flujo de triaje o asistencia documental.
-- Accesibilidad: generacion de descripciones textuales de imagenes para usuarios con discapacidad visual, con salida en turco o ingles segun el publico.
-- Moderacion de contenido multimodal: clasificacion y explicacion de imagenes subidas por usuarios en plataformas con audiencia turca, usando el modelo para generar justificaciones textuales.
-- Asistente de comercio electronico: el usuario envia una foto de un producto o de un recibo y el modelo responde con informacion o resuelve dudas en una conversacion multi-turno.
-- Despliegue en produccion con vLLM: al estar empaquetado para vLLM con cuantizacion 4-bit w4a16, puede servirse mediante la API compatible con OpenAI de vLLM para integrarse en aplicaciones existentes con requisitos de memoria reducidos (repositorio de 21,7 GB).
-- Procesamiento de documentos escaneados con preguntas en lenguaje natural: extraccion de informacion de imagenes de documentos y respuesta conversacional en turco o ingles.
+- Asistencia multimodal en turco: atención al cliente que recibe capturas de pantalla, facturas o imágenes de productos y responde en turco o inglés. Encaja con un modelo image-text-to-text conversacional.
+- Análisis documental con imágenes: extracción de información de recibos, etiquetas o formularios fotografiados, usando la entrada multimodal y la salida de texto.
+- Servicio de inferencia en producción con vLLM: la variante 4-bit está preparada para despliegues con alta concurrencia y menor huella de memoria que el modelo base en precisión completa.
+- Aplicaciones bilingües turco-inglés: asistentes de traducción o atención para usuarios turcos con soporte de imágenes adjuntas.
+- Prototipado en investigación: evaluación del rendimiento de una arquitectura híbrida Mamba-3 en tareas VL bajo licencia Apache 2.0, con la posibilidad de reproducir el modelo base en precisión completa.
+- Sistemas de moderación o clasificación de contenido visual-textual: etiquetado de publicaciones con imágenes y descripción en turco o inglés.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio pesa 21,7 GB en cuantizacion 4-bit w4a16, por lo que se necesita al menos ~22 GB de VRAM para cargar los pesos, mas overhead de KV cache y buffers de activacion; se estima un minimo practico de 24-32 GB de VRAM. No se dispone de cifras oficiales.
-- GPU recomendadas: no disponible en la informacion proporcionada; por el tamano del repositorio, encajan GPUs de 24 GB o mas (por ejemplo, RTX 4090, A6000, A100 40/80 GB, H100).
-- Cabe en GPU de consumo: si, en GPUs con 24 GB o mas de VRAM (como RTX 3090/4090), siempre que el overhead de inferencia y la cache quepan en el presupuesto restante.
-- Opciones de despliegue: vLLM (libreria declarada del repositorio); otras opciones como llama.cpp, Ollama o TGI no estan indicadas en la informacion disponible.
+- VRAM estimada para inferencia: no disponible. El tamaño del repo (21,7 GB) no debe usarse para inferir requisitos de memoria, según la advertencia de la fuente.
+- GPU recomendadas: no disponible. No hay datos sobre qué GPU (A100, H100, RTX 4090, etc.) han sido probadas.
+- Aptitud para GPU de consumo: no disponible por falta de datos de tamaño de modelo y VRAM.
+- Opciones de despliegue: vLLM es la ruta principal indicada por los tags (`vllm`) y la cuantización compressed-tensors. No se documentan opciones con llama.cpp, Ollama ni TGI.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables en la informacion proporcionada.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Arquitectura | Contexto | Licencia | Modalidad | Disponibilidad |
 |---|---|---|---|---|---|
-| alibayram/magibu-melez-vllm-4bit | no disponible | no disponible | no disponible | Apache 2.0 | Gated en Hugging Face |
-| Alternativas similares | no disponible | no disponible | no disponible | no disponible | no disponible |
+| magibu-melez-vllm-4bit | Híbrida Mamba-3 / transformer, 4 bits w4a16 | No disponible | Apache 2.0 | Multimodal imagen-texto | Gated en Hugging Face |
+| alibayram/magibu-melez | Base del mismo proyecto, precisión original | No disponible | No disponible en esta ficha | Multimodal imagen-texto | No gated según los datos de la ficha |
+
+No se dispone de información sobre modelos comparables de la misma categoría (híbridos Mamba-3 multimodales cuantizados a 4 bits) en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible en la informacion proporcionada; al estar entrenado principalmente para turco e ingles, el comportamiento en otros idiomas es incierto.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; como modelo generativo multimodal, puede producir descripciones inexactas de imagenes.
-- Limitaciones de contexto o idioma: solo se declaran turco (tr) e ingles (en); la longitud de contexto no esta disponible.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el acceso al repositorio esta restringido (gated) y requiere aceptar condiciones en Hugging Face.
-- Caveats para produccion: la cuantizacion 4-bit w4a16 puede degradar la precision respecto al modelo base; el repositorio usa custom_code (requiere confiar en codigo remoto al cargar); no hay benchmarks publicados que validen el rendimiento tras la cuantizacion; el modelo base y esta variante tienen muy pocas descargas (30) y likes (1), lo que indica poca validacion comunitaria.
-- El recuento de parametros no esta verificado y no debe inferirse el tamano de pesos ni la VRAM a partir de el; las cifras de VRAM son estimaciones basadas en el tamano del repositorio.
+- Acceso restringido: es necesario solicitar y aceptar las condiciones en Hugging Face antes de usar el modelo.
+- Cuantización de 4 bits: puede degradar la calidad respecto al modelo base `alibayram/magibu-melez`, especialmente en tareas sensibles al detalle numérico o de OCR fino.
+- Requiere `custom_code` para cargarse en vLLM, lo que implica revisar y confiar en el código remoto asociado.
+- Idiomas limitados: solo se declara soporte de turco e inglés; el rendimiento en castellano u otros idiomas no está verificado.
+- No se han publicado resultados de benchmarks, por lo que el rendimiento real en tareas estándar no está contrastado.
+- La información publicada es escasa y no incluye número de parámetros, contexto ni datos de entrenamiento, lo que dificulta planificar requisitos de despliegue.
+- Licencia Apache 2.0 permite uso comercial, pero deben respetarse las condiciones de acceso de la plataforma.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/alibayram/magibu-melez-vllm-4bit
 - Modelo base: https://huggingface.co/alibayram/magibu-melez
-- Perfil del autor: https://huggingface.co/alibayram

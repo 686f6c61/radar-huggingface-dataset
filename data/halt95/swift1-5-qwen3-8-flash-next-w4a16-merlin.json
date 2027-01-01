@@ -5,7 +5,7 @@
   "author": "halt95",
   "url": "https://huggingface.co/halt95/Swift1.5-Qwen3.8-Flash-Next-W4A16-Merlin",
   "created_at": "2026-09-28T13:53:40.000Z",
-  "updated_at": "2026-12-07T19:30:32.000Z",
+  "updated_at": "2026-12-31T17:40:06.000Z",
   "license": "swift-open-license-1.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -47,7 +47,7 @@
   "trending_score": 0,
   "parameters": 70544375699,
   "parameters_human": "70.54B",
-  "storage_bytes": 123788365625,
+  "storage_bytes": 123788774351,
   "storage_human": "123.8 GB",
   "context_length": null,
   "base_model": "ukisai/Swift1.5-Qwen3.8-Flash-Next, halt95/Qwen3.8-Flash-Next-W4A16-Merlin",
@@ -63,11 +63,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Fix audio issues when no sound plays from speakers or headphones …",
-      "url": "https://support.microsoft.com/en-us/windows/hardware/audio/fix-audio-issues-when-no-sound-plays-from-speakers-or-headphones-in-windows",
-      "snippet": "If turning off audio enhancements doesn't help, see the next sections for additional troubleshooting. Solution 4. Run the automated …"
-    }
-  ]
+  "sources": []
 }

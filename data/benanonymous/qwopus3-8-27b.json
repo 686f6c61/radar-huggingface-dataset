@@ -59,7 +59,7 @@
   "disabled": false,
   "removed": true,
   "removed_at": "2026-12-11T07:18:32.467Z",
-  "removal_pattern": "had_traction",
+  "removal_pattern": "account_gone",
   "renamed_to": "benANONYMOUS/Qwopus-3.8-27B-Uncensored-GGUF",
   "renamed_at": "2026-12-08T07:05:55.245Z",
   "benchmarks": [],

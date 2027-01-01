@@ -9,7 +9,7 @@
   "license": "nvidia-open-model-agreement",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
-  "library": null,
+  "library": "hyperflare",
   "languages": [],
   "tags": [
     "hyperflare",

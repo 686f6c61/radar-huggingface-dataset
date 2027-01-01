@@ -2,84 +2,86 @@
 
 ## Resumen
 
-Dongfangshuo-Qwen4-35B-A3B-NSFW-v1-IQ2_XXS-GGUF es una cuantizacion GGUF en formato IQ2_XXS del modelo Dongfangshuo-Qwen4-35B-A3B-NSFW-v1, publicada por el usuario linshenyuan. El autor indica que parte de la version oficial Q8_0 del repositorio upstream y aplica una cuantizacion IQ2_XXS con matriz de importancia (imatrix) oficial. El resultado ocupa aproximadamente 21,67 GB en disco.
+Dongfangshuo-Qwen4-35B-A3B-NSFW-v1 IQ2_XXS-GGUF es una cuantizacion de bajo bit depth del modelo Dongfangshuo-Qwen4-35B-A3B-NSFW-v1, un modelo conversacional derivado de la familia Qwen4 con arquitectura Mixture of Experts (MoE) de aproximadamente 35.000 millones de parametros totales y unos 3.000 millones activos por token (segun la nomenclatura A3B). El modelo original es una variante orientada a contenido para adultos (NSFW) y este repositorio, mantenido por el usuario linshenyuan, ofrece versiones GGUF cuantizadas con importance matrix para inferencia local en equipos con poca VRAM o memoria RAM.
 
-El modelo subyacente se identifica en el nombre como una variante de Qwen4 con 35B de parametros totales y 3B activos, lo que sugiere una arquitectura de mezcla de expertos (MoE), aunque la model card no detalla la arquitectura ni el contexto. Los metadatos del Hub registran 56.376.690.560 parametros en los pesos completos, cifra que no coincide con el "35B" del nombre y que conviene verificar.
+La relevancia de esta ficha radica en que permite ejecutar un modelo MoE de gran tamano en hardware de consumo: el archivo IQ2_XXS ocupa 21,67 GB y el IQ2_S 22,81 GB, frente a los 59,98 GB del Q8_0 oficial del upstream. La cuantizacion combina IQ2_XXS/IQ2_S en el nucleo no-PLE, IQ4_NL en las tablas PLE/engram y Q4_K en la cabeza MTP y las capas finales, una receta que prioriza las capas mas sensibles a la perdida de precision.
 
-La relevancia de esta publicacion es acotada: se trata de una cuantizacion de bajo bit para reducir el espacio en disco de un modelo grande, orientada a ejecucion local con llama.cpp. La model card es minima, no incluye benchmarks ni licencia, y el repositorio tiene 0 descargas y 0 likes en el momento de la consulta. El tag not-for-all-audiences y el sufijo NSFW indican contenido para adultos.
+El repositorio tiene 691 descargas y fue actualizado el 31 de diciembre de 2026. No se dispone de informacion sobre licencia, idiomas soportados ni benchmarks publicados en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (inferida del nombre "35B-A3B"); detalle no disponible |
-| Parametros totales | 35B segun el nombre; 56.376.690.560 segun metadatos del Hub |
-| Parametros activos | Aproximadamente 3B (segun el nombre "A3B") |
+| Arquitectura | Transformer Mixture of Experts (MoE), con tablas PLE/engram por capa y cabeza MTP |
+| Parametros totales | 56.376.690.560 (metadatos del Hub; la nomenclatura del modelo indica ~35B) |
+| Parametros activos | ~3B (denominacion A3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ2_XXS en el nucleo no PLE; IQ4_NL en las tablas PLE |
-| Idiomas soportados | no disponibles (la model card esta en chino) |
+| Tipos de cuantizacion | IQ2_XXS, IQ2_S (con importance matrix); IQ4_NL en tablas PLE; Q4_K en output_hc_down/up y blk.40 (cabeza MTP) |
+| Idiomas soportados | no disponibles |
 | Licencia | no disponible |
 | Formato de pesos | GGUF |
+| Tamano de archivos | IQ2_XXS: 21,67 GB; IQ2_S: 22,81 GB |
+| Modelo base | dongfangshuo/Dongfangshuo-Qwen4-35B-A3B-NSFW-v1-GGUF (Q8_0, 59,98 GB) |
+| SHA-256 IQ2_XXS | 031d57b3cbce74fa86632e3166f033515dc0b2039ed8267fc52a771972447d43 |
+| SHA-256 IQ2_S | 37dcc4d93f9a57c55fce3fdf68f62da788834dd289a8409ede62b9614ba6d791 |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna, los datos de entrenamiento ni si se aplico RLHF o DPO. La unica informacion tecnica disponible es la del proceso de cuantizacion: se parte de la version oficial Q8_0 del repositorio upstream, se aplica una matriz de importancia oficial (imatrix) y se cuantiza el nucleo no PLE a IQ2_XXS, manteniendo las tablas PLE en IQ4_NL. El tamano resultante es de aproximadamente 21,67 GB.
+El modelo sigue una arquitectura Mixture of Experts (MoE) con aproximadamente 3.000 millones de parametros activos por token, lo que reduce el coste computacional de inferencia frente a un modelo denso de tamano comparable. Incluye tablas `per_layer_token_embd` (PLE/engram) que, segun la model card, pueden ser leidas en streaming desde SSD por los motores compatibles, y una cabeza MTP (multi-token prediction) en `blk.40.*`.
 
-El nombre del modelo sugiere una arquitectura MoE derivada de Qwen4, con 35B de parametros totales y unos 3B activos por token. No hay informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, tecnicas de alineacion ni innovaciones tecnicas. El etiquetado como NSFW y el tag not-for-all-audiences indican que el ajuste esta orientado a contenido para adultos, pero no se documenta como se realizo ese ajuste.
+La cuantizacion se realizo con `llama-quantize --allow-requantize --imatrix` partiendo del Q8_0 oficial de 59,98 GB. Se aplico IQ2_XXS o IQ2_S con importance matrix al nucleo no-PLE (unos 14 GB en la variante IQ2_S), IQ4_NL a las tablas PLE/engram y Q4_K a `output_hc_down/up.weight` y a las capas de la cabeza MTP. No se dispone de informacion sobre los datos de entrenamiento originales (numero de tokens, composicion del dataset, RLHF/DPO) ni sobre el proceso de ajuste NSFW del modelo upstream.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el tag conversational indica uso en dialogos multi-turno.
-- Contenido para adultos (NSFW): el modelo esta ajustado explicitamente para este tipo de contenido.
-- Razonamiento, codigo y matematicas: no hay informacion especifica; probablemente hereda las capacidades base de Qwen4, pero no esta documentado.
-- Tool calling y function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Modo thinking, vision o audio: no disponible.
+- Generacion de texto conversacional multi-turno, con la etiqueta `conversational` en los metadatos del Hub.
+- Razonamiento y generacion de codigo: capacidad inferida de la familia base Qwen4, sin datos de benchmarks disponibles.
+- Compatible con endpoints (tag `endpoints_compatible`).
+- Uso de tablas PLE/engram con streaming desde SSD en motores que lo soporten, lo que reduce la huella en memoria.
+- Contenido para adultos (NSFW): el modelo esta marcado con `not-for-all-audiences` y disenado para conversacion sobre tematicas adultas.
+- No se dispone de informacion sobre tool calling, function calling, soporte de agentes, capacidades multilingues ni modo thinking en la documentacion proporcionada.
 
 ## Casos de uso
 
-- Ejecucion local en hardware de consumo: al pesar unos 21,67 GB en IQ2_XXS, el modelo puede cargarse en maquinas con 32 GB de RAM o VRAM combinada, lo que permite probar un modelo de ~35B en equipos sin GPU de datacenter.
-- Generacion creativa de ficcion para adultos: es el uso principal declarado por el ajuste NSFW, con conversaciones multi-turno mediante llama.cpp.
-- Prototipado de aplicaciones conversacionales con MoE: un modelo con ~3B activos puede ofrecer latencia menor que un modelo denso del mismo tamano total.
-- Evaluacion de cuantizaciones extremas: este repositorio sirve como referencia para medir el impacto de IQ2_XXS frente a IQ4_NL en las tablas PLE y Q8_0 en el original.
-- Integracion en pipelines de inferencia local con servidores compatibles con GGUF (llama.cpp server, Ollama o LM Studio) para pruebas internas.
-- Investigacion sobre ajuste de modelos para contenido sensible: permite estudiar el comportamiento de un modelo NSFW cuantizado frente a su version Q8_0.
+- Generacion de rol conversacional en local: el modelo puede mantener conversaciones multi-turno en un PC con GPU de 24 GB gracias a la cuantizacion IQ2_XXS de 21,67 GB y al streaming de tablas PLE desde SSD.
+- Prototipado de aplicaciones de contenido para adultos: permite iterar localmente sobre prompts y personajes sin depender de APIs externas ni de proveedores con filtros de contenido.
+- Experimentacion con modelos MoE en hardware de consumo: sirve para estudiar el comportamiento de un MoE de ~35B con solo ~3B activos en una RTX 4090 o en un equipo con 32 GB de RAM.
+- Evaluacion de calidad de cuantizaciones de bajo bit depth: comparar IQ2_XXS frente a IQ2_S con distintos prompts y tareas para medir la perdida de calidad en produccion.
+- Research de impactos de contenido sensible: permite analizar sesgos, seguridad y comportamiento de modelos NSFW en entornos controlados y sin conexion.
+- Integracion en herramientas tipo Ollama/llama-server para un asistente personal offline con memoria reducida, beneficiandose de la cabeza MTP y del formato GGUF estandar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo documenta el esquema de cuantizacion y el tamano final; no incluye comparativas de perplejidad, MMLU, HumanEval ni otros indicadores.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: unos 21,67 GB de pesos mas overhead de contexto; como minimo 24 GB de RAM o VRAM combinada, y de forma realista 32 GB para margen de contexto y KV cache.
-- GPU recomendadas: no hay recomendaciones en la informacion disponible. Por tamano, encajaria en RTX 3090/4090 (24 GB) con contexto corto o en A100/H100 con holgura.
-- Cabe en consumer GPU: si, en GPUs de 24 GB (RTX 3090, RTX 4090) con limitaciones de contexto, o mediante offload parcial a RAM/CPU.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y servidores compatibles con GGUF. El tag endpoints_compatible indica compatibilidad con Inference Endpoints.
-- Latencia y throughput estimados: no disponibles. Al ser MoE con ~3B activos, la velocidad por token deberia ser alta, pero no hay mediciones publicadas.
+- VRAM/RAM para inferencia: 21,67 GB (IQ2_XXS) o 22,81 GB (IQ2_S) para los pesos; con KV cache y overhead de ejecucion, se recomienda al menos 24 GB de VRAM o el equivalente en RAM.
+- GPU recomendadas: RTX 4090 (24 GB) o RTX 5090 para carga completa en VRAM; A100 40GB/H100 80GB para batch y contexto largo; GPUs de 12-16 GB pueden ejecutar el modelo con descarga parcial a RAM y streaming de tablas PLE desde SSD.
+- Hardware de consumo: cabe en una RTX 4090 con IQ2_XXS si se limita el contexto; en equipos con 32 GB de RAM unificada/CPU puede funcionar con motores GGUF y offload.
+- Motores de despliegue: llama.cpp (requerido para el streaming de PLE/engram), llama-server, y herramientas compatibles con GGUF como Ollama o LM Studio; los tags del repo incluyen `imatrix` y `endpoints_compatible`.
+- Latencia y throughput: no disponibles. El streaming de tablas PLE desde SSD implica que un almacenamiento rapido (NVMe) reduce la latencia cuando el modelo no cabe completamente en VRAM.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Dongfangshuo-Qwen4-35B-A3B-NSFW-v1-IQ2_XXS-GGUF | ~35B totales / ~3B activos | no disponible | no disponible | no disponible | GGUF, este repo |
-| Dongfangshuo-Qwen4-35B-A3B-NSFW-v1-GGUF (upstream) | ~35B / ~3B activos | no disponible | no disponible | no disponible | GGUF Q8_0, repo upstream |
-| Otros modelos Qwen con 35B MoE | 35B / 3B activos | no disponible | no disponible | no disponible | no disponible en la informacion |
+| Dongfangshuo-Qwen4-35B-A3B-NSFW-v1 (Q8_0) | ~35B (A3B) | no disponible | GGUF | no disponible | HF (upstream) |
+| Este repo (IQ2_XXS/IQ2_S) | ~35B (A3B) | no disponible | GGUF | no disponible | HF |
+| Qwen4-35B-A3B (base) | ~35B (A3B) | no disponible | safetensors/GGUF | no disponible | no disponible |
 
-No hay datos suficientes para comparar rendimiento ni licencia con alternativas concretas. El upstream Q8_0 es la referencia natural para medir la perdida de calidad de esta cuantizacion.
+No se dispone de datos suficientes para comparar rendimiento o calidad entre cuantizaciones ni frente a modelos similares.
 
 ## Limitaciones y advertencias
 
-- Contenido NSFW: el modelo esta ajustado para contenido para adultos; no debe desplegarse en entornos sin control de acceso.
-- Licencia no disponible: no se puede confirmar si se permite uso comercial, por lo que no se recomienda produccion sin verificar la licencia del modelo base y del upstream.
-- Cuantizacion IQ2_XXS: una compresion tan agresiva degrada significativamente la calidad respecto a Q8_0; el mantenimiento de las tablas PLE en IQ4_NL mitiga parcialmente esto, pero no lo elimina.
-- Metadatos inconsistentes: el nombre "35B" no coincide con los 56.376.690.560 parametros registrados en el Hub, lo que obliga a verificar el tamano real del modelo.
-- Contexto, idiomas y capacidades no documentados: no se puede asumir soporte multilingue ni tool calling.
-- Riesgo de alucinacion: inherente a los modelos conversacionales, agravado por la cuantizacion de bajo bit; no hay evals que lo cuantifiquen.
-- Autor y repositorio sin actividad registrada (0 descargas, 0 likes): no hay senales de mantenimiento ni de verificacion por parte de la comunidad.
-- Model card en chino y muy breve: la documentacion es insuficiente para uso en produccion.
+- Contenido NSFW: marcado `not-for-all-audiences`; no es apto para uso generalista ni para entornos de produccion con requisitos de moderacion.
+- Licencia no disponible: no se puede confirmar si permite uso comercial; verificar con el modelo upstream antes de desplegar.
+- Cuantizacion agresiva (IQ2) sobre el nucleo: esperable degradacion de calidad frente al Q8_0 oficial de 59,98 GB; la model card indica que IQ2_S ofrece calidad algo mejor que IQ2_XXS con solo ~1,1 GB adicional.
+- Riesgo de alucinacion: inherente a modelos de lenguaje; sin datos de evaluacion en este momento para cuantificar.
+- Dependencia de motores compatibles con PLE/engram y streaming desde SSD; otros motores pueden no aprovechar estas tablas o fallar en su carga.
+- Sesgos: no hay informacion sobre analisis de sesgos del modelo upstream.
+- Idiomas soportados no disponibles; no se puede confirmar el multilingüismo.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/linshenyuan/Dongfangshuo-Qwen4-35B-A3B-NSFW-v1-IQ2_XXS-GGUF
-- Modelo upstream (GGUF Q8_0): https://huggingface.co/dongfangshuo/Dongfangshuo-Qwen4-35B-A3B-NSFW-v1-GGUF
+- Repositorio en Hugging Face: https://huggingface.co/linshenyuan/Dongfangshuo-Qwen4-35B-A3B-NSFW-v1-IQ2_XXS-GGUF
+- Modelo upstream (Q8_0): https://huggingface.co/dongfangshuo/Dongfangshuo-Qwen4-35B-A3B-NSFW-v1-GGUF

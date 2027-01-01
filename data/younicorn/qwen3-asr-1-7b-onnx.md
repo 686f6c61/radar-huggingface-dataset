@@ -1,88 +1,86 @@
 # Younicorn/Qwen3-ASR-1.7B-ONNX
 
 ## Resumen
+Younicorn/Qwen3-ASR-1.7B-ONNX es una distribucion en formato ONNX del modelo de reconocimiento automatico del habla Qwen/Qwen3-ASR-1.7B-hf, publicada por el usuario Younicorn. El modelo base es un sistema ASR de 1.700 millones de parametros orientado a la transcripcion de audio a texto multilingue y empaquetado aqui como grafos ONNX ejecutables en ONNX Runtime desde Python, C++, C#, transformers.js y navegador (WebGPU y WASM).
 
-Younicorn/Qwen3-ASR-1.7B-ONNX es una coleccion de grafos ONNX cuantizados del modelo de reconocimiento automatico del habla Qwen/Qwen3-ASR-1.7B-hf, publicado por el usuario Younicorn. El repositorio empaqueta varias precisiones (fp16, yd-q8mf16, q8f16 y q4f16) en un unico espacio, con pesos externos en archivos `*.onnx_data`, de modo que cualquier programa de ONNX Runtime (Python, C++, C#, transformers.js) puede cargarlos directamente.
+Su relevancia radica en que agrupa en un unico repositorio cuatro precisiones (fp16, q8f16, q4f16 y una cuantizacion dinamica propia llamada yd-q8mf16), de modo que cualquier aplicacion puede cargar directamente los pesos sin depender de PyTorch. El autor documenta pruebas de fidelidad respecto al grafo de referencia en float32 (coseno de 1.000 en fp16, 0.999 en yd-q8mf16, 0.998 en q8f16 y 0.904 en q4f16), asi como velocidades y consumo de memoria medidos sobre una RTX 4070 Ti de 12 GB.
 
-El modelo base es un ASR de 1.7B parametros de la familia Qwen3, orientado a transcripcion multilingue en 30 idiomas, incluyendo castellano, ingles, chino, arabe, hindi, japones, coreano y variantes como el cantonés. La relevancia de esta variante ONNX radica en que permite ejecutar el modelo en GPU, CPU y navegador (WebGPU y WASM) con ONNX Runtime 1.30 o superior, reduciendo el peso de 4,7 GB en fp16 a 2,2 GB en q4f16 con una fidelidad de 0,904 respecto al grafo float32 de referencia.
-
-El repositorio ocupa 18,7 GB e incluye todas las precisiones y componentes, lo que facilita el despliegue en entornos sin PyTorch y en aplicaciones web del lado del cliente.
+El repositorio ocupa 18,7 GB y esta bajo licencia Apache 2.0, la misma del modelo base. Esta pensado para desarrolladores que necesiten desplegar ASR en entornos con requisitos de portabilidad (CPU, movil, navegador) mas que para investigacion sobre el modelo original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base de la familia Qwen3, orientado a ASR) |
-| Parametros totales | 1.7B (segun el nombre del modelo base) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | fp16, yd-q8mf16 (8.4 bits de media), q8f16 (8 bits), q4f16 (4 bits) |
-| Idiomas soportados | 30: zh, en, yue, ar, de, fr, es, pt, id, it, ko, ru, th, vi, ja, tr, hi, ms, nl, sv, da, fi, pl, cs, fil, fa, el, hu, mk, ro |
+| Arquitectura | Grafo ONNX derivado de Qwen3-ASR (arquitectura interna del modelo base no detallada en la informacion disponible) |
+| Parametros totales | 1.700 millones (1.7B, segun el identificador del modelo base) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | fp16, q8f16 (8 bits, computo float16), q4f16 (4 bits, computo float16), yd-q8mf16 (dinamica "Youni Dynamic", 8,4 bits de media, computo float16) |
+| Idiomas soportados | 31 codigos: zh, en, yue, ar, de, fr, es, pt, id, it, ko, ru, th, vi, ja, tr, hi, ms, nl, sv, da, fi, pl, cs, fil, fa, el, hu, mk, ro |
 | Licencia | apache-2.0 |
-| Formato de pesos | ONNX con pesos externos (`*.onnx_data`) |
+| Formato de pesos | ONNX con pesos externos (`*.onnx_data`); grafo de referencia float32 no publicado |
 
 ## Arquitectura y entrenamiento
+Esta publicacion no es un modelo entrenado desde cero, sino una conversion a ONNX del modelo Qwen/Qwen3-ASR-1.7B-hf. La model card no detalla la arquitectura interna (numero de capas, atencion, cabezales ni uso de un codificador audiovisual), unicamente declara que se trata de grafos ONNX por componente con pesado externo en ficheros `*.onnx_data`. Se indica tambien que el grafo de referencia en float32 no se publica y que las variantes que perdian calidad o no aportaban mejora fueron eliminadas.
 
-La model card de esta variante no describe la arquitectura interna del modelo base ni los datos de entrenamiento. Lo unico que se indica es que se trata de grafos ONNX exportados de Qwen/Qwen3-ASR-1.7B-hf, con un grafo float32 de referencia (no publicado) a partir del cual se generan las precisiones cuantizadas.
-
-La innovacion principal de esta publicacion es la cuantizacion "Youni Dynamic" (`yd-q8mf16`), que promedia 8,4 bits con computo en float16 y alcanza una fidelidad de 0,999 respecto al float32, con un tamano de 2.534 MB. Las variantes q8f16 y q4f16 emplean pesos de 8 y 4 bits con computo float16 y fidelidades de 0,998 y 0,904 respectivamente. Las variantes que perdian calidad o no aportaban ventaja fueron eliminadas y no aparecen listadas. No se proporcionan datos sobre tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO.
+El autor mide el rendimiento de cada precision en una NVIDIA RTX 4070 Ti de 12 GB bajo ONNX Runtime 1.29, comparando la fidelidad con el grafo de referencia float32 mediante similitud coseno sobre entradas reales. No hay informacion disponible sobre el corpus de entrenamiento, el numero de tokens, la composicion de los datos, ni si se aplicaron tecnicas como RLHF o DPO en el modelo base.
 
 ## Capacidades
-
-- Reconocimiento automatico del habla (ASR) en 30 idiomas, con soporte de castellano, ingles, chino, cantonés, arabe, hindi, japones, coreano, ruso, tailandes, vietnamita, turco, entre otros.
-- Ejecucion en multiples backends via ONNX Runtime: Python, C++, C#, transformers.js.
-- Ejecucion en navegador mediante onnxruntime-web 1.30 o superior, con proveedores WebGPU y WASM.
-- Cuantizacion flexible con cuatro niveles de precision que permiten ajustar el equilibrio entre tamano, velocidad y calidad.
-- No se documentan capacidades de tool calling, agentes, vision, audio adicional ni modo de razonamiento en la informacion disponible.
+- Reconocimiento automatico del habla: transcripcion de audio a texto en 31 idiomas (incluidos chino, cantones, ingles, espanol, portugues, aleman, frances, arabe, coreano, japones, hindi, turco, tailandes y vietnamita).
+- Ejecucion multi-backend: los grafos son cargables desde Python, C++, C# y transformers.js, sin dependencia de PyTorch en inferencia.
+- Ejecucion en navegador: soporte WebGPU con `onnxruntime-web` 1.30 o superior (el import `onnxruntime-web/webgpu` es necesario para las capas de 8 bits) y WASM con cualquiera de los dos imports.
+- Varias precisiones en un mismo repositorio, con equilibrio documentado entre tamano, memoria y fidelidad.
+- No se documentan en la informacion disponible capacidades de tool calling, agentes, vision, audio generativo ni modo de razonamiento.
 
 ## Casos de uso
-
-- Transcripcion de reuniones y llamadas en tiempo casi real: con 17,3 a 18,6 ejecuciones por segundo en una RTX 4070 Ti, el modelo en q8f16 o q4f16 permite transcribir flujos de audio en directo con latencia baja y consumo de memoria inferior a 4 GB.
-- Subtitulado multilingue en aplicaciones web: los grafos q8f16 y q4f16 funcionan en WebGPU y WASM con onnxruntime-web 1.30, lo que permite ofrecer transcripcion en el navegador sin enviar audio a un servidor.
-- Procesado por lotes en CPU: la variante yd-q8mf16 y q8f16 se ejecutan tambien en CPU, adecuadas para pipelines de transcripcion diferida en servidores sin GPU.
-- Integracion en aplicaciones de escritorio en C# o C++: al ser grafos ONNX con pesos externos, se cargan directamente desde ONNX Runtime nativo sin dependencias de Python ni PyTorch.
-- Sistemas de atencion al cliente con transcripcion de llamadas: el soporte de 30 idiomas, incluido castellano, permite transcribir conversaciones telefonicas y alimentar analitica o busqueda sobre el texto resultante.
-- Accesibilidad y dictado por voz: en q4f16 (2.215 MB) el modelo cabe en dispositivos con recursos limitados y puede integrarse en herramientas de dictado o lectura de subtitulos.
-- Investigacion en ASR comparativa: las cuatro precisiones publicadas con metricas de fidelidad y velocidad permiten estudiar el impacto de la cuantizacion en tareas de reconocimiento de voz.
+- Transcripcion en navegador sin backend: cargar los grafos yd-q8mf16, q8f16 o q4f16 con `onnxruntime-web` 1.30 y WebGPU para transcribir audio del usuario sin enviar datos a servidores. Adecuado por la portabilidad WebGPU/WASM documentada y la fidelidad de 0.998-0.999 (o 0.904 en q4f16).
+- Transcripcion en servidor con ONNX Runtime (CUDA): usar fp16 con ONNX Runtime y GPU NVIDIA para procesar audio en lotes; el autor reporta 17.3 llamadas/s en RTX 4070 Ti y ~5.179 MB de memoria de proceso.
+- Aplicaciones de escritorio en C++ o C#: integrar los grafos en clientes nativos sin desplegar Python; la tabla muestra memoria de 2.895 MB (q4f16) a 5.179 MB (fp16) por proceso.
+- Transcripcion en CPU en entornos sin GPU: usar q8f16, yd-q8mf16 o q4f16, todas compatibles con CPU segun la tabla (`runs on: GPU, CPU, WebGPU, WASM`).
+- Subtitulado y transcripcion multilingue en produccion: los 31 idiomas listados permiten cubrir mercados con una sola tuberia de inferencia y sin cambiar de modelo.
+- Prototipado de pipelines de ASR en Jupyter o servicios ligeros: util para equipos que quieran evaluar Qwen3-ASR sin instalar el stack completo de PyTorch, cargando directamente los ONNX desde Python.
+- Despliegue en dispositivos con memoria limitada: q4f16 ocupa 2.215 MB por programa cargado, lo que permite ejecutarlo en equipos con menos de 8 GB de RAM/VRAM.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad ASR (WER, MMLU u otros) en la informacion disponible. La model card solo aporta metricas de fidelidad, velocidad y memoria de las precisiones ONNX respecto al grafo float32, medidas en una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29:
+El autor publica una tabla comparativa de precisiones (medida sobre una RTX 4070 Ti de 12 GB y un Intel i7-8700K, con ONNX Runtime 1.29). No se reportan resultados de benchmarks tipo MMLU, HumanEval o WER/GSM8K:
 
-| Precision | Tamano | Ejecuta en | Fidelidad a float32 | Velocidad (GPU) | Memoria |
+| Precision | Tamano del grafo | Ejecucion | Fidelidad (coseno vs float32) | Velocidad (GPU) | Memoria del proceso |
 |---|---|---|---|---|---|
 | fp16 | 4.700 MB | GPU, CPU | 1.000 | 17,3 runs/s | 5.179 MB |
-| yd-q8mf16 | 2.534 MB | GPU, CPU, WebGPU, WASM | 0,999 | 17,8 runs/s | 3.803 MB |
-| q8f16 | 3.079 MB | GPU, CPU, WebGPU, WASM | 0,998 | 17,9 runs/s | 3.719 MB |
-| q4f16 | 2.215 MB | GPU, CPU, WebGPU, WASM | 0,904 | 18,6 runs/s | 2.895 MB |
+| yd-q8mf16 | 2.534 MB | GPU, CPU, WebGPU, WASM | 0.999 | 17,8 runs/s | 3.803 MB |
+| q8f16 | 3.079 MB | GPU, CPU, WebGPU, WASM | 0.998 | 17,9 runs/s | 3.719 MB |
+| q4f16 | 2.215 MB | GPU, CPU, WebGPU, WASM | 0.904 | 18,6 runs/s | 2.895 MB |
 
-Una ejecucion equivale a una llamada de todos los componentes sobre entradas grabadas. La memoria indicada corresponde a la carga ligera del proceso; lotes mayores o el pool de memoria por defecto de ONNX Runtime consumen mas.
+Una "run" se define como una llamada a cada componente con las mismas entradas de audio grabadas. La velocidad y memoria no medidas en las condiciones propias de cada precision aparecen vacias en la tabla original. No se han publicado resultados de benchmarks de reconocimiento del habla (WER/CER) en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: 2,9 GB en q4f16, 3,7 GB en q8f16, 3,8 GB en yd-q8mf16 y 5,2 GB en fp16, segun las mediciones del autor en carga ligera.
-- GPU recomendadas: el autor midio con una NVIDIA RTX 4070 Ti (12 GB) usando CUDA; no se publican mediciones con A100, H100 ni otras GPU.
-- Cabe en GPU de consumo: si, las cuatro precisiones caben en tarjetas con 6 GB o mas de VRAM; q4f16 y q8f16 son las opciones mas ajustadas.
-- Opciones de despliegue: ONNX Runtime (Python, C++, C#), transformers.js y onnxruntime-web 1.30 o superior para navegador con WebGPU y WASM. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 17,3 a 18,6 ejecuciones por segundo en GPU con la RTX 4070 Ti; no se publican cifras de latencia ni throughput en CPU.
-- Nota: la variante yd-q8mf16 no incluye `embed_tokens`; debe tomarse el de fp16.
+- Memoria por proceso: 2.895 MB con q4f16, 3.719 MB con q8f16, 3.803 MB con yd-q8mf16 y 5.179 MB con fp16, segun las mediciones del autor bajo carga ligera. Un lote mayor o el pool de memoria por defecto de ONNX Runtime incrementa el consumo.
+- GPU usada como referencia: NVIDIA RTX 4070 Ti de 12 GB, con ONNX Runtime y backend CUDA; ahi el autor obtiene entre 17,3 y 18,6 runs/s segun la precision.
+- CPU usada como referencia: Intel Core i7-8700K, con las precisiones habilitadas para CPU (fp16, yd-q8mf16, q8f16 y q4f16).
+- Cabida en GPU de consumo: su tamano (2,2-4,7 GB de pesos) entra sobradamente en tarjetas con 8 GB o mas; no hay datos de prueba en tarjetas de gama baja.
+- Despliegue: ONNX Runtime (Python, C++, C#) y onnxruntime-web 1.30 o superior (WebGPU) o WASM. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Nota de carga: yd-q8mf16 no incluye `embed_tokens`; debe usarse el de la variante fp16.
+- Latencia y throughput: 17,3-18,6 runs/s en RTX 4070 Ti segun la precision; no hay datos para CPU.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks de calidad ASR ni de especificaciones detalladas de modelos alternativos en la informacion proporcionada, por lo que la comparativa con otros modelos de reconocimiento del habla queda como no disponible. Como referencia interna, las cuatro precisiones del propio repositorio se comparan en la tabla de benchmarks anterior.
+| Modelo | Parametros | Formato | Cuantizaciones | Licencia | Observaciones |
+|---|---|---|---|---|---|
+| Younicorn/Qwen3-ASR-1.7B-ONNX | 1,7B | ONNX | fp16, q8f16, q4f16, yd-q8mf16 | Apache 2.0 | Conversion ONNX, ejecucion sin PyTorch, WebGPU/WASM |
+| Qwen/Qwen3-ASR-1.7B-hf | 1,7B | Pesos Hugging Face originales | No disponible en esta informacion | Apache 2.0 | Modelo base; no se documentan precisiones alternativas |
+| Alternativas ASR comparables | No disponible | No disponible | No disponible | No disponible | No se dispone de datos verificados en la informacion proporcionada |
 
 ## Limitaciones y advertencias
-
-- La fidelidad de q4f16 respecto al float32 es 0,904, notablemente inferior a la de q8f16 (0,998) y yd-q8mf16 (0,999); para produccion con requisitos de calidad conviene validar q4f16 frente a las variantes de 8 bits.
-- No se publican metricas de calidad ASR (WER) en ningun idioma, por lo que el rendimiento real en transcripcion no esta verificado en la informacion disponible.
-- La variante yd-q8mf16 no incluye `embed_tokens` y requiere tomar esa parte del grafo fp16, lo que anade complejidad de despliegue.
-- En navegador, las capas de 8 bits (yd-q8mf16, q8f16) no cargan con el import `onnxruntime-web` antiguo; es necesario `onnxruntime-web/webgpu` 1.30 o superior.
-- Los grafos float32 de referencia no se publican, lo que limita la reproducibilidad de las mediciones de fidelidad.
-- No se documentan sesgos, riesgos de alucinacion en transcripcion ni limitaciones de contexto o de duracion de audio.
-- La licencia apache-2.0 permite uso comercial, pero se hereda del modelo base Qwen/Qwen3-ASR-1.7B-hf y conviene revisar las condiciones de ese repositorio.
-- El repositorio ocupa 18,7 GB por incluir todas las precisiones y componentes; en despliegues reales solo se cargan los archivos de la precision elegida.
+- La model card no detalla sesgos, tasas de error (WER/CER) ni resultados de evaluacion sobre el modelo base, por lo que no hay evidencia publicada en esta ficha sobre su calidad en idiomas concretos.
+- Riesgo de alucinacion tipico de sistemas ASR: no se documentan mecanismos de mitigacion en la informacion disponible.
+- La precision q4f16 reduce la fidelidad a 0,904 respecto a float32; el autor la mantiene porque gana velocidad y reduce memoria, pero puede degradar la calidad de transcripcion frente a q8f16 (0,998).
+- yd-q8mf16 carece del tensor `embed_tokens`; hay que sustituirlo por el de la variante fp16 al montar la aplicacion.
+- En navegador, las capas de 8 bits no cargan con el import antiguo de `onnxruntime-web`; es necesario `onnxruntime-web/webgpu` 1.30 o superior.
+- Los datos de memoria corresponden a carga ligera; con lotes grandes o configuracion por defecto de ONNX Runtime el consumo crece.
+- No hay datos de contexto maximo documentados, por lo que la duracion maxima de audio procesable en una sola llamada no esta confirmada.
+- La licencia Apache 2.0 del modelo base se aplica a esta redistribucion, pero no se documentan restricciones adicionales ni permisos especificos del autor de la conversion.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/Younicorn/Qwen3-ASR-1.7B-ONNX
+- Hugging Face (esta publicacion): https://huggingface.co/Younicorn/Qwen3-ASR-1.7B-ONNX
 - Modelo base: https://huggingface.co/Qwen/Qwen3-ASR-1.7B-hf

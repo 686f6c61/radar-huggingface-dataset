@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "Tiendat88/all-MiniLM-L12-v2-mlx-6bit",
+  "slug": "tiendat88-all-minilm-l12-v2-mlx-6bit",
+  "author": "Tiendat88",
+  "url": "https://huggingface.co/Tiendat88/all-MiniLM-L12-v2-mlx-6bit",
+  "created_at": "2027-01-01T12:27:29.000Z",
+  "updated_at": "2027-01-01T12:27:37.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "sentence-similarity",
+  "library": "mlx",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "mlx",
+    "safetensors",
+    "bert",
+    "embeddings",
+    "6-bit",
+    "sentence-similarity",
+    "en",
+    "base_model:sentence-transformers/all-MiniLM-L12-v2",
+    "base_model:quantized:sentence-transformers/all-MiniLM-L12-v2",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 33360000,
+  "parameters_human": "33.4M",
+  "storage_bytes": 27216336,
+  "storage_human": "27 MB",
+  "context_length": null,
+  "base_model": "sentence-transformers/all-MiniLM-L12-v2",
+  "formats": [
+    "mlx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

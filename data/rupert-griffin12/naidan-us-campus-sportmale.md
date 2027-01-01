@@ -2,51 +2,55 @@
 
 ## Resumen
 
-Naidan-US-Campus-sportmale es un LoRA de difusion para generacion de imagen texto-a-imagen, publicado por el usuario Rupert-Griffin12 dentro del portafolio artistico Naidan, y disenado para funcionar sobre el modelo base Krea 2. Su proposito es fijar una estetica concreta: atletas masculinos estadounidenses de instituto y universidad, con uniformes de baseball, equipacion de futbol americano con hombreras, mallas de lucha, lacrosse, hockey, rugby, remo, chaquetas varsity y escenas de campus y fraternidades. No es un LoRA de identidad fija: la cara, el peinado y los colores pueden variar manteniendo el aspecto general de atleta universitario estadounidense.
+Naidan-US-Campus-sportmale es un LoRA para generación de imagen texto-a-imagen (pipeline `text-to-image`) desarrollado por el usuario Rupert-Griffin12, dentro de su serie Naidan de estilos y personajes. El adaptador está entrenado sobre el modelo base Krea 2 y se especializa en la estética del atleta masculino de instituto y universidad estadounidense: uniformes de béisbol, fútbol americano con hombreras, lucha con singlet, lacrosse, hockey, rugby y remo, además de escenas de campus, fraternidades y ropa universitaria.
 
-El archivo se distribuye como un unico safetensors de 228,6 MB (0,2 GB de repositorio), pensado para cargarse en ComfyUI o en cualquier pipeline que acepte archivos de difusion individuales, y se activa con el token `americanstudentmale`. La model card documenta una configuracion de referencia con el checkpoint `darkbeast3_krea2_fp8`, fuerza de LoRA 0,8, 22 pasos, CFG 1,25 y sampler Euler con schedule simple.
+El repositorio contiene un único archivo de pesos en formato safetensors de 228,6 MB, etiquetado como `diffusion-single-file` y distribuido con licencia `mitnc-1.0` (declarada como `other` en los metadatos). Se activa con la palabra clave `americanstudentmale` y está pensado para ejecutarse en ComfyUI u otros runners compatibles con LoRA de difusión. Su relevancia es acotada: es un adaptador de nicho, con 18 descargas y 1 like en el momento de la consulta, útil para flujos de generación de retratos deportivos y escenas de campus con control de peluquería, tono de piel, colores de uniforme y dorsales.
 
-Su relevancia ahora es acotada pero practica: es un ejemplo de LoRA de nicho, con instrucciones de prompting en lenguaje natural especificas para Krea 2 y con una guia de intensidades (0,7-0,9) que anticipa los artefactos tipicos (repeticion facial, rigidez de piel, deformacion de equipamiento) cuando se sube de 1,0. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta y no declara licencia.
+No es un modelo de lenguaje ni un LoRA de identidad fija: la model card indica explícitamente que las caras, peinados y colores pueden variar manteniendo la apariencia general de atleta de campus estadounidense.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre modelo de difusion texto-a-imagen Krea 2; libreria diffusion-single-file |
-| Parametros totales | no disponible (el repositorio pesa 0,2 GB y el archivo 228,6 MB) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible; el ejemplo documentado usa un checkpoint base en fp8 (`darkbeast3_krea2_fp8`) |
-| Idiomas soportados | chino (zh) e ingles (en) en los prompts |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (archivo unico: `US_Campus_Sports_epoch_10--v3250897.safetensors`) |
+| Arquitectura | LoRA de difusión sobre el modelo base Krea 2 (no se detalla la arquitectura interna del base) |
+| Parametros totales | no disponible (el archivo pesa 228,6 MB en safetensors) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de generación de imagen) |
+| Tipos de cuantizacion | no se documentan cuantizaciones del LoRA; los ejemplos usan el checkpoint base en fp8 (`darkbeast3_krea2_fp8`) |
+| Idiomas soportados | zh, en |
+| Licencia | mitnc-1.0 (campo `license: other` en metadatos) |
+| Formato de pesos | safetensors (archivo único, `diffusion-single-file`) |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un adaptador LoRA, no de un modelo completo: se aplica sobre el modelo base Krea 2 para modificar la generacion sin reentrenar los pesos principales. El nombre del archivo (`US_Campus_Sports_epoch_10`) indica un entrenamiento de 10 epocas, aunque la model card no detalla el numero de imagenes, el rango del LoRA, la tasa de aprendizaje ni el dataset empleado. No se menciona ningun uso de RLHF, DPO ni tecnicas de alineacion, algo esperable en un adaptador de difusion.
+Se trata de un adaptador LoRA (Low-Rank Adaptation) para un modelo de difusión texto-a-imagen, en concreto sobre Krea 2. El repositorio no publica la arquitectura del modelo base, el número de parámetros del LoRA, el rango de las matrices de baja dimensión ni la composición del dataset de entrenamiento. El nombre del archivo (`US_Campus_Sports_epoch_10--v3250897.safetensors`) sugiere un entrenamiento de 10 épocas, aunque no se detallan hiperparámetros ni el número de imágenes utilizadas.
 
-La innovacion practica del paquete no esta en la arquitectura sino en la documentacion de uso: la model card insiste en que Krea 2 espera prompts en lenguaje natural con formato `Caption:` en lugar de listas de etiquetas separadas por comas, y proporciona ejemplos completos para baseball, quarterback, lucha y fraternidad. Tambien recomienda composicion vertical 2:3 para imagenes de uniforme completo y describe como controlar la visibilidad de la cara en escenas de futbol americano (sujetar el casco junto a la cadera). Se advierte de que las palabras y numeros de las camisetas son ficticios y que no se garantiza consistencia exacta del texto.
+La model card describe la cobertura temática del entrenamiento: estudiantes masculinos de instituto y universidad estadounidenses, uniformes formales de béisbol, quarterbacks y equipamiento con hombreras, singlets y salas de lucha, lacrosse, hockey, rugby, remo, casas de fraternidad, chaquetas varsity y ropa de campus cotidiana, además de control de peinado, color de pelo, tono de piel, color de ojos, colores de uniforme y dorsales. No se menciona uso de RLHF, DPO ni técnicas de alineación, algo esperable en un adaptador de generación de imagen. Tampoco se documentan innovaciones técnicas como decodificación especulativa o atención lineal, que no aplican a este tipo de artefacto.
 
 ## Capacidades
 
-- Generacion de imagen texto-a-imagen mediante LoRA sobre Krea 2, activada con el token `americanstudentmale`.
-- Representacion de deportes concretos: baseball (uniforme de juego, pantalon, medias altas, gorra), futbol americano (quarterback, hombreras, casco), lucha (mallas y sala de entrenamiento), lacrosse, hockey, rugby y remo.
-- Contexto de campus: casas de fraternidad, porches, eventos sociales diurnos, chaquetas varsity y ropa universitaria cotidiana.
-- Control de atributos del sujeto: peinado, color de pelo, tono de piel y color de ojos.
-- Control de uniforme: colores principal y de corte, numeros de camiseta y estetica de equipo escolar tradicional.
-- Modo documental y fotografico realista (los ejemplos usan "candid documentary photograph" y "realistic sports portrait").
-- Prompts en ingles y en chino.
-- No soporta: tool calling, agentes, razonamiento multi-paso, vision de entrada, audio, ni generacion de codigo o matematicas (no son capacidades de un modelo de difusion de imagen).
+- Generación de imagen texto-a-imagen condicionada por el prompt, mediante el modelo base Krea 2 más el LoRA.
+- Especialización en atletas masculinos de instituto y universidad estadounidense: béisbol, fútbol americano, lucha, lacrosse, hockey, rugby y remo.
+- Control de atributos físicos: peinado, color de pelo, tono de piel, color de ojos y complexión atlética.
+- Control de vestuario: uniformes de juego, hombreras y pantalones acolchados de fútbol americano, singlets con ribete, gorras y cascos, chaquetas varsity y ropa de campus.
+- Control de escena: campos de béisbol y fútbol americano, salas de lucha, gimnasios, casas de fraternidad y escenas sociales de campus.
+- Palabras clave de activación: `americanstudentmale`, con intensidad recomendada de 0,7 a 0,9 y valor inicial de 0,8.
+- Formato de prompt recomendado: frase en lenguaje natural precedida de `Caption:`; la model card desaconseja pegar las etiquetas de entrenamiento separadas por comas.
+- Soporte de ComfyUI y de flujos compatibles con LoRA de difusión.
+- Idiomas de prompt documentados: chino y inglés.
+- No es un LoRA de personaje de identidad fija: no mantiene una cara concreta entre generaciones.
+- No se documentan capacidades de tool calling, agents, visión, audio ni razonamiento multi-paso, por no ser aplicables a este tipo de modelo.
 
 ## Casos de uso
 
-- Ilustracion editorial sobre deporte escolar estadounidense: generar fotografias de aspecto documental de un jugador de baseball en el dugout o de un quarterback en el campo, con la ventana de prompt en lenguaje natural que exige Krea 2 y el token de activacion para fijar la estetica de campus.
-- Creacion de material de ambientacion para narrativa o videojuego: construir un elenco visual coherente de atletas de instituto y universidad variando peinado, color de ojos y colores de equipo, gracias a que el LoRA no fija una identidad facial concreta.
-- Produccion de imagenes de marca para articulos sobre deporte universitario: escenas de entrenamiento en sala de lucha, remo o lacrosse con luz de gimnasio o estadio, ajustando la fuerza del LoRA entre 0,7 y 0,9 segun se necesite mas o menos estilizacion.
-- Prototipado rapido de conceptos en ComfyUI: el paquete es un archivo safetensors unico compatible con flujos de ComfyUI, con una configuracion de referencia ya validada (22 pasos, CFG 1,25, Euler simple, fuerza 0,8).
-- Pruebas comparativas de adaptadores LoRA: util en experimentos sobre como distintos rangos de fuerza (0,7 / 0,8 / 0,9 / >1,0) afectan a la repeticion facial y a la distorsion de equipamiento, documentada explicitamente por el autor.
-- Generacion de retratos deportivos con control de vestuario: especificando "numbered game uniform" con color principal y color de corte se obtienen resultados mas consistentes en uniformes de equipo, segun las notas de la model card.
-- Escenas de ambiente social universitario: porches de fraternidad, grupos desenfocados de fondo y ropa casual de campus, con composicion vertical 2:3 recomendada para planos de cuerpo entero.
+- Retratos deportivos de béisbol: generar imágenes de un jugador universitario con uniforme blanco con ribete navy, pantalón de béisbol, calcetines altos y gorra, sosteniendo un bate de madera junto al dugout. El LoRA está entrenado específicamente en ese uniforme y esa escena.
+- Ilustración de fútbol americano: crear retratos de quarterback con hombreras, pantalón acolchado y casco en la mano, con control de colores de equipo y dorsal. La model card incluye un ejemplo completo de prompt para este caso.
+- Escenas de lucha: generar imágenes de calentamiento en una sala de lucha escolar con singlet y protector de cabeza, un escenario cubierto explícitamente por el entrenamiento.
+- Material para campus y fraternidades: ilustrar escenas sociales universitarias, chaquetas varsity y ropa de campus para proyectos editoriales, merchandising o prototipado visual.
+- Prototipado de vestuario y uniformes: variar colores de uniforme, ribetes y dorsales para explorar propuestas de diseño antes de producirlas físicamente.
+- Contenido editorial y documental simulado: el LoRA se comporta bien con prompts tipo "candid documentary photograph", útil para maquetas de reportajes o artículos sobre deporte escolar estadounidense.
+- Generación de avatares y personajes secundarios: al no fijar una identidad concreta, permite poblar escenas con varios atletas de aspecto coherente sin repetir la misma cara.
+- Experimentación en ComfyUI: integrar el LoRA en un pipeline con otros adaptadores (los ejemplos publicados lo combinan con LoRAs adicionales a fuerza 0,8) para composiciones más complejas.
 
 ## Benchmarks y rendimiento
 
@@ -54,40 +58,46 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Al ser un LoRA de 228,6 MB, no anade requisitos propios significativos: el consumo de VRAM lo determina el modelo base Krea 2.
-- VRAM estimada para el checkpoint de referencia en fp8: no disponible en la informacion proporcionada.
-- GPU recomendadas: no disponible. El ejemplo documentado se ejecuta con un checkpoint en fp8, lo que sugiere busqueda de eficiencia de memoria, pero el autor no publica requisitos.
-- Compatibilidad con GPU de consumo: no confirmada; depende enteramente del modelo base Krea 2.
-- Opciones de despliegue: ComfyUI (etiqueta explicita) y cualquier herramienta que cargue archivos de difusion individuales tipo safetensors; no se documentan vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de difusion de imagen.
-- Latencia y throughput: no disponibles. Unica referencia: 22 pasos con sampler Euler y schedule simple en los ejemplos publicados.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. El LoRA en sí ocupa 228,6 MB, pero la VRAM real depende del checkpoint base Krea 2 y de la resolución de generación, que no se documentan.
+- GPU recomendadas: no disponible. Los ejemplos publicados usan un checkpoint base en fp8 (`darkbeast3_krea2_fp8`), lo que sugiere orientación a GPUs con soporte de fp8, pero no se especifica modelo de GPU.
+- Cabe en consumer GPU: no disponible; no se indica VRAM mínima.
+- Opciones de despliegue: ComfyUI (etiqueta explícita `comfyui`) y runners compatibles con LoRA en formato safetensors de archivo único (`diffusion-single-file`). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de difusión.
+- Latencia y throughput estimados: no disponible. Los únicos parámetros de ejecución publicados son 22 pasos, CFG 1,25 y sampler Euler con schedule simple, con intensidad de LoRA 0,8.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye otros LoRA comparables ni datos de rendimiento de alternativas de la misma categoria.
+| Modelo | Tipo | Base | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Naidan-US-Campus-sportmale | LoRA de difusión texto-a-imagen | Krea 2 | no disponible (228,6 MB) | no aplica | mitnc-1.0 | Hugging Face y Civitai (modelo 2876698, versión 3250897) |
+| Alternativas de la misma serie Naidan | LoRA de difusión | Krea 2 u otros | no disponible | no aplica | no disponible | repositorio de Rupert-Griffin12 |
+| Otros LoRA de temática deportiva o de campus | LoRA de difusión | diversos | no disponible | no aplica | no disponible | no disponible |
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Rupert-Griffin12/Naidan-US-Campus-sportmale | no disponible (archivo de 228,6 MB) | no disponible | sin benchmarks | no disponible | Hugging Face y Civitai |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se han identificado en la información disponible modelos comparables concretos con datos verificables de parámetros, contexto o rendimiento. La comparación se limita a señalar que se trata de un adaptador de nicho dentro de una serie del mismo autor, sin cifras públicas para contrastar.
 
 ## Limitaciones y advertencias
 
-- Sesgo de representacion: el LoRA esta entrenado explicitamente para la estetica del "atleta masculino blanco estadounidense" de instituto y universidad; los prompts de ejemplo fuerzan "white American male". Es un filtro de apariencia muy cerrado y no cubre diversidad etnica.
-- Riesgo de alucinacion visual: la model card advierte de que las palabras de las camisetas, los numeros y los emblemas de las gorras son ficticios y que no se garantiza consistencia exacta del texto.
-- Artefactos a fuerzas altas: por encima de 1,0 pueden aparecer repeticion facial, rigidez de piel y deformacion del equipamiento; la model card recomienda mantenerse en 0,7-0,9.
-- Repeticion facial con prompts poco variados: si en la generacion no se varian peinado, color de ojos o rasgos, los sujetos tienden a parecerse; el propio autor indica bajar la fuerza a 0,7 en ese caso.
-- Dependencia estricta del formato de prompt: Krea 2 requiere prompts en lenguaje natural con prefijo `Caption:`; pegar las etiquetas de entrenamiento separadas por comas degrada el resultado.
-- Restricciones de licencia: la licencia figura como no disponible, por lo que no puede asumirse uso comercial libre del adaptador ni confirmarse las condiciones del modelo base Krea 2, que ademas deben comprobarse por separado.
-- Idiomas: la model card documenta chino e ingles; no hay garantia de comprension de prompts en castellano.
-- Senales de uso: el repositorio registra 0 descargas y 0 likes en la fecha de consulta, sin historial de validacion externa.
-- Caveat de produccion: los datos de ejemplo proceden de una combinacion con otros LoRA cargados simultaneamente (marcada con "＋"), por lo que reproducir las imagenes de muestra requiere ese conjunto completo, no solo este archivo.
+- Sesgos conocidos: el LoRA está entrenado para una estética muy concreta (atleta masculino blanco de instituto y universidad estadounidense); los ejemplos de la model card describen explícitamente rasgos como "white American male", "fair skin" y "blue eyes", lo que sesga la salida hacia ese arquetipo.
+- Riesgo de alucinación: como todo modelo de difusión, puede generar anatomía incorrecta, manos deformes, texto ilegible en uniformes y logotipos inventados. La model card advierte de distorsión de equipamiento con intensidades de LoRA superiores a 1,0.
+- Repetición facial: con intensidades altas (por encima de 1,0) puede aumentar la repetición de caras entre generaciones; se recomienda reducir a 0,7 si las caras resultan demasiado similares o la ropa queda excesivamente fija.
+- Limitaciones de idioma: solo se documentan chino e inglés para los prompts; no hay garantía de buen comportamiento con prompts en castellano.
+- Restricciones de licencia: la licencia es `mitnc-1.0`, enlazada en el repositorio como `LICENSE`, con metadato `license: other`. No se detallan en la información disponible las condiciones exactas de uso comercial; es necesario leer el archivo de licencia antes de usarlo en producción.
+- Dependencia del modelo base: el LoRA requiere Krea 2 y no funciona de forma autónoma; los resultados dependen de la versión y cuantización del checkpoint base.
+- Formato de prompt: la model card insiste en usar prompts en lenguaje natural con el prefijo `Caption:` y desaconseja pegar las etiquetas de entrenamiento separadas por comas.
+- Madurez del artefacto: 18 descargas y 1 like; no hay evidencia pública de validación a gran escala ni de soporte mantenido.
+- Contenido sensible: la temática incluye estudiantes de instituto (high school); conviene revisar el uso previsto y las políticas de la plataforma antes de publicar contenido generado.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Rupert-Griffin12/Naidan-US-Campus-sportmale
-- Descarga directa del safetensors: https://huggingface.co/Rupert-Griffin12/Naidan-US-Campus-sportmale/resolve/main/US_Campus_Sports_epoch_10--v3250897.safetensors?download=true
-- Portafolio Naidan: https://rupert-griffin12-naidan-portfolio.static.hf.space/
-- Serie People: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/series/people
-- Guia de uso: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/guide
-- Version Krea 2 en el portafolio: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/v/3250897
-- Publicacion en Civitai: https://civitai.com/models/2876698?modelVersionId=3250897
+- Modelo en Hugging Face: https://huggingface.co/Rupert-Griffin12/Naidan-US-Campus-sportmale
+- Archivo de pesos: https://huggingface.co/Rupert-Griffin12/Naidan-US-Campus-sportmale/resolve/main/US_Campus_Sports_epoch_10--v3250897.safetensors
+- Licencia: https://huggingface.co/Rupert-Griffin12/Naidan-US-Campus-sportmale/blob/main/LICENSE
+- Sumas SHA-256: https://huggingface.co/Rupert-Griffin12/Naidan-US-Campus-sportmale/blob/main/SHA256SUMS.txt
+- Portfolio del autor: https://rupert-griffin12-naidan-portfolio.static.hf.space/
+- Serie "People & Wardrobe": https://rupert-griffin12-naidan-portfolio.static.hf.space/#/series/people
+- Serie "Campus & sport": https://rupert-griffin12-naidan-portfolio.static.hf.space/#/series/people/people-sport
+- Guía de uso: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/guide
+- Estadísticas: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/stats?work=2876698
+- Versión del modelo en el portfolio: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/v/3250897
+- Ficha en Civitai: https://civitai.com/models/2876698?modelVersionId=3250897
+- Imágenes de ejemplo en Civitai: https://civitai.com/images/140346894 , https://civitai.com/images/140346884 , https://civitai.com/images/140346887
+- Imágenes de ejemplo en el portfolio: https://rupert-griffin12-naidan-portfolio.static.hf.space/examples/140346894.jpg , https://rupert-griffin12-naidan-portfolio.static.hf.space/examples/140346884.jpg , https://rupert-griffin12-naidan-portfolio.static.hf.space/examples/140346887.jpg

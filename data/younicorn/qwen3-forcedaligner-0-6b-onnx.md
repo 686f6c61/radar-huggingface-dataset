@@ -2,99 +2,100 @@
 
 ## Resumen
 
-Qwen3-ForcedAligner-0.6B-ONNX es la conversión a formato ONNX del modelo Qwen3-ForcedAligner-0.6B-hf, un modelo de alineamiento forzado (forced alignment) de audio y texto publicado por Qwen. El repositorio, mantenido por el usuario Younicorn, reúne en un único paquete los grafos ONNX de todas las precisiones disponibles (fp16, int16, int8, q8, q4f16, q4 y una cuantización dinámica propia denominada yd-q4sf16), con pesos externos en archivos `.onnx_data`.
+Younicorn/Qwen3-ForcedAligner-0.6B-ONNX es el repositorio de grafos ONNX de todas las precisiones del modelo base Qwen/Qwen3-ForcedAligner-0.6B-hf, un modelo de alineación forzada de audio y transcripción (forced alignment) de 0,6 mil millones de parámetros desarrollado originalmente por Qwen. El modelo resuelve el problema de asignar marcas temporales precisas a cada palabra o token de una transcripción sobre el audio correspondiente, una tarea de etiquetado de tokens (token-classification) propia de pipelines de ASR y posprocesado de subtítulos.
 
-El modelo base resuelve un problema concreto: dado un audio y su transcripción, devuelve las marcas temporales (timestamps) a nivel de token o palabra. Es una tarea de token-classification sobre habla, útil para subtitulado, doblaje, anotación de corpus y sincronización de audio en producción. Con 0,6B parámetros, el modelo es lo bastante pequeño para ejecutarse en CPU, GPU de consumo o navegador mediante ONNX Runtime Web.
+La aportación de este repositorio es la conversión a ONNX con múltiples precisiones (fp16, int16, int8, q8, yd-q4sf16, q4f16 y q4) para que cualquier programa compatible con ONNX Runtime (Python, C++, C#, transformers.js) pueda cargarlas directamente, incluyendo ejecución en navegador mediante WebGPU y WASM. El repositorio ocupa 14,2 GB y recoge todas las variantes en `onnx/{component}_{precision}.onnx`.
 
-La relevancia de esta conversión radica en la portabilidad: los grafos funcionan en cualquier programa compatible con ONNX Runtime (Python, C++, C#, transformers.js), con soporte de WebGPU y WASM desde onnxruntime-web 1.30. El autor documenta métricas de fidelidad, tamaño, velocidad y memoria medidas sobre una RTX 4070 Ti de 12 GB y un Intel i7-8700K.
+Es relevante ahora porque ofrece una vía de despliegue multiplataforma y cuantizada de un modelo de alineación multilingüe (11 idiomas) bajo licencia Apache-2.0, con datos de fidelidad frente al grafo float32 entorno al 0,999 en las variantes cuantizadas y hasta 26,7 ejecuciones por segundo en GPU RTX 4070 Ti.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo Qwen3 de 0,6B (arquitectura transformer, detalles de capas no disponibles en la información proporcionada); exportado como grafos ONNX con pesos externos |
-| Parametros totales | 0,6B (según el nombre del modelo base) |
-| Parametros activos | No aplica (no es un modelo MoE según la información disponible) |
+| Arquitectura | No disponible (modelo base Qwen3-ForcedAligner, tarea token-classification; grafos ONNX por componente) |
+| Parametros totales | 0,6B (según nombre del modelo base) |
+| Parametros activos | No disponible |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | fp16, int16 (A16W8), int8 (W8A8 estático), q8 (int8 dinámico), yd-q4sf16 (Youni Dynamic, 4,5 bits de media con cómputo fp16), q4f16 (pesos 4-bit, cómputo fp16), q4 (pesos 4-bit, cómputo fp32) |
+| Tipos de cuantizacion | fp16, int16 (A16W8), int8 estático (W8A8), q8 dinámico, yd-q4sf16 (4,5 bits promedio, cómputo fp16), q4f16 (pesos 4 bits, cómputo fp16), q4 (pesos 4 bits, cómputo fp32) |
 | Idiomas soportados | zh, en, yue, fr, de, it, ja, ko, pt, ru, es |
-| Licencia | apache-2.0 |
-| Formato de pesos | ONNX con pesos externos (`onnx/{componente}_{precision}.onnx` y `*.onnx_data`) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | ONNX con pesos externos (`*.onnx_data`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen/Qwen3-ForcedAligner-0.6B-hf, un modelo de la familia Qwen3 orientado al alineamiento forzado de audio y texto. La información disponible no detalla la arquitectura interna del modelo (número de capas, cabezas de atención, dimensión oculta) ni los datos de entrenamiento utilizados por Qwen. Lo que sí se conoce es su función: recibe audio y texto y produce un etiquetado a nivel de token con las marcas temporales correspondientes, tal como indica su pipeline `token-classification` y la etiqueta `qwen3_asr`.
+Este repositorio no incluye información sobre la arquitectura interna ni sobre el entrenamiento del modelo base; solo distribuye grafos ONNX de componentes separados del Qwen/Qwen3-ForcedAligner-0.6B-hf. Los grafos se almacenan como `onnx/{component}_{precision}.onnx`, con los pesos externos en archivos adyacentes `*.onnx_data`, y el decoder puede aparecer fusionado o como par separado. Las variantes cuantizadas se generaron desde grafos float32 de referencia que no se publican; las variantes que perdieron calidad o no aportaron ventajas fueron eliminadas.
 
-La conversión realizada por Younicorn no modifica el modelo: genera grafos ONNX por componente y precisión a partir de unos grafos de referencia en float32 (que no se publican). Las variantes que perdían calidad o no aportaban ventaja fueron descartadas. La cuantización `yd-q4sf16` es una propuesta propia del autor ("Youni Dynamic") que promedia 4,5 bits con cómputo en fp16; una salvedad: no incluye `embed_tokens`, por lo que hay que tomar ese tensor de la variante `fp16`. En la tabla del autor, todas las precisiones publicadas alcanzan una fidelidad de 0,999 respecto al grafo float32, salvo `fp16` e `int16`, que llegan a 1,000.
+La tarea declarada es token-classification aplicada a alineación forzada, con salida de similitud coseno frente al grafo float32 de referencia de 0,999 en int8, q8, yd-q4sf16, q4f16 y q4, y 1,000 en fp16 e int16. La variante yd-q4sf16 no incluye `embed_tokens` y debe tomar ese componente de la versión fp16.
 
 ## Capacidades
 
-- Alineamiento forzado de audio y transcripción con marcas temporales a nivel de token o palabra.
-- Tokens clasificación (token classification) sobre secuencias de habla.
-- Reconocimiento de entradas en 11 idiomas: chino, inglés, cantonés, francés, alemán, italiano, japonés, coreano, portugués, ruso y español.
-- Ejecución multiplataforma en ONNX Runtime: Python, C++, C#, WebGPU y WASM (para el navegador, onnxruntime-web 1.30 o superior).
-- Despliegue en GPU (CUDA), CPU, NPU, TensorRT y WebNN según la precisión elegida.
-- Selección de precisión según el compromiso calidad/tamaño/velocidad, desde fp16 (fidelidad máxima) hasta yd-q4sf16 (4,5 bits, mínima huella).
-- No se documentan capacidades de generación libre, tool calling, agentes ni razonamiento multi-paso, coherentes con su tarea de token classification.
+- Alineación forzada de transcripciones a audio con marcas temporales por token o palabra.
+- Etiquetado de tokens (pipeline token-classification) sobre entradas alineadas.
+- Soporte multilingüe declarado en 11 idiomas: chino, inglés, cantonés (yue), francés, alemán, italiano, japonés, coreano, portugués, ruso y español.
+- Ejecución en GPU con CUDA, en CPU, en NPU, WebNN, TensorRT y en navegador mediante WebGPU y WASM.
+- Compatibilidad directa con cualquier programa ONNX Runtime en Python, C++, C# y transformers.js.
+- Precisions de 4 y 8 bits para despliegue con memoria reducida.
+- No se documentan capacidades de generación de texto libre, tool calling, agentes ni razonamiento multi-paso en la información disponible.
 
 ## Casos de uso
 
-- Subtitulado automático a partir de transcripciones existentes: el modelo recibe audio y texto y devuelve marcas temporales por palabra, lo que permite construir archivos de subtítulos sincronizados sin un modelo de reconocimiento adicional.
-- Anotación de corpus de habla para investigación: permite alinear transcripciones manuales con audio en 11 idiomas, facilitando la creación de datasets de fonética, prosodia u otros estudios.
-- Sincronización de doblaje y locución: al obtener los tiempos exactos de cada palabra se pueden ajustar grabaciones o guiones al audio original.
-- Segmentación temporal en pipelines de edición de vídeo: integrar el modelo en una herramienta que corte o etiquete clips según los tiempos de palabra producidos.
-- Despliegue en navegador: la variante `q4f16` o `q8` puede ejecutarse vía onnxruntime-web en aplicaciones web de transcripción o sincronización, sin enviar audio a un servidor.
-- Procesamiento por lotes en CPU: la variante `q8` (920 MB, unos 0,55 runs/s en CPU) o `q4` permiten alinear audio en servidores sin GPU a coste moderado.
-- Control de calidad de transcripciones: al detectar palabras cuyas marcas temporales caen fuera de rango o solapadas se pueden señalar errores de transcripción automática.
+- Subtitulado automático con marcas temporales por palabra: tras transcribir con un ASR, el alineador asigna el tiempo exacto de inicio y fin de cada token; la variante fp16 en GPU a 26,7 ejecuciones por segundo permite procesar clips en tiempo casi real.
+- Sincronización de karaoke o resaltado de letras: la salida token-classification por token permite animar cada palabra en el instante correcto sobre un reproductor web, cargando los grafos q4f16 o yd-q4sf16 con onnxruntime-web y WebGPU.
+- Generación de SRT/VTT de alta precisión: para segmentos largos donde el ASR solo ofrece marcas aproximadas, el alineador refina los tiempos por palabra antes de exportar a los formatos de subtítulo estándar.
+- Etiquetado de corpus de habla para entrenamiento ASR: se usa para obtener alineaciones palabra-audio masivas en 11 idiomas y construir datasets con marcas temporales, ejecutando la variante int8 sobre CPU a 1,5 ejecuciones por segundo.
+- Búsqueda y recorte por palabra en archivos de audio y vídeo: dado un término transcrito, la alineación permite localizar y recortar automáticamente el fragmento exacto donde se pronuncia, en herramientas de edición o indexación de archivos.
+- Aplicaciones de accesibilidad en el navegador: lectura sincronizada de transcripciones y resaltado de la palabra activa en tiempo real, ejecutando la variante q8 (920 MB) o fp16 con WASM/WebGPU sin servidor.
+- Verificación de locución o doblaje: comparar el tiempo esperado de cada palabra de un guion con la alineación real para detectar desfases o palabras omitidas en piezas grabadas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la información disponible. El autor sí documenta métricas de la conversión ONNX medidas en una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29. La "fidelidad" es la similitud coseno de las salidas respecto al grafo float32 sobre entradas reales (1 = idéntico); "tamaño" es lo que carga un programa; "memoria" es lo que ocupa el proceso con una carga ligera; "velocidad" se mide como llamadas por segundo de todos los componentes sobre entradas grabadas.
+La model card publica métricas de precisión y rendimiento del repositorio ONNX medidas en una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29; una ejecución equivale a una llamada de cada componente sobre entradas grabadas.
 
-| Precisión | Tamaño | Ejecuta en | Fidelidad al float32 | Velocidad | Memoria |
+| Precisión | Tamaño | Ejecuta en | Fidelidad (vs. float32) | Velocidad | Memoria |
 |---|---|---|---|---|---|
-| fp16 | 1.837 MB | GPU, CPU, WebGPU, WASM | 1.000 | 26,7 runs/s (GPU) | 2.367 MB |
-| int16 | 1.405 MB | NPU, CPU, WebNN, WASM | 1.000 | no medida | no medida |
-| int8 | 1.405 MB | NPU, TensorRT, CPU, WebNN, WASM | 0,999 | 1,5 runs/s (CPU) | 1.472 MB |
-| q8 | 920 MB | CPU, WASM | 0,999 | 0,55 runs/s (CPU) | 995 MB |
-| yd-q4sf16 | 895 MB | GPU, CPU, WebGPU, WASM | 0,999 | 24,1 runs/s (GPU) | 1.757 MB |
-| q4f16 | 1.185 MB | GPU, CPU, WebGPU, WASM | 0,999 | 24,7 runs/s (GPU) | 1.715 MB |
-| q4 | 2.099 MB | CPU, WASM | 0,999 | 1,3 runs/s (CPU) | 2.115 MB |
+| fp16 | 1.837 MB | GPU, CPU, WebGPU, WASM | 1,000 | 26,7 ejecuciones/s (GPU) | 2.367 MB |
+| int16 | 1.405 MB | NPU, CPU, WebNN, WASM | 1,000 | No disponible | No disponible |
+| int8 | 1.405 MB | NPU, TensorRT, CPU, WebNN, WASM | 0,999 | 1,5 ejecuciones/s (CPU) | 1.472 MB |
+| q8 | 920 MB | CPU, WASM | 0,999 | 0,55 ejecuciones/s | 995 MB |
+| yd-q4sf16 | 895 MB | GPU, CPU, WebGPU, WASM | 0,999 | 24,1 ejecuciones/s (GPU) | 1.757 MB |
+| q4f16 | 1.185 MB | GPU, CPU, WebGPU, WASM | 0,999 | 24,7 ejecuciones/s (GPU) | 1.715 MB |
+| q4 | 2.099 MB | CPU, WASM | 0,999 | 1,3 ejecuciones/s | 2.115 MB |
 
-Nota del autor: una celda vacía significa que esa precisión no se midió en sus propias condiciones. Los grafos float32 de referencia no se publican.
+No se han publicado resultados de benchmarks de calidad de tarea (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria para inferencia: entre 995 MB (`q8`) y 2.367 MB (`fp16`) de memoria total de proceso según la tabla del autor. Para GPU, `yd-q4sf16` ocupa 1.757 MB y `q4f16` 1.715 MB; `fp16` 2.367 MB.
-- GPU recomendadas: la medición de referencia se hizo en una NVIDIA RTX 4070 Ti (12 GB) con CUDA. No se ofrecen mediciones en A100, H100 ni 4090.
-- ¿Cabe en GPU de consumo? Sí: el tamaño de los grafos (de ~0,9 GB a ~2,1 GB) es muy inferior a los 12 GB medidos, por lo que cabría en GPUs de consumo de 8 GB en adelante; no están documentadas pruebas en GPUs más pequeñas.
-- Opciones de despliegue: ONNX Runtime con ejecución en CPU, GPU (CUDA), NPU, TensorRT y WebNN; en navegador, WebGPU y WASM con onnxruntime-web 1.30 o superior (importando `onnxruntime-web/webgpu`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: en GPU, entre 24 y 27 runs/s según la precisión (`fp16` 26,7; `q4f16` 24,7; `yd-q4sf16` 24,1). En CPU, de 0,55 runs/s (`q8`) a 1,5 runs/s (`int8`). No hay datos de latencia absoluta.
+- VRAM estimada para inferencia según memoria de proceso medida: 2.367 MB en fp16, 1.757 MB en yd-q4sf16, 1.715 MB en q4f16, 1.472 MB en int8, 995 MB en q8 y 2.115 MB en q4 a carga ligera; un batch mayor o el pool de memoria por defecto de ONNX Runtime requiere más.
+- GPU recomendadas: según las mediciones, una NVIDIA RTX 4070 Ti (12 GB) con CUDA ejecuta fp16 a 26,7 ejecuciones/s, yd-q4sf16 a 24,1 ejecuciones/s y q4f16 a 24,7 ejecuciones/s; no se aportan medidas de A100, H100 ni otras RTX.
+- Cabe en GPU de consumo: con los datos de memoria, cualquiera de las variantes GPU (entre 1,7 y 2,4 GB de proceso) entra en RTX 4070 Ti y, previsiblemente, en cualquier GPU con al menos 4 GB, aunque solo se han medido en la RTX 4070 Ti.
+- Opciones de despliegue: ONNX Runtime 1.29 (Python, C++, C#, CUDA), TensorRT (int8), WebNN (int16/int8), NPU (int16/int8), onnxruntime-web 1.30 o superior para WebGPU y WASM (WASM funciona en cualquier versión), y transformers.js; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: medidos en la tabla anterior (26,7 ejecuciones/s en GPU con fp16; 1,5 ejecuciones/s en CPU con int8; 0,55 ejecuciones/s con q8; 1,3 ejecuciones/s con q4); en int16 no se publican.
 
 ## Comparativa con modelos similares
 
-No se han proporcionado datos de benchmarks de modelos comparables en la información disponible. La única comparación documentada es interna, entre las precisiones ONNX del propio modelo (véase la tabla de benchmarks sobre calidad, tamaño, velocidad y memoria):
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Rendimiento de alineación |
+|---|---|---|---|---|---|
+| Younicorn/Qwen3-ForcedAligner-0.6B-ONNX | 0,6B | No disponible | Apache-2.0 | Hugging Face (ONNX, 14,2 GB) | Fidelidad 0,999-1,000 frente a float32; hasta 26,7 ejecuciones/s en GPU |
+| Qwen/Qwen3-ForcedAligner-0.6B-hf | 0,6B | No disponible | Apache-2.0 | Hugging Face | No disponible en esta información |
+| Otros alineadores forzados (p. ej. WhisperX, MFA) | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-| Alternativa | Datos disponibles | Comparación con este modelo |
-|---|---|---|
-| Qwen/Qwen3-ForcedAligner-0.6B-hf (base) | Licencia apache-2.0; mismo modelo en formato Hugging Face (safetensors), no ONNX | Es el modelo original del que derivan estos grafos; el ONNX añade portabilidad y cuantización, sin cambiar arquitectura ni parámetros |
-| Otras variantes ONNX de Qwen3-ForcedAligner | No disponible | No se ha encontrado información en la documentación consultada |
-| Modelos de alineamiento forzado de tamaño similar (otros autores) | No disponible | No se han proporcionado datos para comparar parámetros, contexto, rendimiento ni licencia |
+No se dispone de datos sobre alternativas cuantizadas ONNX de alineación forzada para una comparativa numérica; los modelos de alineación clásicos (WhisperX, Montreal Forced Aligner) no aparecen en la información proporcionada y sus parámetros y resultados no se han verificado en esta ficha.
 
 ## Limitaciones y advertencias
 
-- Sesgos: no se han documentado sesgos específicos en la información disponible; al ser una conversión del modelo de Qwen, hereda los posibles sesgos del modelo base.
-- Riesgo de alucinación: la salida es un etiquetado temporal cerrado, por lo que el riesgo de contenido inventado es limitado; sin embargo, pueden aparecer marcas temporales incorrectas o poco fiables ante audio ruidoso, con solapamiento de voz o con transcripciones muy inexactas.
-- Contexto e idiomas: no se detalla la longitud de contexto; aunque se listan 11 idiomas, no se especifica si todos tienen el mismo rendimiento ni si existen idiomas no soportados.
-- Licencia: apache-2.0, la misma del modelo base; no se indican restricciones adicionales de uso comercial en la información disponible.
-- Caveats de producción:
-  - `yd-q4sf16` no contiene `embed_tokens`; hay que tomar ese tensor del grafo `fp16`.
-  - El repositorio ocupa 14,2 GB en total; desplegar en producción exige seleccionar solo los archivos de la precisión necesaria.
-  - En navegador, el import genérico `onnxruntime-web` mantiene un proveedor WebGPU antiguo: las capas de 8 bits de `yd-q4sf16` no cargan y algunos grafos `fp16` producen salidas incorrectas; es necesario importar `onnxruntime-web/webgpu` (1.30 o superior) para WebGPU.
-  - Las cifras de memoria son de carga ligera; lotes mayores o el pool de memoria por defecto de ONNX Runtime consumen más.
-  - El modelo es una conversión no oficial publicada por el usuario Younicorn (153 descargas, 2 likes en el momento de la consulta), no por el equipo de Qwen.
+- El despliegue en navegador con WebGPU exige onnxruntime-web 1.30 o superior e importar `onnxruntime-web/webgpu`; con la importación simple `onnxruntime-web`, las capas de 8 bits de yd-q4sf16 no cargan y algunos grafos fp16 ofrecen salidas incorrectas.
+- yd-q4sf16 no incluye `embed_tokens`: hay que tomarlo del componente fp16, por lo que no es un paquete autónomo.
+- Los grafos float32 de referencia no se publican, lo que limita la reproducción exacta de las mediciones de fidelidad.
+- Las variantes q8, q4 y q4f16 reducen la velocidad en CPU (0,55 y 1,3 ejecuciones/s) y consumen más memoria que int8 en el caso de q4 (2.115 MB frente a 1.472 MB).
+- La ejecución en NPU, TensorRT, WebNN e int16 no tiene mediciones propias de velocidad ni memoria publicadas; las filas vacías de la tabla original indican que no se midieron en sus condiciones.
+- El modelo está entrenado para alineación sobre transcripciones derivadas de audio; las alucinaciones o desalineaciones no se documentan, pero no hay métricas de error de alineación (p. ej. precisión de marcas temporales) publicadas.
+- La información de sesgos, contextos máximos y robustez lingüística no está disponible; los idiomas listados proceden de las etiquetas del modelo base.
+- El repositorio pesa 14,2 GB porque incluye todas las precisiones; hay que descargar solo la variante y componentes necesarios para evitar consumo innecesario de disco.
+- Uso comercial permitido por la licencia Apache-2.0, pero verificar la licencia del modelo base Qwen/Qwen3-ForcedAligner-0.6B-hf, que es igualmente Apache-2.0 según la model card.
 
 ## Enlaces
 
-- Repositorio ONNX: https://huggingface.co/Younicorn/Qwen3-ForcedAligner-0.6B-ONNX
+- Hugging Face: https://huggingface.co/Younicorn/Qwen3-ForcedAligner-0.6B-ONNX
 - Modelo base: https://huggingface.co/Qwen/Qwen3-ForcedAligner-0.6B-hf
+- ONNX Runtime: https://onnxruntime.ai/ (no enlazado en la información; referencia oficial del runtime)
+- onnxruntime-web (WebGPU/WASM): no disponible enlace directo en la información proporcionada.

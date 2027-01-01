@@ -4,8 +4,8 @@
   "slug": "atlantica-atlantica-asrd-1-0",
   "author": "atlantica",
   "url": "https://huggingface.co/atlantica/atlantica-asrd-1.0",
-  "created_at": "2026-12-03T22:47:57.000Z",
-  "updated_at": "2026-12-04T22:33:33.000Z",
+  "created_at": "2026-12-30T22:24:48.000Z",
+  "updated_at": "2026-12-30T22:24:48.000Z",
   "license": "atlantica-terms",
   "license_family": "unknown",
   "pipeline_tag": "automatic-speech-recognition",
@@ -34,7 +34,7 @@
     "license:other",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 2,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": null,
@@ -47,37 +47,11 @@
   "is_conversational": false,
   "gated": false,
   "disabled": false,
-  "removed": true,
-  "removed_at": "2026-12-10T07:30:12.126Z",
-  "removal_pattern": "short_lived",
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Salon Atlantica - Les 12, 13 et 14 octobre 2027 à Niort",
-      "url": "https://www.salon-atlantica.fr/",
-      "snippet": "Pour vivre la meilleure expérience possible sur le salon Atlantica, ne restez pas sans réponses à vos questions. Nos équipes sont là …Read more"
-    },
-    {
-      "title": "Atlantica - Powering the energy transition",
-      "url": "https://atlantica.com/",
-      "snippet": "Atlantica is a sustainable infrastructure company, engaged across the entire project lifecycle, from origination and development to …Read more"
-    },
-    {
-      "title": "Les exposants - Salon Atlantica",
-      "url": "https://www.salon-atlantica.fr/liste-des-exposants/",
-      "snippet": "Les exposants Les exposants 2025 Retrouvez prochainement les exposants de l’édition 2025 et leurs produits"
-    },
-    {
-      "title": "Atlantica Port Bourgenay - Votre concessionnaire Jeanneau",
-      "url": "https://www.atlanticabourgenay.fr/",
-      "snippet": "Présent depuis plus de vingt ans à Port Bourgenay en Vendée, Atlantica est devenu la référence de la plaisance sur le littoral …Read more"
-    },
-    {
-      "title": "Atlantica — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Atlantica",
-      "snippet": "Atlantica est le nom donné à un paléocontinent formé durant le Protérozoïque il y a environ deux Ga à partir de deux cratons situés …Read more"
-    }
-  ]
+  "sources": []
 }

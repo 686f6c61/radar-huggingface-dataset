@@ -2,99 +2,105 @@
 
 ## Resumen
 
-aw-v2-ap-adapters es un conjunto de adaptadores LoRA PEFT en BF16, sin fusionar, entrenados sobre Qwen/Qwen3-8B-Base (8.000 millones de parámetros) por el autor m97j como artefacto de investigación del Protocolo v2-AP del informe tecnico Axiom-World v2.0. No es un modelo independiente: cada subcarpeta (ap1-s42, ap1-s43, ap1-s44 y ap1-s42-relaxed) contiene un adaptador completo con 506 tensores, incluyendo lm_head y embed_tokens mediante modules_to_save, listo para cargarse con PEFT sobre el modelo base.
+aw-v2-ap-adapters es un conjunto de adaptadores LoRA (PEFT) en precision BF16, sin fusionar, entrenados sobre el modelo base Qwen/Qwen3-8B-Base. Los publica el autor m97j (Minjae Kim) como artefacto de investigacion del Protocolo v2-AP dentro del informe tecnico Axiom-World v2.0. El objetivo es el entrenamiento por refuerzo online (GRPO) con verificador en un entorno sintetico denominado PlayWorld v1, orientado a planificacion estructurada en JSON, manteniendo al mismo tiempo la capacidad de razonamiento matematico de la fase previa (GSM8K/MATH).
 
-El objetivo del entrenamiento es el razonamiento estructurado en forma de planificacion JSON verificable dentro del entorno sintetico PlayWorld v1, empleando RL online con GRPO y regularizacion KL, a la vez que se preserva el razonamiento matematico previo del modelo (fase 1 sobre GSM8K y MATH). Los resultados reportados muestran mejoras claras de exactitud en tareas de planificacion: del 45,1 % en greedy con el brazo base hasta el 57,8 % con el brazo relaxed-KL, y hasta el 81,9 % con best-of-16.
+El repositorio archiva cuatro checkpoints sellados en subcarpetas (`ap1-s42`, `ap1-s43`, `ap1-s44` y `ap1-s42-relaxed`), cada uno con 506 tensores y con `modules_to_save: [lm_head, embed_tokens]`. El modelo base tiene 8.000 millones de parametros y la longitud de contexto no se especifica en la informacion disponible. Su relevancia es metodologica: documenta una frontera de rendimiento en planificacion verificable y advierte de una deriva silenciosa de precision de hasta 9,7 puntos porcentuales si se fusiona el adaptador en BF16.
 
-Es relevante ahora porque documenta un contrato de servicio poco habitual: el autor advierte que fusionar los adaptadores en BF16 con merge_and_unload provoca una deriva silenciosa de hasta -9,7 puntos porcentuales, por lo que archiva deliberadamente los checkpoints sin fusionar. Todo el codigo, las pre-registraciones y los resultados verificados estan publicados con DOI de Zenodo y repositorio en GitHub.
+La licencia es Apache-2.0, heredada de Qwen3-8B-Base, y el codigo de entrenamiento y evaluacion se publica bajo licencia MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA PEFT sobre transformer decoder-only Qwen/Qwen3-8B-Base (adaptadores con modules_to_save: lm_head, embed_tokens; 506 tensores por adaptador) |
-| Parametros totales | 8.000 millones en el modelo base; el repositorio ocupa 10,7 GB al incluir los cuatro brazos de adaptadores |
+| Arquitectura | Transformer sobre Qwen3-8B-Base con adaptadores LoRA (PEFT); `modules_to_save: [lm_head, embed_tokens]`; 506 tensores por adaptador |
+| Parametros totales | 8.000 millones en el modelo base (parametros del adaptador no disponibles) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (heredada de Qwen3-8B-Base) |
-| Tipos de cuantizacion | No disponible; los adaptadores se publican en BF16 sin fusionar |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (los checkpoints se distribuyen en BF16 sin fusionar) |
 | Idiomas soportados | Ingles (en) |
-| Licencia | Apache-2.0 (heredada de Qwen/Qwen3-8B-Base); el codigo de Axiom-World es MIT |
-| Formato de pesos | safetensors (PEFT, BF16); requiere transformers y peft |
+| Licencia | Apache-2.0 (pesos del adaptador, heredada de Qwen3-8B-Base); codigo de entrenamiento y evaluacion MIT |
+| Formato de pesos | Safetensors (PEFT, sin fusionar, en BF16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen/Qwen3-8B-Base en la revision 49e3418fbbbca6ecbdf9608b4d22e5a407081db4. Sobre el se aplican adaptadores LoRA que modifican tambien lm_head y embed_tokens, lo que explica el tamano de 506 tensores por adaptador. El entrenamiento se hizo con RL online en un entorno verificable (PlayWorld v1) usando GRPO con penalizacion KL (beta 0,04 en los brazos estandar y 0,01 en el brazo relaxed), partiendo de cada padre B4v2 de fase 1 congelado y con aislamiento estricto respecto a v2.0-CLB.
+Los adaptadores se aplican sobre Qwen/Qwen3-8B-Base, revision `49e3418fbbbca6ecbdf9608b4d22e5a407081db4`. El entrenamiento parte de padres congelados de PlayWorld v1 (`B4v2`, semillas 42/43/44), con la fase 1 (B1v2/P1) fija y aislamiento estricto respecto a `v2.0-CLB` (`is_clb_distributed_rl = false`). Se emplea RL online con verificador y GRPO. Cada adaptador se entreno en una unica NVIDIA RTX PRO 6000 Blackwell de 96 GB de VRAM.
 
-Cada adaptador se entreno en una unica NVIDIA RTX PRO 6000 Blackwell con 96 GB de VRAM. Los brazos ap1-s42, ap1-s43 y ap1-s44 usan 200 actualizaciones con beta 0,04 (sellados en los pasos 160, 160 y 200 respectivamente), mientras que ap1-s42-relaxed usa 400 actualizaciones con beta 0,01 y no habia convergido (no habia alcanzado meseta) en train-ap-val en el paso 400. Los datos de entrenamiento provienen de los conjuntos m97j/aw-playworld-v2, m97j/aw-playworld y m97j/axiom-general-posttrain. No se menciona decodificacion especulativa ni tecnicas de atencion lineal.
+Los cuatro brazos varian el coeficiente de penalizacion KL (`beta_KL`), el numero de actualizaciones y la semilla. `ap1-s42`, `ap1-s43` y `ap1-s44` usan `beta_KL = 0.04` con 200 actualizaciones (selladas en los pasos 160, 160 y 200). `ap1-s42-relaxed` usa `beta_KL = 0.01` con 400 actualizaciones (sello en el paso 400) y no habia alcanzado meseta en `train-ap-val`. Los conjuntos de datos son `m97j/aw-playworld-v2`, `m97j/aw-playworld` y `m97j/axiom-general-posttrain`. No se detalla el numero exacto de tokens de entrenamiento ni la composicion completa del dataset.
 
 ## Capacidades
 
-- Planificacion estructurada en JSON verificable dentro del entorno sintetico PlayWorld v1.
-- Razonamiento matematico preservado de la fase 1 (GSM8K y MATH), con holdout P1 de 500 ejemplos entre el 81,6 % y el 82,6 %.
-- Generacion de texto en ingles (pipeline text-generation).
-- Entrenamiento con RL online guiado por verificador (GRPO) y regularizacion KL.
-- Evaluacion con greedy, best-of-N (BoN con N=4 y N=16) y cadenas de pensamiento (cg(1)).
-- Soporte de tool calling, agentes, vision o audio: no disponible; la model card no los menciona y advierte que no son asistentes de chat de proposito general.
-- Capacidades multilingues: no disponibles; solo ingles.
+- Generacion de texto en ingles con foco en planificacion estructurada en formato JSON dentro del entorno sintetico PlayWorld v1.
+- Razonamiento matematico heredado de la fase 1 (evaluado en GSM8K y MATH).
+- Entrenamiento con RL online con verificador (GRPO): el modelo genera planes que se validan computacionalmente.
+- Consistencia multi-semilla: cuatro brazos con resultados de evaluacion sellados.
+- Capacidad de decodificacion controlada en evaluacion: `greedy(1)`, `BoN(4)`, `BoN(16)` y `cg(1)` (con la configuración exacta no detallada en la informacion disponible).
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso general: no disponible (el foco es planificacion verificable en un entorno concreto).
+- Capacidades multilingues: solo ingles.
+- Vision, audio u otras modalidades: no disponibles.
 
 ## Casos de uso
 
-- Investigacion en RL verificable: usar los adaptadores como referencia reproducible para comparar brazos de beta-KL (0,04 frente a 0,01) y pasos de entrenamiento en un entorno sintetico con recompensa verificable.
-- Experimentos de planificacion JSON: cargar ap1-s42-relaxed con PEFT sin fusionar para generar planes JSON en PlayWorld v1 y medir exactitud con greedy o best-of-N.
-- Estudio de la deriva por fusion de adaptadores: reproducir el gate de equivalencia de servicio de 300 episodios y verificar la caida de hasta -9,7 pp al aplicar merge_and_unload en BF16.
-- Evaluacion de retencion de capacidades matematicas: usar el holdout P1 (n=500) para comprobar que el ajuste de planificacion no degrada GSM8K y MATH.
-- Linea base para tecnicas de decodificacion: comparar greedy(1), BoN(4), BoN(16) y cg(1) sobre los mismos prompts del pool m97j/aw-playworld-v2 para estudiar el efecto del muestreo en tareas de planificacion.
-- Auditoria de reproducibilidad: verificar hashes SHA-256 de adapter_model.safetensors y las revisiones fijadas del modelo base en provenance/manifest.json antes de integrar los adaptadores en un pipeline de evaluacion.
+- **Evaluacion de metodos de RL online con verificador**: los adaptadores permiten reproducir los brazos `ap1-s42`, `ap1-s43`, `ap1-s44` y `ap1-s42-relaxed` para validar el efecto del coeficiente KL y del presupuesto de actualizaciones en el rendimiento. Es apropiado porque el repositorio incluye manifiestos SHA-256 y resultados sellados.
+- **Investigacion en planificacion estructurada**: el modelo genera planes en JSON verificables dentro de PlayWorld v1, util para estudiar la frontera computo-rendimiento descrita en el informe Axiom-World v2.0.
+- **Reproduccion de resultados academicos**: permite reevaluar los 435 celdas del protocolo v2 y las 3.500 evaluaciones de holdout de la fase 1 documentadas en el informe tecnico.
+- **Pruebas de deriva por fusion de adaptadores**: serve de caso practico para medir la deriva silenciosa (hasta -9,7 pp) al invocar `merge_and_unload()` en BF16 con `lm_head` y `embed_tokens` en `modules_to_save`.
+- **Estudio de retencion de razonamiento matematico**: sirve para comprobar que el postentrenamiento en el entorno sintetico mantiene un rendimiento de 81,6%-82,6% en el holdout P1 (GSM8K/MATH).
+- **Investigacion sobre sensibilidad a KL**: `ap1-s42-relaxed` sirve para explorar el escalado de KL relajado (`beta_KL = 0.01`) a mayor numero de pasos como linea base para replicaciones multillavera.
+- **Desarrollo de sistemas de verificacion para agentes**: dado que el modelo produce planes en un entorno verificable, sirve de base para disenar verificadores y oraculos en entornos simulados.
 
 ## Benchmarks y rendimiento
 
-| Brazo | Greedy(1) All-5 | BoN(4) All-5 (comp_ood) | BoN(16) All-5 | cg(1) All-5 | Holdout P1 (n=500) |
-|---|---:|---:|---:|---:|---:|
-| ap1-s42 (seed 42, step 160) | 45,1 % | 60,9 % (50,7 %) | 76,7 % | 75,2 % | 82,2 % |
-| ap1-s43 (seed 43, step 160) | 47,9 % | 63,3 % (50,3 %) | 81,1 % | 75,5 % | 82,0 % |
-| ap1-s44 (seed 44, step 200) | 51,7 % | 66,5 % (53,3 %) | 81,8 % | 76,6 % | 81,6 % |
-| ap1-s42-relaxed (beta 0,01, step 400) | 57,8 % | 72,1 % (66,0 %) | 81,9 % | 79,0 % | 82,6 % |
+Resultados publicados en la model card (evaluados con PEFT BF16 sin fusionar, en `sdpa`):
 
-Estos resultados corresponden a la evaluacion All-5 de planificacion en PlayWorld y al holdout P1 de razonamiento matematico. No se han publicado resultados de MMLU, HumanEval ni GSM8K/MATH desglosados en la informacion disponible.
+| Brazo | `beta_KL` | Actualizaciones | Paso sellado | All-5 greedy(1) | All-5 BoN(4) (`comp_ood`) | All-5 BoN(16) | All-5 cg(1) | Holdout P1 (`n=500`) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `ap1-s42` | 0.04 | 200 | 160 | 45,1% | 60,9% (50,7%) | 76,7% | 75,2% | 82,2% |
+| `ap1-s43` | 0.04 | 200 | 160 | 47,9% | 63,3% (50,3%) | 81,1% | 75,5% | 82,0% |
+| `ap1-s44` | 0.04 | 200 | 200 | 51,7% | 66,5% (53,3%) | 81,8% | 76,6% | 81,6% |
+| `ap1-s42-relaxed` | 0.01 | 400 | 400 | 57,8% | 72,1% (66,0%) | 81,9% | 79,0% | 82,6% |
+
+No se han publicado resultados de benchmarks externos adicionales (MMLU, HumanEval u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El autor entreno cada adaptador en una NVIDIA RTX PRO 6000 Blackwell de 96 GB de VRAM; no se detalla el consumo en inferencia.
-- Inferencia con el modelo base Qwen3-8B-Base en BF16: aproximadamente 16 GB de pesos mas KV cache y activaciones; el modelo completo debe cargarse en memoria junto con los adaptadores.
-- GPU recomendadas: A100 40/80 GB, H100, RTX PRO 6000 Blackwell; en GPU de consumo, una RTX 4090 de 24 GB es suficiente para BF16 con contexto corto, aunque el repositorio no confirma pruebas en consumer.
-- Despliegue: transformers con peft y attn_implementation="sdpa", tal como indica el codigo de carga de la model card. No se mencionan vLLM, llama.cpp, Ollama ni TGI, y GGUF no esta disponible.
-- No se requiere merge_and_unload; el autor prohibe explicitamente fusionar en BF16.
+- VRAM estimada para inferencia: el modelo base tiene 8.000 millones de parametros en BF16, lo que requiere del orden de 16 GB de VRAM solo para pesos, mas el adaptador LoRA y el overhead de atencion y KV cache. No se especifica una cifra exacta en la informacion disponible.
+- GPU recomendadas: el entrenamiento se realizo en una NVIDIA RTX PRO 6000 Blackwell (96 GB). Para inferencia son razonables GPUs con al menos 24 GB en BF16.
+- Cabe en GPU de consumo: presumiblemente si en tarjetas con 24 GB o mas en BF16, o en 16 GB con cuantizacion; no se publican cifras verificadas.
+- Opciones de despliegue: la model card proporciona codigo de carga con `transformers` y `peft` (`PeftModel.from_pretrained`) manteniendo el adaptador sin fusionar. No se documentan configuraciones para vLLM, llama.cpp, Ollama o TGI.
 - Latencia y throughput: no disponibles.
+- Restriccion critica de servicio: no llamar a `merge_and_unload()` en BF16, ya que produce hasta -9,7 pp de deriva silenciosa de precision. Usar el adaptador sin fusionar con `attn_implementation="sdpa"` y `dtype=torch.bfloat16`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Base | Licencia | Notas |
-|---|---|---|---|---|---|
-| aw-v2-ap-adapters (este) | Adaptadores LoRA PEFT | 8.000 M (base) | Qwen3-8B-Base | Apache-2.0 | 4 brazos de investigacion, solo ingles, sin fusionar |
-| Qwen/Qwen3-8B-Base | Modelo base completo | 8.000 M | - | Apache-2.0 | Sin ajuste especifico de planificacion; contexto y benchmarks no detallados aqui |
-| Bottone de planificacion en PlayWorld v1 | No disponible como modelo publicado | No disponible | No disponible | No disponible | Solo los padres B4v2 (m97j/aw-runs-b4, m97j/aw-runs-seeds) del mismo autor |
+| Modelo | Parametros totales | Contexto | Licencia | Tipo |
+|---|---:|---|---|---|
+| aw-v2-ap-adapters (este) | 8.000 M (base) + adaptador | No disponible | Apache-2.0 | Adaptador LoRA sobre Qwen3-8B-Base |
+| Qwen/Qwen3-8B-Base | 8.000 M | No disponible | Apache-2.0 | Modelo base denso |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de informacion sobre modelos comparables de terceros en la documentacion proporcionada.
+En la informacion proporcionada no se describen modelos externos directamente comparables en el mismo benchmark (PlayWorld v1). La unica referencia interna son los padres congelados de PlayWorld v1 (`B4v2` semillas 42/43/44) y los propios brazos entre si.
 
 ## Limitaciones y advertencias
 
-- Artefacto solo de investigacion: los adaptadores estan entrenados para planificacion JSON en PlayWorld v1 y no son asistentes de chat de proposito general.
-- Critico: no llamar a merge_and_unload en BF16; segun el informe v2.0 se produce una deriva silenciosa de hasta -9,7 pp de exactitud. Toda la evaluacion se hizo con PEFT BF16 sin fusionar y SDPA.
-- Solo ingles; no hay soporte multilingue declarado.
-- ap1-s42-relaxed es un brazo de sensibilidad de una sola semilla (seed 42) que no habia convergido en el paso 400; falta replicacion multi-semilla.
-- Riesgo de alucinacion en contextos fuera de PlayWorld: al ser un ajuste estrecho sobre un modelo base de 8B sin RLHF de alineacion, no hay garantias de robustez conversacional.
-- Sesgos: no se documentan evaluaciones de sesgo en la informacion disponible.
-- Requiere fijar la revision del modelo base (49e3418fbbbca6ecbdf9608b4d22e5a407081db4) y verificar los SHA-256 de cada adaptador para reproducibilidad.
-- Tamano del repositorio de 10,7 GB; descargar un subdirectorio concreto en lugar del conjunto completo.
+- Artefacto de investigacion: entrenado para planificacion JSON en el entorno sintetico PlayWorld v1; no es un asistente de conversacion de proposito general.
+- Solo ingles: el campo de idioma del repositorio es exclusivamente `en`.
+- Sesgos conocidos: no disponibles explicitamente; al derivar de Qwen3-8B-Base hereda los sesgos del modelo base.
+- Riesgo de alucinacion: relevante, como en todo modelo generativo, especialmente fuera del dominio de PlayWorld v1.
+- Restriccion de licencia: Apache-2.0 (uso comercial permitido segun esa licencia); el codigo de entrenamiento y evaluacion es MIT.
+- Advertencia de servir: no usar `merge_and_unload()` en BF16; provoca hasta -9,7 pp de deriva silenciosa. Mantener el adaptador sin fusionar en BF16 con `sdpa`.
+- Alcance de la semilla relajada: `ap1-s42-relaxed` es una sensibilidad de una sola semilla (`seed = 42`) que no habia alcanzado meseta en el paso 400; la replicacion multillavera queda como trabajo futuro.
+- Versionado de base: debe utilizarse exactamente la revision `49e3418fbbbca6ecbdf9608b4d22e5a407081db4` de Qwen3-8B-Base; otros commits pueden invalidar los resultados.
+- Contexto e idiomas no especificados en detalle; no se documentan capacidades de tool calling ni de agentes generales.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/m97j/aw-v2-ap-adapters
-- Informe tecnico v2.0 (Zenodo): https://doi.org/10.5281/zenodo.25741072
-- Concept record del protocolo v1 (Zenodo): https://doi.org/10.5281/zenodo.22052148
-- Codigo y pre-registraciones: https://github.com/m97j/axiom-world
-- Dataset de prompts y resultados: https://huggingface.co/datasets/m97j/aw-playworld-v2
-- Dataset PlayWorld v1: https://huggingface.co/datasets/m97j/aw-playworld
-- Dataset de postentrenamiento: https://huggingface.co/datasets/m97j/axiom-general-posttrain
-- Padres congelados v1: https://huggingface.co/m97j/aw-runs-b4 y https://huggingface.co/m97j/aw-runs-seeds
+- Hugging Face (modelo): https://huggingface.co/m97j/aw-v2-ap-adapters
+- Informe tecnico v2.0 (Zenodo, DOI de version): https://doi.org/10.5281/zenodo.25741072
+- Informe tecnico v2.0 (Zenodo, DOI de concepto): https://doi.org/10.5281/zenodo.25741071
+- Informe tecnico v1 (Zenodo, DOI de concepto): https://doi.org/10.5281/zenodo.22052148
+- Codigo y pre-registros (GitHub): https://github.com/m97j/axiom-world
+- Dataset con pool de prompts y resultados verificados: https://huggingface.co/datasets/m97j/aw-playworld-v2
+- Padres congelados PlayWorld v1 (`B4v2`): https://huggingface.co/m97j/aw-runs-b4
+- Padres congelados PlayWorld v1 (semillas): https://huggingface.co/m97j/aw-runs-seeds
 - Modelo base: https://huggingface.co/Qwen/Qwen3-8B-Base

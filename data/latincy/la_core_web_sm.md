@@ -2,114 +2,138 @@
 
 ## Resumen
 
-`la_core_web_sm` es el pipeline pequeno ("small") de LatinCy, una familia de modelos de procesamiento del lenguaje natural para latin clasico y tardio construida sobre spaCy. Lo desarrolla Patrick J. Burns (diyclassics) con contribuciones de Tim Geelhaar, Nora Bernhardt y Vincent Koch, y se distribuye bajo licencia MIT. Resuelve el problema del analisis linguistico completo en latin: segmentacion de oraciones, tokenizacion con division de encliticos, etiquetado POS (UPOS y XPOS), analisis morfologico de rasgos UD, lematizacion, analisis de dependencias y reconocimiento de entidades nombradas.
+`la_core_web_sm` es un pipeline de procesamiento de lenguaje natural para latin clasico y tardoantiguo distribuido como modelo de spaCy (version 0.4.1) y mantenido por el proyecto LatinCy, con Patrick J. Burns como autor principal. No es un modelo generativo: es un pipeline discriminativo de etiquetado por token que resuelve, en una sola pasada, segmentacion de oraciones, tokenizacion con separacion de encliticos, etiquetado POS, analisis morfologico, lematizacion, analisis de dependencias y reconocimiento de entidades nombradas.
 
-El modelo se entrenó sobre treebanks armonizados de Universal Dependencies (Perseus, PROIEL, ITTB, LLCT, UDante y CIRCSE) junto con datos del corpus LASLA, lo que le permite cubrir variantes del latin de distintos periodos y generos. Su relevancia actual radica en que ofrece una pipeline lista para produccion y de un solo comando (`pip install la-core-web-sm`) que evita tener que ensamblar componentes sueltos para tareas filologicas reproducibles.
+El modelo esta entrenado sobre LatinCy treebanks 0.4.0, una agregacion de los treebanks de Universal Dependencies para latin (Perseus, PROIEL, ITTB, LLCT, UDante, CIRCSE), los arboles de Harrington y LASLA, complementados con corpus de Common Crawl, Wikisource, Wikipedia en latin, Patrologia Latina y CAMENA, entre otros. Su relevancia actual radica en que cubre la cadena completa de analisis linguistico para una lengua de baja disponibilidad de recursos y lo hace con un paquete de 0,2 GB, lo que permite ejecutarlo en CPU en entornos de investigacion filologica sin infraestructura GPU.
 
-Es un modelo de apoyo al analisis estructural, no un modelo generativo: no es un transformer autoregresivo sino una pipeline estadistica de spaCy (tok2vec mas componentes de clasificacion de tokens). El paquete ocupa unos 0,2 GB en el repositorio y no incluye vectores estaticos (0 claves, 0 dimensiones).
+La version 0.4.1 incorpora mejoras morfologicas (categorias `PronType`, `Degree`, `NumType`, `Polarity` y `AdvType`), nuevas relaciones de dependencia (`iobj`, `obl:agent`, `obl:arg`) y un lexico de nombres propios que corrige el etiquetado de nombres capitalizados al inicio de oracion y de nombres que el tagger clasificaba como `NOUN`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline estadistica de spaCy 3.9.8 (tok2vec mas componentes de clasificacion de tokens) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (procesa documentos por oraciones y tokens, sin ventana de contexto fija) |
-| Tipos de cuantizacion | no disponible (pesos nativos de spaCy; no se publican versiones GGUF ni cuantizadas) |
-| Idiomas soportados | latin (`la`) |
+| Arquitectura | Pipeline de spaCy con componentes estadisticos supervisados: `enclitic_splitter`, `tok2vec`, `senter`, `token_fix`, `normer`, `tagger`, `morphologizer`, `trainable_lemmatizer`, `lookup_lemmatizer`, `uv_normalizer`, `parser`, `harmonizer`, `remorpher` y `ner` |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible (no es un modelo MoE) |
+| Longitud de contexto | No disponible; procesa documento integro por oraciones segmentadas, sin ventana de contexto de transformer |
+| Tipos de cuantizacion | No aplica; el paquete se distribuye como wheel de Python |
+| Idiomas soportados | Latin (`la`) |
 | Licencia | MIT |
-| Formato de pesos | paquete de spaCy (wheel `.whl` y datos de modelo en el repositorio); no se distribuye en safetensors ni GGUF |
+| Formato de pesos | Paquete de modelo de spaCy empaquetado como wheel de Python (`la_core_web_sm-0.4.1-py3-none-any.whl`); repo de 0,2 GB |
+| Version | 0.4.1 |
+| Compatibilidad spaCy | `>=3.8.11,<3.9.0` |
+| Vectores estaticos | 0 claves, 0 vectores unicos (0 dimensiones) |
+| Pipeline de Hugging Face | `token-classification` |
+| Instalacion | `pip install la-core-web-sm` o desde el wheel del repositorio |
 
 ## Arquitectura y entrenamiento
 
-No es un transformer: es una pipeline de spaCy de la gama "core_web_sm", formada por una torre `tok2vec` que produce representaciones contextuales por token y una serie de componentes de clasificacion y transformacion. La pipeline por defecto encadena catorce componentes: `enclitic_splitter`, `tok2vec`, `senter`, `token_fix`, `normer`, `tagger`, `morphologizer`, `trainable_lemmatizer`, `lookup_lemmatizer`, `uv_normalizer`, `parser`, `harmonizer`, `remorpher` y `ner`. Esta combinacion es especifica del latin: la division de encliticos, la normalizacion de variantes ortograficas (por ejemplo `u`/`v`) y la armonizacion de etiquetas son pasos que las pipelines estandar de otras lenguas no incluyen.
+El modelo no es un transformer generativo ni un modelo de lenguaje: es un pipeline de spaCy que encadena componentes de etiquetado supervisado sobre representaciones contextuales de tipo `tok2vec` (codificador de tokens compartido). Sobre esa representacion se apoyan el `tagger` (XPOS), el `morphologizer` (rasgos UFeats), el `parser` (dependencias sintacticas) y el `ner`. Componentes auxiliares como `enclitic_splitter`, `token_fix`, `normer`, `uv_normalizer`, `harmonizer` y `remorpher` normalizan y corrigen tokenizacion, encliticos y etiquetas morfologicas, y `lookup_lemmatizer` complementa al `trainable_lemmatizer` con un diccionario de lemas. La segmentacion de oraciones la resuelve el componente `senter`, procedente del modelo independiente `la_senter`.
 
-El entrenamiento combina treebanks de Universal Dependencies armonizados (UD_Latin-Perseus, UD_Latin-PROIEL, UD_Latin-ITTB, UD_Latin-LLCT, UD_Latin-UDante y UD_Latin-CIRCSE), datos del corpus LASLA de CIRCSE y el recurso de anotacion LatinCy NER; el componente de segmentacion de oraciones proviene de `la_senter`. El numero total de tokens de entrenamiento y la composicion exacta de la mezcla no estan disponibles en la informacion proporcionada. La version 3.9.8 es una publicacion de mantenimiento: los pesos son los mismos que en v3.9.x, sin reentrenamiento, y los cambios se centran en la correccion de lematizacion vacia, el equilibrio de parentesis en `token_fix` para la segmentacion de oraciones tras `):`, y el fijado de dependencias (`latincy-preprocess` y `la-latincy-lookups`).
+El entrenamiento se realizo sobre los LatinCy treebanks 0.4.0, que combinan los seis treebanks de Universal Dependencies para latin (Perseus, PROIEL, ITTB, LLCT, UDante y CIRCSE), los arboles de Harrington del proyecto Perseids y el corpus LASLA. Para el reconocimiento de entidades se uso el dataset LatinCy NER, y para el vocabulario y la normalizacion se incorporaron Common Crawl latin (CC100), Latin Wikisource, Vicipaedia, The Latin Library, Patrologia Latina, CAMENA Neo-Latin Corpus, Tesserae Classical Latin, Perseus Digital Library, CSEL, digilibLT, Formulae-Litterae-Chartae, Epigraphic Database Heidelberg, Epistolae y el Patristic Text Archive. No se indica en la informacion disponible si hubo fases de RLHF o DPO, ni el numero total de tokens de entrenamiento.
 
 ## Capacidades
 
-- Segmentacion de oraciones multilingue dentro del latin, con correccion de fronteras tras puntuacion de cierre y comillas.
-- Tokenizacion con division automatica de encliticos (`-que`, `-ve`, `-ne`).
-- Etiquetado de categorias gramaticales en los conjuntos UPOS y XPOS.
-- Analisis morfologico de rasgos universales (UFeats) mediante `morphologizer` y remapeo posterior (`remorpher`).
-- Lematizacion en dos niveles: lematizador entrenable basado en arboles de edicion mas lematizador por tabla de consulta.
-- Analisis de dependencias sintacticas completo (arcos y etiquetas Universal Dependencies).
-- Reconocimiento de entidades nombradas con el esquema LatinCy NER.
-- Normalizacion ortografica y de variantes (`normer`, `uv_normalizer`), util para latin con fluctuaciones grafematicas.
-- No soporta generacion de texto, tool calling, agentes ni vision: es un modelo discriminativo de etiquetado de tokens.
+- Segmentacion de oraciones.
+- Tokenizacion con separacion de encliticos latinos (`-que`, `-ve`, `-ne`) y correccion de tokens.
+- Etiquetado POS en los inventarios UPOS y XPOS.
+- Analisis morfologico con rasgos UFeats, incluidas las categorias `PronType`, `Degree`, `NumType`, `Polarity` y `AdvType` anadidas en la version 0.4.1.
+- Lematizacion con doble componente: `trainable_lemmatizer` y `lookup_lemmatizer`.
+- Analisis de dependencias sintacticas, con las relaciones `iobj`, `obl:agent` y `obl:arg` incorporadas en la version 0.4.1.
+- Reconocimiento de entidades nombradas (NER).
+- Normalizacion de variantes ortograficas y de formas uv/uv- (`uv_normalizer`, `normer`).
+- Correccion de etiquetado de nombres propios capitalizados al inicio de oracion y de nombres que el tagger clasificaba como `NOUN`, mediante un lexico de nombres.
+- No dispone de capacidades generativas, de razonamiento multi-paso, de tool calling, de agente ni de atencion multimodal.
 
 ## Casos de uso
 
-- Anotacion filologica de corpus: procesar ediciones digitales de texto latino (Perseus, Patrologia, textos medievales) y obtener de una sola pasada lemas, categorias morfologicas y arboles de dependencias listos para exportar a CoNLL-U.
-- Construccion de corpus de entrenamiento: generar anotaciones automaticas que luego se revisan manualmente para ampliar treebanks de UD o alimentar modelos propios de latin.
-- Búsqueda lemmatizada en bibliotecas digitales: indexar colecciones latinas por lema y categoria en lugar de por cadena literal, de modo que una consulta sobre `amare` recupere tambien flexiones como `amaverunt` o `amatus`.
-- Extraccion de entidades para prosopografia: localizar nombres de personas, lugares y organismos en inscripciones, actas o cartularios medievales para poblar bases de datos historicas.
-- Analisis de dependencias para estudios de sintaxis: medir frecuencias de estructuras (construcciones de participio absoluto, orden de palabras) de forma masiva sobre corpus extensos sin depender de un analizador externo.
-- Normalizacion y control de calidad editorial: usar `enclitic_splitter`, `normer` y `uv_normalizer` como filtros previos en pipelines de anotacion humana, detectando anomalias de tokenizacion o variantes no normalizadas antes de la revision.
-- Integracion en aulas de latin: entorno Python con spaCy para que el alumnado inspeccione analisis gramaticales sobre frases propias tales como transformaciones en `doc.ents`, `token.pos_` o `token.dep_`.
-- Alineacion de ediciones: combinar lematizacion y POS para comparar versiones textuales en distintas ediciones o tradiciones y apuntar discrepancias morfologicas.
+- Analisis morfosintactico de corpus clasicos en investigacion filologica: el pipeline devuelve POS, morfologia, lema y arbol de dependencias para texto latino, lo que permite consultas sintacticas sobre corpus como Perseus o PHI sin anotacion manual.
+- Construccion de indices de lemas (concordancias y lematizadores) sobre ediciones digitales: la lematizacion combinada de trainable y lookup lemmatizer permite indexar textos latinos por lema, util para bibliotecas digitales y corpus como The Latin Library o Latin Wikisource.
+- Reconocimiento de entidades en textos historicos y epigraficos: con un F-score NER de 0,8986, es adecuado para extraer antroponimos, toponimos y etiquetas en inscripciones (Epigraphic Database Heidelberg) o cartas medievales (Formulae-Litterae-Chartae, Epistolae).
+- Procesamiento de latin tardoantiguo y patristico: el entrenamiento incluye CSEL, Patrologia Latina y el Patristic Text Archive, por lo que el modelo cubre de forma directa la morfologia y sintaxis de estos registros.
+- Normalizacion y tokenizacion de encliticos en pipelines de edicion critica: el `enclitic_splitter` resuelve la segmentacion de formas encliticas, un paso previo necesario para cualquier analisis morfologico automatizado en latin.
+- Analisis sintactico para estudios de orden de palabras y estilo: el parser proporciona dependencias etiquetadas que permiten estudios cuantitativos de latinizacion de constituyentes en corpus comparables.
+- Servicio de anotacion en CPU para proyectos con presupuesto limitado: al ocupar 0,2 GB y no requerir GPU, se puede desplegar en servidores modestos o en entornos de investigacion individual.
+- Extraccion de lemas para diccionarios y glosarios especializados: la combinacion de normalizacion ortografica y lematizacion es util en textos medievales con vacilacion formal.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el model-index de la model card (no verificados).
+Datos declarados por el autor en el model-index de la model card (revision 0.4.1; `verified: false` en todas las metricas).
 
 | Tarea | Metrica | Valor |
 |---|---|---|
-| NER | Precision | 0.8557 |
-| NER | Recall | 0.8672 |
-| NER | F-score | 0.8614 |
-| TAG (XPOS) | Accuracy | 0.9014 |
-| POS (UPOS) | Accuracy | 0.9552 |
-| MORPH (UFeats) | Accuracy | 0.8780 |
-| Lemma | Accuracy | 0.9378 |
-| Unlabeled dependencies | UAS (F-score) | 0.7813 |
-| Labeled dependencies | LAS (F-score) | 0.7192 |
-| SENTS | F-score | 0.9300 |
+| NER | Precision | 0,8999 |
+| NER | Recall | 0,8973 |
+| NER | F-Score | 0,8986 |
+| TAG | XPOS Accuracy | 0,9544 |
+| POS | UPOS Accuracy | 0,9592 |
+| MORPH | UFeats Accuracy | 0,8910 |
+| LEMMA | Lemma Accuracy | 0,9673 |
+| UNLABELED_DEPENDENCIES | UAS | 0,7957 |
+| LABELED_DEPENDENCIES | LAS | 0,7286 |
+| SENTS | Sentences F-Score | 0,9302 |
 
-Nota del autor: las metricas corresponden a la medicion de la version 3.9 y no se han recalculado con el conjunto de test actual (treebanks 3.10.13); los numeros de `meta.json` se mantienen sin reme dicion.
+No se han publicado resultados de benchmarks adicionales en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Ejecucion unicamente en CPU; el modelo no requiere GPU y funciona en equipos modestos.
-- VRAM estimada: no disponible (no necesita GPU; el paquete ocupa unos 0,2 GB en disco y la memoria en RAM es del orden de cientos de megabytes al cargar la pipeline, sin cifra oficial).
-- GPU recomendadas: ninguna; el modelo es de tamano pequeno y fue disenado para inferencia CPU.
-- Cabe en cualquier consumer GPU y en portatiles sin acelerador dedicado.
-- Opciones de despliegue: Python con spaCy (`import spacy; nlp = spacy.load("la_core_web_sm")`), instalacion mediante `pip install la-core-web-sm` o mediante la rueda publicada en el repositorio de Hugging Face; compatible con spaCy `>=3.8.11,<3.9.0`.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; el analisis es por lotes de tokens con `nlp.pipe` para maximizar rendimiento en CPU.
+- VRAM estimada: no aplica; el pipeline se ejecuta en CPU.
+- GPU recomendadas: no se requiere GPU. El modelo no aprovecha aceleracion GPU de forma especifica al ser un pipeline de spaCy sobre `tok2vec`.
+- Cabida en GPU de consumo: irrelevante, ya que no necesita GPU; el repo ocupa 0,2 GB en disco.
+- Opciones de despliegue: instalacion via PyPI (`pip install la-core-web-sm`) o wheel del repositorio de Hugging Face; carga posterior con `spacy.load("la_core_web_sm")`. Compatible unicamente con spaCy `>=3.8.11,<3.9.0`. Tambien es descargable como artefacto de Hugging Face con `token-classification` como pipeline declarado.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamano | Idiomas | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Benchmarks declarados |
 |---|---|---|---|---|---|
-| `latincy/la_core_web_sm` | Pipeline spaCy (small) | Repo 0,2 GB; parametros no disponibles | Latin | MIT | El de la ficha |
-| LatinCy `la_core_web_md` / `lg` / `trf` | Pipelines spaCy (medium, large, transformer) | no disponible | Latin | MIT (según familia) | Misma familia, mayor capacidad; resultado de rendimiento no disponible en esta ficha |
-| Los treebanks originales de UD (Perseus, PROIEL, ITTB, LLCT, UDante, CIRCSE) | Datos anotados | no aplica | Latin | Diversas | Salida de referencia para entrenar y evaluar; no son modelos desplegables por si solos |
-| Analizadores de latin basados en transformers (por ejemplo latinBERT y similares) | Transformer encoder | no disponible | Latin | Diversas | Requieren GPU para una latencia comparable; no se dispone de comparativa cuantitativa con esta pipeline |
+| `latincy/la_core_web_sm` (v0.4.1) | No disponible | No aplica | MIT | Hugging Face y PyPI (`la-core-web-sm`) | POS 0,9592; LAS 0,7286; NER F1 0,8986 |
+| `latincy/la_core_web_lg` | No disponible | No aplica | No disponible en la informacion suministrada | Disponible, segun la nomenclatura del proyecto | No disponible en la informacion suministrada |
+| `latincy/la_senter` | No disponible | No aplica | No disponible en la informacion suministrada | Hugging Face (`latincy/la_senter`), usado por este pipeline | No disponible en la informacion suministrada |
+| spaCy `la_core_news_lg` | No disponible | No aplica | MIT (segun el catalogo de spaCy) | Distribuido por spaCy como modelo de latin | No disponible en la informacion suministrada |
+
+No se dispone de metricas comparativas verificadas entre estos modelos en la informacion suministrada; cualquier comparacion directa de rendimiento debe realizarse ejecutando ambos pipelines sobre el mismo corpus.
 
 ## Limitaciones y advertencias
 
-- El modelo esta entrenado exclusivamente con latin; no se recomienda usarlo fuera de esa lengua ni de lenguas emparentadas sin validacion previa.
-- Es un modelo estadistico pequeno ("sm"): el analisis de dependencias, con LAS 0.7192 y UAS 0.7813, es el componente mas fragil y cae con oraciones largas, structures atipicas o textos muy alejados de los treebanks de entrenamiento (por ejemplo, latin medieval con grafias muy irregulares).
-- Sin vectores estaticos (0 claves, 0 dimensiones): la representacion contextual viene solo de `tok2vec`, lo que limita el rendimiento en vocabulario raro o ausente.
-- Riesgo de alucinacion estructural: en NER pueden aparecer falsos positivos en nombres propios romanos y entidades ambiguas; precision y recall estan en el rango 0,85-0,87, por lo que la revision humana sigue siendo necesaria en aplicaciones sensibles.
-- La segmentacion de oraciones con puntuacion de cierre o parentesis anidados presento errores corregidos en versiones 3.9.6, 3.9.7 y 3.9.8; conviene fijar la version para resultados reproducibles.
-- Las metricas reportadas no se han recalculado con el conjunto de test actual (treebanks 3.10.13), por lo que pueden variar ligeramente en evaluaciones externas.
-- La licencia MIT permite uso comercial sin restricciones relevantes, pero los datos de entrenamiento provienen de treebanks con licencias propias que conviene revisar antes de redistribuir derivados.
-- No se puede utilizar como generador de texto, de codigo ni para agentes: las capacidades de razonamiento de un modelo de lenguaje no estan presentes.
+- Es un modelo discriminativo de etiquetado, no generativo: no produce texto, no razona de forma multi-paso y no soporta tool calling ni dialogos.
+- Los benchmarks declarados no estan verificados (`verified: false`), por lo que las cifras deben tomarse como autoinformadas.
+- UFEAts Accuracy de 0,8910 y LAS de 0,7286 sugieren margen de error considerable en morfologia fina y en dependencias etiquetadas; el parser es el componente mas debil del pipeline.
+- El modelo cubre exclusivamente latin y esta sesgado hacia los generos representados en los treebanks de entrenamiento (prosa clasica, tardoantigua, medieval, patristica). Puede degradarse en latin renacentista, neolatino muy alejado de los corpus CAMENA, poesia arcaica o latin vulgar.
+- Las fuentes de Common Crawl introducen ruido ortografico y moderADO sesgo hacia ortografias normalizadas modernas; las variantes ortograficas poco documentadas pueden quedar mal normalizadas.
+- Mitigaciones de encliticos y normalizacion son heuristicas en parte: errores en `enclitic_splitter` o en `normer` se propagan a los componentes supervisados posteriores.
+- La licencia MIT es permisiva y permite uso comercial, con la obligacion de conservar el aviso de copyright; no se indica ninguna restriccion adicional en la informacion suministrada.
+- Existen riesgos de propagacion de errores en documentos con texto heterogeneo (mezcla de latin con lenguas vernaculas o ediciones con aparato critico).
+- El modelo no genera embeddings semanticos; no dispone de vectores estaticos (0 claves, 0 dimensiones).
+- La limitacion de compatibilidad con spaCy `>=3.8.11,<3.9.0` obliga a fijar version en produccion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/latincy/la_core_web_sm
+- Hugging Face: https://huggingface.co/latincy/la_core_web_sm
+- Instalacion del wheel: https://huggingface.co/latincy/la_core_web_sm/resolve/main/la_core_web_sm-0.4.1-py3-none-any.whl
+- Autor principal: https://diyclassics.github.io/
 - LatinCy NER: https://github.com/latincy/latincy-ner
-- Corpus LASLA (CIRCSE): https://github.com/CIRCSE/LASLA/tree/v1.0.1
+- Modelo `la_senter`: https://huggingface.co/latincy/la_senter
 - UD_Latin-CIRCSE: https://github.com/UniversalDependencies/UD_Latin-CIRCSE
 - UD_Latin-ITTB: https://github.com/UniversalDependencies/UD_Latin-ITTB
 - UD_Latin-LLCT: https://github.com/UniversalDependencies/UD_Latin-LLCT
 - UD_Latin-Perseus: https://github.com/UniversalDependencies/UD_Latin-Perseus
 - UD_Latin-PROIEL: https://github.com/UniversalDependencies/UD_Latin-PROIEL
 - UD_Latin-UDante: https://github.com/UniversalDependencies/UD_Latin-UDante
-- Latin treebanks armonizados: https://github.com/fjambe/Latin-variability
-- Segmentador `la_senter`: https://huggingface.co/latincy/la_senter
-- Pagina del autor (Patrick J. Burns): https://diyclassics.github.io/
-- Historial de cambios: CHANGELOG.md en el repositorio del modelo (https://huggingface.co/latincy/la_core_web_sm/blob/main/CHANGELOG.md)
+- Harrington trees (Perseids): https://github.com/perseids-publications/harrington-trees
+- LASLA: https://github.com/CIRCSE/LASLA
+- CC100 Latin: https://huggingface.co/datasets/pstroe/cc100-latin
+- Latin Wikisource: https://dumps.wikimedia.org/lawikisource/
+- Vicipaedia: https://dumps.wikimedia.org/lawiki/
+- The Latin Library: https://github.com/cltk/lat_text_latin_library
+- Patrologia Latina: https://github.com/OpenGreekAndLatin/patrologia_latina-dev
+- CAMENA Neo-Latin Corpus: https://github.com/nevenjovanovic/camena-neolatinlit
+- Tesserae Classical Latin: https://github.com/cltk/lat_text_tesserae
+- Perseus Digital Library Latin: https://github.com/PerseusDL/canonical-latinLit
+- CSEL: https://github.com/OpenGreekAndLatin/csel-dev
+- digilibLT: https://github.com/lascivaroma/digiliblt
+- Formulae-Litterae-Chartae: https://github.com/Formulae-Litterae-Chartae/formulae-open
+- Epigraphic Database Heidelberg: https://github.com/epigraphic-database-heidelberg/data
+- Epistolae: https://github.com/ccnmtl/epistolae-hugo
+- Patristic Text Archive: https://github.com/PatristicTextArchive/pta_data
+- Imagen de portada, Gesner, "De cato seu fele" (1541): https://archive.org/details/BIUSante_pharma_res000050x01x02/page/n391/mode/1up

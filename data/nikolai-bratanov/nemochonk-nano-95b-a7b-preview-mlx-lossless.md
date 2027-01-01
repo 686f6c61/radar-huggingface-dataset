@@ -2,96 +2,103 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-Preview MLX lossless es una conversión a formato MLX del modelo mistralai/NemoChonk-Nano-95B-A7B-Preview, una variante multimodal (image-text-to-text) de la familia Mistral Large 5 con arquitectura de mezcla de expertos. La conversión la mantiene el usuario nikolai-bratanov y está pensada para el runtime oMLX en macOS, con el objetivo de ofrecer un binario bit a bit fiel a los pesos que sirve el stack de referencia de Mistral, sin recuantización adicional.
+NemoChonk-Nano-95B-A7B-Preview-MLX-lossless es una conversion no oficial a MLX del modelo mistralai/NemoChonk-Nano-95B-A7B-Preview (revision `001e8a39c5a0559a4da5683056bcc5547f0a2a18`), publicada por el usuario nikolai-bratanov. El objetivo es ofrecer una ejecucion en Apple Silicon (via el runtime oMLX) con fidelidad numerica maxima: no se recuantiza ningun peso, sino que se reempaquetan los tensores MXFP4 y MXFP8 del checkpoint original en los formatos nativos de MLX (`mxfp4` y `mxfp8`) y se conservan en BF16 el resto de componentes.
 
-El modelo conserva tanto la torre de visión como la cabeza MTP (multi-token prediction) del checkpoint original. El peso total del repositorio es de 61,9 GB en 12 shards, y oMLX reporta 57,7 GB de memoria para el modelo cargado, con una caché KV en BF16 que añade aproximadamente 10 GiB por millón de tokens de contexto, permitiendo ventanas de hasta 1.048.576 tokens en Macs de 128 GB.
+El paquete mantiene la cabeza MTP (multi-token prediction) y el vision tower, por lo que soporta la pipeline `image-text-to-text` con un contexto declarado de hasta 1.048.576 tokens. El repositorio ocupa 61,9 GB (57,61 GiB) en 12 shards, con 58 tensores MXFP4, 94 MXFP8 y 1.053 tensores en coma flotante.
 
-Su relevancia reside en ser una alternativa de alta fidelidad frente a packs cuantizados como oQ4e-mtp: mantiene exactamente los valores FP8/MXFP4/MXFP8 del release original, a costa de una velocidad de decodificación menor (28-33 tokens/s con MTP en un M5 Max, frente a unos 100 tokens/s del pack cuantizado).
+Su relevancia actual reside en que permite desplegar el modelo base en un Mac con 128 GB de memoria unificada con decodificacion especulativa activa por MTP (58-92% de tokens aceptados en carga de agente), sin perder precision respecto al stack de referencia de Mistral, que sirve los pesos con snap a FP8. Es una opcion pensada para inferencia local de alta fidelidad, no para servidores Linux con GPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), atención lineal, torre de visión y cabeza MTP |
-| Parametros totales | 95B (según el nombre del checkpoint) |
-| Parametros activos | 7B (según el nombre del checkpoint) |
+| Arquitectura | Transformer con atencion lineal y MQA, FFN con expertos compartidos y enrutados, cabeza MTP tipo EAGLE y torre de vision (herencia del modelo base `mistral_large5`) |
+| Parametros totales | 95B (segun el identificador del modelo; recuento sin verificar) |
+| Parametros activos | 7B (segun el identificador del modelo; recuento sin verificar) |
 | Longitud de contexto | Hasta 1.048.576 tokens |
-| Tipos de cuantizacion | MXFP4 (expertos enrutados), MXFP8 (tensores con `qscale_weight`), BF16 (resto); no recuantizado respecto al release |
+| Tipos de cuantizacion | MXFP4 (E8M0, escala por grupo de 32) en expertos enrutados; MXFP8 (escalas UE8M0 por bloque 1x32) en tensores con `.qscale_weight`; BF16 en el resto (sesgos de router en F32) |
 | Idiomas soportados | no disponible |
 | Licencia | Mistral 5 Ecosystem Open-Weight License (licencia "other") |
-| Formato de pesos | safetensors MLX (12 shards, 61,86 GB / 57,61 GiB) |
+| Formato de pesos | safetensors en formato MLX (`mxfp4`, `mxfp8`, BF16); repositorio en 12 shards |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es la variante NemoChonk-Nano-95B-A7B-Preview de Mistral Large 5, con arquitectura MoE de 95B parámetros totales y 7B activos, atención lineal en determinadas capas, torre de visión para entradas image-text-to-text y una cabeza MTP (multi-token prediction) para decodificación especulativa. El release original almacena el tronco en BF16, con expertos enrutados en MXFP4 (escalas E8M0 por bloque de 32) y ciertos tensores (expertos compartidos, capas FFN densas, proyecciones MQA `qkv_proj` y `o_proj`, indexer `wq_b`, `eagle_linear` de MTP) en FP8 E4M3 con escalas UE8M0 por bloque de 1x32.
+La ficha del autor describe la estructura heredada del modelo Mistral Large 5: capas principales con expertos enrutados en MXFP4, expertos compartidos y capas FFN densas, proyecciones MQA `qkv_proj` y `o_proj`, proyecciones de atencion lineal, un indexer con `wq_b`, embeddings, `lm_head`, routers, normas, una torre de vision y una cabeza MTP (`eagle_linear`) para decodificacion especulativa. El stack de referencia de Mistral aplica un snap de FP8 a los tensores que tienen `.qscale_weight` y sirve el resto tal cual; esta conversion reproduce exactamente esos valores, con activaciones y KV cache en BF16 (frente a FP8 en el stack de referencia), por lo que oMLX computa con precision igual o superior.
 
-La conversión de nikolai-bratanov reproduce exactamente esos valores: 58 tensores MXFP4, 94 tensores MXFP8 y 1.053 tensores en punto flotante (BF16/F32). No se ha recuantizado nada; cada tensor MXFP8 se decontrajo durante la build para verificar que coincide con el peso FP8 del release (94 de 94 asserts superados). Los nombres de tensores, fusiones y el "FP8 snap" provienen del sanitizador de Mistral Large 5 de oMLX (`omlx/patches/mistral_large5/oq.py`), y el chat template se toma del pack oQ4e-mtp, manteniendo siempre el razonamiento previo. No se dispone de información sobre el dataset de entrenamiento, número de tokens o técnicas de alineamiento (RLHF/DPO) empleadas en el modelo original.
+No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset, ni las fases de alineamiento (RLHF, DPO u otras) del modelo base. La conversion si documenta los formatos intermedios: 58 tensores MXFP4, 94 tensores MXFP8 y 1.053 tensores en coma flotante; la verificacion afirma que los 94 tensores MXFP8 dequantizan exactamente a los pesos con snap de FP8 del release (94 de 94) y que los 58 expertos MXFP4 son bit-identicos a los del paquete `mlx-community/NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp`.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con contexto largo (hasta 1.048.576 tokens).
-- Procesamiento de entradas de imagen y texto (pipeline image-text-to-text) mediante la torre de visión incluida.
-- Razonamiento y cadena de pensamiento, con conservación del razonamiento previo en el chat template.
-- Decodificación especulativa mediante MTP, con aceptación del 58-92% de tokens redactados en cargas de trabajo de agentes según las pruebas del autor.
-- Soporte de tool calling / function calling verificado en oMLX 0.8.10.dev1 (las llamadas a herramientas se parsean correctamente).
-- Capacidades multilingües: no disponible.
-- Capacidades de audio: no disponible.
+- Generacion de texto conversacional multi-turno con ventana de hasta 1.048.576 tokens.
+- Entrada multimodal de imagen y texto (`image-text-to-text`) gracias a la torre de vision incluida.
+- Soporte de tool calling y function calling: el autor indica que en carga de agente las llamadas a herramientas se parsean correctamente.
+- Razonamiento multi-paso y flujos de agente; la cabeza MTP acelera la decodificacion especulativa con tasas de aceptacion del 58-92% en carga de agente.
+- Razona con etiquetas think: la plantilla de chat del paquete `oQ4e-mtp` conserva siempre el razonamiento previo.
+- Capa de enrutamiento MoE (7B activos de 95B) que reduce el coste por token.
+- Soporte de generacion greedy y muestreada; configuracion recomendada por el autor: temperature 1.0, top_p 1.0, min_p 0.005, MTP activado.
+- Idiomas: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente de agentes con contexto extenso: el modelo admite hasta 1.048.576 tokens de ventana y tool calling, lo que permite mantener estado de conversación prolongado y encadenar llamadas a herramientas en flujos multi-paso.
-- Análisis de documentos largos con imágenes: al combinar torre de visión y ventana de un millón de tokens, puede procesar informes extensos con figuras o capturas integradas en una sola pasada.
-- Generación de código asistida por contexto de repositorio: con 1M tokens de contexto puede ingerir múltiples ficheros y mantener coherencia en tareas de refactorización o revisión.
-- Investigación sobre cuantización y fidelidad numérica: al ser una conversión lossless verificada tensor a tensor, sirve como referencia para comparar el impacto de esquemas cuantizados (oQ4e, 8-bit afín) frente al stack FP8 original de Mistral.
-- Evaluación de runtimes MLX en Apple Silicon: permite medir el rendimiento de atención lineal, MTP y capas MXFP8/MXFP4 dentro de oMLX sin la distorsión de una recuantización adicional.
-- Despliegue local en Mac de 128 GB para flujos confidenciales: el modelo cabe en memoria en un M5 Max de 128 GB con hasta 1M tokens de contexto, permitiendo inferencia local sin salida de datos.
-- Benchmarking de decodificación especulativa: la cabeza MTP incluida permite estudiar tasas de aceptación de borradores y comparar configuraciones con y sin MTP.
+- Agentes locales en Mac con contexto muy largo: el modelo mantiene 1.048.576 tokens de ventana y una cache KV BF16 de unos 10 GiB por millon de tokens, lo que permite cargar repositorios, documentacion o historiales completos en un equipo de 128 GB de memoria unificada sin fragmentar el contexto.
+- Asistentes de programacion integrados en el escritorio: con tool calling funcional y MTP activo, puede encadenar lecturas de ficheros, ejecuciones y ediciones dentro de un IDE o agente tipo "computer use" mientras decodifica a 64-80 tokens/s en M5 Max.
+- Analisis de imagenes y documentos escaneados: la torre de vision incluida permite describir diagramas, extraer informacion de capturas y responder preguntas sobre figuras dentro de conversaciones largas con el mismo modelo.
+- Investigacion sobre decodificacion especulativa: la cabeza MTP intacta y las metricas de aceptacion publicadas (58-92%) lo convierten en un banco de pruebas para estudiar el impacto de MTP en latencias por lotes.
+- Evaluacion de cuantizacion sin perdida: sirve para comparar el impacto de MXFP4/MXFP8 frente a cuantizacion afines de 8 bits (`oQ4e-mtp` tiene 0,57% de RMS relativo medio, hasta 1,31% maximo), fuera de un estudio controlado de calidad.
+- Prototipado de pipelines multimodales en un unico equipo: para desarrolladores que quieren experimentar con un modelo 95B-A7B sin depender de GPU en cloud, el paquete cubre el ciclo completo (texto, imagen, herramientas) en oMLX.
+- Despliegue de un asistente corporativo para empresas por debajo de mil millones de dolares de ingresos anuales que no presten servicio como Model-as-a-Service: la licencia permite ese uso sin contrato adicional.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible para el modelo base. Si hay datos de rendimiento de inferencia de la conversion, medidos en un M5 Max con 128 GB:
 
-El autor sí reporta métricas de rendimiento operativo:
+| Escenario | oMLX 0.8.10.dev1 (sin PR 7224) | oMLX main con PR 7224 |
+|---|---|---|
+| Una peticion greedy, 5 prompts cortos | 31-36 tokens/s | 64-80 tokens/s |
+| Una peticion muestreada (temp 1.0) | 30 tokens/s | 59-66 tokens/s |
+| Carga de agente, mediana | 33 tokens/s (1 peticion a la vez) | 66 tokens/s (hasta 2 simultaneas) |
+| MTP desactivado, greedy | 29-31 tokens/s | 50-52 tokens/s |
+| Dos peticiones long-context simultaneas | ~40 tokens/s (MTP se desactiva en el lote) | ~40 tokens/s |
+| Paquete `oQ4e-mtp` (comparativa) | 105 tokens/s greedy / 95 muestreada | no aplica |
 
-| Metrica | Valor |
-|---|---|
-| Velocidad de decodificación (M5 Max, 128 GB, MTP activo, contexto 8K-57K) | 28-33 tokens/s |
-| Velocidad de referencia del pack oQ4e-mtp en el mismo equipo | ~100 tokens/s |
-| Tasa de aceptación de tokens MTP en carga de agentes | 58-92% |
-| Memoria del modelo cargado (oMLX) | 57,7 GB |
-| Caché KV BF16 por millón de tokens | ~10 GiB |
-| Diferencia frente a oQ4e-mtp en 217 tensores 8-bit afín | 0,57% RMS relativo (mediana; máx. 1,31%) |
+El cuello de botella antes del PR 7224 era la conversion BF16->FP32 de `lm_head` en cada paso (~28 ms). La memoria notificada por oMLX para el modelo cargado es de 57,7 GB, y la cache KV suma unos 10 GiB por millon de tokens.
 
 ## Requisitos de hardware
 
-- Memoria: 57,7 GB reportados por oMLX para el modelo cargado; con caché KV BF16 de ~10 GiB por millón de tokens, la ventana completa de 1.048.576 tokens cabe en un Mac de 128 GB.
-- Equipo recomendado: Apple Silicon con 128 GB unificados (probado en M5 Max).
-- GPU consumer: no está pensado para GPUs NVIDIA; los pesos están en formato MLX y el runtime es oMLX sobre macOS. No se dispone de datos para CUDA.
-- Opciones de despliegue: exclusivamente oMLX 0.8.10.dev1 o superior (runtime `mistral_large5`); no probado en otros runtimes MLX como mlx-lm.
-- Latencia y throughput: 28-33 tokens/s con MTP en un M5 Max (128 GB) con oMLX 0.8.10.dev1; la decodificación se ve penalizada por las proyecciones de atención lineal en BF16 y por `lm_head`, que aproximadamente duplican los bytes leídos por token, y por la ausencia de fast paths afín 8-bit para las capas BF16 y MXFP8.
+- Memoria unificada: 57,7 GB para los pesos cargados; con contexto corto encaja en un Mac de 64 GB, y la ventana completa de 1.048.576 tokens requiere 128 GB (≈57,7 GB de pesos + ≈10 GiB de KV cache completo).
+- GPU recomendadas: Apple Silicon de 128 GB (el autor prueba en M5 Max de 128 GB). No hay soporte documentado para CUDA; no disponible para A100, H100 o RTX 4090.
+- ¿Cabe en GPU consumer? Solo en Mac con memoria unificada; en GPUs consumer discretas (24-24 GB) no cabe sin recuantizacion adicional, que este paquete no ofrece.
+- Motores de despliegue: exclusivamente el runtime `mistral_large5` de oMLX (probado con oMLX 0.8.10.dev1 y oMLX main en 4d2cf892, fecha 2026-12-30). El autor indica explicitamente que no lo ha probado en otros runtimes MLX; no hay soporte para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: ver tabla de benchmarks; en oMLX main con PR 7224 se alcanzan 64-80 tokens/s greedy y 59-66 muestreados en una peticion, y ~40 tokens/s por peticion con dos peticiones long-context simultaneas.
+- Almacenamiento: 61,9 GB de repositorio en 12 shards; conviene reservar al menos 62 GB libres en disco.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Comentario |
-|---|---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-Preview MLX lossless (este) | 95B totales / 7B activos | 1.048.576 | MLX mxfp4/mxfp8/BF16 | Mistral 5 Ecosystem Open-Weight | Fiel al stack FP8 de Mistral; ~28-33 tok/s en M5 Max |
-| mlx-community/NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp | 95B totales / 7B activos | no disponible | MLX 4-bit (oQ4e) | Mistral 5 Ecosystem Open-Weight (presumible) | ~100 tok/s en el mismo equipo; 0,57% RMS de error en 217 tensores |
-| mistralai/NemoChonk-Nano-95B-A7B-Preview (original) | 95B totales / 7B activos | no disponible | safetensors BF16/FP8 | Mistral 5 Ecosystem Open-Weight | Stack de referencia de Mistral; requiere runtime propio |
+| Modelo | Parametros | Contexto | Formato / motor | Rendimiento de referencia | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| NemoChonk-Nano-95B-A7B-Preview-MLX-lossless (este) | 95B totales / 7B activos (sin verificar) | 1.048.576 | MLX `mxfp4`/`mxfp8`, oMLX | 64-80 tokens/s greedy en M5 Max | Mistral 5 Ecosystem Open-Weight | HF, 141 descargas, 9 likes |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview | 95B / 7B | no disponible en la informacion | Stack de referencia de Mistral (FP8 en tensor con `.qscale_weight`) | no disponible | Mistral 5 Ecosystem Open-Weight | HF |
+| mlx-community/NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp | 95B / 7B | no disponible en la informacion | MLX con tronc y cabeza en 8 bits afines | 105 tokens/s greedy / 95 muestreada en M5 Max | no disponible | HF |
+
+La diferencia clave entre las dos conversiones MLX es fidelidad frente a velocidad: `oQ4e-mtp` declara leer aproximadamente la mitad de bytes en tronc y `lm_head` y ser mas rapido, mientras que este build reproduce los pesos exactos del release (bit-identicos en los 58 expertos MXFP4 y con 0,57% de RMS relativo medio respecto a `oQ4e-mtp`).
 
 ## Limitaciones y advertencias
 
-- Licencia restrictiva: la Mistral 5 Ecosystem Open-Weight License exige una licencia comercial separada de Mistral para negocios de Model-as-a-Service y para empresas con más de 1.000 millones de dólares de ingresos anuales (sección 2).
-- Conversión no oficial: este repositorio no está afiliado ni respaldado por Mistral AI; es una build independiente realizada por el usuario nikolai-bratanov.
-- Compatibilidad limitada: solo se ha probado en oMLX 0.8.10.dev1 (app de macOS); no se garantiza funcionamiento en otros runtimes MLX.
-- Sesgos y alucinaciones del modelo base: no hay datos publicados específicos en la información disponible, pero se aplican los riesgos habituales de un modelo de lenguaje grande en producción.
-- Idiomas soportados no documentados; ningún dato sobre cobertura multilingüe.
-- Rendimiento de decodificación notablemente inferior al pack oQ4e-mtp por la fidelidad de pesos, la atención lineal en BF16 y la falta de fast paths para capas BF16/MXFP8.
-- Sin benchmarks publicados: no hay resultados de MMLU, HumanEval, GSM8K ni similares para evaluar rendimiento comparativo objetivo.
+- Sesgos conocidos: no hay informacion sobre sesgos del modelo base ni de la conversion.
+- Riesgo de alucinacion: no evaluado en la informacion disponible; el modelo es de tipo generalista con herramientas, por lo que el riesgo persiste y debe mitigarse con validacion externa.
+- Compatibilidad limitada: solo funciona en oMLX (runtime `mistral_large5`) y no se ha probado en otros runtimes MLX; su uso en Linux, CUDA o en servicios de inferencia estandar no esta soportado.
+- Version minima de oMLX: sin el PR #7224 (incluido en versiones posteriores a 0.8.10.dev1) el rendimiento cae a la mitad por la copia BF16->FP32 de `lm_head` en cada paso.
+- Con dos peticiones long-context simultaneas, oMLX desactiva MTP en el lote y el throughput por peticion baja a ~40 tokens/s.
+- Licencia: Mistral 5 Ecosystem Open-Weight; la seccion 2 exige licencia comercial separada de Mistral para negocios de Model-as-a-Service y empresas con mas de 1.000 millones de dolares de ingresos anuales. No es una licencia permisiva sin condiciones.
+- Conversion no oficial: el autor advierte que no esta afiliado ni respaldada por Mistral AI; no debe tratarse como release oficial.
+- Contexto maximo no probado en produccion: el autor valida hasta 1.048.576 tokens y capacity de memoria en 128 GB, pero no publica evaluaciones de degradacion de calidad a longitudes extremas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/nikolai-bratanov/NemoChonk-Nano-95B-A7B-Preview-MLX-lossless
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Pack cuantizado de referencia: https://huggingface.co/mlx-community/NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp
+- Revision base citada: `001e8a39c5a0559a4da5683056bcc5547f0a2a18`
+- Paquete alternativo de 8 bits: https://huggingface.co/mlx-community/NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp
 - Runtime oMLX: https://github.com/jundot/omlx
-- Licencia: LICENSE.md del repositorio (Mistral 5 Ecosystem Open-Weight License)
+- PR de oMLX con la correccion de `lm_head`: https://github.com/jundot/omlx/pull/7224
+- Licencia (LICENSE.md en el repositorio del modelo): https://huggingface.co/nikolai-bratanov/NemoChonk-Nano-95B-A7B-Preview-MLX-lossless/blob/main/LICENSE.md

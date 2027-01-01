@@ -55,7 +55,7 @@
   "disabled": false,
   "removed": true,
   "removed_at": "2026-12-14T09:53:01.068Z",
-  "removal_pattern": "author_purge",
+  "removal_pattern": "account_gone",
   "renamed_to": "benANONYMOUS/Wan-2.2-TI2V-17B-Uncensored-GGUF.MLX",
   "renamed_at": "2026-12-11T07:18:33.194Z",
   "benchmarks": [],

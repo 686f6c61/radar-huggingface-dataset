@@ -5,7 +5,7 @@
   "author": "Younicorn",
   "url": "https://huggingface.co/Younicorn/Qwen3-ASR-0.6B-ONNX",
   "created_at": "2026-12-12T04:55:31.000Z",
-  "updated_at": "2026-12-27T01:06:05.000Z",
+  "updated_at": "2026-12-31T21:24:51.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",

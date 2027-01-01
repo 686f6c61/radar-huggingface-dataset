@@ -2,48 +2,48 @@
 
 ## Resumen
 
-TinyASR Zapformer (lv) es una exportación a ONNX con cuantización int8 del checkpoint multiidioma lituano-letón de TinyASR, desarrollado por TelegramMessenger. El autor de la conversión es csukuangfj, y el artefacto está pensado para su uso con el framework sherpa-onnx, orientado a reconocimiento automático del habla (ASR) embebido y de bajos recursos.
+TinyASR Zapformer (lv) es un modelo de reconocimiento automático del habla (ASR) para letón, exportado al formato ONNX con cuantización int8 por el proyecto sherpa-onnx a partir del checkpoint multilingüe lituano-letón de la familia TinyASR de TelegramMessenger. El repositorio, alojado por csukuangfj, contiene los grafos ONNX del encoder, decoder y joiner listos para inferencia eficiente en CPU o GPU mediante ONNX Runtime.
 
-El modelo resuelve la transcripción de audio en letón (código de idioma `lv`) con un formato de pesos optimizado para inferencia ligera. Se generan tres grafos (encoder, decoder y joiner), lo que indica una arquitectura de tipo transducer (Zapformer, variante de RNN-Transducer con atención) cuantizada dinámicamente con ONNX Runtime a int8 para reducir el tamaño del repositorio a unos 0,1 GB.
+El modelo sigue una arquitectura de tipo transducer (encoder-decoder-joiner), común en ASR de streaming, y está pensado para despliegues ligeros: el repositorio completo ocupa unos 0,1 GB, lo que permite ejecutarlo en dispositivos con recursos limitados. La cuantización dinámica a int8 aplicada durante la exportación reduce el tamaño de los pesos y mejora el rendimiento en inferencia sin necesidad de reentrenamiento.
 
-Es relevante ahora porque representa un ejemplo de pipeline de producción de ASR de código abierto: exportación sistemática desde un checkpoint de TelegramMessenger a ONNX e integración directa con sherpa-onnx, lo que permite desplegar transcripción en dispositivos con recursos muy limitados y sin dependencias de frameworks pesados. La licencia GPL-3.0 condiciona su uso en productos propietarios.
+Su relevancia actual radica en que ofrece una alternativa open source (licencia Apache 2.0) para transcripción de letón integrable en pipelines de producción mediante sherpa-onnx, con soporte nativo en herramientas de la familia k2-fsa. El modelo se publicó el 29 de diciembre de 2026 y se actualizó el 31 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transducer (Zapformer: encoder, decoder y joiner) exportado a ONNX |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int8 (cuantizacion dinamica de ONNX Runtime desde grafos FP32) |
-| Idiomas soportados | Leton (`lv`); el checkpoint de origen es lituano-leton (`lt-lv`) |
-| Licencia | GPL-3.0 |
-| Formato de pesos | ONNX (ficheros `*.int8.onnx`); tokenizador en `tokens.txt` |
+| Arquitectura | Transducer ASR (encoder, decoder y joiner), exportado a ONNX; base Zapformer (TinyASR) |
+| Parametros totales | No disponible (el repositorio ocupa 0,1 GB en int8) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | int8 (cuantizacion dinamica de ONNX Runtime sobre grafos FP32) |
+| Idiomas soportados | Leton (lv) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | ONNX (`*.int8.onnx` para encoder, decoder y joiner) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una exportación del checkpoint original de TelegramMessenger/TinyASR, en concreto el checkpoint multiidioma lituano-leton (`lt-lv`, SHA-256 `49e5195f9ba771148849c0aba70f714f156507e1c71c6b9d652e7da55f80f117`). La arquitectura Zapformer se exporta como transducer con tres componentes: encoder, decoder y joiner, generados mediante el script `scripts/tiny_asr/export_onnx.py` de sherpa-onnx. Los grafos FP32 se convierten a int8 con cuantización dinámica de ONNX Runtime. El tokenizador original `tokens.json` se transforma a `tokens.txt`.
+El modelo deriva del checkpoint lituano-letón (`lt-lv`) de TelegramMessenger/TinyASR, con digest SHA-256 `49e5195f9ba771148849c0aba70f714f156507e1c71c6b9d652e7da55f80f117`. La exportación a ONNX se realiza con el script `scripts/tiny_asr/export_onnx.py` de sherpa-onnx, que separa el modelo en tres grafos (encoder, decoder y joiner) y aplica cuantización dinámica de ONNX Runtime para generar los ficheros int8 a partir de los grafos FP32. El vocabulario se convierte de `tokens.json` a `tokens.txt`.
 
-No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni innovaciones técnicas específicas del entrenamiento. El audio de prueba mencionado procede de Google FLEURS (letón, `lv_lv`), cita que sugiere evaluación con ese corpus, aunque no se publican métricas en la model card.
+No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de ajuste como RLHF o DPO en el modelo original. La arquitectura Zapformer de TinyASR corresponde a un modelo transducer optimizado para ASR, aunque la model card no detalla innovaciones técnicas adicionales.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en letón (`lv`), con entrada de audio convertida a PCM de 16 bits.
-- Exportación en tres grafos ONNX (encoder, decoder, joiner), compatible con inferencia en sherpa-onnx.
-- Cuantización int8 para reducir requisitos de memoria y tamaño de despliegue.
-- Uso en modo offline y en entornos de bajos recursos, dado el tamaño del repositorio (0,1 GB).
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión, audio generativo ni modos de pensamiento.
-- No se documenta soporte multilingüe más allá del letón y del checkpoint de origen lituano-letón.
+- Reconocimiento automático del habla en letón (transcripción de audio a texto).
+- Inferencia mediante ONNX Runtime con pesos cuantizados a int8.
+- Exportación modular en encoder, decoder y joiner, compatible con el ecosistema sherpa-onnx.
+- Integración en aplicaciones de transcripción en tiempo real o por lotes gracias al formato ONNX.
+- No se documentan capacidades de traducción, diarización, puntuación automática ni tool calling.
+- No se documenta soporte multilingüe más allá del letón en este repositorio (el checkpoint base cubre lituano y letón, pero la exportación está etiquetada como `lv`).
 
 ## Casos de uso
 
-- Transcripción de audio en tiempo real en dispositivos móviles o embebidos: la exportación ONNX int8 y el formato transducer permiten decodificación en streaming con sherpa-onnx sin necesidad de GPU.
-- Subtitulado de contenido audiovisual en letón: el modelo procesa audio PCM de 16 bits y produce texto en `lv`, adecuado para pipelines de generación de subtítulos offline.
-- Asistentes de voz locales: al no requerir servicios en la nube, se puede integrar en aplicaciones de escritorio o móviles que prioricen privacidad.
-- Transcripción de llamadas o reuniones en contextos con recursos limitados: un modelo de 0,1 GB puede ejecutarse en CPU y en placas SBC.
-- Evaluación comparativa de corpus ASR en letón: el origen del test en Google FLEURS facilita reproducir pruebas sobre ese dataset.
-- Integración en pipelines de investigación sobre ASR de bajo coste: sirve como baseline cuantizado frente al checkpoint FP32 original de TinyASR.
+- Transcripción de audio en letón para aplicaciones de accesibilidad: el modelo convierte grabaciones de voz en texto para subtitulado o lectura asistida, con un footprint de 0,1 GB adecuado para dispositivos locales.
+- Procesamiento por lotes de archivos de audio en servidores: mediante sherpa-onnx y ONNX Runtime se pueden transcribir grandes volúmenes de audio en CPU sin necesidad de GPU dedicada.
+- Integración en asistentes de voz locales: el tamaño reducido y la cuantización int8 permiten ejecutar el modelo en dispositivos edge o Raspberry Pi para comandos de voz en letón.
+- Análisis de llamadas o reuniones en letón: transcripción de conversaciones para generar actas o buscar palabras clave en grabaciones archivadas.
+- Sistemas de subtitulado en directo para medios en letón: el formato ONNX y la arquitectura transducer facilitan el streaming de audio con baja latencia.
+- Investigación en ASR de lenguas bálticas: punto de partida reproducible (con SHA-256 documentado) para comparar o afinar modelos TinyASR en letón.
 
 ## Benchmarks y rendimiento
 
@@ -51,30 +51,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el repositorio ocupa aproximadamente 0,1 GB, por lo que la inferencia es viable en CPU y en GPUs integradas de baja capacidad.
-- GPU recomendadas: no disponibles; el modelo está orientado a ejecución en CPU mediante ONNX Runtime, por lo que no requiere GPU dedicada.
-- Compatibilidad con GPU de consumo: probable en la mayoría de GPUs y CPUs consumer, aunque no se publican mediciones.
-- Opciones de despliegue: sherpa-onnx (framework principal de integración), ONNX Runtime; no se documenta soporte directo de vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo ASR).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: no disponible; el repositorio completo ocupa 0,1 GB en int8, por lo que la huella en memoria es reducida.
+- GPU recomendadas: no se especifican; el modelo puede ejecutarse en CPU con ONNX Runtime y en GPUs consumer (por ejemplo, RTX 3060 o superiores) sin requisitos documentados.
+- Cabe en GPU consumer: sí, previsiblemente en cualquier GPU con al menos 1 GB de memoria libre, dado el tamaño del repositorio.
+- Opciones de despliegue: sherpa-onnx (integración nativa), ONNX Runtime (Python, C++, etc.); no se documenta soporte directo en vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. Se indica "no disponible".
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| csukuangfj/sherpa-onnx-tiny-asr-zapformer-lv-int8 | No disponible (0,1 GB en int8) | No disponible | Sin benchmarks publicados | Apache 2.0 | Hugging Face (ONNX) |
+| TelegramMessenger/TinyASR (checkpoint lt-lv FP32) | No disponible | No disponible | Sin benchmarks publicados en la model card | No disponible en la informacion | Hugging Face (safetensors) |
+| Whisper (OpenAI) | Desde 39M hasta 1,55B | 30 s de audio | Benchmarks públicos disponibles | MIT | Hugging Face, múltiples runtimes |
+
+No se dispone de datos de benchmarks para comparar rendimiento numérico entre estos modelos en letón.
 
 ## Limitaciones y advertencias
 
-- Licencia GPL-3.0: impone obligaciones de copyleft que pueden afectar a productos propietarios que distribuyan el modelo o derivados.
-- Idiomas limitados: la model card indica `lv`; el checkpoint de origen cubre lituano y letón, pero no se garantiza más cobertura.
-- Riesgo de alucinación y errores de transcripción: no se publican métricas (p. ej. WER) que permitan valorar su precisión.
-- Tamaño y cuantización int8: la cuantización dinámica reduce el tamaño pero puede degradar la calidad; no se compara frente al modelo FP32.
-- Ausencia de especificaciones de contexto y parámetros: no se puede dimensionar el coste computacional exacto ni la longitud máxima de audio soportada.
-- Repositorio con 0 descargas y 0 likes: sin validación comunitaria documentada.
+- Solo soporta letón (`lv`); no está entrenado ni validado para otros idiomas en este repositorio.
+- Riesgo de alucinación y errores de transcripción inherente a los modelos ASR, especialmente con audio ruidoso o acentos no representados en el entrenamiento.
+- No se documentan sesgos específicos del modelo.
+- La cuantización int8 puede degradar ligeramente la precisión respecto al checkpoint FP32 original.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base TinyASR puede tener condiciones adicionales; se recomienda revisar la licencia del repositorio original.
+- No se proporcionan métricas de WER ni evaluaciones formales, por lo que se recomienda validar el modelo en el dominio de aplicación antes de producción.
+- El modelo se exportó recientemente (diciembre de 2026) y tiene 0 descargas, por lo que su madurez en producción no está contrastada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/csukuangfj/sherpa-onnx-tiny-asr-zapformer-lv-int8
-- Modelo base: https://huggingface.co/TelegramMessenger/TinyASR
-- Checkpoint lituano-leton: https://huggingface.co/TelegramMessenger/TinyASR/blob/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/checkpoints/float32/lt-lv/model.safetensors
+- Modelo en Hugging Face: https://huggingface.co/csukuangfj/sherpa-onnx-tiny-asr-zapformer-lv-int8
+- Modelo base TinyASR: https://huggingface.co/TelegramMessenger/TinyASR
+- Checkpoint original lt-lv: https://huggingface.co/TelegramMessenger/TinyASR/blob/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/checkpoints/float32/lt-lv/model.safetensors
 - Repositorio sherpa-onnx: https://github.com/k2-fsa/sherpa-onnx
-- Corpus Google FLEURS (letón): https://huggingface.co/datasets/google/fleurs
-- Licencia CC BY 4.0 (audio de prueba): https://creativecommons.org/licenses/by/4.0/
+- Dataset Google FLEURS (audio de prueba): https://huggingface.co/datasets/google/fleurs
+- Licencia CC BY 4.0 de FLEURS: https://creativecommons.org/licenses/by/4.0/

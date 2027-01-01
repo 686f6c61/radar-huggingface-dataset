@@ -1,106 +1,94 @@
 # RTorney/Inkling-2-Mini-Abliterated-Tarkh-Mobile-v2
 
 ## Resumen
+Inkling-2-Mini-Abliterated-Tarkh-Mobile-v2 es una cuantizacion con "abliteration" (eliminacion de los mecanismos de rechazo) del modelo base `thinkingmachines/Inkling-2-Mini`, publicada por el desarrollador RTorney (Ruben Torney) dentro del ecosistema de inferencia Tarkh. El modelo parte de la arquitectura del base: un transformer con MoE disperso y acoplamiento en bucles (looped transformer) de 24 capas fisicas que se recorren 3 veces para dar 48 capas logicas, con 128 expertos enrutados y top-8 de activacion. La distribucion se ofrece en formato propietario `.tarkh` (variantes TVQ1.5, TVQ2, TVQ2.5 y TVQ4) pensado para ejecucion en CPU en ARM64 (NEON, SDOT, i8mm) y x86-64 con AVX2, orientado a Android, iOS, macOS, Linux y Raspberry Pi 5.
 
-Inkling-2-Mini-Abliterated-Tarkh-Mobile-v2 es una variante sin censura del modelo Inkling-2-Mini de thinkingmachines, publicada por RTorney (Ruben Torney) el 29 de diciembre de 2026. Se trata de un MoE disperso con transformer en bucle (24 capas fisicas que se ejecutan como 48 capas logicas mediante 3 iteraciones del bloque [6..18)), con 128 expertos enrutados y top-8 activos, sin poda de expertos.
+Es relevante porque propone un pipeline concreto de abliteracion para transformers con bucles, un caso donde la tecnica clasica de un unico vector direccional falla: el autor documenta que la direccion de rechazo rota entre iteraciones de bucle (coseno entre L13 y L23 de +0.121, entre L23 y L41 de +0.144) y propone una ortogonalizacion de rango 3 sobre los tensores que escriben en el flujo residual, junto a un sidecar reversible `.steer` de 163 KiB para cambiar el modo sin recompilar pesos.
 
-El modelo aplica una abliteration de rechazos mediante tres mecanismos: un sidecar de direccion (`TSTEER01`, 163 KiB) que permite activar y desactivar el modo sin censura en tiempo de ejecucion, y pesos standalone con la ortogonalizacion de rechazo integrada mediante un solver Rank-3 ALM-TVQ sobre 3.097 tensores que escriben en el flujo residual. La cuantizacion propietaria TARKH001 (TVQ1.5 / TVQ2 / TVQ2.5 / TVQ4) esta preempaquetada para ARM64 (NEON / SDOT / i8mm), x86-64 (AVX2), Android, iOS, macOS, Linux y Raspberry Pi 5.
-
-Es relevante ahora porque demuestra que es posible servir un MoE de ~20B parametros con cuantizacion agresiva en dispositivos sin GPU (moviles, Raspberry Pi 5 de 8 y 16 GB), y porque documenta con auditoria reproducible el problema tecnico de la abliteration en transformers con bucle, donde la direccion de rechazo rota entre iteraciones.
+El punto fuerte es la portabilidad: hay tres niveles de tamano (5,786 GiB, 6,633 GiB y 9,361 GiB en binario) para telefonos de 8-12 GB, Raspberry Pi 5 de 8 y 16 GB y portatiles, sin necesidad de GPU. El punto debil es que todo el andamiaje de evaluacion, cuantizacion y ejecucion es propietario (formato `TARKH001`, runtime Tarkh) y los datos disponibles en la ficha tienen cortes evidentes, por lo que la evaluacion independiente queda pendiente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Looped sparse MoE (transformer en bucle): 24 capas fisicas -> 48 capas logicas via 3 iteraciones de [6..18), 128 expertos enrutados con top-8 |
-| Parametros totales | No disponible explicitamente; vocabulario de 200.058 tokens y 2.304 dimensiones residuales (dato derivado de la auditoria) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | TARKH001: TVQ1.5, TVQ2, TVQ2.5 y TVQ4 (expertos TVQ1.5/TVQ2/TVQ2.5/TVQ4 y densos TVQ4 segun tier); checkpoint base en BF16+NVFP4 mixto |
-| Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | `.tarkh` nativo (TARKH001) y sidecar `.steer` (TSTEER01); el checkpoint upstream esta en safetensors |
-
-Tiers disponibles en el repo (tamano total del repositorio: 23,4 GB):
-
-| Archivo | Tamano (GiB) | Precisicion | Hardware objetivo |
-|---|---:|---|---|
-| `Inkling-2-Mini-Abliterated-Tarkh-v2-S.tarkh` | 5,786 | TVQ1.5/TVQ2 expertos, TVQ4 densos | Moviles de 8-12 GB, Raspberry Pi 5 8-16 GB |
-| `Inkling-2-Mini-Abliterated-Tarkh-v2.tarkh` | 6,633 | TVQ2 expertos, TVQ4 densos | Moviles de 12 GB, Pi 5 16 GB, portatiles |
-| `Inkling-2-Mini-Abliterated-Tarkh-v2-L.tarkh` | 9,361 | TVQ2.5/TVQ4 expertos | Gama alta de 16 GB, portatiles, escritorio |
-| `Inkling-2-Mini-Tarkh-v2.steer` | 163 KiB | Vector TSTEER01 (18/48 capas logicas) | Compatible con los tiers stock v2-S, v2 y v2-L |
+| Arquitectura | Transformer con MoE disperso y recorrido en bucles (24 capas fisicas -> 48 capas logicas mediante bucle 3x[6..18); 128 expertos enrutados, top-8) |
+| Parametros totales | no disponible (la ficha no declara el recuento; solo los tamanos de fichero por nivel de cuantizacion) |
+| Parametros activos | no disponible (MoE: top-8 de 128 expertos; no se publica el recuento de parametros activos) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | TVQ1.5, TVQ2, TVQ2.5, TVQ4 (codebooks y escalas PV-Tuned v2.1); niveles v2-S (TVQ1.5/TVQ2 en expertos, TVQ4 en densas), v2 (TVQ2 expertos, TVQ4 densas), v2-L (TVQ2.5/TVQ4 expertos) |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | `.tarkh` nativo (cabecera `TARKH001`); sidecar de control `.steer` (`TSTEER01`); modelo base en safetensors BF16+NVFP4 |
 
 ## Arquitectura y entrenamiento
+El modelo es una cuantizacion del checkpoint oficial `thinkingmachines/Inkling-2-Mini`, que el autor identifica tras inspeccionar las cabeceras binarias como un mixto BF16+NVFP4 de 18,185 GiB (9,492 GiB en NVFP4, 4,983 GiB en FP8, 0,119 GiB en escalas NVFP4, 3,590 GiB de densas, vision, embeddings y atencion en BF16 y 0,001 GiB en F32). La arquitectura base es un MoE disperso con 128 expertos y top-8, organizado en 24 capas fisicas recorridas 3 veces en el tramo [6..18), lo que produce 48 capas logicas. No se especifica en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset ni si el modelo base uso RLHF o DPO.
 
-El modelo base, thinkingmachines/Inkling-2-Mini, es un transformer con bucle que reutiliza el bloque de capas fisicas 6 a 18 en tres iteraciones, lo que da 48 capas logicas con 24 conjuntos de pesos fisicos. En cada capa hay un MoE con 128 expertos enrutados y activacion top-8; no se ha aplicado poda de expertos en esta variante. El checkpoint upstream oficial no es BF16 puro: segun la auditoria del autor, esta en precision mixta BF16+NVFP4 (18,185 GiB en total: 9,492 GiB NVFP4, 4,983 GiB FP8, 0,119 GiB de escalas NVFP4 en expertos enrutados, 3,590 GiB de densos/vision/embeddings/atencion en BF16 y 0,001 GiB en F32). Todos los empaquetados Tarkh v2.1 derivan de ese checkpoint mixto.
-
-La innovacion principal de esta variante es el metodo de abliteration. El autor documenta que un unico vector de rechazo extraido de la primera iteracion no funciona en un transformer con bucle, porque la direccion de rechazo rota entre iteraciones: el coseno entre las direcciones de las capas 13, 23 y 41 es de +0,121, +0,144 y +0,208 respectivamente. Un vector unico deja 4 de 20 rechazos en prompts limite. La solucion combina un analisis SVD de direcciones biproyectadas por capa (18 de las 48 capas logicas, cubriendo las tres iteraciones) con un solver Rank-3 ALM-TVQ en GPU que ortogonaliza los 3.097 tensores que escriben en el flujo residual (`o_proj`, `down` de expertos enrutados y `model.llm.embed.weight`) contra el subespacio ortonormal de las tres iteraciones (3 de 2.304 dimensiones residuales, el 0,13%). Se conservan intactos el 100% de los codebooks PV-Tuned v2.1 y las escalas por fila. La probabilidad de rechazo de calibracion baja del 83,2% al 0,81% con un KL de los prompts inofensivos de 0,0207.
+La innovacion del fork estan en el metodo de abliteracion. El autor comprueba por SVD que la direccion de rechazo por capa rota entre iteraciones de bucle, de modo que un unico vector de la primera iteracion deja 4 de 20 rechazos en prompts de frontera. La solucion consta de dos vias complementarias. Primera, un sidecar `TSTEER01` de 163 KiB con direcciones biproyectadas en 18 de las 48 capas logicas que cubren los 3 bucles, que hace bajar la probabilidad de rechazo en calibracion del 83,2% al 0,81% con una divergencia KL en prompts benignos de 0,0207 y elimina 0/20 rechazos en el conjunto de retencion. Segunda, un horneado estatico mediante un solver de rango 3 llamado ALM-TVQ, que ortogonaliza los 3.097 tensores que escriben en el flujo residual (`o_proj`, expertos enrutados `down` y `model.llm.embed.weight`) contra el subespacio ortonormal span(L13, L23, L41), que representa el 0,13% de las dimensiones residuales (3 de 2304), con una eliminacion de proyeccion del 94,2% al 97,4% y un coseno medio de reempaquetado de 0,99449 a 0,99729, sin tocar los codebooks ni las escalas de filas de PV-Tuned v2.1.
 
 ## Capacidades
-
-- Generacion de texto autoregresiva con vocabulario de 200.058 tokens.
-- Ejecucion en dispositivos sin GPU: ARM64 con kernels NEON, SDOT e i8mm, y x86-64 con AVX2.
-- Seleccion esporadica de expertos (top-8 sobre 128) para reducir el coste de inferencia por token.
-- Modo sin censura conmutable en vivo mediante el sidecar `TSTEER01` (`--steer ... --steer-strength 1.0`) o fijado en los pesos de los tiers standalone.
-- Cuantizacion en cuatro niveles (TVQ1.5, TVQ2, TVQ2.5, TVQ4) para adaptar el consumo de memoria al dispositivo.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente o razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponibles.
-- Vision u otras modalidades: no disponibles en esta variante (el checkpoint upstream incluye tensores de vision en BF16, pero la variante no declara soporte).
+- Generacion de texto autoregresiva como tarea principal (`text-generation`), con el razonamiento del bucle 3x caracteristico del transformer en bucles.
+- Uso en dispositivos sin GPU: ejecucion en CPU ARM64 (NEON, SDOT, i8mm) y x86-64 (AVX2), con paquetes prepesados por hardware.
+- Modo "sin censura" conmutable en caliente mediante sidecar `.steer` y fuerza configurable (`--steer-strength 1.0`), o bien horneado de forma permanente en los pesos `.tarkh`.
+- Compatibilidad de inferencia en Android, iOS, macOS, Linux y Raspberry Pi 5 (8 GB y 16 GB).
+- Cuantizacion de 1,5 a 4 bits para reducir la huella de memoria a 5,786-9,361 GiB por nivel.
+- Capacidades multilingues: no disponible (los idiomas no estan declarados en la ficha).
+- Tool calling, funcion calling, agentes, vision o audio: no disponible (la ficha no lo declara, pese a que el checkpoint base incluye pesos de vision segun la inspeccion de ficheros).
 
 ## Casos de uso
-
-- Asistentes locales en movil Android o iOS: con el tier v2-S (5,786 GiB) el modelo cabe en telefonos de 8-12 GB y se ejecuta solo en CPU, sin depender de la nube ni de GPUs dedicadas, lo que permite privacidad total del texto procesado.
-- Despliegue en Raspberry Pi 5 de 8 o 16 GB: los tiers v2-S y v2 estan empaquetados para NEON/SDOT/i8mm, lo que permite servir generacion de texto en placas de bajo coste para prototipos, domotica o procesos en el borde.
-- Prototipado de aplicaciones de escritorio en Linux, macOS o Windows sobre x86-64: el formato TARKH001 con AVX2 y los tamaños de 6-9 GiB permiten cargarlo en portatiles sin GPU dedicada para tareas de texto en local.
-- Investigacion sobre abliteration y alineacion: el repositorio incluye auditoria reproducible (SHA-256 de payload, metricas de deriva de cuantizacion y sidecar reversible) que permite estudiar el efecto de eliminar la negativa en transformers con bucle.
-- Evaluacion de cuantizacion extrema en MoE: la comparativa de los tres tiers (TVQ1.5 a TVQ2.5/TVQ4) permite medir el impacto de la precision en la deriva de logits y en la perplejidad con un conjunto de prueba fijo.
-- Escenarios de generacion creativa o redaccion sin filtros de negativa: para casos donde la negativa del modelo base bloquea contenido legitimo, el sidecar permite activar modo sin censura sin recomprimir pesos.
-- Benchmarking de inferencia en el borde: el autor reporta N=140 por 3 rollouts cerrados y verificacion en Raspberry Pi 5, lo que sirve como referencia metodologica para comparar kernels ARM64.
+- Inferencia local en telefono de gama alta (Android o iOS): el nivel v2-S de 5,786 GiB cabe en dispositivos de 8-12 GB de RAM y permite un asistente de texto offline sin GPU ni conexion a la nube.
+- Raspberry Pi 5 como servidor domotico o asistente local: los niveles v2-S y v2 de 5,786 y 6,633 GiB estan dimensionados explicitamente para Pi 5 de 8 y 16 GB, lo que lo hace util en automatizacion del hogar o resumenes de correos y notas locales.
+- Portatil sin GPU dedicada: el nivel v2-L (9,361 GiB) apunta a portatiles y sobremesas de 16 GB, permitiendo generacion de texto y borradores en entornos de desarrollo sin dependencia de servicios externos.
+- Escenarios con contenido sensible o editorial: el modo abliterado evita rechazos en prompts de frontera, lo que encaja en generacion creativa, guiones o analisis de contenido adulto o controvertido donde los modelos alineados bloquean la salida.
+- Experimentacion academica sobre abliteracion en arquitecturas con bucles: el metodo documentado (direcciones biproyectadas por bucle y ortogonalizacion de rango 3) y el sidecar reversible son utilidad directa para quien investiga tecnicas de control de comportamiento sin reentrenar.
+- Despliegue embebido con huella minima: el rango de 1,5 a 4 bits y la compatibilidad con instrucciones SIMD de ARM64 permiten integrar el modelo en aplicaciones moviles nativas con requisitos estrictos de memoria y arranque.
 
 ## Benchmarks y rendimiento
+El autor presenta unicamente una auditoria de deriva de cuantizacion en modo teacher-forced (1 paso), comparando contra el mismo nivel de cuantizacion sin abliterar ("stock Tarkh v2.1"). Se miden 457 posiciones sobre un vocabulario de 200.058 tokens.
 
-La model card incluye metricas de deriva de cuantizacion en modo teacher-forced (1 paso, 457 posiciones por 200.058 tokens de vocabulario) comparando cada tier con el mismo tamano stock de Tarkh v2.1. El autor advierte de que estas metricas no prueban la calidad de generacion en bucle cerrado; para eso remite a la seccion 4 (N=140 por 3 rollouts) y a la verificacion en Raspberry Pi 5, cuyos datos no aparecen en la informacion proporcionada.
+| Metrica | v2-S con `.steer` activado |
+|---|---|
+| Derivadas de proyeccion | en tiempo de ejecucion |
+| Coseno medio de reempaquetado | identico al stock |
+| KL directa media / P95 / P99 | 0,01073 / 0,04941 / 0,09431 |
+| KL inversa / JSD | 0,01100 / 0,00267 |
+| Acuerdo top-1 / top-5 | 97,37% / 100,00% |
+| Volteos de alta confianza (p>=0,90 / p>=0,80) | 0,00% (0/257) / 0,00% (0/293) |
+| Delta de perplejidad | +2,05% (3,561 frente a 3,490) |
 
-| Tier | Variante | Proyeccion eliminada | Cos repack medio | Fwd KL (media / P95 / P99) | Rev KL / JSD | Top-1 / Top-5 | PPL delta |
-|---|---|---:|---:|---:|---:|---:|---:|
-| v2-S (5,786 GiB) | Sidecar en vivo | runtime | identico al stock | 0,01073 / 0,04941 / 0,09431 | 0,01100 / 0,00267 | 97,37% / 100,00% | +2,05% (3,561 vs 3,490) |
-| v2-S (5,786 GiB) | Rank-3 ALM-TVQ integrado | 94,19% | 0,99449 | 0,04089 / 0,15358 / 0,34822 | 0,04325 / 0,00961 | 94,31% / 99,78% | +4,41% (3,644 vs 3,490) |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El propio autor advierte que estas metricas teacher-forced no prueban la calidad de generacion en bucle cerrado. La ficha se corta en la tabla de auditoria de la tier v2-S, por lo que faltan las filas de `v2` y `v2-L` y la seccion 4 mencionada (140 rollouts por 3 en bucle cerrado y verificacion en Raspberry Pi 5).
 
 ## Requisitos de hardware
-
-- VRAM/RAM para inferencia segun tier: 5,786 GiB (v2-S), 6,633 GiB (v2), 9,361 GiB (v2-L). Son pesos cuantizados; hay que anadir el espacio de activaciones, la cache KV (tamano no disponible) y el runtime de Tarkh.
-- Hardware objetivo declarado: moviles Android e iOS de 8 a 16 GB, Raspberry Pi 5 de 8 y 16 GB, portatiles y sobremesa x86-64. El modelo esta disenado para CPU sin GPU (`cpu-only`, `no-gpu`).
-- GPUs recomendadas: no se especifican; la orientacion del proyecto es ARM64 y x86-64 en CPU. El checkpoint upstream ocupa 18,185 GiB y podria cargarse en GPU, pero el autor no publica requisitos de VRAM para esa ruta.
-- Opciones de despliegue: runtime Tarkh (repositorio `RubenTorney/tarkh`), con formato nativo `.tarkh` y sidecar `.steer`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada. Se menciona verificacion en Raspberry Pi 5 y 140 rollouts cerrados por 3, sin cifras en el extracto.
+- Huella de pesos por nivel (en binario): v2-S 5,786 GiB, v2 6,633 GiB, v2-L 9,361 GiB; sidecar opcional de 163 KiB.
+- RAM recomendada en disco y en memoria: el nivel v2-S se marca para telefonos de 8-12 GB y Raspberry Pi 5 de 8 y 16 GB; el nivel v2 para telefonos de 12 GB, Pi 5 de 16 GB y portatiles; el nivel v2-L para telefonos de gama alta de 16 GB, portatiles y sobremesas.
+- GPU: no requiere GPU; el runtime esta optimizado para CPU ARM64 (NEON, SDOT, i8mm) y x86-64 (AVX2). No se mencionan GPU dedicadas tipo A100, H100 o RTX 4090.
+- Cabe en hardware de consumo: si, en telefonos de 8-12 GB o superiores, Raspberry Pi 5 y portatiles de 16 GB, siempre que se disponga del runtime Tarkh.
+- Opciones de despliegue: runtime Tarkh (`RubenTorney/tarkh`) con los paquetes `.tarkh`. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros totales | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| RTorney/Inkling-2-Mini-Abliterated-Tarkh-Mobile-v2 | No disponible (MoE 128 expertos, top-8, 24 capas fisicas -> 48 logicas) | No disponible | Deriva de cuantizacion publicada; sin benchmarks estandar | Apache-2.0 | Hugging Face, formato .tarkh |
-| RTorney/Inkling-2-Mini-Tarkh-Mobile-v2 (stock v2-S/v2/v2-L) | No disponible | No disponible | Referencia de comparacion de la auditoria | No disponible en la informacion | Hugging Face |
-| thinkingmachines/Inkling-2-Mini (upstream) | No disponible | No disponible | Checkpoint BF16+NVFP4 de referencia, 18,185 GiB | No disponible en la informacion | Hugging Face, safetensors |
+| Inkling-2-Mini-Abliterated-Tarkh-Mobile-v2 | no disponible (24 capas fisicas, 128 expertos top-8) | no disponible | Solo deriva de cuantizacion, sin benchmarks estandar | Apache 2.0 | `.tarkh` en Hugging Face, runtime Tarkh |
+| Inkling-2-Mini-Tarkh-Mobile-v2 (misma familia, sin abliterar) | identico (cuantizacion de Inkling-2-Mini) | no disponible | Identico al comparado; el abliterado mide deriva contra el | Apache 2.0 | `.tarkh` en Hugging Face |
+| `thinkingmachines/Inkling-2-Mini` (modelo base) | no disponible (checkpoint mixto BF16+NVFP4 de 18,185 GiB) | no disponible | No disponible | Apache 2.0 | Hugging Face |
+| Modelos MoE dispersos de la misma clase | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+La informacion disponible no permite una comparativa cuantitativa frente a alternativas de otra casa que no esten en esta familia.
 
 ## Limitaciones y advertencias
-
-- La abliteration elimina la negativa del modelo, pero no garantiza seguridad: el contenido generado queda bajo responsabilidad del desplegador. Los filtros de la aplicacion no deben asumirse.
-- La auditoria reporta deriva de cuantizacion medible: un incremento de perplejidad del 2,05% con sidecar y del 4,41% con pesos integrados en v2-S. Puede haber perdida de calidad en tareas sensibles.
-- Las metricas teacher-forced no demuestran calidad en generacion en bucle cerrado; la documentacion remite a rollouts completos que no figuran en el extracto.
-- Precision minima muy agresiva en el tier v2-S (TVQ1.5/TVQ2 en expertos), lo que puede afectar a razonamiento y matematicas.
-- El formato `.tarkh` es propietario y solo lo consume el runtime Tarkh; no hay conversiones publicadas a GGUF ni safetensors en el repositorio.
-- No hay datos sobre sesgos, idiomas, contexto maximo ni rendimiento en tareas estandar. El vocabulario de 200.058 tokens sugiere cobertura amplia, pero no se documenta oficialmente.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado el 29 de diciembre de 2026: es una publicacion muy reciente y sin validacion de la comunidad.
-- La licencia Apache-2.0 la hereda del upstream; el autor del empaquetado no añade restricciones, pero conviene verificar la licencia del checkpoint base y del runtime Tarkh antes de uso comercial.
+- Alucinacion: no se han publicado evaluaciones de fidelidad o de tasa de alucinacion; la unica evaluacion es de deriva de distribucion.
+- Abliteracion: eliminar los mecanismos de rechazo quita tambien las salvaguardas frente a peticiones daninas, lo que obliga a anadir filtros o politicas externas antes de exponerlo en produccion.
+- Sesgos: no se han publicado analisis de sesgo; al estar ya abliterado, la distribucion de salida a la que es mas vulnerable no esta documentada.
+- Contexto e idiomas: la longitud de contexto y los idiomas soportados no figuran en la informacion disponible, por lo que el despliegue debe validarlo antes de uso en produccion.
+- Formato y dependencia del runtime: el formato `.tarkh` y el sidecar `TSTEER01` son propietarios; sin el runtime Tarkh no se puede ejecutar el modelo, lo que limita su integracion con herramientas habituales como vLLM, llama.cpp o Ollama.
+- Metodologia: la auditoria mostrada es teacher-forced a 1 paso y solo para el nivel v2-S con sidecar activado; la seccion de evaluacion en bucle cerrado (140 rollouts por 3) y la verificacion real en Raspberry Pi 5 quedan referenciadas pero no aparecen en la informacion disponible.
+- Licencia: Apache 2.0, permisiva para uso comercial, pero la responsabilidad del uso fraudulento o danino del modelo no cuesta en el desarrollador; conviene documentar el origen del fork y su ejecucion.
+- Semantica de la tier `v2-S` con `.steer`: la tabla muestra que con el sidecar activado no se modifica el peso (el coseno de reempaquetado es el del stock); los cambios reales son en tiempo de ejecucion y el delta de perplejidad del +2,05% debe tenerse en cuenta.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/RTorney/Inkling-2-Mini-Abliterated-Tarkh-Mobile-v2
+- Hugging Face: https://huggingface.co/RTorney/Inkling-2-Mini-Abliterated-Tarkh-Mobile-v2
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Version stock Tarkh Mobile v2: https://huggingface.co/RTorney/Inkling-2-Mini-Tarkh-Mobile-v2
-- Runtime Tarkh (GitHub): https://github.com/RubenTorney/tarkh
+- Variante sin abliterar: https://huggingface.co/RTorney/Inkling-2-Mini-Tarkh-Mobile-v2
+- Repositorio del runtime Tarkh: https://github.com/RubenTorney/tarkh
 - Sitio del autor: https://rubentorney.com
-- Otros enlaces (papers, blogs, demos): no disponibles en la informacion proporcionada.
+- Nota: la busqueda web devolvio un resultado no relacionado (https://www.labanquepostale.fr/particulier/connexion-espace-client.html) que no se corresponde con el modelo y se descarta.

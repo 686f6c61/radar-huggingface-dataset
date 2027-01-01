@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "StarpowerTechnology/WVY-Three.js-Base",
+  "slug": "starpowertechnology-wvy-three-js-base",
+  "author": "StarpowerTechnology",
+  "url": "https://huggingface.co/StarpowerTechnology/WVY-Three.js-Base",
+  "created_at": "2026-12-31T17:05:08.000Z",
+  "updated_at": "2026-12-31T17:20:47.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "pytorch",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "wvy-gpt",
+    "threejs",
+    "three.js",
+    "gpt",
+    "pretrained-from-scratch",
+    "text-generation",
+    "javascript",
+    "webgl",
+    "en",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 13891584,
+  "parameters_human": "13.9M",
+  "storage_bytes": 55573040,
+  "storage_human": "56 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

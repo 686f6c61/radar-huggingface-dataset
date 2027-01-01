@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/pi05-SigLIP-Block0-Tensix-Components",
   "created_at": "2026-11-14T08:01:16.000Z",
-  "updated_at": "2026-12-24T17:23:48.000Z",
+  "updated_at": "2026-12-28T01:51:37.000Z",
   "license": "gemma",
   "license_family": "oss",
   "pipeline_tag": "robotics",
@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 27,
+  "downloads_30d": 63,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

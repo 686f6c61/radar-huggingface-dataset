@@ -5,7 +5,7 @@
   "author": "Tash1209",
   "url": "https://huggingface.co/Tash1209/toolrank-minilm",
   "created_at": "2026-12-27T17:02:38.000Z",
-  "updated_at": "2026-12-27T17:04:08.000Z",
+  "updated_at": "2026-12-31T19:17:00.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-ranking",
@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 26,
+  "downloads_30d": 30,
   "trending_score": 0,
   "parameters": 22713601,
   "parameters_human": "22.7M",

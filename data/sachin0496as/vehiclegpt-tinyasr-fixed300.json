@@ -9,17 +9,17 @@
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
-  "library": null,
+  "library": "tinyasr",
   "languages": [
     "hi",
     "en"
   ],
   "tags": [
+    "tinyasr",
     "onnx",
     "asr",
     "speech-recognition",
     "hinglish",
-    "tinyasr",
     "automotive",
     "offline",
     "hi",

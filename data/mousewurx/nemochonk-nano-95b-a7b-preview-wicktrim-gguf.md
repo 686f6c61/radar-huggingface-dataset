@@ -2,106 +2,114 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-Preview-WickTrim-GGUF es una cuantización en formato GGUF del modelo mixtraliano MoE NemoChonk-Nano-95B-A7B-Preview de Mistral AI, producida por el usuario independiente MouseWurX mediante su método propio denominado WickTrim. El modelo original es un transformer de mezcla de expertos (MoE) con 95.192.439.439 parámetros totales y aproximadamente 7B activos por token (según la nomenclatura A7B), orientado a generación de texto y conversación. La cuantización reduce el peso a un rango de entre 27,3 GB y 45,9 GB según el fichero elegido, con precisión mixta e imatrix, para hacerlo ejecutable en hardware de consumo.
+NemoChonk-Nano-95B-A7B-Preview-WickTrim-GGUF es una cuantización GGUF de precisión mixta creada por MouseWurX (proyecto WickTrim) a partir del modelo mistralai/NemoChonk-Nano-95B-A7B-Preview, publicado por Mistral el 17 de diciembre de 2026. El original es un transformer de tipo Mixture of Experts (MoE) con 95.192.439.439 parámetros totales y 7B activos por token, según los metadatos del Hub.
 
-La relevancia de esta versión radica en que demuestra que un MoE de 95B puede comprimirse hasta ~46 GB manteniendo una alta fidelidad de selección del siguiente token respecto al modelo original (94,1% en Wikipedia y 95,2% en código C con el fichero IQ3_M), lo que permite ejecutar el modelo en una GPU consumer de gran VRAM (como una RTX 4090 de 24 GB con expertos en RAM del sistema) o en una estación con 48 GB. La licencia es la Mistral 5 Ecosystem Open Weight License, que restringe ciertos usos comerciales.
+El valor de esta versión radica en que comprime el modelo base hasta 45,9 GB (5 archivos GGUF entre 27,3 GB y 45,9 GB) frente a los 53 GB de la release oficial de Mistral, usando cuantización de precisión mixta con matrices de importancia (imatrix) para minimizar la divergencia respecto al modelo original. Los archivos IQ3_M de 45,9 GB reproducen el siguiente token del modelo completo en el 94,1 % de los casos en Wikipedia, el 95,2 % en código C y el 95,7 % en otro código; los IQ2_M de 34,0 GB bajan al 88,7 % en Wikipedia.
 
-No se dispone de datos sobre arquitectura interna detallada (número de capas, dimensión de atención, número de expertos por capa), datos de entrenamiento ni idiomas soportados oficialmente en la información proporcionada; debe consultarse la tarjeta del modelo base de Mistral para esos detalles.
+Es relevante porque permite ejecutar un MoE de 95B en hardware de consumo mediante offloading de expertos a RAM con `--cpu-moe` en llama.cpp, y porque la model card declara soporte de visión con un archivo adicional (confirmar antes de asumirlo en producción). La licencia es la Mistral 5 Ecosystem Open Weight License, en la categoría `other` del Hub.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mixture of experts), según el modelo base NemoChonk-Nano-95B-A7B-Preview |
+| Arquitectura | Transformer Mixture of Experts (MoE), segun modelo base |
 | Parametros totales | 95.192.439.439 |
-| Parametros activos | Aproximadamente 7B (denominación A7B del modelo base) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF con precisión mixta e imatrix: IQ2_XXS (27,3 GB), IQ2_XXS (29,8 GB), IQ2_M (34,0 GB), IQ3_XXS (40,0 GB), IQ3_M (45,9 GB) |
-| Idiomas soportados | No disponible |
-| Licencia | mistral-5-ecosystem-open-weight-license (licencia "other" en el Hub) |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Parametros activos | 7B (denominacion A7B del modelo base) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | IQ2_XXS (27,3 GB y 29,8 GB), IQ2_M (34,0 GB), IQ3_XXS (40,0 GB), IQ3_M (45,9 GB), con precisión mixta e imatrix |
+| Idiomas soportados | No disponible en la informacion proporcionada |
+| Licencia | mistral-5-ecosystem-open-weight-license (categoria `other`) |
+| Formato de pesos | GGUF (llama.cpp); 276,9 GB de repositorio en total por contener varias cuantizaciones |
+
+Datos adicionales: tarea `text-generation`, repo de 79.665 descargas y 5 likes, creado el 23 de diciembre de 2026 y actualizado el 31 de diciembre de 2026.
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos con 95.192.439.439 parámetros totales y aproximadamente 7B activos por token, según indica la denominación A7B. La cuantización de MouseWurX aplica una técnica propia llamada WickTrim, que combina cuantización de precisión mixta con matrices de importancia (imatrix) para minimizar la divergencia respecto al modelo original. La tarjeta del autor reporta como métrica la "tasa de acierto del siguiente token" frente al modelo completo: 84,7% en Wikipedia con el fichero IQ2_XXS de 27,3 GB, ascendiendo a 94,1% en Wikipedia y 95,2% en código C con el IQ3_M de 45,9 GB. Para calibrar el error (distancia a la distribución original), el autor reporta valores de 0,128 (27 GB), 0,114 (30 GB), 0,071 (34 GB), 0,032 (40 GB) y 0,019 (46 GB) en Wikipedia, menores que los de las cuantizaciones de referencia de Unsloth en tamaños comparables (0,263 en 27 GB, 0,059 en 38 GB).
+El modelo base es un Mixture of Experts de Mistral con 95B parámetros totales y 7B activos, cifras que proceden de los metadatos del Hub y de la denominación del checkpoint. La model card de esta cuantización no documenta número de tokens de entrenamiento, composición del dataset, ni si hubo RLHF o DPO; la documentación técnica de Mistral para el base tampoco se cita en la información disponible.
 
-La tarjeta no proporciona información sobre los datos de entrenamiento del modelo original ni sobre si se aplicó RLHF, DPO u otras técnicas de ajuste. Tampoco detalla la innovación técnica del modelo base. La cuantización WickTrim se describe como propia del autor y no oficial de Mistral AI, que no avala esta versión. El modelo admitiría capacidades de visión según la etiqueta "Capable of Vision" de la tarjeta, con un fichero adicional; no se especifica el componente visual.
+La contribución técnica de WickTrim es el proceso de *trimming* de la mecha ("trimming the wick lets it burn brighter with less"): una cuantización de precisión mixta guiada por matrices de importancia que reduce el tamaño a 46 GB (frente a 53 GB de la versión oficial), conservando el comportamiento del modelo full-precision. La model card reporta, para cada archivo, el porcentaje de veces que reproduce el mismo siguiente token que el modelo de tamaño completo, medido en Wikipedia, código C y otro código; se trata de una métrica de fidelidad a la cuantización, no de un benchmark de calidad de tarea.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno, con pipeline text-generation.
-- Capacidad multimodal (visión) según la etiqueta "Capable of Vision" de la tarjeta, activable mediante un fichero adicional; el detalle del componente visual no está disponible.
-- Razonamiento y generación de código, con buen desempeño en tareas de código C, Python, Rust y TypeScript (según el propio test de fidelidad del autor).
-- Soporte de cuantización mixta e imatrix para preservar la calidad del modelo original.
-- Etiquetas del Hub indican endpoints_compatible y conversational.
-- Capacidad de ejecución local mediante llama.cpp (formato GGUF).
-- No se documentan en la información disponible capacidades de tool calling, function calling, agentes, matemáticas o idiomas adicionales.
+- Generación de texto conversacional (`conversational` en los metadatos del Hub).
+- Razonamiento y generación de código: las métricas de fidelidad se miden sobre código C y otro código, con valores del 89,2 % al 95,7 % según tamaño de archivo.
+- Capacidad de visión declarada: la model card incluye una sección que menciona manejar texto e imágenes con un archivo adicional. Es una afirmación del autor, no verificable desde los metadatos del Hub.
+- Uso con llama.cpp mediante el formato GGUF.
+- Compatible con endpoints del Hub (`endpoints_compatible` en los tags).
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Capacidad de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Cobertura multilingüe: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Generación de código en local: el modelo puede ejecutarse con llama.cpp en una estación con 48 GB de VRAM o con expertos descargados a RAM del sistema, y generar código C, Python, Rust y TypeScript con una fidelidad del 95% respecto al modelo de 95B.
-- Asistencia de programación en entornos con privacidad de datos: al ser un GGUF ejecutable localmente, permite completar código sin enviar prompts a servicios en la nube, útil para equipos con requisitos de confidencialidad.
-- Chat conversacional de propósito general en estaciones de trabajo: con los ficheros IQ3_XXS o IQ3_M (40-46 GB) se obtiene un asistente de texto amplio, ejecutable en una RTX 4090 con expertos en RAM o en una GPU profesional de 48 GB.
-- Evaluación de cuantizaciones y experimentación con imatrix: los ficheros permiten a investigadores comparar la fidelidad de WickTrim frente a otras cuantizaciones (Unsloth, Xylolabs GSQ-RCO) mediante la métrica de tasa de acierto del siguiente token.
-- Procesamiento de documentación técnica y textos de Wikipedia: el autor reporta fidelidades de 94% en Wikipedia con IQ3_M, adecuado para resúmenes y extracción de información sobre corpus técnicos.
-- Despliegue de bajo coste frente al modelo completo: el fichero de 45,9 GB ocupa menos de la mitad que la liberación de Mistral (53 GB), lo que reduce requisitos de almacenamiento y VRAM en entornos con presupuesto limitado.
-- Uso con visión: siempre que se configure el fichero adicional de visión, el modelo puede procesar imágenes para tareas de descripción o preguntas sobre imagen, aunque la información sobre el componente visual es limitada.
+- Inferencia local en estación de trabajo con 48 GB en GPU: cargar el archivo IQ3_M de 45,9 GB deja margen mínimo y ofrece la fidelidad más alta de la familia (94,1 % en Wikipedia, 95,7 % en código); es el punto de partida para probar el modelo sin servidor.
+- Despliegue en consumer GPU con offloading de expertos: activar `--cpu-moe` en llama.cpp mantiene los pesos de expertos en memoria RAM y deja en la GPU solo los tensores densos (2,7 GB con 27,3GB-IQ2_XXS sin expertos en tarjeta, o 4,6 GB en el resto de variantes), lo que permite arrancar con una RTX 4090 o una tarjeta de 16 GB sacrificando velocidad.
+- Asistencia de programación en local para autocompletado de C y otros lenguajes: la fidelidad al modelo full-precision en código (89,2 % en C con el archivo de 27,3 GB, 95,2 % con el de 45,9 GB) conviene combinarla con el respaldo de un editor tipo `llama.vscode`; la latencia dependerá del tamaño del archivo y de si los expertos están en GPU.
+- Chat conversacional privado y sin conexión: el pipeline es `text-generation` y el modelo está etiquetado como `conversational`, por lo que encaja en un asistente local desplegado con llama.cpp u Ollama-compatible, sin envío de datos a terceros.
+- Despliegue como servicio de endpoints compatibles del Hub o servidor propio (vLLM, TGI): el prefijo `endpoints_compatible` sugiere compatibilidad con la infraestructura de inferencia del Hub, útil para equipos que ya gestionan modelos GGUF en producción.
+- Análisis de imágenes en local: la model card afirma capacidad de visión con un archivo adicional; conviene validarlo en pruebas propias antes de integrarlo en un flujo de trabajo real.
+- Evaluación comparativa de cuantizaciones: los cinco tamaños forman una curva explícita de compromiso memoria/fidelidad (de 84,7 % a 94,1 % en Wikipedia), útil para calibrar qué archivo asignar a cada perfil de hardware en un equipo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible en el sentido clásico (MMLU, HumanEval, GSM8K). La tarjeta del autor sí reporta métricas propias de fidelidad de cuantización frente al modelo original:
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K) en la información disponible. Lo único publicado por el autor es una métrica de fidelidad de cuantización: porcentaje de coincidencia del siguiente token con el modelo de tamaño completo.
 
-| Fichero | Descarga | VRAM ocupada | Wikipedia (acierto siguiente token) | Código C | Otro código |
+| Archivo | Tamaño | Memoria gráfica (expertos en GPU) | Wikipedia | Código C | Otro código |
 |---|---|---|---|---|---|
-| 27.3GB-IQ2_XXS | 27,3 GB | 27,0 GB | 84,7% | 89,2% | 89,6% |
-| 29.8GB-IQ2_XXS | 29,8 GB | 29,0 GB | 85,9% | 89,8% | 90,3% |
-| 34.0GB-IQ2_M | 34,0 GB | 33,1 GB | 88,7% | 91,6% | 92,1% |
-| 40.0GB-IQ3_XXS | 40,0 GB | 39,1 GB | 92,4% | 94,1% | 94,3% |
-| 45.9GB-IQ3_M | 45,9 GB | 45,1 GB | 94,1% | 95,2% | 95,7% |
+| 27.3GB-IQ2_XXS | 27,3 GB | 27,0 GB | 84,7 % | 89,2 % | 89,6 % |
+| 29.8GB-IQ2_XXS | 29,8 GB | 29,0 GB | 85,9 % | 89,8 % | 90,3 % |
+| 34.0GB-IQ2_M | 34,0 GB | 33,1 GB | 88,7 % | 91,6 % | 92,1 % |
+| 40.0GB-IQ3_XXS | 40,0 GB | 39,1 GB | 92,4 % | 94,1 % | 94,3 % |
+| 45.9GB-IQ3_M | 45,9 GB | 45,1 GB | 94,1 % | 95,2 % | 95,7 % |
 
-Error respecto al modelo completo (Wikipedia, menor es mejor): WickTrim 27 GB 0,128; 30 GB 0,114; 34 GB 0,071; 40 GB 0,032; 46 GB 0,019. Referencias para comparar: Xylolabs GSQ-RCO 28 GB 0,133, 32 GB 0,087, 38 GB 0,056, 41 GB 0,037, 44 GB 0,023, 50 GB 0,008; Unsloth 27 GB 0,263, 38 GB 0,059, 41 GB 0,051, 50 GB 0,009; Xylolabs ficheros regulares 28 GB 0,615, 40 GB 0,096.
+Comparación de referencia de tamaño: la release oficial de Mistral ocupa 53 GB. La model card indica que el archivo de 40 GB tiene aproximadamente la mitad del error del de 34 GB.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: según el fichero, entre 27,0 GB (IQ2_XXS 27,3 GB) y 45,1 GB (IQ3_M 45,9 GB) solo para el modelo, sin contar el margen para el chat. El autor indica que los embeddings pueden residir en memoria del sistema.
-- GPU recomendadas: no se especifican en la información disponible. Por tamaño, los ficheros de 40-46 GB encajan en GPU de 48 GB (por ejemplo, A6000 o L40S) o en GPU de 24 GB con descarga de expertos a RAM. El fichero de 27 GB puede ejecutarse en GPU de 24 GB con parte de expertos en RAM o en GPU de 32 GB.
-- ¿Cabe en consumer GPU?: sí, parcialmente: con una RTX 4090 (24 GB) el modelo no cabe entero y requiere descargar expertos a RAM del sistema; los ficheros de 34-46 GB requieren GPU de 40-48 GB o descomposición por capas.
-- Opciones de despliegue: llama.cpp (formato GGUF nativo). Otros frameworks (vLLM, Ollama, TGI) no se mencionan en la información proporcionada, aunque GGUF es compatible con Ollama y con llama.cpp directamente.
-- Latencia y throughput estimados: no disponibles en la información proporcionada. El autor advierte que los ficheros de 27 y 34 GB pueden quedarse atascados repitiendo texto, lo que afecta a la calidad percibida.
+- VRAM con todos los expertos en GPU: 27,0 GB (27.3GB-IQ2_XXS), 29,0 GB (29.8GB-IQ2_XXS), 33,1 GB (34.0GB-IQ2_M), 39,1 GB (40.0GB-IQ3_XXS) y 45,1 GB (45.9GB-IQ3_M).
+- VRAM con expertos en RAM (`--cpu-moe` de llama.cpp): 2,7 GB para el archivo de 27,3 GB y 4,6 GB para el resto, más el espacio de la conversación y la caché KV.
+- GPU recomendadas: ninguna figura en la información proporcionada; por capacidad de memoria encajarían tarjetas de 48 GB (clase RTX A6000 o L40S) para el archivo IQ3_M completo, y tarjetas de 24 GB (RTX 4090) solo con offloading de expertos.
+- Cabe en GPU de consumo únicamente con `--cpu-moe` activado; sin ese modo, ningún archivo (mínimo 27,0 GB) entra en una tarjeta de 24 GB.
+- Opciones de despliegue: llama.cpp para el formato GGUF; los tags indican `endpoints_compatible` con el Hub. No se confirma disponibilidad nativa en Ollama, vLLM ni TGI.
+- Latencia y throughput: no disponibles; la model card no reporta tiempos y el propio autor advierte de que las mediciones de memoria se derivaron de los archivos y no se cronometraron con todos los expertos presentes.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros totales / activos | Contexto | Rendimiento cuantización (Wikipedia, error) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato y tamaños | Licencia | Notas |
 |---|---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-Preview-WickTrim (MouseWurX) | 95,2B / ~7B | No disponible | 0,128 (27 GB) a 0,019 (46 GB) | mistral-5-ecosystem-open-weight-license | Hugging Face (GGUF) |
-| Xylolabs GSQ-RCO (mismo modelo base) | 95,2B / ~7B | No disponible | 0,133 (28 GB) a 0,008 (50 GB) | Same license (derivada del base) | Hugging Face (ficheros propios) |
-| Unsloth (mismo modelo base) | 95,2B / ~7B | No disponible | 0,263 (27 GB) a 0,009 (50 GB) | Same license (derivada del base) | Hugging Face |
-| Modelo base mistralai/NemoChonk-Nano-95B-A7B-Preview | 95,2B / ~7B | No disponible | Referencia (error 0) | mistral-5-ecosystem-open-weight-license | Hugging Face (53 GB safetensors) |
+| MouseWurX NemoChonk-Nano-95B-A7B-Preview-WickTrim-GGUF | 95B totales, 7B activos | No disponible | GGUF, 27,3–45,9 GB | Mistral 5 Ecosystem Open Weight | Cuantización no oficial; fidelidad reportada por el autor |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview (oficial) | 95B totales, 7B activos | No disponible | 53 GB | Mistral 5 Ecosystem Open Weight | Modelo base original; referencia de calidad |
+| Wicked-NemoChonk-95B-A7B-Mistral-5-Nano-GGUF (MouseWurX, version anterior) | 95B totales, 7B activos | No disponible | GGUF | Mistral 5 Ecosystem Open Weight | Primera publicación del autor, del 23 de diciembre de 2026; la model card remite a otras fuentes para archivos de 50 GB |
 
-Observación: a 50 GB, los ficheros de Xylolabs (0,008) y Unsloth (0,009) tienen menor error que WickTrim a 46 GB (0,019); en el rango de 27-30 GB, WickTrim (0,128/0,114) es ligeramente mejor que Xylolabs GSQ-RCO (0,133) y bastante mejor que Unsloth (0,263).
+No se dispone de información sobre benchmarks comparativos entre estas opciones ni sobre alternativas de otros creadores más allá de la referencia genérica de la model card a "files from other makers" para tamaños de 50 GB.
 
 ## Limitaciones y advertencias
 
-- Cuantización no oficial: Mistral AI no avala esta versión; la tarjeta del autor lo indica explícitamente.
-- Ficheros pequeños (27 y 34 GB) pueden quedarse atascados repitiendo texto según el propio autor; no recomendados para producción sin validación.
-- Licencia restrictiva: mistral-5-ecosystem-open-weight-license; los usos comerciales pueden estar limitados. Se recomienda revisar el texto de la licencia del modelo base antes de usar comercialmente.
-- La cuantización reintroduce sesgos y errores propios del autor del fichero, no solo del modelo original; la fidelidad del 84,7%-95,7% implica divergencias en las respuestas respecto al modelo completo.
-- Riesgo de alucinación inherente al modelo base, no evaluado en la información disponible.
-- Idiomas soportados no disponibles; aunque el modelo probablemente sea multilingüe como el base, no se confirma en la tarjeta.
-- Longitud de contexto no disponible; no se puede garantizar un máximo de tokens seguros.
-- El modelo es multimodal solo con un fichero adicional de visión, cuya documentación es escasa.
-- No se ofrecen benchmarcks estándar (MMLU, HumanEval, GSM8K); la evaluación de calidad se limita a métricas de fidelidad del autor.
+- Cuantización no oficial: no es una release de Mistral y Mistral no la respalda, según indica expresamente la model card.
+- Divergencia respecto al original: encoger el modelo cambia las respuestas; la fidelidad medida baja hasta el 84,7 % en Wikipedia con el archivo más pequeño.
+- Archivos pequeños con riesgo de degeneración: la model card advierte que los archivos de 27 y 34 GB pueden quedarse atascados repitiendo (el texto citado está truncado).
+- Licencia: Mistral 5 Ecosystem Open Weight License, categoría `other`; es necesario leer `LICENSE.md` antes de uso comercial y no asumir permisos por defecto.
+- Sesgos: no documentados en la información disponible.
+- Riesgo de alucinación: no cuantificado; no hay benchmarks de calidad de tarea ni evaluaciones de veracidad.
+- Idiomas y longitud de contexto: no disponibles; conviene verificarlos antes de usarlo en aplicaciones multilingües o con ventanas largas.
+- Visión: la capacidad de imagen requiere un archivo extra y es una afirmación del autor sin verificación independiente en los datos disponibles.
+- Rendimiento en producción: no hay datos de latencia ni throughput; el modo `--cpu-moe` mueve expertos a RAM y reduce sustancialmente la velocidad de generación.
+- Repositorio de 276,9 GB: descargar el conjunto completo no es necesario; seleccionar un único archivo.
+- La model card incluye un vídeo explicativo y un *paper* de terceros (Sentinel AI Partners) que no se ha podido revisar; no se debe asumir que sus conclusiones coinciden con este análisis.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/MouseWurX/NemoChonk-Nano-95B-A7B-Preview-WickTrim-GGUF
+- Modelo en Hugging Face: https://huggingface.co/MouseWurX/NemoChonk-Nano-95B-A7B-Preview-WickTrim-GGUF
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Licencia: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview/blob/main/LICENSE.md
-- Repositorio de código: https://github.com/MouseWurX/WickTrim
-- Paper técnico (Space): https://huggingface.co/spaces/MouseWurX/WickTrim-paper
-- Paper Lightwell: https://huggingface.co/spaces/MouseWurX/Lightwell-paper
-- Gráfico de error de WickTrim: https://mousewurx-wicktrim-paper.static.hf.space/graphs/nemochonk-fresh-wiki.svg
-- Paper "Different is not worse": https://huggingface.co/spaces/MouseWurX/Different-is-not-worse
+- Licencia del modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview/blob/main/LICENSE.md
+- Repositorio WickTrim: https://github.com/MouseWurX/WickTrim
+- Repositorio lamplight: https://github.com/MouseWurX/lamplight
+- Repositorio Lightsmith: https://github.com/MouseWurX/Lightsmith
+- Paper técnico WickTrim (Space): https://huggingface.co/spaces/MouseWurX/WickTrim-paper
+- Paper Lightwell (Space): https://huggingface.co/spaces/MouseWurX/Lightwell-paper
 - Vídeo explicativo: https://www.youtube.com/watch?v=_x4YjVZVz5Q
 - Perfil del autor: https://huggingface.co/MouseWurX
-- Anuncio de Mistral: https://x.com/MistralAI/status/2133583970558263676
+- Test externo (Sentinel AI Partners): https://sentinelaipartners.com/model-testing/wickednanoiq3
+- Primera publicación de Mistral sobre el modelo: https://x.com/MistralAI/status/2133583970558263676
+- Historial de commits del modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview/commits/main
+- Historial de commits de la primera versión de WickTrim: https://huggingface.co/MouseWurX/Wicked-NemoChonk-95B-A7B-Mistral-5-Nano-GGUF/commits/main

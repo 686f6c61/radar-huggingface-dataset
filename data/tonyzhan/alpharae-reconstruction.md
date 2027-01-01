@@ -2,94 +2,95 @@
 
 ## Resumen
 
-AlphaRAE-Reconstruction es un conjunto de dos checkpoints de reconstruccion (codecs) publicados por el usuario TonyZhan como parte del proyecto AlphaRAE, un trabajo de investigacion sobre modelado conjunto de color y opacidad mediante autoencoders de representacion. El modelo no es un modelo generativo de texto ni de imagen en el sentido habitual, sino un par de codificadores-descodificadores de imagen a imagen especializados en reconstruir imagenes RGBA (color mas canal alfa) a partir de representaciones latentes extraidas con un encoder DINOv3-L congelado.
+AlphaRAE-Reconstruction es un modelo de reconstrucción de imágenes (pipeline `image-to-image`) desarrollado por TonyZhan, derivado mediante fine-tuning del modelo base `nyu-visionx/RAEv2-models`. Resuelve un problema concreto: reconstruir tanto imágenes RGB opacas como capas RGBA con transparencia utilizando el mismo modelo, algo poco habitual en autoencoders orientados a color. La versión recomendada es K23 General a resolución 256 × 256, con PSNR medio de 37,48 dB en AIM-500 y 41,53 dB en el conjunto de desarrollo Dev793.
 
-El repositorio contiene dos variantes: `codec_k7.pt`, configurado para reconstruccion a 256x256 pixeles con un factor de compresion K7, y `codec_k23.pt`, orientado a 1024x1024 con K23. Ambos se entrenaron durante 50.000 actualizaciones y se exportan como checkpoints de tensores planos cargables con `torch.load(..., weights_only=True)`. Cada archivo incluye el encoder congelado, un decoder compartido entrenado y modulos aprendidos de detalle y lectura para la reconstruccion.
-
-Su relevancia es acotada pero especifica: cubre la reconstruccion de alta fidelidad de imagenes con transparencia, un caso poco atendido por los autoencoders convencionales de RGB. Es material de investigacion, no un modelo listo para produccion, y el propio autor advierte que los priors de generacion y adaptadores no estan incluidos en este repositorio.
+El modelo se basa en un encoder DINOv3-L/16 congelado del que agrega 7 o 23 capas intermedias (variantes K7 y K23), combinado con un decoder compartido con dos caminos de bajo rango que aprenden mezclas separadas para color y opacidad. Los checkpoints se distribuyen en safetensors y el repositorio ocupa 7,9 GB. Es relevante ahora porque la reconstrucción fiel de capas con canal alfa es un cuello de botella en pipelines de generación y edición de imágenes con transparencia, y este modelo lo aborda sin un decoder específico para alfa. El modelo fue publicado el 31 de diciembre de 2026 y no registra descargas ni likes en el momento de redactar esta ficha.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Autoencoder de representacion con encoder DINOv3-L congelado, decoder compartido y modulos de detalle/lectura aprendidos |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de imagen, no de texto) |
-| Tipos de cuantizacion | no disponible; checkpoints en precision original sin conversion |
-| Idiomas soportados | no aplica (modelo de imagen) |
-| Licencia | other, bajo nombre `alpharae-raev2-and-dinov3` (derivada de RAEv2 y DINOv3) |
-| Formato de pesos | `.pt` (PyTorch, tensores planos, cargables con `weights_only=True`) |
-| Variantes | `codec_k7.pt` (DINOv3-L/K7, 256x256) y `codec_k23.pt` (DINOv3-L/K23, 1024x1024) |
-| Entrenamiento | 50.000 actualizaciones por checkpoint |
-| Tamano del repositorio | 10,6 GB |
-| Entrada | PNG RGBA de 8 bits con alfa recto |
-| Salida | PNG sRGB con alfa recto |
-| Espacio de color interno | RGB lineal |
+| Arquitectura | Autoencoder con encoder DINOv3-L/16 congelado, agregación de capas intermedias (K7/K23), decoder compartido con dos caminos de bajo rango |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de imagen, entrada 256 × 256) |
+| Tipos de cuantizacion | No disponible como cuantización formal; inferencia en BF16 mixed precision con latente en FP16 |
+| Idiomas soportados | No disponible (modelo de imagen, sin modalidad de texto) |
+| Licencia | `alpharae-raev2-and-dinov3` (licencia "other", ver LICENSE.md) |
+| Formato de pesos | Safetensors (v2) y un checkpoint `.pt` para la versión V1 K7 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura combina un encoder DINOv3-L congelado que proyecta la imagen de entrada a una representacion latente, un decoder compartido entrenado para reconstruir la imagen RGBA y modulos adicionales de detalle y lectura que refinan la reconstruccion. El diseno se apoya en el trabajo RAEv2 para la parte de autoencoder de representacion y en DINOv3 para la extraccion de caracteristicas visuales. El modelo opera en RGB lineal internamente y convierte a sRGB con alfa recto en la salida.
+AlphaRAE-Reconstruction agrega siete (K7) o veintitrés (K23) capas intermedias del mismo encoder DINOv3-L/16 congelado. Cada variante aprende mezclas separadas para color y opacidad, y ambas comparten un decoder con dos caminos de bajo rango que mantiene 1.024 canales por parche. Los checkpoints Full-M (todos los de la tabla de la model card) incluyen los pesos de capas aprendidos, la fusión Full-M y los adaptadores del decoder; los componentes congelados de RAEv2 se identifican mediante un manifiesto con sumas SHA-256 y se descargan automáticamente por CLI.
 
-El entrenamiento se realizo durante 50.000 actualizaciones por variante. Los checkpoints publicados se exportaron desde los checkpoints originales seleccionados sin conversion de precision, y segun el autor cada tensor se comparo con su valor original. Se omitieron estados del optimizador, estado del generador de numeros aleatorios, registros de datos de entrenamiento y rutas especificas de maquina. Los inicializadores del decoder RGB original, el encoder DINOv3 congelado y las caches de redes perceptuales estan disponibles en el subdirectorio `training/` para quien quiera reentrenar con sus propios manifiestos RGBA/RGB.
+Las variantes "ImageNet" y "General" difieren en la inicialización RGB original de RAEv2. Todos los checkpoints Full-M de la tabla se tomaron en el paso EMA 10.800. La versión anterior V1 (checkpoint `codec_k7.pt`) corresponde a un entrenamiento completo de 50.000 pasos e incluye el encoder DINOv3 congelado, el decoder entrenado y los módulos de reconstrucción originales. No se proporcionan datos sobre número de tokens de entrenamiento, composición del dataset ni uso de RLHF/DPO, dado que no hay componente de lenguaje.
 
 ## Capacidades
 
-- Reconstruccion de imagenes RGBA a partir de representaciones latentes, preservando color y canal alfa.
-- Dos interfaces nativas de resolucion: 256x256 (K7) y 1024x1024 (K23).
-- Conversion interna entre RGB lineal y sRGB con alfa recto.
-- Inferencia autocontenida: cada codec incluye su encoder congelado y no requiere un checkpoint DINOv3 separado ni inicializador RGB externo.
-- Carga segura de pesos con `torch.load(..., weights_only=True)`.
-- No incluye generacion de imagenes desde texto ni priors generativos.
-- No soporta tool calling, agentes ni razonamiento multi-paso (no es un modelo de lenguaje).
-- Capacidades multilingues: no aplica.
+- Reconstrucción de imágenes RGB opacas a resolución 256 × 256.
+- Reconstrucción de capas RGBA con canal alfa, con el mismo modelo.
+- Mezclas separadas aprendidas para color y opacidad.
+- Agregación de capas intermedias de DINOv3-L/16 (K7 y K23), lo que permite elegir entre modelos más ligeros y de mayor fidelidad.
+- Inferencia en BF16 mixed precision con latente en FP16.
+- Pipeline `image-to-image` en Hugging Face con librería PyTorch.
+- No consta soporte de tool calling, agentes, capacidades multilingües ni modalidades de texto o audio.
 
 ## Casos de uso
 
-- Reconstruccion de activos con transparencia en pipelines de edicion: el codec K23 reconstruye imagenes RGBA a 1024x1024, util para verificar la fidelidad de un pipeline de compresion antes de publicar assets con alfa.
-- Investigacion en autoencoders de representacion: sirve como baseline reproducible para estudiar la reconstruccion conjunta de color y opacidad frente a autoencoders RGB convencionales.
-- Evaluacion de calidad de codecs: permite medir la perdida de fidelidad introducida por la compresion latente en imagenes con transparencia, comparando K7 y K23 a distintas resoluciones.
-- Preprocesado para modelos generativos con alfa: los latentes reconstruidos pueden alimentar etapas posteriores de un pipeline de generacion que necesite representaciones consistentes de RGBA.
-- Reentrenamiento con datos propios: los inicializadores y caches en `training/` permiten adaptar el codec a dominios especificos (por ejemplo, sprites, logotipos o material grafico con transparencia) usando manifiestos propios.
-- Reproduccion de resultados academicos: el paquete de pesos y el repositorio de codigo permiten replicar las reconstrucciones del paper de AlphaRAE sin depender de checkpoints privados.
+- Generación de imágenes con transparencia: el modelo reconstruye capas RGBA fielmente y actúa como decoder de un pipeline text-to-RGBA (la variante K7 General es el decoder de AlphaRAE-Text-to-RGBA).
+- Edición de assets de diseño: reconstrucción de logotipos, sprites y capas de composición manteniendo el canal alfa sin post-procesado específico.
+- Compresión de embeddings visuales: almacenar latentes en FP16 y reconstruir con PSNR superior a 37 dB en AIM-500 con K23 General.
+- Investigación en autoencoders visuales: comparación directa entre K7 y K23 y entre inicialización ImageNet y General para estudiar el efecto de la agregación de capas.
+- Pipelines de segmentación con transparencia: reconstrucción de máscaras RGBA derivadas de segmentación para visualización o composición posterior.
+- Generación de datasets sintéticos: uso del decoder para materializar latentes DINOv3 en imágenes reconstruidas de 256 × 256 con control de opacidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados publicados en la model card (PSNR medio en dB por imagen completa sobre nueve compuestos JPEG; paso EMA 10.800):
+
+| Modelo | Tamaño | AIM-500 PSNR ↑ | Alpha Test 402 PSNR ↑ | Dev793 PSNR ↑ |
+|---|---:|---:|---:|---:|
+| k7-imagenet-256 | 256 | 29,50 | 29,43 | 34,34 |
+| k7-general-256 | 256 | 30,42 | 30,29 | 35,37 |
+| k23-imagenet-256 | 256 | 36,62 | 36,67 | 40,64 |
+| k23-general-256 | 256 | 37,48 | 37,58 | 41,53 |
+
+AIM-500 y Alpha Test 402 son benchmarks públicos; Dev793 es un conjunto de desarrollo propio. No se han publicado resultados de benchmarks adicionales (por ejemplo, FID, LPIPS o SSIM) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio pesa 10,6 GB y contiene ambos codecs, por lo que cada variante requiere cargar en memoria el encoder DINOv3-L congelado mas el decoder y modulos auxiliares.
-- GPU recomendadas: no especificadas por el autor. Por el tamano del encoder DINOv3-L, se espera que requiera GPU con memoria dedicada suficiente para el checkpoint completo; no se confirma que quepa en GPUs de consumo.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: scripts oficiales `scripts.infer` del repositorio GitHub TonyZhan10/AlphaRAE; carga directa con PyTorch. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- Tamaño del repositorio completo: 7,9 GB (incluye checkpoints y componentes congelados de RAEv2).
+- La model card indica inferencia en BF16 mixed precision con latente en FP16; no se especifica VRAM estimada.
+- Resolución de entrada fija de 256 × 256, lo que reduce el coste frente a modelos de imagen de alta resolución.
+- GPU recomendadas: no disponible. Al tratarse de un modelo con encoder DINOv3-L/16, se espera que quepa en GPUs de consumo modernas, pero no se detalla cuáles.
+- Opciones de despliegue: el autor proporciona una CLI instalable (`python -m alpharae.v2 reconstruct`) y scripts de la versión V1 (`scripts.infer`). No se mencionan vLLM, llama.cpp, Ollama ni TGI (poco aplicables a un autoencoder de imagen).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Resolucion | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| AlphaRAE-Reconstruction (K7/K23) | Autoencoder RGBA con encoder DINOv3-L | 256x256 / 1024x1024 | no disponible | no aplica | other (RAEv2 + DINOv3) | Hugging Face y GitHub |
-| RAEv2 | Autoencoder de representacion RGB | no disponible | no disponible | no aplica | no disponible | referenciado por el autor |
-| DINOv3 | Encoder visual auto-supervisado | no disponible | variantes L y otras | no aplica | no disponible | pesos publicos de Meta |
+| Modelo | Tipo | Contexto / resolución | PSNR AIM-500 | Licencia | Disponibilidad |
+|---|---|---:|---:|---|---|
+| AlphaRAE k23-general-256 | Autoencoder RGB/RGBA | 256 × 256 | 37,48 | Other (`alpharae-raev2-and-dinov3`) | Hugging Face + GitHub |
+| AlphaRAE k7-general-256 | Autoencoder RGB/RGBA | 256 × 256 | 30,42 | Other | Hugging Face + GitHub |
+| RAEv2 (nyu-visionx) | Autoencoder RGB (modelo base) | No disponible | No disponible | No disponible | Hugging Face (`nyu-visionx/RAEv2-models`) |
+| AlphaRAE-Text-to-RGBA | Generación texto a RGBA | No disponible | No disponible | No disponible | Hugging Face (mismo autor) |
 
-No se dispone de datos de rendimiento comparativo entre estas alternativas en la informacion proporcionada.
+El principal punto de comparación es el propio modelo base RAEv2 y las variantes K7 frente a K23; los datos disponibles no permiten comparar frente a otros autoencoders de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- El repositorio publica unicamente checkpoints de reconstruccion; no incluye priors de generacion ni adaptadores, por lo que no puede usarse como modelo generativo.
-- La licencia es `other` bajo el nombre `alpharae-raev2-and-dinov3`: los archivos contienen material derivado de RAEv2 y DINOv3, y el uso comercial queda sujeto a las condiciones de ambas licencias upstream, recogidas en `LICENSE.md`. Es imprescindible revisarlas antes de cualquier uso en produccion.
-- Riesgo de artefactos de reconstruccion en regiones con alfa parcial o bordes semitransparentes; no se documentan metricas de fidelidad (PSNR, SSIM, LPIPS) en la informacion disponible.
-- Solo acepta entrada PNG RGBA de 8 bits con alfa recto; no se documenta soporte para otros formatos ni para imagenes sin canal alfa.
-- Las resoluciones estan fijadas por variante (256 y 1024); no se describe comportamiento para otras resoluciones.
-- Modelo de investigacion con 0 descargas y 1 like en el momento de la consulta: sin validacion comunitaria ni garantias de mantenimiento.
-- No hay informacion sobre sesgos, dado que no es un modelo de lenguaje ni de generacion semantica; los sesgos relevantes serian los del encoder DINOv3 subyacente, no documentados aqui.
+- La licencia `alpharae-raev2-and-dinov3` es "other" y combina condiciones de RAEv2 y DINOv3; antes de un uso comercial es necesario revisar `LICENSE.md` y las licencias upstream.
+- El modelo opera únicamente a 256 × 256; imágenes de mayor resolución requieren redimensionado o pipelines externos.
+- No hay datos publicados sobre sesgos, alucinación o comportamiento fuera del dominio de los conjuntos de evaluación.
+- Al depender de componentes congelados de RAEv2 descargados automáticamente, el despliegue en entornos aislados requiere precachear y verificar los SHA-256 del manifiesto.
+- Modelo recién publicado (0 descargas, 0 likes); la validación por la comunidad es aún inexistente.
+- Al ser un autoencoder de imagen, no es una herramienta de generación autónoma: la calidad final depende de la distribución de los latentes de entrada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/TonyZhan/AlphaRAE-Reconstruction
 - Repositorio GitHub: https://github.com/TonyZhan10/AlphaRAE
-- Licencia: https://huggingface.co/TonyZhan/AlphaRAE-Reconstruction/blob/main/LICENSE.md
-- Assets de entrenamiento: https://huggingface.co/TonyZhan/AlphaRAE-Reconstruction/tree/main/training
-- Paper de AlphaRAE: no disponible en la informacion proporcionada
-- Demo: no disponible en la informacion proporcionada
+- Modelo base RAEv2: https://huggingface.co/nyu-visionx/RAEv2-models
+- Modelo relacionado (text-to-RGBA): https://huggingface.co/TonyZhan/AlphaRAE-Text-to-RGBA
+- Manifest de componentes y checksums: `v2/manifest.json` dentro del repositorio de Hugging Face
+- Notas de licencia: `LICENSE.md` dentro del repositorio de Hugging Face

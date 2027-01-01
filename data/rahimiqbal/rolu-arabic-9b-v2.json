@@ -5,7 +5,7 @@
   "author": "Rahimiqbal",
   "url": "https://huggingface.co/Rahimiqbal/Rolu-Arabic-9B-v2",
   "created_at": "2026-12-29T20:53:33.000Z",
-  "updated_at": "2026-12-30T21:37:11.000Z",
+  "updated_at": "2026-12-31T18:08:26.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -38,7 +38,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 0,
+  "downloads_30d": 19,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

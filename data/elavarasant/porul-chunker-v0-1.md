@@ -2,103 +2,104 @@
 
 ## Resumen
 
-PorulChunker v0.1 (`porul-chunker`) es un detector de fronteras semanticas en formato ONNX desarrollado por elavarasant. Su funcion es predecir cambios de tema entre unidades de documento ya parseadas (parrafos, bloques de codigo, tablas) para que los pipelines de RAG dividan el texto en fragmentos coherentes, incluso cuando el documento carece de encabezados Markdown. Se presenta como un token classifier binario de 2 etiquetas: `0` (continuar) y `1` (nuevo chunk semantico).
+PorulChunker v0.1 (`porul-chunker`) es un detector semantico de fronteras de tema basado en un clasificador de tokens ONNX, desarrollado por el usuario de Hugging Face `elavarasant` para integrarse en la libreria homonima `porul-chunker`. Su funcion es predecir cambios de tema entre unidades de un documento ya parseado, de forma que los pipelines de RAG puedan trocear el texto en transiciones semanticas reales incluso cuando faltan encabezados Markdown, manteniendo intactos los bloques de codigo cercados y las tablas.
 
-El modelo parte del backbone `BAAI/bge-small-en-v1.5`, afinado para clasificacion de tokens con una ventana deslizante de 512 tokens y contexto izquierdo y derecho de 2 unidades, con truncado cabeza-cola a 96 tokens por unidad para no penalizar bloques de codigo o tablas. Se distribuye cuantizado en INT8 dinamico (32,3 MB) y en FP32 (126,9 MB), con umbrales calibrados de 0,55 (INT8) y 0,65 (FP32), e integra una capa hibrida que respeta encabezados estructurales y preserva bloques de codigo y tablas de forma atomica.
+El modelo parte del backbone `BAAI/bge-small-en-v1.5`, afinado como clasificador binario de tokens (`0` = continuar, `1` = nuevo chunk semantico) y exportado a ONNX en dos variantes: FP32 (126,9 MB) e INT8 dinamico (32,3 MB). Emplea un esquema de ventana deslizante con `max_seq_len = 512`, dos unidades de contexto a izquierda y derecha y truncado head+tail a 96 tokens por unidad, lo que evita que bloques largos de codigo o tablas consuman todo el contexto.
 
-Su relevancia actual reside en un problema practico de RAG: el chunking fijo de 512 tokens obtiene un F1 de frontera de 0,2101 en el conjunto de evaluacion, frente a 0,6944 del modelo hibrido FP32 y 0,6647 en INT8, manteniendo ademas un 100 % de integridad en bloques de codigo y tablas. Con licencia Apache 2.0 y solo 32 MB en INT8, es una pieza ligera y desplegable en CPU para etapas de preprocesado documental.
+Su relevancia actual radica en que aborda un cuello de botella habitual en RAG: el troceado ciego por tamano fijo produce chunks que rompen fronteras logicas. Segun la evaluacion publicada por el autor sobre 126 documentos tecnicos, la variante hibrida FP32 alcanza un F1 de frontera de 0,6944 frente a 0,2101 del troceado fijo de 512 tokens y 0,6605 de una heuristica basada solo en encabezados, con un 100 % de integridad en bloques de codigo y tablas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo BERT (WordPiece), derivado de BAAI/bge-small-en-v1.5, adaptado como token classifier binario para deteccion de fronteras semanticas; exportado a ONNX (opset 17) |
-| Parametros totales | No disponible (el repo ocupa 0,2 GB; pesos FP32 ONNX de 126,9 MB) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 512 tokens por ventana deslizante, con `left_context_units=2`, `right_context_units=2` y `max_unit_tokens=96` por unidad (truncado cabeza-cola) |
-| Tipos de cuantizacion | INT8 dinamico (QInt8) y FP32; no se indican otras opciones (GGUF, AWQ, GPTQ) |
-| Idiomas soportados | Ingles (entrenado y evaluado en documentacion tecnica en ingles) |
+| Arquitectura | Transformer BERT (backbone `BAAI/bge-small-en-v1.5`) afinado como clasificador binario de tokens (token classification, `num_labels=2`) |
+| Parametros totales | No disponible de forma explicita; el backbone BGE-small tiene del orden de 33 millones de parametros, y los pesos FP32 del export ocupan 126,94 MB |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | 512 tokens (`max_seq_len = 512`), con ventana deslizante de 2 unidades de contexto a izquierda y 2 a derecha y truncado head+tail a 96 tokens por unidad |
+| Tipos de cuantizacion | INT8 dinamico (QInt8, `model_int8.onnx`, 32,3 MB) y FP32 (`model.onnx`, 126,9 MB) |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (`model_int8.onnx`, `model.onnx`), tokenizer Fast WordPiece (`tokenizer.json`, `vocab.txt` de 30.522 tokens) |
+| Formato de pesos | ONNX (opset 17, ejes dinamicos de batch y longitud de secuencia), con tokenizer WordPiece rapido (`tokenizer.json`, `tokenizer_config.json`, `vocab.txt` de 30.522 tokens) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un backbone `BAAI/bge-small-en-v1.5` reentrenado como clasificador de tokens con `num_labels=2`, donde la etiqueta 1 marca el primer token de cada unidad candidata a iniciar un nuevo chunk semantico. El procesamiento usa empaquetado con ventana deslizante y contexto a izquierda y derecha de dos unidades, y las etiquetas se aplican exclusivamente al primer token de cada unidad objetivo (`unit_index >= 1`); se enmascara con `-100` a `[CLS]`, `[SEP]`, continuaciones de subword, la unidad 0 y las unidades de contexto solapadas. Las unidades superiores a 96 tokens se truncan combinando inicio y final para que codigo y tablas extensos no consuman el presupuesto de contexto.
+El modelo es un BERT de la familia BGE-small, derivado de `BAAI/bge-small-en-v1.5`, reconvertido en clasificador binario de tokens cuyo objetivo es marcar el primer token de cada unidad objetivo como inicio de nuevo chunk semantico (`1`) o continuacion (`0`). La inferencia se organiza mediante empaquetado en ventana deslizante: cada ejemplo cubre hasta 512 tokens e incluye dos unidades de contexto previas y dos posteriores, con truncado head+tail a 96 tokens para unidades sobredimensionadas. Las etiquetas de frontera se asignan exclusivamente al primer token de cada unidad objetivo con `unit_index >= 1`, aplicando mascara `-100` a `[CLS]`, `[SEP]`, continuaciones de subpalabra, la unidad 0 y las unidades de contexto solapadas.
 
-La inferencia es hibrida: `OnnxBoundaryDetector` combina las senales estructurales del `DocumentIR` (cualquier `BlockType.HEADING` con indice mayor que 0 se asigna con probabilidad 1,0) con las probabilidades neuronales para los bloques sin encabezado. Los umbrales calibrados incluidos en `porul_config.json` son 0,55 con cuantizacion INT8 y 0,65 en FP32. La evaluacion se realizo sobre 126 archivos de documentacion tecnica no vistos (3.758 unidades, 535 fronteras con encabezados eliminados y 547 bloques de codigo o tabla) en CPU Windows con dos hilos y `max_batch_size=4`. No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+La inferencia final es hibrida (estructural + neuronal): el componente `OnnxBoundaryDetector` asigna probabilidad 1,0 a los encabezados detectados en el `DocumentIR` con indice mayor que 0, y recurre a las probabilidades neuronales para el resto de bloques. Las probabilidades se comparan con umbrales calibrados recogidos en `porul_config.json`: 0,55 para la variante INT8 (`quantized=True`) y 0,65 para FP32 (`quantized=False`).
+
+No se detallan en la informacion disponible el volumen de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron fases de RLHF o DPO; el unico dato de evaluacion es el conjunto `test.jsonl` con 126 archivos de documentacion tecnica no vistos, 3.758 unidades, 535 fronteras sin encabezado y 547 bloques de codigo o tabla. El repositorio incluye `training_metrics.json` y `onnx_export_report.json` con las metricas de entrenamiento, validacion y test y el informe de paridad del export ONNX.
 
 ## Capacidades
 
-- Clasificacion de tokens para deteccion de fronteras semanticas entre unidades de documento (etiquetas 0 y 1).
-- Segmentacion semantica de documentacion tecnica sin depender de encabezados Markdown.
-- Integracion en pipelines de chunking para RAG mediante la libreria `porul-chunker`.
-- Preservacion atomica de bloques de codigo cercados (fenced code blocks) y tablas Markdown.
-- Combinacion de senales estructurales y neuronales en un detector hibrido.
-- Inferencia ONNX multibatch y longitud de secuencia dinamicas.
-- Tokenizador WordPiece con `vocab.txt` de 30.522 tokens para paridad en .NET (`Microsoft.ML.Tokenizers.BertTokenizer`).
-- Soporte de cuantizacion INT8 para despliegue ligero en CPU.
-- No se declaran capacidades adicionales: ni generacion de texto, ni razonamiento, ni tool calling, ni agentes, ni vision o audio, ni multilingueismo mas alla del ingles.
+- Deteccion de fronteras semanticas de tema entre unidades de documento para troceado orientado a RAG.
+- Clasificacion binaria a nivel de token (`0` = continuar, `1` = nuevo chunk semantico) sobre el primer token de cada unidad objetivo.
+- Troceado de documentos Markdown que preserva de forma atomica los bloques de codigo cercados y las tablas (100 % de integridad en la evaluacion publicada).
+- Funcionamiento sin encabezados: detecta transiciones de tema aunque el documento no tenga jerarquia de titulos, con una recall de 0,3813 en fronteras sin encabezado en la variante INT8 y 0,3664 en FP32.
+- Inferencia hibrida que combina reglas estructurales sobre encabezados (`BlockType.HEADING`) con probabilidades neuronales.
+- Procesamiento de documentos largos mediante ventana deslizante con contexto a ambos lados.
+- Tokenizer WordPiece rapido y fichero `vocab.txt` compatible con ecosistemas .NET (`Microsoft.ML.Tokenizers.BertTokenizer`) para paridad entre plataformas.
+- Soporte de ejecucion en CPU (la evaluacion publicada se realizo en Windows CPU con 2 hilos y `max_batch_size=4`).
+- No dispone de tool calling, function calling, capacidades de agente, modo thinking, vision ni audio.
 
 ## Casos de uso
 
-- Chunking de documentacion tecnica para RAG: el modelo detecta transiciones topicas entre parrafos y bloques, de modo que cada fragmento indexado corresponde a un tema coherente y mejora la precision del recuperado frente al corte por tamano fijo.
-- Ingesta de documentacion sin encabezados: en documentacion exportada como texto plano o HTML cuyas etiquetas `h1`-`h6` se han perdido, el detector recupera fronteras con un recall del 36,6-38,1 % sobre las fronteras eliminadas, frente al 3,7 % de un heuristico basado solo en encabezados.
-- Preservacion de bloques de codigo y tablas: el pipeline mantiene intactos los bloques cercados y tablas, con un 100 % de integridad en la evaluacion, evitando fragmentos partidos a mitad de un ejemplo de codigo o de una tabla de referencia de API.
-- Generacion de bases vectoriales en entorno de CPU: con 32,3 MB en INT8 y un pico de 626,4 MB de RAM, el modelo puede ejecutarse en servidores sin GPU como paso previo a un pipeline de embeddings.
-- Pipelines .NET y entornos heterogeneos: la inclusion de `vocab.txt` con 30.522 tokens y el formato ONNX permiten reproducir el mismo tokenizado en aplicaciones .NET y Python sin divergencias entre ecosistemas.
-- Documentacion de frameworks y librerias (FastAPI, Pydantic, .NET C#): el modelo fue entrenado y evaluado sobre este tipo de documentos tecnicos, por lo que es adecuado para herramientas que indexan manuales de API o guias de referencia en ingles.
-- Segmentacion previa a resumen o traduccion por secciones: al agrupar el documento en unidades tematicas, se puede procesar cada chunk por separado con un modelo generativo y reducir los cortes arbitrarios.
+- Construccion de pipelines RAG sobre documentacion tecnica: el modelo segmenta manuales de API y guias en chunks que respetan las transiciones de tema, lo que mejora la precision de recuperacion frente al troceado por tamano fijo (F1 de frontera 0,6944 frente a 0,2101 en la evaluacion del autor).
+- Indexacion de documentacion sin encabezados: en documentos donde se ha perdido la jerarquia Markdown, el detector recupera fronteras con una recall de 0,3813 en la variante INT8, donde la heuristica basada en encabezados solo llega a 0,0374.
+- Preparacion de corpus para sistemas de preguntas y respuestas sobre codigo: al garantizar un 100 % de integridad de bloques de codigo cercados, los ejemplos de codigo llegan completos al indice y no se parten por la mitad.
+- Ingesta de documentacion de API de frameworks como FastAPI, Pydantic o .NET C#: es el dominio declarado de entrenamiento y evaluacion, por lo que es el escenario con mejor ajuste esperado.
+- Despliegue en entornos con recursos limitados: la variante INT8 de 32,3 MB y 626,4 MB de RAM pico permite ejecutar el troceado en CPU junto a otros servicios sin GPU dedicada.
+- Integracion en herramientas .NET: el `vocab.txt` y los ficheros de tokenizer permiten reproducir la tokenizacion con `Microsoft.ML.Tokenizers.BertTokenizer` y mantener paridad con la implementacion Python.
+- Evaluacion comparativa de estrategias de chunking: el modelo sirve como linea base neuronal frente a heuristicas o troceado fijo en estudios internos de calidad de recuperacion.
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre `test.jsonl`: 126 archivos de documentacion tecnica no vistos, 3.758 unidades, 535 fronteras con encabezados eliminados y 547 bloques de codigo o tabla, en CPU Windows con `threads=2` y `max_batch_size=4`.
+Evaluacion publicada por el autor sobre `test.jsonl`: 126 archivos de documentacion tecnica no vistos, 3.758 unidades, 535 fronteras sin encabezado y 547 bloques de codigo o tabla, ejecutada en CPU de Windows con `threads=2` y `max_batch_size=4`.
 
-| Estrategia | F1 de frontera | Precision | Recall | Recall con encabezados eliminados | Integridad de codigo y tablas | Latencia CPU (ms/doc) | Throughput (tok/s) | Tamano del modelo (MB) | RAM pico (MB) |
+| Estrategia | F1 de frontera | Precision | Recall | Recall sin encabezado | Integridad de codigo y tablas | Latencia CPU (ms/doc) | Throughput (tok/s) | Tamano del modelo (MB) | RAM pico (MB) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | FixedSize (512 tokens) | 0,2101 | 0,4757 | 0,1348 | 0,1290 | 87,2 % | 1,07 | 1.429.955,9 | 0,00 | 74,9 |
-| Heuristic (solo encabezados) | 0,6605 | 1,0000 | 0,4931 | 0,0374 | 100,0 % | 2,49 | 610.878,0 | 0,00 | 73,4 |
-| Porul Hybrid INT8 | 0,6647 | 0,6555 | 0,6742 | 0,3813 | 100,0 % | 1.309,05 | 1.161,3 | 32,27 | 626,4 |
-| Porul Hybrid FP32 | 0,6944 | 0,7248 | 0,6663 | 0,3664 | 100,0 % | 3.297,25 | 461,0 | 126,94 | 654,2 |
+| Heuristica (solo encabezados) | 0,6605 | 1,0000 | 0,4931 | 0,0374 | 100,0 % | 2,49 | 610.878,0 | 0,00 | 73,4 |
+| Porul Hibrido INT8 | 0,6647 | 0,6555 | 0,6742 | 0,3813 | 100,0 % | 1.309,05 | 1.161,3 | 32,27 | 626,4 |
+| Porul Hibrido FP32 | 0,6944 | 0,7248 | 0,6663 | 0,3664 | 100,0 % | 3.297,25 | 461,0 | 126,94 | 654,2 |
 
-No se han publicado resultados de benchmarks en la informacion disponible para tareas generales tipo MMLU, HumanEval o GSM8K, ya que el modelo es un clasificador de tokens y no un modelo generativo.
+No se han publicado resultados en benchmarks estandar (MMLU, HumanEval, GSM8K y similares) en la informacion disponible; el modelo no es un generador de texto y su evaluacion se limita a la tarea de deteccion de fronteras de chunking descrita.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: el modelo esta disenado y evaluado para ejecucion en CPU; el benchmark reporta 1309,05 ms por documento en INT8 y 3297,25 ms por documento en FP32 con dos hilos.
-- VRAM estimada: no aplica para el despliegue de referencia en CPU; al ser un modelo ONNX de 32,3 MB (INT8) o 126,9 MB (FP32), cabe con holgura en cualquier GPU consumer con soporte ONNX Runtime.
-- GPU recomendadas: no disponibles en la informacion proporcionada; no se especifican modelos como A100, H100 o RTX 4090.
-- Cabe en GPU consumer: si, dado el tamano de pesos (32 MB INT8 / 127 MB FP32), aunque no hay mediciones de latencia en GPU publicadas.
-- Memoria operativa: pico de RAM de 626,4 MB en INT8 y 654,2 MB en FP32 bajo la configuracion de benchmark (`max_batch_size=4`, dos hilos).
-- Opciones de despliegue: ONNX Runtime (libreria `porul-chunker` en Python) y, segun la model card, paridad de tokenizacion en .NET mediante `Microsoft.ML.Tokenizers.BertTokenizer`. No se indican soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 1,07 ms/doc y 1.429.955,9 tok/s con corte fijo de 512 tokens; 2,49 ms/doc y 610.878,0 tok/s con heuristico de encabezados; 1309,05 ms/doc y 1161,3 tok/s con Porul Hybrid INT8; 3297,25 ms/doc y 461,0 tok/s con Porul Hybrid FP32.
+- VRAM: no requiere GPU; la evaluacion publicada se ejecuto en CPU.
+- Memoria RAM pico: 626,4 MB con la variante INT8 y 654,2 MB con la variante FP32, segun la medicion del autor.
+- Tamano en disco: 32,27 MB (`model_int8.onnx`) y 126,94 MB (`model.onnx`); el repositorio completo ocupa 0,2 GB.
+- GPU recomendadas: ninguna en particular; por el tamano del modelo (del orden de decenas de millones de parametros) cabe en cualquier GPU consumer moderna (RTX 4090, RTX 3090, RTX 3060 o incluso GPUs de gama de entrada) y tambien en Apple Silicon, aunque el autor no publica datos de inferencia en GPU.
+- Cabe en GPU consumer: si, con una huella de pesos inferior a 130 MB en FP32.
+- Opciones de despliegue: ONNX Runtime (formato publicado, opset 17, ejes dinamicos de batch y secuencia), libreria `porul-chunker` para Python (`PorulChunker(repo_id=...)` o `model_path` local con `quantized=True/False`) y tokenizacion WordPiece en .NET mediante `Microsoft.ML.Tokenizers.BertTokenizer`. No se indica soporte para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo generativo.
+- Latencia y throughput en CPU (Windows, 2 hilos, `max_batch_size=4`): 1.309,05 ms por documento y 1.161,3 tok/s en INT8; 3.297,25 ms por documento y 461,0 tok/s en FP32. El modo FP32 es aproximadamente 2,5 veces mas lento que INT8 en esos mismos ajustes.
 
 ## Comparativa con modelos similares
 
-| Estrategia | F1 de frontera | Precision | Recall | Recall con encabezados eliminados | Integridad de codigo y tablas | Latencia CPU (ms/doc) | Tamano (MB) |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| FixedSize (512 tokens) | 0,2101 | 0,4757 | 0,1348 | 0,1290 | 87,2 % | 1,07 | 0,00 |
-| Heuristic (solo encabezados) | 0,6605 | 1,0000 | 0,4931 | 0,0374 | 100,0 % | 2,49 | 0,00 |
-| Porul Hybrid INT8 | 0,6647 | 0,6555 | 0,6742 | 0,3813 | 100,0 % | 1309,05 | 32,27 |
-| Porul Hybrid FP32 | 0,6944 | 0,7248 | 0,6663 | 0,3664 | 100,0 % | 3297,25 | 126,94 |
+| Modelo | Tipo | Parametros | Contexto | Rendimiento en chunking | Licencia | Disponibilidad |
+| --- | --- | --- | --- | --- | --- | --- |
+| PorulChunker v0.1 (este modelo) | Clasificador de tokens BERT (ONNX, INT8/FP32) | Del orden de 33 M (backbone BGE-small); 32,3 MB en INT8 | 512 tokens por ventana deslizante | F1 de frontera 0,6944 (FP32) y 0,6647 (INT8) en el test del autor | Apache 2.0 | Hugging Face, 67 descargas, 2 likes |
+| Heuristica de encabezados (linea base del autor) | Reglas sobre estructura Markdown | 0 | No aplica | F1 de frontera 0,6605; recall sin encabezado 0,0374 | No aplica | Incluida en `porul-chunker` |
+| Troceado fijo de 512 tokens (linea base del autor) | Reglas por longitud | 0 | No aplica | F1 de frontera 0,2101; integridad de codigo y tablas 87,2 % | No aplica | Estandar en frameworks RAG |
+| `BAAI/bge-small-en-v1.5` (modelo base) | Modelo de embeddings BERT | Del orden de 33 M | 512 tokens | No disponible para la tarea de chunking; es un modelo de representacion, no de deteccion de fronteras | MIT (segun el modelo base) | Hugging Face |
 
-Las unicas alternativas comparadas en la informacion disponible son las estrategias de chunking fijo y por heuristico de encabezados. No se proporcionan datos de otros detectores de fronteras semanticas ni de modelos de chunking comparables; en consecuencia, no hay comparativa con modelos de terceros disponible.
+No se dispone de datos de otros detectores semanticos de fronteras comparables en la informacion proporcionada, por lo que la comparativa se limita a las lineas base evaluadas por el propio autor y al modelo base.
 
 ## Limitaciones y advertencias
 
-- Entrenado y evaluado unicamente sobre documentacion tecnica en ingles (FastAPI, Pydantic y .NET C#); el rendimiento en otros dominios o idiomas no esta medido y es previsiblemente peor.
-- Solo cubre el idioma ingles segun la model card; no hay soporte multilingue declarado.
-- El modelo no genera texto ni resume: es un clasificador de tokens y debe combinarse con separadores de unidades previos (parsing de Markdown a `DocumentIR`) para operar.
-- El recall sobre fronteras sin encabezados es del 36,6-38,1 %, por lo que una parte importante de las transiciones topicas no marcadas estructuralmente sigue sin detectarse.
-- El F1 de frontera (0,66-0,69) implica precision y recall en torno al 65-72 %; en pipelines sensibles a cortes erroneos conviene revisar el umbral calibrado.
-- El throughput del modo hibrido es muy inferior al de los metodos heuristicos (1161,3 tok/s frente a 610.878,0 tok/s del heuristico), con un coste de 1,3 a 3,3 segundos por documento en CPU.
-- La cuantizacion INT8 reduce el F1 en 0,03 puntos respecto a FP32 y aumenta la precision de 0,7248 a 0,6555; para aplicaciones de alta exigencia puede preferirse FP32.
-- Los umbrales (`0.55` en INT8 y `0.65` en FP32) estan calibrados para el dominio evaluado y pueden requerir reajuste en otros corpora.
-- Funcionalidades de multimodalidad (resumen de imagenes mediante `ImageSummarizerPort`) y OCR de PDF escaneados solo estan planificadas para `v0.2.0`; no existen en v0.1.
-- La licencia Apache 2.0 permite uso comercial con las obligaciones habituales de atribucion y aviso de cambios; no se declaran restricciones adicionales en la informacion disponible.
-- Es un modelo con 0 descargas y 1 like en el momento de la consulta y creado el 2026-12-25, por lo que carece de validacion comunitaria y de un historial de uso en produccion.
+- Entrenado y evaluado exclusivamente en ingles y sobre documentacion tecnica (FastAPI, Pydantic, .NET C#); el rendimiento fuera de ese dominio o en otros idiomas no esta medido.
+- La recall en fronteras sin encabezado es baja en terminos absolutos (0,3813 en INT8 y 0,3664 en FP32): el modelo detecta menos de la mitad de las transiciones de tema cuando no hay encabezados, por lo que conviene combinarlo con otras senales.
+- La precision de la variante INT8 es de 0,6555 frente a 0,7248 en FP32; si la precision importa mas que el coste, la version FP32 es preferible a costa de un throughput unas 2,5 veces menor.
+- El coste por documento es alto frente a heuristicas: 1.309 ms frente a 2,49 ms por documento en la evaluacion, lo que puede penalizar el procesamiento de corpus muy grandes.
+- La salida del modelo son probabilidades por token y umbrales calibrados; no es un generador y no debe usarse para tareas de generacion, razonamiento ni tool calling.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base `BAAI/bge-small-en-v1.5` tiene su propia licencia que conviene verificar antes de redistribuir pesos derivados.
+- Estado v0.1: el propio autor senala que la sumarizacion multimodal de imagenes (`ImageSummarizerPort`) y los pipelines de OCR sobre PDF escaneado estan planificados para la version 0.2.0.
+- Modelo con muy poca traccion (67 descargas, 2 likes) en el momento de la consulta; el soporte de la comunidad y el mantenimiento a largo plazo no estan garantizados.
+- Las metricas publicadas provienen exclusivamente del autor y de un unico conjunto de test; no hay evaluaciones independientes.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/elavarasant/porul-chunker-v0.1
-- Repositorio del autor (porul-chunker): https://github.com/elavarasan-2003/porul-chunker
+- Modelo en Hugging Face: https://huggingface.co/elavarasant/porul-chunker-v0.1
+- Repositorio de la libreria `porul-chunker`: https://github.com/elavarasan-2003/porul-chunker
 - Modelo base: https://huggingface.co/BAAI/bge-small-en-v1.5
+- Ficheros incluidos en el repositorio: `model_int8.onnx`, `model.onnx`, `porul_config.json`, `tokenizer.json`, `tokenizer_config.json`, `vocab.txt`, `training_metrics.json` y `onnx_export_report.json` (disponibles en la URL del modelo)

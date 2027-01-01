@@ -5,9 +5,9 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/MiniCPM5-2B-Mobilint-ARIES",
   "created_at": "2026-12-20T20:54:52.000Z",
-  "updated_at": "2026-12-29T09:24:30.000Z",
-  "license": "apache-2.0",
-  "license_family": "oss",
+  "updated_at": "2027-01-01T06:26:13.000Z",
+  "license": "xylolabs-proprietary-1.0",
+  "license_family": "non-commercial",
   "pipeline_tag": "text-generation",
   "library": "mobilint",
   "languages": [
@@ -16,11 +16,9 @@
     "multilingual"
   ],
   "tags": [
-    "mobilint",
-    "aries",
-    "mla100",
+    "npu40",
+    "n40pack",
     "npu",
-    "mxqpack",
     "quantized",
     "minicpm",
     "minicpm5",
@@ -33,7 +31,7 @@
     "arxiv:2602.09003",
     "base_model:openbmb/MiniCPM5-2B",
     "base_model:quantized:openbmb/MiniCPM5-2B",
-    "license:apache-2.0",
+    "license:other",
     "region:us"
   ],
   "likes": 0,
@@ -41,7 +39,7 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 2832949952,
+  "storage_bytes": 2832966336,
   "storage_human": "2.8 GB",
   "context_length": null,
   "base_model": "openbmb/MiniCPM5-2B",
@@ -52,8 +50,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Xylolabs/MiniCPM5-2B-NPU40",
+  "renamed_at": "2027-01-01T07:09:59.659Z",
   "benchmarks": [],
   "sources": []
 }

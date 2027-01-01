@@ -2,96 +2,97 @@
 
 ## Resumen
 
-Younicorn/gte-modernbert-base-ONNX es una coleccion de grafos ONNX cuantizados del modelo de embeddings Alibaba-NLP/gte-modernbert-base, un encoder basado en la arquitectura ModernBERT disenado para generacion de representaciones vectoriales de texto (feature-extraction y sentence-similarity). El autor, Younicorn, publica en un unico repositorio todas las precisiones disponibles en formato `onnx/{componente}_{precision}.onnx`, con pesos externos en ficheros `*.onnx_data`, de modo que cualquier programa de ONNX Runtime (Python, C++, C#, transformers.js) puede cargarlos directamente.
+gte-modernbert-base-ONNX es una distribucion en formato ONNX del modelo de embeddings de frases Alibaba-NLP/gte-modernbert-base, publicada por el usuario Younicorn. Su proposito es ofrecer el mismo modelo de extraccion de caracteristicas en varias precisiones cuantizadas (fp16, fp8, q8f16, yd-q8mf16 e int16) dentro de un unico repositorio, de modo que cualquier programa con ONNX Runtime pueda cargarlo directamente en Python, C++, C#, navegador (WebGPU/WASM) o entornos con NPU.
 
-El modelo resuelve el problema de desplegar un encoder de embeddings de alta calidad en entornos con restricciones de memoria o de plataforma: ofrece variantes de 150 MB a 299 MB que cubren GPU, CPU, WebGPU, WASM, NPU, WebNN y TensorRT. Es relevante ahora porque ModernBERT es una de las arquitecturas de encoder mas eficientes de la familia BERT (atencion con ventana deslizante y RoPE), y estas conversiones permiten usarla tanto en servidores como en navegador sin reentrenar.
+El modelo base es ModernBERT, un encoder basado en transformer con atencion optimizada para secuencias largas, orientado a tareas de recuperacion de informacion y similitud semantica (evaluado en MTEB). Esta redistribucion no altera la arquitectura ni la licencia (Apache 2.0), sino que anade grafos ONNX con cuantizacion y pesos externos, reduciendo el tamano por grafo desde 299 MB en fp16 hasta 150 MB en fp8.
 
-El repositorio ocupa 1,1 GB e incluye las precisiones `fp16`, `yd-q8mf16`, `q8f16`, `fp8` e `int16`; los grafos en float32 son la referencia de la que se derivan y no se publican.
+Es relevante porque facilita el despliegue de un modelo de embeddings de referencia (usado en RAG y busqueda semantica) en infraestructura heterogenea, con cuantizaciones que conservan una fidelidad coseno de 0.990-1.000 frente al grafo float32 de referencia y velocidades de 1.200 a 2.035 consultas por segundo en GPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (encoder transformer con atencion de ventana deslizante y RoPE) |
+| Arquitectura | Transformer encoder ModernBERT (modelo base Alibaba-NLP/gte-modernbert-base) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | fp16, yd-q8mf16 (8,4 bits de media, computo fp16), q8f16 (pesos 8 bits, computo fp16), fp8 (E4M3, W8A8), int16 (activaciones int16, pesos int8, A16W8) |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | ONNX con pesos externos (`*.onnx_data`) |
-| Tamano del repo | 1,1 GB |
-| Pipeline | sentence-similarity / feature-extraction |
-| Libreria | onnx |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | fp16, fp8 (E4M3, W8A8), q8f16 (8-bit pesos, compute fp16), yd-q8mf16 (Youni Dynamic, 8.4 bits de media), int16 (A16W8) |
+| Idiomas soportados | ingles (tag `language: en`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | ONNX con pesos externos `*.onnx_data`; ficheros `onnx/{component}_{precision}.onnx` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base, Alibaba-NLP/gte-modernbert-base, es un encoder ModernBERT orientado a generacion de embeddings y recuperacion de informacion. ModernBERT sustituye la atencion completa de BERT por atencion con ventana deslizante y atencion global intercalada, y emplea RoPE en lugar de embeddings posicionales absolutos, lo que reduce el coste cuadratico en secuencias largas. El modelo se evalua en tareas MTEB y se orienta a similitud de frases y recuperacion.
+El modelo base, Alibaba-NLP/gte-modernbert-base, es un encoder ModernBERT especializado en embeddings de frases y recuperacion de informacion. ModernBERT sustituye parte de la atencion completa por atencion local con rotatory position embeddings, lo que permite procesar secuencias mas largas con menor coste computacional que un BERT clasico. La tarea declarada es `sentence-similarity` y `feature-extraction`, con evaluacion en MTEB.
 
-Este repositorio no entrena ningun modelo: convierte el modelo base a ONNX en varias precisiones. La cuantizacion `yd-q8mf16` ("Youni Dynamic") promedia 8,4 bits con computo en float16; `q8f16` usa pesos de 8 bits con computo float16; `fp8` usa pesos y activaciones FP8 E4M3 (W8A8); `int16` usa activaciones int16 con pesos int8 (A16W8). Las variantes que perdian calidad o no aportaban ganancia fueron eliminadas y no se listan. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
+Esta publicacion concreta no incluye entrenamiento nuevo: es una conversion del modelo base a grafos ONNX en cinco precisiones. Las variantes que perdian calidad o no aportaban mejoria fueron eliminadas por el autor; los grafos float32 de referencia no se publican. Las mediciones de fidelidad, velocidad y memoria se realizaron en una NVIDIA RTX 4070 Ti (12 GB) con un Intel i7-8700K y ONNX Runtime 1.29 (GPU con CUDA, CPU para las precisiones destinadas a CPU).
 
 ## Capacidades
 
-- Generacion de embeddings de texto para similitud de frases y recuperacion de informacion (retrieval).
-- Feature extraction: representaciones vectoriales por secuencia utilizables en pipelines de busqueda semantica y RAG.
-- Ejecucion en multiples backends de ONNX Runtime: GPU CUDA, CPU, WebGPU, WASM, NPU, WebNN y TensorRT.
-- Ejecucion en navegador mediante onnxruntime-web 1.30 o superior (WebGPU y WASM).
-- Compatibilidad con text-embeddings-inference y endpoints compatibles.
-- Soporte multilingue: no; el modelo esta etiquetado solo para ingles (`en`).
-- Tool calling, agentes, razonamiento multi-paso, vision, audio y modo thinking: no disponibles (es un encoder de embeddings, no un modelo generativo).
+- Generacion de embeddings de frases y documentos para similitud semantica y recuperacion (retrieval).
+- Extraccion de caracteristicas (`feature-extraction`) para pipelines de RAG, busqueda y clasificacion por similitud.
+- Evaluado en MTEB en tareas de retrieval: bitext-fr-en y squad-en con ndcg10 reportado por precision.
+- Ejecucion multiplataforma mediante ONNX Runtime: Python, C++, C#, transformers.js, WebGPU y WASM.
+- En navegador, WebGPU requiere onnxruntime-web 1.30 o superior; la importacion `onnxruntime-web` clasica mantiene un proveedor WebGPU antiguo que no carga las capas de 8 bits.
+- Soporte para despliegue en text-embeddings-inference y endpoints compatibles (tags `text-embeddings-inference` y `endpoints_compatible`).
+- No se declaran capacidades de generacion de texto, razonamiento, codigo, tool calling ni agentes: es un modelo de embeddings.
 
 ## Casos de uso
 
-- Busqueda semantica en produccion: el modelo genera embeddings de documentos y consultas para un indice vectorial; las variantes `q8f16` (195 MB) o `yd-q8mf16` (166 MB) reducen memoria y mantienen ndcg10 de 94,68 % y 94,00 % respectivamente en retrieval bitext-fr-en y squad-en.
-- RAG (retrieval-augmented generation): como encoder de recuperacion en pipelines que alimentan a un LLM; la precision `fp16` (299 MB) ofrece la mejor fidelidad (ndcg10 94,67 % en bitext-fr-en, 89,12 % en squad-en) con 1211,2 queries/s en GPU.
-- Deduplicacion y clustering de textos: similitud coseno entre embeddings para agrupar documentos o detectar duplicados en corpus en ingles.
-- Busqueda en navegador sin servidor: las variantes `fp16`, `yd-q8mf16` y `q8f16` corren en WebGPU y WASM con onnxruntime-web 1.30+, permitiendo similitud semantica en cliente.
-- Despliegue en CPU o dispositivos edge: `int16` (267 MB) esta pensado para NPU, CPU, WebNN y WASM, y `yd-q8mf16` reduce la huella a 385 MB de memoria en carga ligera.
-- Clasificacion y reranking de candidatos: usar los embeddings como entrada de un clasificador o reranker en pipelines de busqueda; el modelo base esta evaluado en MTEB.
-- Inferencia de alto rendimiento con TensorRT: `fp8` alcanza 2035,9 queries/s (ganancia sobre `fp16` en TensorRT) con 403 MB de memoria, adecuado para servicios de recuperacion a gran escala.
+- Busqueda semantica en produccion: indexar documentos con los grafos `q8f16` o `yd-q8mf16` (166-195 MB) y servir consultas con 1.500-1.537 queries/s en GPU, manteniendo ndcg10 de 88,95-89,00 % en squad-en.
+- RAG sobre documentacion interna: generar embeddings de chunks y consultas en un servicio ONNX Runtime embebido en la aplicacion, sin dependencias de PyTorch.
+- Inferencia en navegador: usar los grafos `fp16`/`q8f16` con onnxruntime-web 1.30+ (WebGPU o WASM) para busqueda semantica cliente-side sin enviar datos al servidor.
+- Despliegue en edge o NPU: la variante `int16` (A16W8) esta pensada para NPU, CPU, WebNN y WASM, con ndcg10 de 88,81 % en squad-en y 94,37 % en bitext-fr-en.
+- Deduplicacion y agrupamiento de textos: comparar embeddings coseno para detectar documentos o tickets duplicados en lotes, aprovechando la fidelidad de 1.000 frente a float32 en fp16 y q8f16.
+- Servicio de similitud de frases compatible con text-embeddings-inference: desplegar el grafo `fp16` en un endpoint estandar de embeddings para pipelines existentes.
+- Clasificacion zero-shot por prototipos: calcular embeddings de etiquetas y textos y asignar la clase mas cercana, con coste de memoria de 385-541 MB por proceso.
 
 ## Benchmarks y rendimiento
 
-Datos de calidad y rendimiento publicados por el autor (medidos en una NVIDIA RTX 4070 Ti de 12 GB y un Intel i7-8700K con ONNX Runtime 1.29; la fidelidad es la similitud coseno frente al grafo float32):
+Datos publicados por el autor (RTX 4070 Ti 12 GB, i7-8700K, ONNX Runtime 1.29). La fidelidad es la similitud coseno frente al grafo float32 (1 = identico).
 
-| Precision | Tamano | Calidad (ndcg10 bitext-fr-en / squad-en) | Velocidad | Memoria |
-|---|---|---|---|---|
-| fp16 | 299 MB | 94,67 % / 89,12 % | 1211,2 queries/s (GPU) | 541 MB |
-| yd-q8mf16 | 166 MB | 94,68 % / 89,00 % | 1536,8 queries/s (GPU) | 385 MB |
-| q8f16 | 195 MB | 94,67 % / 88,95 % | 1477,2 queries/s (GPU) | 407 MB |
-| fp8 | 150 MB | 93,65 % / 88,99 % | 2035,9 queries/s | 403 MB |
-| int16 | 267 MB | 94,37 % / 88,81 % | no disponible | no disponible |
+| Precision | Tamano | Calidad (ndcg10) | Fidelidad | Velocidad (GPU) | Memoria |
+|---|---|---|---|---|---|
+| fp16 | 299 MB | bitext-fr-en 94,67 % · squad-en 89,12 % | 1,000 | 1211,2 queries/s | 541 MB |
+| yd-q8mf16 | 166 MB | bitext-fr-en 94,68 % · squad-en 89,00 % | 1,000 | 1536,8 queries/s | 385 MB |
+| q8f16 | 195 MB | bitext-fr-en 94,67 % · squad-en 88,95 % | 1,000 | 1477,2 queries/s | 407 MB |
+| fp8 | 150 MB | bitext-fr-en 93,65 % · squad-en 88,99 % | 0,990 | 2035,9 queries/s | 403 MB |
+| int16 | 267 MB | bitext-fr-en 94,37 % · squad-en 88,81 % | 0,994 | no disponible | no disponible |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible; el modelo es un encoder de embeddings y no un modelo generativo.
+Notas del autor: la velocidad y memoria de `fp8` son su ganancia sobre `fp16` en TensorRT aplicada a la fila de `fp16`. La memoria corresponde a carga ligera del proceso; lotes mayores o el pool de memoria por defecto de ONNX Runtime consumen mas. No se publican resultados de MMLU, HumanEval ni GSM8K por tratarse de un modelo de embeddings.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 385 MB y 541 MB de memoria de proceso en carga ligera segun la precision (`yd-q8mf16` 385 MB, `fp8` 403 MB, `q8f16` 407 MB, `fp16` 541 MB); lotes mayores o el pool de memoria por defecto de ONNX Runtime consumen mas.
-- GPU recomendadas: el autor midio con una NVIDIA RTX 4070 Ti (12 GB); `fp8` requiere TensorRT o CUDA; `fp16`, `yd-q8mf16` y `q8f16` funcionan en GPU, CPU, WebGPU y WASM; `int16` en NPU, CPU, WebNN y WASM.
-- Cabe en GPU de consumo: si, practicamente cualquier GPU con al menos 1 GB de VRAM libre; el modelo es muy pequeno (150-299 MB por grafo).
-- Opciones de despliegue: ONNX Runtime (Python, C++, C#, transformers.js), onnxruntime-web 1.30+ para WebGPU y WASM, TensorRT para `fp8`, text-embeddings-inference y endpoints compatibles.
-- Latencia y throughput estimados: 1211,2 queries/s con `fp16` en GPU, 1477,2 con `q8f16`, 1536,8 con `yd-q8mf16` y 2035,9 con `fp8` en TensorRT (ganancia sobre `fp16`); no hay datos de latencia en CPU.
+- VRAM/memoria de proceso: 385 MB (`yd-q8mf16`), 403 MB (`fp8`), 407 MB (`q8f16`), 541 MB (`fp16`); `int16` no medido.
+- GPU de referencia medida: NVIDIA RTX 4070 Ti 12 GB con CUDA; `fp8` requiere TensorRT o CUDA.
+- Cabe en cualquier GPU consumer moderna: el grafo mas grande (299 MB en fp16) deja amplio margen en tarjetas de 8-12 GB.
+- Aceleradores: `int16` orientado a NPU, CPU, WebNN y WASM; el resto a GPU, CPU, WebGPU y WASM segun la tabla del autor.
+- Opciones de despliegue: ONNX Runtime (Python, C++, C#, transformers.js), onnxruntime-web 1.30+ para WebGPU/WASM, TensorRT para `fp8`, text-embeddings-inference.
+- Throughput medido en GPU: entre 1.211 y 2.036 queries/s segun precision; no se reportan latencias individuales ni rendimiento en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Formato | Tamano por grafo | Precision | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Younicorn/gte-modernbert-base-ONNX | no disponible | no disponible | ndcg10 94,67 % (bitext-fr-en) en fp16 | apache-2.0 | ONNX en HF |
-| Alibaba-NLP/gte-modernbert-base | no disponible | no disponible | modelo base de referencia | apache-2.0 | HF (safetensors) |
-| Otros encoders de embeddings en ONNX | no disponible | no disponible | no disponible | no disponible | no disponible |
+| gte-modernbert-base-ONNX | ONNX cuantizado | 150-299 MB | Hasta fp8 (W8A8) | Apache 2.0 | Hugging Face (112 descargas) |
+| Alibaba-NLP/gte-modernbert-base | Pesos originales (no ONNX) | no disponible | float32/float16 | Apache 2.0 | Hugging Face, repo oficial del base model |
+| Otras variantes ONNX del base model | no disponible | no disponible | no disponible | no disponible | no disponible en la informacion proporcionada |
 
-No se dispone de datos suficientes en la informacion proporcionada para comparar con alternativas concretas de la misma categoria (mismo tamano o misma tarea).
+No se dispone de datos de otros modelos comparables (por ejemplo, encoders de embeddings de tamano similar) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible; el modelo base esta entrenado principalmente en ingles y puede heredar sesgos de sus datos de entrenamiento.
-- Riesgo de alucinacion: no aplica en el sentido generativo, pero los embeddings pueden producir similitudes erroneas en dominios fuera de distribucion.
-- Limitaciones de contexto o idioma: el modelo esta etiquetado solo para ingles (`en`); la longitud de contexto no esta disponible en la informacion proporcionada.
-- Restricciones de licencia: apache-2.0, permisiva para uso comercial, heredada del modelo base.
-- Caveats para produccion: los grafos float32 de referencia no se publican; `fp8` solo funciona en TensorRT o CUDA; en navegador, el import `onnxruntime-web` antiguo no carga las capas de 8 bits (`yd-q8mf16`, `q8f16`) y algunos grafos `fp16` dan salidas incorrectas, por lo que es obligatorio usar `onnxruntime-web/webgpu` 1.30 o superior; las variantes que perdian calidad o no aportaban ganancia fueron eliminadas.
-- El repositorio tiene 95 descargas y 0 likes en el momento de la consulta, lo que indica un uso muy limitado y poca validacion comunitaria.
+- Idioma: el modelo base esta etiquetado solo para ingles (`language: en`); los resultados en bitext-fr-en reflejan la tarea de retrieval, no soporte multilingue garantizado.
+- Longitud de contexto: no se indica en la informacion disponible; conviene verificar la del modelo base antes de indexar documentos largos.
+- Calidad `fp8`: pierde aproximadamente 1,02 puntos de ndcg10 en bitext-fr-en (93,65 % frente a 94,67 %) y su fidelidad coseno baja a 0,990; solo es recomendable si la velocidad (2.035,9 queries/s) es critica.
+- Navegador: con la importacion `onnxruntime-web` clasica las capas de 8 bits no cargan y algunos grafos `fp16` dan salidas incorrectas; es obligatorio onnxruntime-web 1.30+ con `onnxruntime-web/webgpu`.
+- Grafos float32 no publicados: la referencia de maximal precision solo existe via `fp16`.
+- Mediciones limitadas: un unico hardware (RTX 4070 Ti + i7-8700K) y carga ligera; no extrapolar a lotes grandes sin probar el pool de memoria de ONNX Runtime.
+- Como todo embedding, no genera texto ni razona: errores de recuperacion pueden pasar inadvertidos sin una capa de validacion.
+- Uso comercial permitido por Apache 2.0, sin restricciones adicionales declaradas por el autor de la redistribucion.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Younicorn/gte-modernbert-base-ONNX
+- Hugging Face: https://huggingface.co/Younicorn/gte-modernbert-base-ONNX
 - Modelo base: https://huggingface.co/Alibaba-NLP/gte-modernbert-base
+- ONNX Runtime Web (requerido 1.30+ para WebGPU): no disponible en la informacion proporcionada

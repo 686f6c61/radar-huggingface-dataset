@@ -21,9 +21,9 @@
     "diffusers:Kandinsky3DTexturePipeline",
     "region:us"
   ],
-  "likes": 33,
+  "likes": 35,
   "downloads_30d": 124,
-  "trending_score": 33,
+  "trending_score": 35,
   "parameters": 6370166912,
   "parameters_human": "6.37B",
   "storage_bytes": 27106541380,

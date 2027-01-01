@@ -2,90 +2,91 @@
 
 ## Resumen
 
-El modelo `halfbit/Qwen4-35B-A3B-abliterated-omp-GSQ-RCO-GGUF` es una variante cuantizada en formato GGUF de Qwen4-35B-A3B, una arquitectura MoE (Mixture of Experts) de 35.000 millones de parámetros totales y aproximadamente 3.000 millones de parámetros activos por token. Lo publica el usuario halfbit en Hugging Face como un merge de dos linajes: una versión "abliterated" (con las capas de rechazo neutralizadas) cuantizada con GSQ-RCO por SC117, y un LoRA de adaptación para agentes de programación ("omp-v3") de wolfiesch.
+Qwen4-35B-A3B-abliterated-omp-GSQ-RCO-GGUF es una publicacion comunitaria de pesos cuantizados en formato GGUF del modelo Qwen4-35B-A3B, una arquitectura de mezcla de expertos (MoE) de 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token, segun la nomenclatura "A3B". El repositorio lo mantiene el usuario halfbit y combina dos linajes: por un lado, la variante "abliterated" de SC117 con las tecnicas GSQ y RCO; por otro, una LoRA de terceros (wolfiesch/Qwen4-35B-A3B-omp-v3-lora) orientada a "omp" y a agentes de programacion, con un adaptador de harness.
 
-El modelo está orientado a generación de texto y tareas de agente de código ("coding-agent", "harness-adapter"), con capacidades sin censura ("uncensored") derivadas del proceso de abliteration. Se distribuye bajo licencia Apache 2.0, con acceso restringido (gated) que exige aceptar condiciones en Hugging Face, y el repositorio ocupa 16,1 GB.
+El modelo resuelve el problema de ejecutar un MoE de 35B en hardware modesto mediante cuantizacion GGUF, y a la vez ofrece una variante sin los filtros de rechazo tipicos del modelo base ("abliterated" / "uncensored"). Es relevante ahora porque el ecosistema de runtimes locales (llama.cpp, Ollama, LM Studio) permite ejecutar modelos MoE con pocos parametros activos a velocidades altas, y porque las publicaciones comunitarias de este tipo reducen la barrera para experimentar con agentes de codigo autoalojados.
 
-Su relevancia radica en combinar una arquitectura MoE eficiente (pocos parámetros activos por token) con cuantización GGUF para despliegue local, y en ofrecer una alternativa sin filtros de contenido para pipelines de agentes y programación. No obstante, la información pública disponible es muy limitada y muchos datos técnicos no están documentados.
+Se trata de un repositorio con acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargarlo. La informacion disponible no detalla los hiperparametros de cuantizacion, ni el dataset de entrenamiento, ni resultados de evaluacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts), transformer; detalles internos no disponibles |
-| Parametros totales | 35B (según el nombre del modelo; no confirmado en la ficha) |
-| Parametros activos | ~3B (según el sufijo A3B del nombre; no confirmado) |
+| Arquitectura | Transformer de mezcla de expertos (MoE), segun la etiqueta "moe" |
+| Parametros totales | 35.000 millones (segun la denominacion Qwen4-35B-A3B) |
+| Parametros activos | aproximadamente 3.000 millones (segun "A3B") |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (variantes GSQ-RCO; niveles concretos no disponibles) |
+| Tipos de cuantizacion | GGUF (el repo pesa 16,1 GB; no se detallan los niveles concretos: Q4_K_M, Q5_K_M, etc.) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (libreria: gguf) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un transformer con mezcla de expertos (MoE), inferida del sufijo "A3B" y de las etiquetas "moe" del repositorio. El modelo deriva de un merge de dos componentes: por un lado, la versión `SC117/Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF`, que aplica un proceso de abliteration (eliminación de la dirección de rechazo en el espacio de activaciones) y cuantización GSQ-RCO; por otro, el LoRA `wolfiesch/Qwen4-35B-A3B-omp-v3-lora`, orientado a adaptación para agentes de programación ("omp", "harness-adapter").
+La arquitectura es una mezcla de expertos (MoE) derivada de Qwen4-35B-A3B, con 35B parametros totales y unos 3B activos por token. El repositorio no documenta el numero de capas, el numero de expertos, la dimension oculta, el mecanismo de atencion ni la longitud de contexto de entrenamiento, por lo que esos datos figuran como no disponibles.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF, DPO u otras técnicas de alineación. Tampoco se documentan innovaciones técnicas específicas más allá de las mencionadas (abliteration, cuantización GSQ-RCO, merge de LoRA). Las etiquetas del repositorio referencian dos artículos de arXiv (`arxiv:2604.18556` y `arxiv:2605.00649`), pero no se dispone de su contenido en la información proporcionada.
+El linaje de pesos indica una cadena de modificaciones: el modelo base Qwen4-35B-A3B se somete a un proceso de "abliteration" (modificacion de pesos para reducir los comportamientos de rechazo), se le aplican las tecnicas identificadas como GSQ y RCO (no se describe su naturaleza en la informacion disponible), y despues se fusiona con la LoRA wolfiesch/Qwen4-35B-A3B-omp-v3-lora, orientada a "omp" y a tareas de agente de codigo, con un adaptador ("harness-adapter") y fusion de LoRA ("lora-merge"). El repositorio referencia dos articulos, arXiv:2604.18556 y arXiv:2605.00649, que probablemente describen las tecnicas GSQ y RCO; no se aporta su contenido. No hay informacion sobre tokens de entrenamiento, composicion del dataset, RLHF o DPO, ni innovaciones de decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generación de texto en formato GGUF, apta para inferencia local con llama.cpp y derivados.
-- Orientación a agentes de programación ("coding-agent") gracias al LoRA omp-v3 integrado.
-- Soporte de "harness-adapter", es decir, adaptación a entornos de ejecución de agentes (el detalle concreto no está documentado).
-- Comportamiento sin censura ("uncensored") derivado de la abliteration, lo que reduce los rechazos ante solicitudes sensibles.
-- Capacidad multilingüe: no disponible (no se documentan idiomas).
-- Tool calling / function calling: no disponible explícitamente, aunque el enfoque de agente sugiere soporte; no confirmado.
-- Modo de razonamiento extendido ("thinking"): no disponible.
-- Visión, audio u otras modalidades: no disponibles.
+- Generacion de texto autoregresiva en formato GGUF, apta para runtimes locales.
+- Razonamiento y programacion orientados a agentes ("coding-agent"), segun las etiquetas del repositorio y la LoRA omp.
+- Capacidades de agente y ejecucion de tareas multi-paso derivadas de la LoRA de harness ("harness-adapter").
+- Comportamiento sin filtros de rechazo ("abliterated", "uncensored"), que reduce las negativas del modelo base.
+- Multilingue: no confirmado; no hay lista de idiomas soportados.
+- Tool calling / function calling: no documentado en la informacion disponible.
+- Vision, audio, modo "thinking": no documentado; las etiquetas no lo mencionan.
+- Eficiencia de inferencia propia de un MoE con ~3B parametros activos.
 
 ## Casos de uso
 
-- Agentes de programación autónomos: el modelo incorpora un LoRA específico para agentes de código ("omp-v3") y etiquetas de "harness-adapter", lo que lo hace adecuado para integrarse en bucles de edición de código, ejecución de tests y corrección iterativa dentro de un harness de agente.
-- Asistentes de código sin filtros de contenido: la variante abliterated reduce los rechazos en tareas de seguridad ofensiva, análisis de vulnerabilidades o generación de exploits en entornos controlados de pentesting, donde los modelos alineados suelen declinar.
-- Despliegue local en estaciones de trabajo: el formato GGUF y el tamaño del repositorio (16,1 GB) permiten ejecutar el modelo en equipos con GPU de consumo mediante llama.cpp u Ollama, sin depender de APIs externas.
-- Pipelines de CI/CD con revisión de código: al ser un MoE con pocos parámetros activos, el coste por token es menor que el de un denso de 35B, lo que facilita su uso en tareas repetitivas de análisis estático, generación de parches y resúmenes de cambios.
-- Investigación sobre abliteration y seguridad de modelos: el modelo sirve como caso de estudio para evaluar cómo el proceso de abliteration afecta a la utilidad, la tasa de rechazo y la calidad en tareas de código.
-- Evaluación de merges de LoRA en GGUF: permite estudiar el efecto de combinar un LoRA de dominio (programación/agentes) con una cuantización agresiva sobre el rendimiento final.
-- Generación de documentación técnica y explicaciones de código en local, con la ventaja de no enviar código propietario a servicios externos.
+- Asistente de codigo autoalojado: desplegar el GGUF en llama.cpp u Ollama para autocompletado y generacion de parches en un IDE, aprovechando los ~3B parametros activos para velocidad interactiva en GPU de consumo.
+- Agente de CI/CD para correccion de errores: integrar el modelo como agente multi-paso que lea logs de tests y proponga parches, apoyandose en la LoRA de agente de codigo ("omp" / harness).
+- Entorno de investigacion sobre alineacion y seguridad: usar la variante "abliterated" para estudiar diferencias de comportamiento frente al modelo base en condiciones controladas.
+- Cuaderno de pruebas sin censura para redaccion tecnica delicada (seguridad ofensiva, analisis de malware en laboratorio), donde el modelo base rechaza solicitudes legitimas.
+- Entrenamiento y evaluacion de harness de agentes: el adaptador de harness incluido permite experimentar con interacciones multi-turno y eleccion de herramientas.
+- Evaluacion comparativa de cuantizaciones GGUF: el repo ofrece pesos MoE de 35B en 16,1 GB, lo que permite medir perdida de calidad frente a cuantizaciones mayores en una misma GPU.
+- Prototipos locales de asistente de terminal o CLI con contexto limitado; adecuado cuando no se quiere depender de APIs externas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye puntuaciones de MMLU, HumanEval, GSM8K ni de evaluaciones propias de la cuantizacion GSQ/RCO o del proceso de abliteration.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial. Como referencia orientativa basada en el tamaño del repositorio (16,1 GB), una cuantización de ~4 bits de un modelo de 35B ocuparía del orden de 18-20 GB en memoria, pero el dato no está confirmado en la ficha.
-- GPU recomendadas: no disponibles. Por el tamaño del repositorio, cabría esperar viabilidad en GPU con 24 GB o más (RTX 4090, RTX 3090, A6000), pero no está documentado.
-- Cabe en GPU de consumo: probablemente en RTX 4090 (24 GB) con cuantizaciones bajas, aunque no confirmado.
-- Opciones de despliegue: llama.cpp, Ollama y otros runners compatibles con GGUF; vLLM y TGI no están confirmados para este formato concreto.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el repo pesa 16,1 GB, por lo que una cuantizacion Q4–Q5 tarda ese orden de magnitud en memoria. Con 24 GB de VRAM (RTX 4090, 3090, A10) se ejecuta con holgura y algo de contexto adicional; con 16 GB (RTX 4080, 5070 Ti) puede requerir cuantizacion menor u offload parcial.
+- GPU recomendadas: RTX 4090 / RTX 3090 (24 GB) para uso local confortable; A100 40/80 GB, H100 o L40S para despliegues multiusuario. En GPU de 12 GB (RTX 4070, 3060 12 GB) cabe con cuantizacion muy agresiva o descargando capas a CPU.
+- Consumer GPU: si, cabe en RTX 4090, 3090 y 4080 con cuantizacion adecuada; en 12 GB esta al limite.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, kobold.cpp y servidores compatibles con GGUF (llama-server). vLLM y TGI requeririan convertir a safetensors y no se documentan para esta publicacion.
+- Latencia y throughput: no disponibles. Al ser un MoE con ~3B activos, se espera un throughput alto para su tamano en GPU moderna, pero no hay mediciones publicadas en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| halfbit/Qwen4-35B-A3B-abliterated-omp-GSQ-RCO-GGUF | 35B totales / ~3B activos (según nombre) | no disponible | Apache 2.0 | Gated en HF | GGUF, abliterated, LoRA de agente de código |
-| SC117/Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF | 35B / ~3B activos (según nombre) | no disponible | no disponible | HF | Modelo base del merge, sin LoRA omp |
-| wolfiesch/Qwen4-35B-A3B-omp-v3-lora | LoRA sobre Qwen4-35B-A3B | no disponible | no disponible | HF | Adaptador de agente de programación |
-| Qwen4-35B-A3B (original) | 35B / ~3B activos (según nombre) | no disponible | no disponible | HF | Modelo base sin abliteration ni LoRA |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| halfbit/Qwen4-35B-A3B-abliterated-omp-GSQ-RCO-GGUF (este) | 35B totales, ~3B activos | no disponible | Apache 2.0 | GGUF, acceso restringido (gated) |
+| SC117/Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF (modelo base del merge) | 35B totales, ~3B activos | no disponible | no disponible | GGUF |
+| Qwen4-35B-A3B (modelo original) | 35B totales, ~3B activos | no disponible | no disponible en esta informacion | no disponible |
+| wolfiesch/Qwen4-35B-A3B-omp-v3-lora | LoRA sobre Qwen4-35B-A3B | no disponible | no disponible | LoRA |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
+La comparativa se limita a los componentes del linaje porque no hay datos de terceros ni puntuaciones de benchmark en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- La abliteration elimina la dirección de rechazo, lo que puede degradar la calidad en tareas que requieren matices de seguridad y aumentar la probabilidad de generar contenido dañino o inexacto.
-- Riesgo de alucinación no cuantificado; no hay benchmarks publicados que permitan estimarlo.
-- La cuantización GGUF introduce pérdida de precisión adicional respecto al modelo en punto flotante; el impacto concreto no está documentado.
-- El acceso está restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar, lo que puede limitar su uso automatizado en producción.
-- No se documentan idiomas soportados ni longitud de contexto, lo que impide garantizar su comportamiento en casos multilingües o de contexto largo.
-- El modelo es un merge no oficial (halfbit) sobre linajes de terceros; no hay garantía de soporte, mantenimiento ni trazabilidad completa del entrenamiento.
-- La licencia Apache 2.0 permite uso comercial, pero las obligaciones de atribución y las condiciones del acceso gated deben revisarse antes de desplegarlo.
-- No se dispone de información sobre sesgos conocidos ni sobre evaluación de seguridad.
+- Las tecnicas de abliteration reducen los rechazos pero pueden degradar la calidad en tareas sensitivas, aumentar la probabilidad de salidas inapropiadas o afectar la calibracion del modelo.
+- Riesgo de alucinacion no medido; al no haber benchmarks, no es posible estimar su fiabilidad en matematicas, razonamiento o codigo.
+- La fusion de LoRA y la posterior cuantizacion GGUF pueden introducir perdida de calidad respecto al modelo original; no hay evaluaciones documentadas.
+- Contexto maximo e idiomas soportados sin documentar; conviene verifyar el limite real de contexto en el runtime antes de usarlo en produccion.
+- Licencia Apache 2.0 en este repositorio, pero las licencias del modelo base y de la LoRA de origen no se detallan; conviene revisarlas antes de uso comercial.
+- El acceso es restringido (gated): hay que aceptarlo y las condiciones pueden cambiar sin aviso.
+- Es una publicacion comunitaria con 152 descargas y 5 likes en el momento de redactar; no hay mantenimiento garantizado ni soporte.
+- Etiqueta "uncensored": puede generar contenido no apto para usuarios finales sin moderacion adicional.
+- No hay informacion sobre soporte de tool calling, aunque las etiquetas sugieren uso como agente; debe probarse antes de confiar en llamadas a funciones.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/halfbit/Qwen4-35B-A3B-abliterated-omp-GSQ-RCO-GGUF
-- Modelo base (abliterated GSQ-RCO): https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF
-- LoRA omp-v3: https://huggingface.co/wolfiesch/Qwen4-35B-A3B-omp-v3-lora
-- Artículo arXiv referenciado: https://arxiv.org/abs/2604.18556
-- Artículo arXiv referenciado: https://arxiv.org/abs/2605.00649
+- Modelo base (GGUF abliterated): https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF
+- LoRA omp: https://huggingface.co/wolfiesch/Qwen4-35B-A3B-omp-v3-lora
+- Articulo referenciado: https://arxiv.org/abs/2604.18556
+- Articulo referenciado: https://arxiv.org/abs/2605.00649

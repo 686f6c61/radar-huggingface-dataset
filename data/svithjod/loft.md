@@ -1,90 +1,86 @@
 # Svithjod/LoFT
 
 ## Resumen
+LoFT (Looped Foundation Transformer for Video Geometry) es un modelo de vision por computador desarrollado por Horizon Robotics (publicado en el repositorio Svithjod/LoFT en Hugging Face) que reconstruye geometria 3D a partir de video RGB ordenado. Resuelve el problema de estimacion conjunta de profundidad y pose de camara en secuencias de video, tarea clave para reconstruccion 3D, robotica y percepcion visual. El modelo se distribuye como checkpoint de PyTorch (`checkpoint.pt` + `config.json`) bajo licencia Apache 2.0, con un tamano de repositorio de 4,1 GB, lo que sugiere un modelo de cientos de millones o miles de millones de parametros (el dato exacto no esta disponible en la informacion proporcionada). Su relevancia radica en que unifica profundidad, pose y reconstruccion geometrica en un unico transformer con mecanismo de "looping" (reaplicacion iterativa de bloques), una arquitectura compacta y eficiente para tareas de geometria de video.
 
-LoFT (Looped Foundation Transformer for Video Geometry) es un modelo fundacional preentrenado para reconstruir geometría 3D a partir de vídeo RGB ordenado. Lo desarrolla Svithjod, con código y página de proyecto asociados a Horizon Robotics, y se publica bajo licencia Apache 2.0 en Hugging Face. El repositorio ocupa 2,1 GB y distribuye un único archivo de pesos, `checkpoint.pt`, en formato PyTorch.
-
-El modelo resuelve el problema de estimar estructura tridimensional (geometría de escena, profundidad y movimiento de cámara de forma conjunta) desde secuencias de vídeo, una tarea relevante para robótica, conducción autónoma y reconstrucción 3D. Su interés técnico reside en la arquitectura "looped": un transformer con bloques compartidos que se aplican de forma iterativa, lo que reduce el número de parámetros manteniendo capacidad de cómputo efectiva.
-
-No es un modelo de lenguaje: no genera texto ni código, no tiene ventana de contexto en tokens y no soporta tool calling. La información pública disponible es mínima (model card breve, sin ficha de parámetros ni resultados de benchmarks), por lo que varios campos de esta ficha quedan como "no disponible".
+La ficha se basa exclusivamente en la model card (muy escueta) y en los metadatos del repositorio; la mayoria de especificaciones finas (parametros, contexto, dataset, benchmarks) no estan publicadas en la informacion disponible y se marcan como "no disponible". Para detalles de inferencia se remite al repositorio de codigo del autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con bloques compartidos aplicados en bucle ("looped"), orientado a geometría de vídeo |
-| Parametros totales | no disponible (el repo de pesos ocupa 2,1 GB, lo que sugiere del orden de cientos de millones de parámetros en fp32, pero no se confirma) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (entrada de vídeo RGB ordenado; número de fotogramas no especificado) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo visual, no lingüístico) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch (`checkpoint.pt`) |
+| Arquitectura | Transformer con mecanismo de bloques en bucle ("looped Foundation Transformer"); detalles especificos no disponibles |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (procesa video RGB ordenado; numero de frames maximo no publicado) |
+| Tipos de cuantizacion | no disponible (se distribuye checkpoint PyTorch en `checkpoint.pt`) |
+| Idiomas soportados | no aplica (modelo de vision, sin capacidades de lenguaje) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | PyTorch (`checkpoint.pt`) con `config.json` |
+| Pipeline | image-to-3d |
+| Tamano del repositorio | 4,1 GB |
+| Descargas | 5 |
+| Likes | 1 |
+| Fecha de creacion | 2026-12-09 |
+| Ultima actualizacion | 2026-12-30 |
 
 ## Arquitectura y entrenamiento
+LoFT es un transformer de vision que procesa secuencias ordenadas de imagenes RGB y estima conjuntamente profundidad y pose de camara para reconstruir geometria 3D. Su rasgo distintivo es el diseno "looped": los bloques del transformer se reaplican iterativamente sobre las representaciones, lo que permite aumentar la profundidad efectiva del modelo sin multiplicar los parametros. El nombre "Foundation Transformer" indica que el backbone es un transformer de proposito general entrenado para geometria de video, no una combinacion de redes especializadas por tarea.
 
-La model card describe LoFT como un "Looped Foundation Transformer for Video Geometry": un transformer fundacional en el que los bloques se reutilizan de forma iterativa (looping) para procesar secuencias de vídeo RGB ordenadas y producir una representación geométrica 3D. El detalle exacto de capas, dimensión de los embeddings, número de iteraciones del bucle y mecanismo de atención no está disponible en la información proporcionada; habría que consultar el paper (arXiv:2612.12494) y el repositorio de código.
-
-Tampoco se especifican en la información disponible el volumen de datos de entrenamiento, la composición del dataset, ni si se emplearon técnicas de ajuste como RLHF o DPO (poco habituales en modelos de geometría). La única referencia técnica concreta es la existencia de un paper asociado y de un repositorio de código con instrucciones de instalación e inferencia.
+Los datos de entrenamiento (numero de tokens/muestras de video, composicion del dataset, uso de RLHF/DPO) no estan detallados en la informacion proporcionada. Tampoco se describen innovaciones adicionales mas alla del mecanismo de bucle, ni datos de preentrenamiento especificos. Para informacion completa del entrenamiento se remite al paper (arXiv 2612.12494) y al repositorio de codigo.
 
 ## Capacidades
-
-- Reconstrucción de geometría 3D a partir de vídeo RGB ordenado (secuencias de fotogramas).
-- Estimación conjunta de estructura de escena y movimiento de cámara, según la descripción del modelo.
-- Procesamiento de vídeo como entrada; no es un modelo de texto ni multimodal de lenguaje.
-- No dispone de generación de texto, razonamiento lingüístico, código ni matemáticas.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso en el sentido de un LLM.
-- Capacidades multilingües: no aplica (modelo visual).
-- No se documentan modos especiales como thinking mode, visión-lenguaje, audio o decodificación especulativa.
+- Estimacion de profundidad a partir de video RGB ordenado.
+- Estimacion de pose de camara (pose estimation) sobre secuencias de video.
+- Reconstruccion 3D de geometria de escena (pipeline image-to-3d).
+- Procesamiento de video (secuencias de frames, no imagenes aisladas).
+- Modelo de vision puro: no genera texto, codigo ni matematicas.
+- Soporte de tool calling / function calling: no disponible (no aplica a modelo de vision).
+- Soporte de agentes y razonamiento multietapa: no disponible.
+- Capacidades multilingues: no disponibles (sin componente de lenguaje).
+- Capacidades especiales: mecanismo de bloques en bucle (looped) como innovacion arquitectonica.
 
 ## Casos de uso
-
-- Robótica: estimar la geometría del entorno a partir del vídeo de una cámara montada en el robot para planificación de movimiento y evitación de obstáculos; el modelo está orientado explícitamente a vídeo RGB ordenado, que es la entrada natural de una cámara a bordo.
-- Conducción autónoma y percepción vehicular: reconstruir estructura 3D de la escena a partir de secuencias de vídeo para tareas de percepción y localización, aprovechando que el modelo procesa vídeo ordenado en lugar de fotogramas aislados.
-- Reconstrucción 3D de interiores y escenas: generar geometría 3D a partir de vídeos grabados con un móvil o cámara, útil en inmobiliaria, arquitectura o gemelos digitales.
-- Realidad aumentada y mixta: obtener la geometría de la escena en tiempo de ejecución para anclar objetos virtuales sobre superficies reales.
-- Inspección industrial: reconstruir la geometría de piezas o instalaciones a partir de vídeo para detectar deformaciones o medir dimensiones.
-- Investigación en visión por computador: servir como backbone fundacional preentrenado para tareas downstream de geometría (profundidad, flujo óptico, pose de cámara), fine-tuning sobre datasets específicos.
-- Simulación y entrenamiento sintético: generar mallas o representaciones 3D a partir de vídeo real para poblar entornos de simulación.
+- Reconstruccion 3D de escenas para robotica: el modelo reconstruye geometria y trayectoria de camara desde video RGB, lo que sirve para construir mapas y planificar movimiento en robots moviles.
+- Digitalizacion de espacios interiores: grabar un video de una habitacion y obtener malla/profundidad para visores 3D y estimacion de espacios; adecuado por su unificacion de profundidad y pose en un solo modelo.
+- Vehiculos autonomos / ADAS: inferencia de profundidad y pose sobre video de camara para percepcion geometrica del entorno, al estar orientado a geometria de video.
+- Efectos visuales y postproduccion: obtener profundidad y pose para composicion (compositing) y elementos virtuales a partir de metraje grabado.
+- Inspeccion industrial: reconstruccion de entornos de planta a partir de video para gemelos digitales y control de calidad.
+- Realidad aumentada: alineacion de elementos virtuales con la escena real mediante pose de camara y profundidad estimadas del video.
+- Analisis de video para oclusiones: el mapa de profundidad por frame ayuda en tareas de seguimiento y segmentacion sensible a oclusiones.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas comparativas ni metricas (por ejemplo, de reconstructon 3D, profundidad o pose). Para resultados de evaluacion se remite al paper arXiv 2612.12494.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible de forma oficial. El repositorio de pesos ocupa 2,1 GB, por lo que en fp32 la carga en memoria sería del orden de 2-3 GB más el coste de activaciones; no se confirma el número de parámetros ni el pico de memoria durante la inferencia sobre vídeo.
-- GPU recomendadas: no disponible. Al ser un transformer sobre secuencias de vídeo, el consumo de memoria crece con el número de fotogramas procesados.
-- Compatibilidad con GPU de consumo: probable en tarjetas con 8-16 GB de VRAM si se procesan secuencias cortas, pero no está confirmado por el autor.
-- Opciones de despliegue: inferencia mediante PyTorch con el código del repositorio `HorizonRobotics/LoFT`. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplican a un modelo de geometría).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; el checkpoint ocupa 4,1 GB, por lo que en fp32 se necesita, como minimo, alrededor de 4 GB de VRAM solo para pesos, mas memoria de activaciones para procesar video (mayor que para una sola imagen).
+- GPU recomendadas: no disponibles en la informacion; por tamano de checkpoint, GPU de datacenter (A100, H100) o consumer de gama alta (RTX 4090) serian plausibles, aunque no se declara soporte.
+- Cabe en consumer GPU: probablemente si en GPUs con mas de ~8-16 GB de VRAM segun cuantizacion/optimizacion, pero no esta confirmado en la informacion disponible.
+- Opciones de despliegue: PyTorch (por `pytorch` y checkpoint `.pt`); vLLM, llama.cpp, Ollama o TGI no aplican (no es un modelo de lenguaje). Opciones adicionales no disponibles.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
+No se dispone de datos comparativos en la informacion proporcionada; el modelo es un "foundation model" de geometria de video de reciente publicacion (arxiv 2612.12494) y no se listan alternativas ni metricas comparadas.
 
-No se dispone de datos de parámetros, contexto ni benchmarks de LoFT que permitan una comparación cuantitativa fiable con alternativas como modelos de profundidad monocular (p. ej. Depth Anything, MiDaS) o modelos de reconstrucción 3D desde vídeo (p. ej. DUSt3R, VGGT). Cualitativamente:
-
-| Modelo | Tipo | Entrada | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| LoFT | Transformer looped para geometría de vídeo | Vídeo RGB ordenado | Apache 2.0 | Hugging Face + GitHub |
-| Alternativas de profundidad monocular | Modelos de profundidad por fotograma | Imagen única | Variable | Hugging Face |
-| Alternativas de reconstrucción 3D desde vídeo | Modelos de geometría multi-vista | Vídeo o conjunto de imágenes | Variable | Hugging Face / GitHub |
-
-Los datos concretos de parámetros, contexto y rendimiento de las alternativas no están disponibles en la información proporcionada.
+| Modelo | Tipo | Parametros | Contexto/secuencia | Licencia | Disponibilidad | Rendimiento |
+|---|---|---|---|---|---|---|
+| LoFT (Svithjod/LoFT) | Transformer en bucle, video-to-3D | no disponible | no disponible | Apache-2.0 | Hugging Face (5 descargas) | no disponible |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-
-- Información pública muy escasa: la model card no incluye número de parámetros, longitud de secuencia soportada, datos de entrenamiento ni benchmarks, lo que dificulta evaluar su calidad antes de desplegarlo.
-- Modelo de nicho y recién publicado (creado en diciembre de 2026, con 0 descargas y 1 like en el momento de la consulta): no hay evidencia comunitaria de robustez en producción.
-- Riesgo de errores geométricos en escenas con poca textura, oclusiones severas, movimiento rápido de cámara o condiciones de iluminación adversas; no se documentan evaluaciones al respecto.
-- Dependencia del código externo del repositorio de GitHub para la instalación e inferencia; la model card no describe la API de uso.
-- Licencia Apache 2.0: permite uso comercial con atribución y sin garantías; conviene revisar el archivo LICENSE del repositorio.
-- No es un modelo de lenguaje: no debe emplearse para tareas de texto, código o razonamiento lingüístico.
-- Alucinación geométrica: como cualquier modelo generativo de geometría, puede producir reconstrucciones plausibles pero incorrectas; se recomienda validación con ground truth en aplicaciones críticas.
+- Model card extremadamente escueta: falta informacion sobre parametros, contexto maximo de frames, entrenamiento y evaluacion.
+- Modelo puro de vision: no entiende ni genera lenguaje; no sirve para tareas textuales.
+- Riesgo de alucinacion geometrica: como todo modelo de reconstruccion, puede producir profundidades/poses plausibles pero incorrectas en escenas con iluminacion pobre, movimiento o texturas repetitivas; no cuantificado.
+- Dependencia de video RGB ordenado: entrada fuera de ese formato (imagenes sueltas, video desordenado) puede no estar soportada.
+- Licencia Apache-2.0: permite uso comercial con atribucion; sin embargo, no hay detalle de posibles restricciones sobre datos de entrenamiento (no disponible).
+- Numero de descargas (5) y likes (1) muy bajos: modelo reciente y poco validado por la comunidad; falta evidencia de produccion.
+- No se han publicado benchmarks; no debe asumirse un nivel de rendimiento sin evaluar en proprio.
+- Fecha de actualizacion 2026-12-30: puede haber cambios recientes no documentados en la model card.
+- Requisitos de hardware no publicados; la inferencia sobre video requiere mas memoria que la simple carga del checkpoint de 4,1 GB.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/Svithjod/LoFT
-- Paper (arXiv): https://arxiv.org/abs/2612.12494
-- Código (GitHub): https://github.com/HorizonRobotics/LoFT
-- Página de proyecto: https://horizonrobotics.github.io/robot_lab/loft/
+- Paper: https://arxiv.org/abs/2612.12494
+- Codigo: https://github.com/HorizonRobotics/LoFT
+- Project page: https://horizonrobotics.github.io/robot_lab/loft/
+- Licencia: https://huggingface.co/Svithjod/LoFT/blob/main/LICENSE

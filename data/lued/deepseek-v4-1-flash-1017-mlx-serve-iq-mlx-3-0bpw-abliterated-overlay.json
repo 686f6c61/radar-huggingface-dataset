@@ -26,8 +26,8 @@
     "text-generation",
     "en",
     "zh",
-    "base_model:ddalcu/DeepSeek-V4.1-Flash-1017-MLX-Serve-iQ-MLX-3.0bpw",
-    "base_model:quantized:ddalcu/DeepSeek-V4.1-Flash-1017-MLX-Serve-iQ-MLX-3.0bpw",
+    "base_model:ddalcu/OLD-DeepSeek-V4.1-Flash-1017-MLX-Serve-iQ-MLX-3.0bpw",
+    "base_model:quantized:ddalcu/OLD-DeepSeek-V4.1-Flash-1017-MLX-Serve-iQ-MLX-3.0bpw",
     "license:mit",
     "region:us"
   ],

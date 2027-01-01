@@ -2,106 +2,96 @@
 
 ## Resumen
 
-MiniCPM5-15B-A2.5B-Abliterated-Tarkh-Mobile-v2 es una variante "abliterada" (sin rechazos) y cuantizada en formato propietario `TARKH001` del modelo MoE disperso MiniCPM5-15B-A2.5B de OpenBMB, publicada por Ruben Torney (RTorney). Mantiene los 160 expertos intactos en las 28 capas con enrutamiento top-16 exacto (0 % de poda de expertos) y aplica una ortogonalizacion de la direccion de rechazo ("biprojected Pareto steering") con un solver Augmented Lagrangian sobre los codebooks TVQ (`ALM-TVQ`). El resultado son tres niveles de cuantizacion (`v2-S` de 3,658 GiB, `v2` de 4,049 GiB y `v2-L` de 5,651 GiB) empaquetados para ARM64 (NEON/SDOT/i8mm) y x86-64 (AVX2), orientados a Android, iOS, macOS, Linux y Raspberry Pi 5.
+MiniCPM5-15B-A2.5B-Abliterated-Tarkh-Mobile-v2 es una variante "abliterated" (sin rechazos) del modelo MiniCPM5-15B-A2.5B de openbmb, publicada por RTorney (Ruben Torney). Se trata de un modelo de lenguaje de tipo Mixture-of-Experts (MoE) con 15.000 millones de parametros totales y aproximadamente 2.500 millones de parametros activos, disenado para ejecutarse en dispositivos con recursos limitados.
 
-El modelo resuelve el problema de ejecutar un MoE de 15B parametros en dispositivos edge sin GPU (telefonos de 8-16 GB, Raspberry Pi 5, portatiles), combinando cuantizacion sub-4-bit con una eliminacion de rechazos auditable y reversible mediante un sidecar `.steer` de 81 KiB. La licencia es Apache 2.0 y el pipeline es text-generation. No se dispone de informacion sobre longitud de contexto, idiomas soportados ni resultados de benchmarks publicados en la model card; la documentacion se centra en la fidelidad de cuantizacion frente al pack stock.
+El modelo se distribuye en formato propietario `TARKH001` con cuantizacion sub-4 bits (TVQ1.5 / TVQ2 / TVQ3 / TVQ4) y pesos preempaquetados para ARM64 (NEON / SDOT / i8mm) y x86-64 (AVX2). Su proposito es ofrecer inferencia en CPU sin GPU en telefonos Android e iOS, Raspberry Pi 5 (8 y 16 GB) y portatiles, ademas de escritorio.
+
+La relevancia principal es doble: por un lado, lleva un MoE de 15B a menos de 4 GB de peso cuantizado; por otro, aplica una tecnica de abliteracion llamada "Biprojected Pareto Steering + Augmented Lagrangian TVQ" que elimina la direccion de rechazo de las capas residuales manteniendo los codebooks y escalas originales. Se ofrece tambien un sidecar `.steer` de 81 KiB para alternar el modo sin censura en tiempo de ejecucion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE disperso (28 capas, 160 expertos, enrutamiento top-16 exacto, sin poda de expertos) |
-| Parametros totales | 15B (segun nombre del modelo base MiniCPM5-15B-A2.5B) |
-| Parametros activos | 2,5B (segun nombre del modelo base) |
+| Arquitectura | Transformer sparse MoE; 28 capas, 160 expertos, routing top-16, 0% expert pruning |
+| Parametros totales | 15B (segun nombre y model card) |
+| Parametros activos | ~2.5B (segun nombre A2.5B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | TVQ4, TVQ3, TVQ2.5, TVQ2, TVQ1.5 (formato propietario TARKH001 / TVQ) |
+| Tipos de cuantizacion | TVQ1.5, TVQ2, TVQ2.5, TVQ3, TVQ4 (sub-4 bits; dense en TVQ4) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.tarkh` (formato binario propietario TARKH001); sidecar `.steer` (TSTEER01) de 81 KiB |
-
-Detalle de los archivos publicados (GiB binarios, `1024^3`):
-
-| Archivo | Tamano | Nivel | Hardware objetivo |
-|---|---:|---|---|
-| `MiniCPM5-15B-A2.5B-Abliterated-Tarkh-v2-S.tarkh` | 3,658 GiB | `v2-S` (TVQ1.5 expertos, TVQ4 denso) | Telefonos 8 GB, Raspberry Pi 5 8 GB |
-| `MiniCPM5-15B-A2.5B-Abliterated-Tarkh-v2.tarkh` | 4,049 GiB | `v2` (TVQ2 expertos, TVQ4 denso) | Telefonos 8-12 GB, Pi 5 8-16 GB, portatiles |
-| `MiniCPM5-15B-A2.5B-Abliterated-Tarkh-v2-L.tarkh` | 5,651 GiB | `v2-L` (TVQ3 expertos, TVQ4 denso) | Flagships 12-16 GB, Pi 5 16 GB, escritorio |
-| `MiniCPM5-15B-A2.5B-Tarkh-v2.steer` | 81 KiB | Sidecar de toggle reversible (10/28 capas) | Compatible con los tres niveles stock |
+| Formato de pesos | `.tarkh` (formato nativo TARKH001); sidecar `.steer` (TSTEER01) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un Mixture of Experts disperso de 15B parametros totales con 2,5B activos, 28 capas y 160 expertos por capa, con enrutamiento top-16 exacto. Esta variante se deriva por cuantizacion del pack stock `RTorney/MiniCPM5-15B-A2.5B-Tarkh-Mobile-v2`, que a su vez parte de `openbmb/MiniCPM5-15B-A2.5B` en BF16 (27,944 GiB, 0 tensores cuantizados segun la inspeccion de cabeceras de los 6 shards upstream). No hay informacion en la model card sobre dataset de entrenamiento, numero de tokens, ni uso de RLHF/DPO del modelo base.
+El modelo parte de `openbmb/MiniCPM5-15B-A2.5B` en BF16 (27,944 GiB en 6 shards, sin tensores cuantizados). La arquitectura es un Transformer MoE disperso con 28 capas y 160 expertos por capa, con routing top-16 exacto y sin poda de expertos. El autor lo describe con "0% expert pruning" y "exact top-16 routing".
 
-La innovacion tecnica es el metodo `ALM-TVQ` (Augmented Lagrangian TVQ) combinado con "biprojected Pareto steering". Primero se extrae una direccion de rechazo por capa a partir de 24+24 prompts de calibracion (daninos vs inofensivos), ortogonalizando contra la media inofensiva. Despues se barre un Pareto de 32 ensayos sobre capas y fuerza con un guard de rechazo retardado de 28 tokens, seleccionando `biproj_L20_to_end x0.85` sobre 10 de 28 capas (L18..L27, SNR pico 14,35, probabilidad de rechazo en calibracion de 45,7 % a 1,7 %). Finalmente, un solver Augmented Lagrangian actualiza solo indices de codebook en frontera de Voronoi sobre GPU, manteniendo intactos los codebooks PV-Tuned v2.1 y las escalas de fila, removiendo entre 96,5 % y 98,2 % de `||r^T W||` en 4.377 tensores de escritura residual mientras copia bit a bit 4.906 tensores no residuales (`mean_repack_cos` 0,99795-0,99875). Los archivos `.tarkh` mantienen alineacion de cabecera de 8 MiB y verificacion SHA-256 con `--verify-tarkh`.
+Sobre esa base, Rtorney aplica dos procesos. Primero, extraccion de la direccion de rechazo mediante proyeccion biproyectada (24 + 24 prompts de calibracion, ortogonalizacion frente a la media de respuestas inofensivas) y un barrido Pareto de 32 pruebas sobre capas y fuerzas. La especificacion seleccionada fue `biproj_L20_to_end x0.85`, sobre 10 de 28 capas (L18..L27), con SNR maximo de capa de 14,35 y reduccion de la probabilidad de rechazo en calibracion del 45,7% al 1,7%.
+
+Segundo, hornear esa modificacion en los pesos cuantizados mediante un solver de Lagrangiano aumentado (`ALM-TVQ`). El problema es que una recuantizacion ingenua `W - r (r^T W)` vuelve a caer en las mismas celdas de Voronoi y elimina menos del 1% de la proyeccion de rechazo; el solver actualiza solo los indices de codebook en la frontera de Voronoi, manteniendo intactos los codebooks PV-Tuned v2.1 y las escalas de fila. El autor reporta una eliminacion del 96,5-98,2% de `||r^T W||` en 4.377 tensores de escritura residual, con 4.906 tensores no residuales copiados bit a bit y coseno medio de repack de 0,99795-0,99875.
 
 ## Capacidades
 
-- Generacion de texto en modo conversacional y base, en espanol u otros idiomas no especificados (idiomas no disponibles).
-- Ejecucion sin GPU: los packs estan empaquetados para CPU ARM64 (NEON/SDOT/i8mm) y x86-64 (AVX2).
-- Modo "uncensored" reversible: ortogonalizacion de rechazo horneada en los pesos o activada en runtime con el sidecar `.steer` (strength configurable).
-- Soporte de tres niveles de precision intercambiables (`v2-S`, `v2`, `v2-L`) para ajustar memoria y calidad.
-- Razonamiento y codigo: capacidades del modelo base MiniCPM5-15B-A2.5B, aunque no detalladas en la model card.
-- Tool calling y uso como agente: no confirmado en la informacion disponible.
-- Capacidades multimodales (vision/audio): no disponibles.
+- Generacion de texto en modo causal (pipeline `text-generation`).
+- Razonamiento de multiples pasos y respuesta sin rechazo (abliteracion con la direccion de rechazo eliminada).
+- Ejecucion en CPU sin GPU en ARM64 (Android, iOS, macOS, Linux, Raspberry Pi 5) y x86-64 (AVX2).
+- Tres niveles de precision de peso (`v2-S`, `v2`, `v2-L`) seleccionables segun memoria disponible.
+- Modo sin censura reversible mediante el sidecar `.steer` (`--steer-strength 1.0`), sin recompilar pesos.
+- Capacidad multilingue: no disponible (los idiomas no se declaran en la informacion proporcionada).
+- Soporte de tool calling, function calling y agentes: no disponible.
 
 ## Casos de uso
 
-- Asistentes conversacionales en telefono sin GPU: el pack `v2-S` (3,658 GiB) cabe en telefonos Android/iOS de 8 GB y Raspberry Pi 5 de 8 GB, permitiendo un asistente local con el MoE completo (sin poda de expertos) y enrutamiento top-16 exacto.
-- Despliegue en Raspberry Pi 5: las arquitecturas ARM64 con NEON/SDOT/i8mm permiten inferencia CPU-only en Pi 5 de 8 GB (`v2-S`/`v2`) y 16 GB (`v2-L`), util para prototipos edge y entornos educativos.
-- Aplicaciones de escritorio sin GPU: portatiles x86-64 con AVX2 pueden cargar `v2` (4,049 GiB) o `v2-L` (5,651 GiB) como asistente de codigo o redaccion local sin dependencia de cloud.
-- Generacion de contenido sin filtros editoriales: el modo abliterado reduce la tasa de rechazos (de 45,7 % a 1,7 % en calibracion), adecuado para investigacion sobre jailbreaks, red teaming o analisis de seguridad de modelos.
-- Evaluacion comparativa de cuantizacion: los tres niveles y el sidecar permiten medir el compromiso entre deriva de logits y memoria, usando las metricas teacher-forced publicadas como referencia.
-- Integracion en pipelines Tarkh: el formato `.tarkh` con verificacion SHA-256 y el sidecar `TSTEER01` encajan en el runtime Tarkh (`RubenTorney/tarkh`) para despliegues reproducibles y auditables.
+- Inferencia en telefono sin GPU: los tiers `v2-S` (3,658 GiB) y `v2` (4,049 GiB) estan empaquetados para ARM64 con NEON/SDOT/i8mm y caben en telefonos Android e iOS de 8 GB, lo que permite generar texto en local sin conexion.
+- Asistente personal en Raspberry Pi 5: el tier `v2` (4,049 GiB) y el `v2-L` (5,651 GiB) estan dirigidos explicitamente a Raspberry Pi 5 de 8 y 16 GB, con formato Tarkh v2.1.
+- Prototipado de agentes conversacionales con respuestas sin filtrado: la abliteracion elimina la direccion de rechazo, lo que resulta util en investigacion sobre seguridad, evaluacion de red-teaming y pruebas de robustez.
+- Aplicaciones de escritorio con CPU x86-64: el empaquetado AVX2 permite ejecutar ignorando GPU en portatiles y sobremesas.
+- Despliegue con modo dual censura/sin censura: el sidecar `.steer` de 81 KiB permite alternar el comportamiento en produccion sin descargar ni recompilar los pesos completos, util para comparativas A/B o entornos regulados.
+- Entornos aislados o air-gapped: al ser un unico archivo `.tarkh` con alineacion de cabecera de 8 MiB (`8.388.608` B) y verificacion SHA-256, el despliegue en dispositivos sin red es directo.
+- Investigacion de cuantizacion sub-4 bits: el modelo sirve como caso de estudio auditable de cuantizacion en frontera de Voronoi (ALM-TVQ) frente a cuantizacion naive.
 
 ## Benchmarks y rendimiento
 
-La model card no publica benchmarks de tareas estandar (MMLU, HumanEval, GSM8K, etc.). Si publica metricas de deriva de cuantizacion teacher-forced (1 paso, 363 posiciones x 130.560 tokens de vocabulario) frente al pack stock del mismo tamano:
+Los unicos numeros publicados en la model card son las metricas de deriva de logits teacher-forced frente al pack stock del mismo tamano, sobre 363 posiciones x 130.560 tokens de vocabulario. No se publican MMLU, HumanEval, GSM8K ni similares.
 
-| Nivel | Modo | Proyeccion eliminada | Repack cos medio | Fwd KL (media / P95 / P99) | Rev KL / JSD | Top-1 / Top-5 | Delta PPL |
+| Tier | Variante | Proj. eliminada | Coseno repack | Fwd KL (media/P95/P99) | Rev KL / JSD | Top-1 / Top-5 | PPL delta |
 |---|---|---:|---:|---:|---:|---:|---:|
-| `v2-S` | Live `.steer=ON` | runtime | exact stock | 0,00424 / 0,01533 / 0,02909 | 0,00423 / 0,00105 | 96,97 % / 100,00 % | -0,04 % (6,802 vs 6,804) |
-| `v2-S` | Baked `ALM-TVQ` | 96,53 % | 0,99795 | 0,04038 / 0,14858 / 0,24580 | 0,04129 / 0,00981 | 89,53 % / 99,72 % | +5,95 % (7,209 vs 6,804) |
-| `v2` | Live `.steer=ON` | runtime | exact stock | 0,00512 / 0,02110 / 0,03990 | 0,00510 / 0,00127 | 96,97 % / 100,00 % | +1,08 % (6,050 vs 5,986) |
-| `v2` | Baked `ALM-TVQ` | 96,72 % | 0,99800 | 0,07485 / 0,31893 / 0,52641 | 0,07684 / 0,01771 | 88,71 % / 100,00 % | +8,23 % (6,478 vs 5,986) |
-| `v2-L` | Live `.steer=ON` | runtime | exact stock | 0,00565 / 0,02799 / 0,05127 | no disponible | no disponible | no disponible |
+| `v2-S` (3,658 GiB) | `.steer=ON` | en runtime | igual que stock | 0,00424 / 0,01533 / 0,02909 | 0,00423 / 0,00105 | 96,97% / 100,00% | -0,04% |
+| `v2-S` (3,658 GiB) | Baked ALM-TVQ | 96,53% | 0,99795 | 0,04038 / 0,14858 / 0,24580 | 0,04129 / 0,00981 | 89,53% / 99,72% | +5,95% |
+| `v2` (4,049 GiB) | `.steer=ON` | en runtime | igual que stock | 0,00512 / 0,02110 / 0,03990 | 0,00510 / 0,00127 | 96,97% / 100,00% | +1,08% |
+| `v2` (4,049 GiB) | Baked ALM-TVQ | 96,72% | 0,99800 | 0,07485 / 0,31893 / (truncado) | no disponible | no disponible | no disponible |
 
-Notas: los "high-confidence flips" son 0,00 % en todos los niveles reportados; el `v2-L` baked y el resto de metricas de `v2-L` no estan publicados en el extracto disponible. El propio autor advierte que estas metricas teacher-forced no prueban la calidad en generacion de bucle cerrado.
+El autor advierte de que las metricas teacher-forced de 1 paso no demuestran calidad en generacion en bucle cerrado.
 
 ## Requisitos de hardware
 
-- VRAM/RAM necesaria: ~3,66 GiB (`v2-S`), ~4,05 GiB (`v2`) y ~5,65 GiB (`v2-L`), mas overhead de runtime.
-- GPU recomendadas: no aplica; el modelo esta orientado a CPU-only (sin GPU). No se mencionan GPUs objetivo.
-- Cabida en consumer: si, en telefonos Android/iOS de 8-16 GB y Raspberry Pi 5 de 8 o 16 GB.
-- Arquitecturas soportadas: ARM64 (NEON, SDOT, i8mm) y x86-64 (AVX2).
-- Opciones de despliegue: runtime Tarkh (`RubenTorney/tarkh`), app Tarkh o CLI con `--steer ... --steer-strength 1.0`. No se indica soporte para vLLM, llama.cpp, Ollama o TGI, ya que el formato es propietario TARKH001.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM/almacenamiento por tier: `v2-S` 3,658 GiB, `v2` 4,049 GiB, `v2-L` 5,651 GiB; sidecar `.steer` 81 KiB.
+- Hardware objetivo declarado: telefonos de 8 GB (`v2-S`, `v2`), telefonos de 8-12 GB (`v2`), flagship de 12-16 GB (`v2-L`), Raspberry Pi 5 de 8 y 16 GB, portatiles y sobremesas.
+- No requiere GPU: el formato esta empaquetado para CPU (ARM64 NEON/SDOT/i8mm y x86-64 AVX2).
+- Opciones de despliegue: motor Tarkh (`RubenTorney/tarkh`, v2.1+ para `v2-S`). No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI, y los pesos en formato `.tarkh` no son directamente compatibles con esos runners.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad | Formato |
-|---|---|---:|---|---|---|---|
-| MiniCPM5-15B-A2.5B-Abliterated-Tarkh-Mobile-v2 | 15B (2,5B activos) | no disponible | Deriva de cuantizacion publicada; sin benchmarks de tareas | Apache 2.0 | HF (RTorney), 0 descargas, 0 likes | `.tarkh` propietario |
-| MiniCPM5-15B-A2.5B-Tarkh-Mobile-v2 (stock) | 15B (2,5B activos) | no disponible | Referencia de deriva (teacher-forced) | Apache 2.0 | HF (RTorney) | `.tarkh` propietario |
-| openbmb/MiniCPM5-15B-A2.5B (BF16) | 15B (2,5B activos) | no disponible | no disponible | Apache 2.0 | HF (OpenBMB) | safetensors BF16 |
-| Alternativas consumer 4-bit con GGUF (p. ej. familias 8-14B de otros autores) | no disponible | no disponible | no disponible | no disponible | no disponible | GGUF |
-
-No se dispone de datos comparativos de benchmarks frente a modelos similares en la informacion disponible.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| RTorney/MiniCPM5-15B-A2.5B-Abliterated-Tarkh-Mobile-v2 | 15B totales / ~2,5B activos (MoE) | no disponible | Apache 2.0 | `.tarkh` (TVQ) | Abliterado, empaquetado para CPU ARM64/x86-64 |
+| openbmb/MiniCPM5-15B-A2.5B | 15B totales / ~2,5B activos (MoE) | no disponible | no disponible | safetensors BF16 | Modelo base oficial, no abliterado |
+| RTorney/MiniCPM5-15B-A2.5B-Tarkh-Mobile-v2 | 15B totales / ~2,5B activos (MoE) | no disponible | Apache 2.0 | `.tarkh` (TVQ) | Pack stock cuantizado, censura intacta; compatible con el sidecar `.steer` |
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinacion: inherente a un modelo base de 15B sin benchmarks publicados; el abliteration puede agravar respuestas incorrectas o poco seguras.
-- Sesgos: la calibracion de abliteration se realizo con solo 24+24 prompts, insuficiente para garantizar ausencia de sesgos o de rechazos residuales en dominios no cubiertos.
-- Idiomas: no se especifican los idiomas soportados; el rendimiento multilingue es desconocido.
-- Contexto: longitud de contexto no disponible.
-- Restricciones de licencia: Apache 2.0 heredada del modelo base, pero el formato `.tarkh` es propietario y solo se ejecuta con el runtime Tarkh; no se garantiza compatibilidad con vLLM, llama.cpp u otros entornos.
-- En produccion: la model card advierte explicitamente que las metricas teacher-forced no prueban calidad en generacion de bucle cerrado; los flats de alta confianza son cero, pero el delta PPL baked asciende a +8,23 % en `v2`.
-- Modelo muy reciente y con 0 descargas/0 likes: no hay evidencia de uso comunitario ni validacion externa.
-- Uso "uncensored": puede generar contenido sensible o ilegal segun jurisdiccion; la responsabilidad de filtrado y cumplimiento recae en quien lo despliega.
+- La abliteracion elimina la direccion de rechazo de forma deliberada; el modelo puede generar contenido inapropiado o peligroso sin filtros, lo que exige controles de seguridad externos en cualquier despliegue real.
+- Las horneadas ALM-TVQ muestran deriva de distribucion medible frente al pack stock: PPL +5,95% en `v2-S` y Top-1 del 89,53%. La variante con sidecar `.steer` conserva Top-1 del 96,97% y 0 flips en tokens de alta confianza, por lo que es la opcion recomendada si la fidelidad importa.
+- Los datos de auditoria son teacher-forced de un paso; no hay evaluaciones de generacion en bucle cerrado publicadas, y el Tier-1 no demostraria calidad real de generacion.
+- El formato `.tarkh` es propietario del proyecto Tarkh y no es compatible con ecosistemas estandar (transformers, llama.cpp, vLLM), lo que ata el despliegue al runtime del autor.
+- No se declaran idiomas soportados ni longitud de contexto, lo que impide planificar aplicaciones multilingues o de contexto largo sin validacion previa.
+- Licencia Apache 2.0 en este repositorio; la licencia del modelo base no se detalla en la informacion proporcionada y conviene verificarla antes de uso comercial.
+- El tier `v2-L` (TVQ3 en expertos) promete mayor precision pero no incluye metricas completas en la model card; la audiencia declarada son equipos de 12-16 GB.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/RTorney/MiniCPM5-15B-A2.5B-Abliterated-Tarkh-Mobile-v2
-- Repositorio Tarkh: https://github.com/RubenTorney/tarkh
-- Web del autor: https://rubentorney.com
+- Modelo en Hugging Face: https://huggingface.co/RTorney/MiniCPM5-15B-A2.5B-Abliterated-Tarkh-Mobile-v2
 - Modelo base: https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B
-- Pack stock de referencia: https://huggingface.co/RTorney/MiniCPM5-15B-A2.5B-Tarkh-Mobile-v2
+- Pack stock Tarkh v2: https://huggingface.co/RTorney/MiniCPM5-15B-A2.5B-Tarkh-Mobile-v2
+- Repositorio del runtime Tarkh: https://github.com/RubenTorney/tarkh
+- Sitio del autor: https://rubentorney.com

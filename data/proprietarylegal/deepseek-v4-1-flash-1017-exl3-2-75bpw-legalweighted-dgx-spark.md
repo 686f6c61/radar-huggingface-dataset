@@ -1,101 +1,96 @@
 # ProprietaryLegal/DeepSeek-V4.1-Flash-1017-EXL3-2.75bpw-LegalWeighted-DGX-Spark
 
 ## Resumen
+DeepSeek-V4.1-Flash-1017-EXL3-2.75bpw-LegalWeighted-DGX-Spark es una recuantizacion de 2,75 bits por peso (bpw) en formato EXL3 trellis del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1017, publicada por PLI Labs (ProprietaryLegal) sobre el trabajo previo de HeNryous. No es un ajuste fino: no se ha entrenado ningun peso, sino que se ha reasignado el presupuesto de bits entre los expertos enrutados del modelo Mixture-of-Experts para reducir el error de cuantizacion sobre texto juridico en ingles, manteniendo el mismo tamano y el mismo formato que la cuantizacion de referencia.
 
-DeepSeek-V4.1-Flash-1017-EXL3-2.75bpw-LegalWeighted-DGX-Spark es una cuantizacion EXL3 de 2,75 bits por peso (bpw) del modelo DeepSeek-V4.1-Flash-1017, publicada por ProprietaryLegal (PLI Labs) y orientada a hardware DGX Spark con GPU GB10. Se trata de un modelo MoE (mezcla de expertos) multimodal de tipo image-text-to-text, con un maximo de contexto de 327.680 tokens y soporte de tool calling, decodificacion especulativa (DSpark) y entrada de imagenes. El repositorio ocupa 198,8 GB y requiere ademas dos particiones Engram de 203,1 GB tomadas del repositorio base original.
+El modelo padre es un transformer MoE multimodal (image-text-to-text) con 327.680 tokens de contexto maximo, soporte de tool calling, torre de vision y decodificacion especulativa DSpark. La variante LegalWeighted reordena el bitrate de 1.414 de los 15.360 expertos enrutados en 16 de las 40 capas: 698 suben de bitrate y 716 bajan, de modo que la media ponderada de los expertos se mantiene en 2,75 bpw (2 bpw: 39,7 %, 3 bpw: 46,1 %, 4 bpw: 13,8 %, 5 bpw: 0,4 %).
 
-La innovacion concreta de esta variante frente a su linea base (la cuantizacion de HeNryous) es una reasignacion de bits guiada por importancia legal: 1.414 de los 15.360 expertos enrutados, repartidos en 16 de las 40 capas, se han recodificado con una tasa de bits distinta para favorecer a los expertos mas relevantes en texto juridico. El resultado es una reduccion del 9,0 % en la divergencia KL frente a los pesos nativos en un panel legal (de 0,0274 a 0,0249), con un coste de solo +1,5 % en el panel general (de 0,0201 a 0,0204).
-
-Es relevante ahora porque demuestra que la asignacion de bits en cuantizaciones agresivas de modelos MoE puede ajustarse a un dominio concreto sin cambiar el tamano ni el formato, manteniendo el mismo runtime y el mismo contexto. Advertencia importante: no es un ajuste fino legal, no se ha entrenado ningun peso y el modelo no adquiere conocimiento juridico nuevo; solo desplaza el error de cuantizacion fuera del texto legal.
+Es relevante porque demuestra una tecnica de cuantizacion sensible al dominio a coste nulo de memoria: la divergencia KL contra el modelo nativo baja un 9,0 % en un panel juridico (0,0274 a 0,0249) a cambio de un aumento del 1,5 % en un panel general (0,0201 a 0,0204). El artefacto esta dimensionado para servir con tensor-parallel de grado 2 sobre dos nodos DGX Spark (GB10).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (deepseek_v41) con torre de vision, expertos compartidos, decodificador especulativo DSpark y tablas Engram |
-| Parametros totales | No disponible (15.360 expertos enrutados en 40 capas; 1.414 enrutados re-codificados) |
-| Parametros activos | No disponible |
-| Longitud de contexto | 327.680 tokens |
-| Tipos de cuantizacion | EXL3 trellis con codebook `mul1` (exllamav3 1.6.0): 2,75 bpw medio en expertos enrutados (2 bpw 39,7 % / 3 bpw 46,1 % / 4 bpw 13,8 % / 5 bpw 0,4 %); atencion 5 bpw; expertos compartidos / output head 6 bpw; drafter DSpark denso 5 bpw + expertos 2 bpw; torre de vision en BF16 |
-| Idiomas soportados | No disponibles |
+| Arquitectura | Transformer Mixture-of-Experts (base deepseek_v41; 40 capas, 15.360 expertos enrutados, expertos compartidos, torre de vision y drafter DSpark) |
+| Parametros totales | no disponible (199 GB en exql3 a 2,75 bpw en los expertos enrutados) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 327.680 tokens (320K) |
+| Tipos de cuantizacion | EXL3 trellis con codebook `mul1` (exllamav3 1.6.0); expertos enrutados 2/3/4/5 bpw con media de 2,75 bpw; atencion 5 bpw; expertos compartidos 6 bpw; capa de salida densa 5 bpw + expertos 2 bpw; drafter DSpark en BF16; torre de vision sin cambios respecto al baseline |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (EXL3) + RELEASE_MANIFEST.json con SHA-256; requiere dos shards Engram externos del repo base |
+| Formato de pesos | safetensors en formato EXL3 (exllamav3) |
 
 ## Arquitectura y entrenamiento
+El modelo base deepseek-ai/DeepSeek-V4.1-Flash-1017 (revision `1bae0e10`) es un transformer MoE multimodal con 40 capas y 15.360 expertos enrutados, acompanado de expertos compartidos, una torre de vision para entrada imagen-texto y un drafter especulativo DSpark en BF16. Esta publicacion no entrena ningun parametro: es una recuantizacion de HeNryous/DeepSeek-V4.1-Flash-1017-EXL3-2.75bpw-DGX-Spark (revision `86f85253`) con un plan de bits distinto.
 
-El modelo hereda la arquitectura DeepSeek V4.1 Flash: un transformer con mezcla de expertos de 40 capas y 15.360 expertos enrutados, ademas de expertos compartidos, torre de vision para entrada image-text-to-text y un drafter DSpark para decodificacion especulativa. El contexto maximo es de 327.680 tokens. No se ha realizado entrenamiento adicional: esta variante solo re-codifica pesos ya cuantizados, por lo que no hay datos de corpus de entrenamiento, RLHF, DPO ni innovaciones de preentrenamiento propias de este repositorio.
-
-El proceso de construccion parte de la cuantizacion base de HeNryous (revision `86f85253`), cuyo plan de bits se calculo con una pasada de sensibilidad sobre texto general. PLI Labs midio la importancia de cada experto sobre texto legal y general y encontro que la importancia difiere de forma sustancial: la mediana de Spearman por capa es 0,61 y el solapamiento del 10 % superior es de solo Jaccard 0,29, con una Spearman split-half de 0,97. A partir de ahi se recodificaron 1.414 expertos (698 suben de tasa de bits, 716 bajan) en las capas 2-10, 12, 14-18 y 25, usando el conjunto de calibracion `cal_v3` de sudoingX. El unico archivo de plan modificado es `exl3_moe_plan.json`; el resto de archivos del manifiesto son identicos byte a byte a la linea base.
+La innovacion consiste en un plan de asignacion de bits (plan de bits) ponderado por dominio. El plan del baseline se habia optimizado con una pasada de sensibilidad sobre texto general; PLI Labs midio la importancia de cada experto sobre texto juridico y observo que la mediana de correlacion de Spearman por capa entre importancia juridica y general es de 0,61, con un solapamiento Jaccard de solo 0,29 entre los conjuntos de top-10 %. El resultado es estable (split-half Spearman 0,97): 1.657 expertos son al menos dos veces mas importantes en texto juridico en ambas mitades de los datos, frente a 6.771 que lo son en texto general. Con el mismo presupuesto de bytes se re-codificaron 1.414 expertos (698 hacia arriba, 716 hacia abajo) en `exl3_moe_plan.json` y en las particiones de expertos enrutados de las capas 2-10, 12, 14-18 y 25; el resto de archivos del manifiesto son byte-identicos al baseline. Se uso el conjunto de calibracion propio del baseline (`cal_v3` de sudoingX). No se documento informacion sobre datos de preentrenamiento, tokens, RLHF o DPO del modelo padre.
 
 ## Capacidades
-
-- Generacion de texto, razonamiento y matematicas en contexto largo (hasta 327.680 tokens).
-- Generacion y analisis de codigo, incluido tool calling / function calling.
-- Entrada de imagenes (pipeline image-text-to-text) mediante torre de vision en BF16.
-- Razonamiento multi-paso y soporte de agentes con llamadas a herramientas.
-- Decodificacion especulativa nativa con el drafter DSpark.
-- Soporte multilingue: no disponible (los idiomas no se especifican en la informacion proporcionada).
-- Capacidades especiales: etiquetas think no confirmadas en la informacion disponible; no se menciona soporte de audio.
+- Generacion de texto y razonamiento multi-paso en sesiones de contexto largo, gracias a la ventana de 327.680 tokens.
+- Entrada multimodal imagen-texto mediante la torre de vision del modelo base.
+- Tool calling y function calling.
+- Soporte de agentes y razonamiento multi-paso dentro de bucles de herramienta.
+- Decodificacion especulativa DSpark para reducir latencia en inferencia autoregresiva.
+- Capacidades multilingues: no especificadas en la documentacion disponible.
+- No es un modelo especializado: la ponderacion juridica reduce el error de cuantizacion sobre ese dominio, pero no anade conocimiento juridico que el modelo base no tuviera.
 
 ## Casos de uso
-
-- Revision y analisis de contratos: el modelo procesa documentos juridicos de decenas de miles de tokens en una sola pasada gracias a su ventana de 327.680 tokens, reduciendo el chunking y la perdida de referencias cruzadas.
-- Recuperacion de informacion legal con RAG: combinado con un sistema de retrieval, permite responder preguntas sobre jurisprudencia o clausulas citando fragmentos de contexto extensos.
-- Automatizacion de agentes de investigacion juridica: el soporte de tool calling permite encadenar busquedas en bases de datos legales, extraccion de clausulas y sumarizacion en un flujo multi-paso.
-- Generacion de codigo para pipelines documentales: puede escribir y depurar scripts de extraccion, normalizacion o clasificacion de documentos legales, integrinandose en CI/CD via function calling.
-- Analisis multimodal de documentos escaneados: la torre de vision permite extraer informacion de PDFs escaneados, formularios y sellos sin un OCR externo obligatorio.
-- Despliegue en on-premise con dos DGX Spark: su cuantizacion a 2,75 bpw y el empaquetado TP2 permiten servir el modelo en infraestructura local con GPU GB10, sin depender de la nube.
-- Evaluacion de cuantizaciones para dominio legal: sirve como referencia de como la reasignacion de bits afecta la fidelidad de un MoE en un dominio concreto, util para equipos que ajustan despliegues propios.
+- Analisis de contratos y expedientes en despachos: el modelo mantiene el error de cuantizacion mas bajo en texto juridico que la cuantizacion generica a igualdad de bytes, lo que hace viable servir documentos largos (hasta 327.680 tokens) en un cluster de dos DGX Spark sin perder fidelidad frente al modelo nativo.
+- Revision de evidencia documental con imagenes: la entrada imagen-texto permite pasar capturas de contratos escaneados, sellos o tablas junto al texto, y el tool calling permite encadenar consultas a un indice de recuperacion.
+- Asistente de investigacion jurisprudencial con RAG: integrar el modelo como generador final de un pipeline de recuperacion sobre un corpus jurisprudencial, delegando la recuperacion a herramientas externas mediante function calling.
+- Redaccion asistida con validacion humana: generar borradores de escritos o clausulas y pasarlos por un flujo por etapas con revision obligatoria de abogado, aprovechando la tolerancia a prompts largos con el historial del caso.
+- Extraccion estructurada de entidades en documentacion legal: usar el modelo para transformar texto libre en JSON con partes, clausulas, plazos y referencias normativas, apoyandose en el modo instructivo y en tool calling para validar el esquema.
+- Inferencia on-premise en dos nodos GB10 (DGX Spark): el repositorio esta empaquetado para TP2 en dos DGX Spark con la misma imagen de serving que el baseline, lo que permite desplegar localmente en infraestructura propia sin depender de la nube.
+- Evaluacion comparativa de cuantizaciones: usar el manifiesto de release (`RELEASE_MANIFEST.json` con tamano y SHA-256 de cada archivo) para auditoria de reproducibilidad en equipos de evaluacion de modelos cuantizados.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Linea base | LegalWeighted | Variacion |
+| Metrica | Baseline (EXL3 2,75 bpw) | LegalWeighted (este repo) | Variacion |
 |---|---|---|---|
-| KLD vs nativo 1017, panel legal | 0,0274 | 0,0249 | −9,0 % |
-| KLD vs nativo 1017, panel general | 0,0201 | 0,0204 | +1,5 % |
-| Top-1 agreement, panel legal | no disponible | 97,16 % | no disponible |
+| KLD vs. nativo 1017, panel juridico | 0,0274 | 0,0249 | -9,0 % |
+| Top-1 agreement, panel juridico | no disponible | 97,16 % | no disponible |
+| KLD vs. nativo 1017, panel general | 0,0201 | 0,0204 | +1,5 % |
 | Top-1 agreement, panel general | no disponible | 95,91 % | no disponible |
+| Tamano del repo | 198,8 GB | 198,8 GB | 0,0 % |
+| Bytes de expertos enrutados | referencia | referencia | +0,0000 % |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Los datos anteriores son divergencias KL y acuerdos top-1 medidos con la implementacion de referencia de sudoingX frente a los pesos nativos de DeepSeek-V4.1-Flash-1017.
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks aguas abajo en la informacion disponible; las unicas metricas publicadas son la divergencia KL y la concordancia top-1 descritas arriba, medidas con la implementacion de referencia layer-streamed del recipe de sudoingX (`p4_kld.py`).
 
 ## Requisitos de hardware
-
-- VRAM estimada: 198,8 GB de pesos en este repositorio mas 203,1 GB de tablas Engram del repositorio base, para un total de aproximadamente 402 GB en disco.
-- GPU recomendadas: dos nodos DGX Spark (GB10) en configuracion TP2; la documentacion citada menciona tambien una RTX 3090 como drafter en el build original DGX sPLIce (retirado).
-- GPU de consumo: no cabe en una unica GPU consumer; el requisito minimo documentado es el par de DGX Spark.
-- Opciones de despliegue: exllamav3 (1.6.0) con TP2; el repositorio no menciona vLLM, llama.cpp, Ollama ni TGI, y el formato EXL3 no es compatible con ellos por defecto.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: el repo ocupa 198,8 GB y requiere ademas dos shards Engram de aproximadamente 203,1 GB tomados del repositorio del modelo base (`deepseek-ai/DeepSeek-V4.1-Flash-1017`), lo que lleva el total a unos 402 GB de pesos.
+- Plataforma de referencia: dos nodos DGX Spark (GB10) con tensor-parallel de grado 2; el build que sirvio estos pesos, DGX sPLIce, anadia offload x86 para Engram remoto, un drafter en RTX 3090 y hand-off asincrono.
+- GPU consumidora: no cabe en una GPU consumidora (el directo de 199 GB supera los 80 GB de una A100/H100; el peso completo con Engram excede incluso de una configuracion de 8xH100 sin sharding).
+- Opciones de despliegue: exllamav3 (formato nativo), con la imagen de serving del build DGX sPLIce; el autor indica que la build actual para dos DGX Spark es DGX Megaspeed Honeypot con el modelo 1214. No se documentan opciones vLLM, llama.cpp, Ollama ni TGI (EXL3 no es compatible con ellas).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Formato y bits | Contexto | Licencia | Estado |
+| Modelo | Formato y cuantizacion | Contexto | Rendimiento | Licencia |
 |---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1017-EXL3-2.75bpw-LegalWeighted-DGX-Spark (este) | EXL3 2,75 bpw | 327.680 | MIT | 587 descargas, actualizado 26/12/2026 |
-| HeNryous/DeepSeek-V4.1-Flash-1017-EXL3-2.75bpw-DGX-Spark (linea base) | EXL3 2,75 bpw | 327.680 | MIT | Repositorio base de esta variante; KLD legal 0,0274 |
-| deepseek-ai/DeepSeek-V4.1-Flash-1017 (nativo) | BF16 | 327.680 | MIT | Referencia de calidad; requiere mucho mas espacio |
-| DGX-2X-AmPLIfy-DeepSeek-V4.1-Flash-1214-EXL3-2xDGX-Spark-TP2 | EXL3 TP2 | no disponible | no disponible | Build sustituto recomendado por el autor para dos DGX Spark |
+| Este repo (LegalWeighted EXL3 2,75 bpw) | EXL3, expertos 2/3/4/5 bpw (media 2,75) | 327.680 | KLD legal 0,0249; KLD general 0,0204 | MIT |
+| HeNryous/DeepSeek-V4.1-Flash-1017-EXL3-2.75bpw-DGX-Spark | EXL3, 2,75 bpw (plan general) | 327.680 | KLD legal 0,0274; KLD general 0,0201 | MIT |
+| deepseek-ai/DeepSeek-V4.1-Flash-1017 (nativo) | BF16 (modelo base) | 327.680 | referencia (KLD 0) | MIT |
+| DeepSeek-V4.1-Flash-1214 (build DGX Megaspeed Honeypot) | EXL3 2,75 bpw, TP2 en 2xDGX Spark | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-
-- No es un ajuste fino legal: no se ha entrenado ningun peso y el modelo no incorpora conocimiento juridico nuevo; solo reduce el error de cuantizacion en texto legal.
-- El build original DGX sPLIce que sirvio estos pesos esta retirado; el autor recomienda migrar a DGX 2X AmPLIfy con el modelo 1214.
-- Las dos tablas Engram no estan incluidas en el repositorio y deben descargarse por separado del repositorio base.
-- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad factual; la divergencia KL frente al nativo en el panel legal es de 0,0249, con un top-1 del 97,16 %, lo que implica un 2,84 % de desacuerdo.
-- Idiomas soportados no especificados; el comportamiento fuera del ingles no esta validado en la informacion disponible.
-- Licencia MIT: permite uso comercial, pero el modelo hereda cualquier restriccion aplicable al repositorio base de DeepSeek-V4.1-Flash-1017, que tambien figura como MIT.
-- Requiere un stack de despliegue especifico (exllamav3 1.6.0) y no es portable a motores de inferencia habituales como vLLM o llama.cpp.
-- La cuantizacion a 2,75 bpw es agresiva: el panel general empeora un 1,5 % en KLD, por lo que no es la mejor opcion para cargas generalistas.
+- No es un ajuste fino juridico: no se entreno ningun peso. El modelo no sabe nada nuevo sobre derecho; solo desplaza el error de cuantizacion fuera del texto juridico. La mejora de KLD (9,0 %) es modestia y se mide contra el modelo nativo, no contra calidad del asistente.
+- Coste al alza en dominio general: la KLD general empeora un 1,5 % (0,0201 a 0,0204). Si el caso de uso no es juridico, el baseline es estrictamente preferible.
+- Evaluacion bajo una sola metodologia: las metricas provienen de la implementacion de referencia de sudoingX (`p4_kld.py`) con top-1 y top-128 de soporte nativo; no hay benchmarks aguas abajo publicados.
+- Riesgo de alucinacion heredado del modelo base; no hay datos de evaluacion de alucinacion, sesgo o seguridad para este artefacto.
+- Dependencia de ficheros externos: los dos shards Engram no estan en este repositorio y hay que descargarlos aparte del modelo base, verificando su SHA-256 en `RELEASE_MANIFEST.json`.
+- Restriccion de despliegue: el formato EXL3 solo funciona con exllamav3 y el build que sirvio estos pesos esta retirado; no hay soporte en vLLM, llama.cpp, Ollama o TGI.
+- Licencia MIT en el repo, pero procede de una cuantizacion de un modelo base tambien MIT; se debe verificar que el uso comercial cumple con los terminos de la licencia y attribucion del modelo base y del baseline.
+- Idiomas soportados no declarados: el rendimiento en castellano de este plan de bits ponderado por texto juridico (documentado en panel juridico propio, aparentemente en ingles) no esta medido.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/ProprietaryLegal/DeepSeek-V4.1-Flash-1017-EXL3-2.75bpw-LegalWeighted-DGX-Spark
-- Linea base: https://huggingface.co/HeNryous/DeepSeek-V4.1-Flash-1017-EXL3-2.75bpw-DGX-Spark
-- Modelo base nativo: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
-- Build sustituto recomendado: https://huggingface.co/ProprietaryLegal/DGX-2X-AmPLIfy-DeepSeek-V4.1-Flash-1214-EXL3-2xDGX-Spark-TP2
-- Codigo del build DGX sPLIce (retirado): https://github.com/ProprietaryLegal/DGX-sPLIce-DeepSeek-V4.1-Flash-2xDGX-Spark-2xRTX3090-drafter-x86-offload
-- Repositorio de despliegue en Hugging Face: https://huggingface.co/ProprietaryLegal/DeepSeek-V4.1-Flash-2xDGX-Spark-x86-offload
-- Coleccion de todos los builds: https://huggingface.co/collections/ProprietaryLegal/deepseek-v41-flash-on-2x-dgx-spark-x86-offload-6adab604a517b426ded3916e
-- Receta de inferencia sudoingX: https://github.com/sudoingX/dgx-spark-deepseek-v41
-- Motor de inferencia exllamav3: https://github.com/turboderp-org/exllamav3
-- Organizacion PLI Labs: https://proprietarylegal.ai/labs.html
+- Hugging Face del modelo: https://huggingface.co/ProprietaryLegal/DeepSeek-V4.1-Flash-1017-EXL3-2.75bpw-LegalWeighted-DGX-Spark
+- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
+- Baseline cuantizado: https://huggingface.co/HeNryous/DeepSeek-V4.1-Flash-1017-EXL3-2.75bpw-DGX-Spark
+- Repositorio del build DGX sPLIce: https://github.com/ProprietaryLegal/DGX-sPLIce-DeepSeek-V4.1-Flash-2xDGX-Spark-2xRTX3090-drafter-x86-offload
+- Modelo con offload x86: https://huggingface.co/ProprietaryLegal/DeepSeek-V4.1-Flash-2xDGX-Spark-x86-offload
+- Coleccion de entradas DeepSeek-V4.1-Flash en dos DGX Spark: https://huggingface.co/collections/ProprietaryLegal/deepseek-v41-flash-on-two-dgx-sparks
+- Build actual DGX Megaspeed Honeypot: https://huggingface.co/ProprietaryLegal/DGX-MegaSpeed-Honeypot-DeepSeek-V4.1-Flash-1214-EXL3-2xDGX-Spark-TP2
+- Recipe de calibracion sudoingX: https://github.com/sudoingX/dgx-spark-deepseek-v41
+- Runtime EXL3 (exllamav3): https://github.com/turboderp-org/exllamav3
 - Sitio del autor: https://proprietarylegal.ai
+- PLI Labs: https://proprietarylegal.ai/labs.html

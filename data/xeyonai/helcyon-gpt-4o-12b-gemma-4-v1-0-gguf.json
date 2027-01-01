@@ -5,7 +5,7 @@
   "author": "XeyonAI",
   "url": "https://huggingface.co/XeyonAI/Helcyon-GPT-4o-12b-Gemma-4-v1.0-GGUF",
   "created_at": "2026-10-29T23:33:42.000Z",
-  "updated_at": "2026-11-03T15:31:54.000Z",
+  "updated_at": "2026-12-31T09:52:02.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 4,
-  "downloads_30d": 2181,
+  "downloads_30d": 2145,
   "trending_score": 0,
   "parameters": 11907350576,
   "parameters_human": "11.91B",

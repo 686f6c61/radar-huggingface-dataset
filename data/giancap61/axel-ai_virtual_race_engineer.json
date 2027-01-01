@@ -5,14 +5,13 @@
   "author": "giancap61",
   "url": "https://huggingface.co/giancap61/AXEL-AI_Virtual_Race_Engineer",
   "created_at": "2026-05-09T22:03:49.000Z",
-  "updated_at": "2026-12-31T01:06:01.000Z",
+  "updated_at": "2026-12-31T20:02:15.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
   "library": null,
   "languages": [],
   "tags": [
-    "onnx",
     "gguf",
     "endpoints_compatible",
     "region:us",
@@ -23,13 +22,12 @@
   "trending_score": 0,
   "parameters": 494032768,
   "parameters_human": "494.0M",
-  "storage_bytes": 94299772402,
-  "storage_human": "94.3 GB",
+  "storage_bytes": 95548325799,
+  "storage_human": "95.5 GB",
   "context_length": 32768,
   "base_model": null,
   "formats": [
-    "gguf",
-    "onnx"
+    "gguf"
   ],
   "is_conversational": true,
   "gated": false,

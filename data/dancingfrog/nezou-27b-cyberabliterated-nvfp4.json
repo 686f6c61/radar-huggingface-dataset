@@ -33,10 +33,11 @@
     "base_model:dancingfrog/Nezou-27B-CyberAbliterated",
     "base_model:quantized:dancingfrog/Nezou-27B-CyberAbliterated",
     "license:apache-2.0",
+    "8-bit",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 10,
+  "downloads_30d": 20,
   "trending_score": 0,
   "parameters": 18800348400,
   "parameters_human": "18.80B",

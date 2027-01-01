@@ -2,96 +2,89 @@
 
 ## Resumen
 
-NOVA-OCR2 es un ajuste fino (fine-tune) del modelo DeepSeek-OCR-2 publicado por el usuario cortex-ai-nova en Hugging Face. Se trata de un modelo de visión-lenguaje con arquitectura deepseek_vl_v2, 3.389.119.360 parámetros (~3,39 mil millones) y pesos en safetensors, distribuido con licencia Apache 2.0. El pipeline declarado en la ficha es feature-extraction y el único idioma documentado es el inglés.
+NOVA-OCR2 es un modelo de visión-lenguaje especializado en OCR (reconocimiento óptico de caracteres) sobre imágenes de documentos, desarrollado por cortex-ai-nova como un ajuste fino (finetune) de deepseek-ai/DeepSeek-OCR-2. Resuelve la conversión de imágenes de documentos a texto estructurado, típicamente en formato Markdown, mediante una arquitectura de tipo deepseek_vl_v2 con un total de 3.389.119.360 parámetros almacenados en BF16.
 
-El modelo parte de la familia DeepSeek-OCR-2, orientada a reconocimiento óptico de caracteres y extracción de texto a partir de imágenes, y ha sido reentrenado con Unsloth y la librería TRL de Hugging Face, según indica el autor. La model card es mínima: no documenta el conjunto de datos de ajuste, el número de tokens de entrenamiento, la longitud de contexto ni resultados de evaluación, por lo que la información disponible para evaluar su calidad real es muy limitada.
+El modelo se publica en Hugging Face con licencia Apache-2.0, un tamaño de repositorio de 6,8 GB repartido en cinco shards de safetensors más un índice, y está orientado a tareas de extracción de características y generación de texto condicionada por imagen. Su relevancia práctica reside en que ofrece una alternativa autoalojable para pipelines documentales (facturas, formularios, escaneos) con pesos abiertos y cuantizables.
 
-Su relevancia actual es acotada: se publica como un derivado de un modelo OCR reciente, con licencia permisiva para uso comercial, pero sin benchmarks, sin variantes cuantizadas y sin validación comunitaria (0 descargas y 0 likes en el momento de la consulta). Resulta adecuado para experimentación controlada y para evaluar su comportamiento frente al modelo base, no como componente listo para producción sin una batería de pruebas propia.
+La model card no documenta el conjunto de datos, la procedencia de los datos de ajuste ni los cambios concretos respecto al modelo base, por lo que cualquier evaluación de calidad debe hacerse empíricamente sobre documentos propios antes de llevarlo a producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-lenguaje deepseek_vl_v2 (codificador visual + decodificador de lenguaje transformer) |
+| Arquitectura | DeepseekOCR2ForCausalLM (familia deepseek_vl_v2, visión-lenguaje con codificador visual y modelo de lenguaje) |
 | Parametros totales | 3.389.119.360 (~3,39 mil millones) |
-| Parametros activos | no aplica (no es un modelo MoE segun la informacion disponible) |
+| Parametros activos | no disponible (no es MoE según la información disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible; solo se publican pesos en safetensors, sin variantes GGUF, AWQ ni GPTQ documentadas |
-| Idiomas soportados | ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
-| Modelo base | deepseek-ai/DeepSeek-OCR-2 |
-| Pipeline declarado | feature-extraction |
-| Tamano del repositorio | 6,8 GB |
-| Herramientas de ajuste | Unsloth + TRL (Hugging Face) |
+| Tipos de cuantizacion | BF16 en el repositorio; no se documentan cuantizaciones GGUF/AWQ/GPTQ publicadas por el autor |
+| Idiomas soportados | inglés (`en`) según los metadatos |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (cinco shards + `model.safetensors.index.json`), con `custom_code` y tokenizador en el repositorio |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde a deepseek_vl_v2, un esquema de visión-lenguaje que combina un codificador de imágenes con un decodificador de lenguaje de tipo transformer. El modelo es un fine-tune del checkpoint DeepSeek-OCR-2, por lo que hereda la estructura y el sesgo hacia tareas de lectura y extracción de texto en imágenes del modelo original. El autor declara que el entrenamiento se realizó con Unsloth y TRL, y que el proceso fue "2 veces más rápido" gracias a Unsloth, pero no aporta detalles sobre hiperparámetros, número de pasos, composición del dataset ni técnicas de alineación adicionales.
+NOVA-OCR2 es un modelo de visión-lenguaje de la familia deepseek_vl_v2 expuesto como `DeepseekOCR2ForCausalLM`. Combina un codificador visual con un modelo de lenguaje causal para producir texto a partir de una imagen más un prompt textual; la configuración declara un candidato de resolución de 1024×1024. El repositorio incluye código Python propio del modelo (`custom_code`), por lo que su carga requiere `trust_remote_code` y conviene fijar una revisión concreta del repositorio antes de usarlo.
 
-No hay información sobre el volumen de tokens de entrenamiento, la proporción de datos sintéticos frente a reales, el uso de RLHF o DPO, ni sobre innovaciones técnicas como decodificación especulativa o atención lineal. Tampoco se documenta si el ajuste se limitó a un subconjunto de capas (LoRA/QLoRA) o si fue un entrenamiento completo. Cualquier afirmación sobre estos puntos sería especulativa y no debe asumirse en una evaluación técnica.
+El ajuste fino se realizó partiendo de deepseek-ai/DeepSeek-OCR-2 usando Unsloth y la librería TRL, según declara la model card, con un entrenamiento indicado como 2x más rápido gracias a Unsloth. No se publican el número de tokens de entrenamiento, la composición del conjunto de datos, si hubo refuerzo con feedback humano, DPO u otras fases de alineamiento, ni la naturaleza exacta de los cambios introducidos sobre el modelo base.
 
 ## Capacidades
 
-- Reconocimiento óptico de caracteres (OCR) y extracción de texto a partir de imágenes, por herencia del modelo base DeepSeek-OCR-2.
-- Generación de texto condicionada a una entrada visual, siempre que la configuración de inferencia exponga el decodificador de lenguaje.
-- Extracción de características (feature-extraction), que es el pipeline declarado oficialmente en la ficha del modelo.
-- Procesamiento de documentos en inglés, único idioma documentado por el autor.
-- No hay evidencia documentada de soporte de tool calling ni function calling.
-- No hay evidencia documentada de capacidades de agente, razonamiento multi-paso ni modo "thinking".
-- No se documentan capacidades de audio, vídeo ni visión general más allá del uso OCR.
-- No se documenta soporte multilingüe; el autor declara únicamente `en`.
+- Reconocimiento óptico de caracteres sobre imágenes de documentos, orientado a la conversión a Markdown mediante la instrucción «Convert the document to markdown» del ejemplo de la modelo base.
+- Generación de texto condicionada por imagen a partir de un marcador de imagen y un prompt textual.
+- Extracción de características (`feature-extraction`), que es el pipeline declarado en los metadatos del Hub.
+- Integración con el ecosistema Transformers y con text-generation-inference (TGI), según las etiquetas del repositorio.
+- Capacidad de ejecución vía `model.infer` con una ruta de imagen y un directorio de salida, según el uso de referencia del modelo base.
+- Soporte de tool calling, function calling, modo razonamiento o agentes: no disponible en la información proporcionada.
+- Capacidades multilingües: limitadas al inglés según los metadatos; el comportamiento sobre documentos en castellano no está documentado.
 
 ## Casos de uso
 
-- Digitalización de documentos escaneados: el modelo puede recibir una imagen de página y devolver el texto reconocido, lo que permite integrarlo en un pipeline de conversión de PDF escaneado a texto plano para archivo y búsqueda posterior. Es adecuado por su origen OCR, aunque requiere validación propia al no haber benchmarks públicos.
-- Extracción de campos en facturas y recibos: usando la imagen como entrada, se puede pedir la transcripción de importes, fechas y emisores; encaja en flujos de cuentas por pagar o gestión de gastos, siempre con una capa de validación posterior por el riesgo de error en campos críticos.
-- Enriquecimiento de repositorios documentales: generación de texto indexable a partir de imágenes almacenadas en un sistema de gestión documental, para alimentar motores de búsqueda internos o sistemas RAG que necesiten texto plano como paso previo.
-- Preprocesado para pipelines de NLP: uso del modelo como extractor de texto antes de aplicar clasificación, resumen o extracción de entidades con otros modelos; su tamaño de ~3,4 mil millones de parámetros permite desplegarlo en una GPU de gama media para esta función auxiliar.
-- Automatización de tareas de accesibilidad: transcripción de material impreso o capturas de pantalla a texto para lectores de pantalla, en entornos donde el contenido esté mayoritariamente en inglés.
-- Procesamiento por lotes en local: al publicarse con licencia Apache 2.0 y pesos safetensors, puede ejecutarse on-premise sobre documentos sensibles sin enviar imágenes a servicios externos, algo relevante en sectores regulados.
-- Evaluación comparativa frente al modelo base: servir como punto de partida para medir, con un conjunto de validación propio, si el fine-tune mejora o degrada la calidad OCR de DeepSeek-OCR-2 en un dominio concreto.
+- Digitalización de archivo administrativo: convertir escaneos de expedientes y actas en Markdown o texto plano para indexarlos en un buscador interno; el modelo recibe la imagen y el prompt de conversión y devuelve el texto estructurado.
+- Extracción de datos de facturas y albaranes: procesar lotes de documentos contables y volcar el contenido a un pipeline de parseo posterior; al ser pesos abiertos de 6,8 GB, puede desplegarse en infraestructura propia sin enviar documentos a terceros.
+- Construcción de corpus para RAG documental: transcribir manuales, pliegos y normativa en formato de imagen para alimentar un sistema de recuperación aumentada, manteniendo el flujo dentro de la red corporativa.
+- Accesibilidad y lectura asistida: generar transcripciones de documentos impresos o de baja calidad para usuarios con dificultades visuales, revisando manualmente el resultado en documentos críticos.
+- Preprocesado de formularios históricos en proyectos de investigación: convertir series documentales a texto y aplicar corrección y validación humanas posteriores, dado que el modelo puede alterar números u orden de lectura.
+- Prototipado de pipelines OCR con ajuste fino propio: partir de estos pesos como base y aplicar nuevos ajustes con Unsloth/TRL sobre dominios específicos (por ejemplo, documentos técnicos de la organización), aprovechando la licencia Apache-2.0.
+- Verificación cruzada de OCR: ejecutar NOVA-OCR2 en paralelo a un OCR clásico y señalar discrepancias en campos numéricos para revisión humana.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de MMLU, HumanEval, GSM8K, exactitud de OCR (CER/WER) ni comparaciones con el modelo base, y la búsqueda web realizada no ha devuelto documentación técnica del modelo.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que las métricas y los conjuntos de evaluación propios de NOVA-OCR2 no están publicados y que los resultados del modelo base deepseek-ai/DeepSeek-OCR-2 no deben transferirse automáticamente.
 
 ## Requisitos de hardware
 
-- VRAM estimada en FP16/BF16: los pesos ocupan aproximadamente 6,8 GB (coincide con el tamaño del repositorio), por lo que conviene reservar entre 10 y 12 GB de VRAM para absorber activaciones y caché de atención en entradas de imagen. Es una estimación orientativa, no una cifra publicada por el autor.
-- Cuantización a 8 bits: en torno a 3,5 GB de pesos; a 4 bits, alrededor de 2 GB. No obstante, no se publican variantes cuantizadas, por lo que habría que generarlas y validar que la arquitectura deepseek_vl_v2 las soporta correctamente.
-- GPU recomendadas para producción: NVIDIA A100 (40/80 GB) o H100 para servir varias peticiones concurrentes; RTX 4090 (24 GB) como estación de trabajo para inferencia individual.
-- GPU de consumo: cabe en RTX 3060 de 12 GB, RTX 4060 Ti de 16 GB y RTX 4070/4080, siempre en FP16 y con una sola imagen por petición. En GPUs de 8 GB sería necesario cuantizar y validar la pérdida de calidad.
-- Opciones de despliegue: la librería declarada es transformers; los tags incluyen text-generation-inference, por lo que TGI es una vía plausible, y Unsloth se ha usado para el ajuste. No hay documentación sobre vLLM, llama.cpp u Ollama para esta arquitectura, así que su uso requeriría pruebas propias.
-- Latencia y throughput: no disponible. No se han publicado mediciones de tokens por segundo ni de tiempo por página.
+- VRAM estimada en BF16: alrededor de 6,8 GB solo para pesos, más la memoria de activaciones y del codificador visual; se recomienda un margen amplio, aproximadamente 10-12 GB para inferencia con una imagen de 1024×1024, aunque la model card advierte de que el peso del repositorio no garantiza requisitos de memoria concretos.
+- GPUs de datacenter: A100 (40/80 GB), H100 y L40S son opciones holgadas para BF16 y para servir con TGI.
+- GPUs de consumo: cabe en tarjetas con 12 GB o más en BF16 (por ejemplo RTX 3060 12 GB, RTX 4070 Ti, RTX 4080, RTX 4090); en tarjetas de 8 GB sería necesario recurrir a cuantización, que no está publicada por el autor y habría que generar con herramientas externas.
+- Opciones de despliegue: Transformers con `trust_remote_code`, text-generation-inference (etiqueta declarada) y entornos de ajuste con Unsloth/TRL. La compatibilidad con llama.cpp, Ollama o vLLM no está documentada en la información disponible.
+- Latencia y throughput: no disponible.
+- Nota de entorno: las versiones de CUDA y librerías de los ejemplos de la modelo base no han sido verificadas para esta versión ajustada; conviene probar primero con un documento pequeño.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Idiomas | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NOVA-OCR2 | 3.389.119.360 (~3,39 mil millones) | no disponible | Apache 2.0 | en | Hugging Face |
-| DeepSeek-OCR-2 (modelo base) | no disponible en la informacion proporcionada | no disponible | Apache 2.0 segun la ficha del derivado | no disponible | Hugging Face |
-| Alternativas comparables de OCR/VLM de ~3B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| cortex-ai-nova/NOVA-OCR2 | ~3,39 mil millones | no disponible | OCR de documentos / visión-lenguaje | Apache-2.0 | Hugging Face, 40 descargas, 1 like |
+| deepseek-ai/DeepSeek-OCR-2 (modelo base) | no disponible en la información proporcionada | no disponible | OCR de documentos / visión-lenguaje | no disponible en la información proporcionada | Hugging Face |
+| Otros modelos OCR de visión-lenguaje | no disponible | no disponible | OCR de documentos | no disponible | no disponible |
 
-No se dispone de datos verificados de benchmarks ni de especificaciones completas de alternativas de la misma categoría en la información proporcionada, por lo que no es posible establecer una comparación cuantitativa fiable. La única comparación directa posible es con DeepSeek-OCR-2, y requeriría ejecutar ambos modelos sobre el mismo conjunto de imágenes.
+La única comparación documentada es con el modelo base declarado por los metadatos; no se dispone de datos de benchmarks de NOVA-OCR2 ni de cifras de modelos terceros equivalentes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Idioma: el autor declara únicamente inglés; el rendimiento en castellano u otros idiomas no está documentado y probablemente sea inferior.
-- Ausencia total de benchmarks: no hay métricas de exactitud OCR (CER/WER) ni comparaciones con el modelo base, lo que impide estimar su calidad antes de probarlo.
-- Validación comunitaria nula: 0 descargas y 0 likes en el momento de la consulta, sin issues ni discusiones que aporten evidencia de uso real.
-- Riesgo de alucinación: como modelo generativo, puede producir texto que no aparece en la imagen, especialmente en zonas de baja resolución, tablas complejas o manuscritos; es obligatorio un paso de verificación en usos críticos.
-- Longitud de contexto no documentada: no se puede planificar el procesamiento de documentos multipágina o de imágenes de gran tamaño sin pruebas previas.
-- Dataset de ajuste no documentado: se desconoce qué datos se usaron, si había datos personales o si el fine-tune introduce sesgos específicos de dominio.
-- Licencia: Apache 2.0 permite uso comercial y modificación, pero conviene revisar los términos del modelo base y de los datasets empleados en el ajuste antes de un despliegue en producción.
-- Configuración ambigua: el pipeline declarado es feature-extraction, mientras que los tags incluyen text-generation-inference; hay que verificar la configuración real (`config.json`, procesador y plantilla de prompt) antes de integrarlo.
-- Privacidad: al procesar documentos, el modelo puede estar expuesto a datos personales o confidenciales; se recomienda despliegue on-premise y registro de auditoría.
-- Fecha de publicación muy reciente (27 de octubre de 2026) y ausencia de paper o blog técnico que respalde el ajuste.
+- Sin datos de entrenamiento ni de evaluación: no se conoce el conjunto de ajuste ni existen métricas publicadas, por lo que la calidad real es desconocida hasta que se valide en un conjunto propio.
+- Alucinación y errores de transcripción: la model card advierte de que el OCR puede omitir caracteres, alterar números y cambiar el orden de lectura, especialmente en páginas complejas o poco nítidas. En documentos críticos es obligatoria la verificación contra el original.
+- Idiomas: los metadatos declaran únicamente inglés; el rendimiento con documentos en castellano no está documentado ni validado.
+- Código remoto: el repositorio usa `custom_code`, así que cargarlo exige `trust_remote_code`; se recomienda revisar los archivos Python y fijar una revisión concreta del repositorio antes de ejecutarlo.
+- Licencia: los metadatos indican Apache-2.0, pero la model card pide comprobar las condiciones de esta versión y las del modelo base antes de redistribuir.
+- Confidencialidad: los documentos introducidos como imagen deben tratarse como datos sensibles; conviene alojar el modelo en la propia infraestructura si los documentos son privados.
+- Compatibilidad no verificada: las versiones de CUDA y librerías de los ejemplos del modelo base no han sido probadas para esta versión ajustada; el autor no detalla requisitos de contexto ni de memoria.
+- Mínima tracción pública: 40 descargas y 1 like en el Hub, por lo que el soporte comunitario y la resolución de incidencias son muy limitados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/cortex-ai-nova/NOVA-OCR2
-- Modelo base DeepSeek-OCR-2: https://huggingface.co/deepseek-ai/DeepSeek-OCR-2
-- Unsloth (herramienta de ajuste citada por el autor): https://github.com/unslothai/unsloth
-- TRL de Hugging Face (herramienta de ajuste citada por el autor): https://huggingface.co/docs/trl
-- Nota: las búsquedas web realizadas no devolvieron resultados relevantes sobre este modelo; los resultados obtenidos corresponden a otros usos del término "cortex" (anatomía, medios y software de gaming) y se han descartado por no estar relacionados.
+- [cortex-ai-nova/NOVA-OCR2 en Hugging Face](https://huggingface.co/cortex-ai-nova/NOVA-OCR2)
+- [Modelo base: deepseek-ai/DeepSeek-OCR-2](https://huggingface.co/deepseek-ai/DeepSeek-OCR-2)
+- [Repositorio de Unsloth](https://github.com/unslothai/unsloth)
+- [Librería TRL de Hugging Face](https://huggingface.co/docs/trl)
+- Documentación de text-generation-inference: no disponible en los enlaces proporcionados

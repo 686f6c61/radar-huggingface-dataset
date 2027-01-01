@@ -2,99 +2,103 @@
 
 ## Resumen
 
-L0xRE-Qwen4-35B-A3B-High es una cuantizacion GGUF de alta gama del modelo Qwen4-35B-A3B, un modelo de lenguaje de arquitectura Mixture-of-Experts (MoE) con 35.000 millones de parametros totales y 3.000 millones activos por token. La publica el usuario YourHighnessLA bajo el esquema de cuantizacion propietario STQ PAIR1-W18 (`escha_version = 2`), que aplica una asignacion ragged por experto de 1/8 bits por peso (bpw). El modelo base es Qwen4-35B-A3B, desarrollado por el equipo Qwen.
+L0xRE-Qwen4-35B-A3B-High es una cuantizacion GGUF de tipo mixto (mixed-bitrate) del modelo Qwen4-35B-A3B, publicada por el usuario YourHighnessLA dentro del ecosistema L0xRE. El modelo es un transformer MoE (Mixture of Experts) con 35B de parametros totales y 3B activos, y esta empaquetado especificamente para ejecutarse con el runtime propietario L0xRE-NEXT (v0.3.2+, recomendado v0.3.3). La release incluye el tronco cuantizado, un shard Engram en Q8_0 mapeado en host, un draft model especulativo DFlash2 en Q6_K y un proyector de vision BF16, lo que permite decodificacion especulativa y entrada multimodal.
 
-La ficha destaca por su enfoque en eficiencia de memoria: el trunk y la cabeza ocupan 15,1788 GiB en GPU con un promedio de 3,56 bpw en las puertas gate/up y 3,66 bpw en down, mientras que un shard Engram Q8_0 de 21,76 GB se mapea en memoria host y se comparte entre las variantes Low, Mid y High. Incluye ademas un modelo borrador especulativo DFlash2 en Q6_K (335 MB) y un proyector de vision multimodal en BF16 (902 MB).
+La cuantizacion utiliza STQ PAIR1-W18 con `escha_version = 2`, con asignacion ragged de 1/8 bpw por experto. El tronco y head ocupan 15,1788 GiB de VRAM (3,56 bpw promedio en gate/up y 3,66 bpw en down), mientras que el shard Engram Q8_0 (21,76 GB) se mapea en memoria host y se comparte entre los tiers Low, Mid y High. El modelo pasa 5/5 gates de verificacion del autor, incluida paridad de perplejidad WikiText-2 (7,34348 en C++ frente a 7,35161 en PyTorch Stage-5), 36/36 ejecuciones sin bucles y encaje en 17.796 MiB de VRAM cargada con contexto de 1M en GPU de 24 GB.
 
-Es relevante ahora porque demuestra que un MoE de 35B puede ejecutarse con contexto de hasta 1M tokens en aproximadamente 18,3 GiB de VRAM en una GPU de 24 GB, y en modo hibrido bajo 15,2 GiB en GPUs de 16 GB, gracias al offloading ragged slab de cuatro clases implementado en el runtime L0xRE-NEXT v0.3.1+.
+Es relevante para desarrolladores que quieran ejecutar un MoE de 35B con contexto de 1M y vision en GPUs consumer (RTX 4090, 24 GB) o en configuraciones hibridas de 16 GB, gracias a la combinacion de cuantizacion agresiva por experto, cache MoE configurable y decodificacion especulativa. Su adopcion esta condicionada al uso del runtime L0xRE-NEXT, no compatible con llama.cpp, vLLM u Ollama segun la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) con QSA indexer, Engram host shard y proyector de vision; decodificacion especulativa DFlash2 |
-| Parametros totales | 35B (segun nombre del modelo; no verificado) |
-| Parametros activos | 3B (segun nombre del modelo; no verificado) |
-| Longitud de contexto | Hasta 1M tokens (segun verificacion del autor en 24 GB all-GPU) |
-| Tipos de cuantizacion | GGUF STQ PAIR1-W18 mixed-bitrate (1/8-bpw ragged per-expert); Q8_0 para Engram; Q6_K para draft; BF16 para vision projector |
+| Arquitectura | Transformer MoE (Mixture of Experts), con QSA indexer y shard Engram |
+| Parametros totales | 35B (35B-A3B, segun nombre del modelo; recuento no verificado por el autor) |
+| Parametros activos | 3B (A3B) |
+| Longitud de contexto | Hasta 1M (verificado en 24 GB all-GPU con 17.796 MiB cargados; configuracion de referencia en benchmarks: 131.072 tokens con KV `q8_0`) |
+| Tipos de cuantizacion | STQ PAIR1-W18 mixed-bitrate (`escha_version = 2`, 1/8-bpw ragged por experto); tronco con 3,56 bpw medio en gate/up y 3,66 bpw en down; Engram en Q8_0; draft DFlash2 en Q6_K; vision projector en BF16 |
 | Idiomas soportados | no disponible |
-| Licencia | other |
-| Formato de pesos | GGUF (2 shards trunk+head y host-mapped) |
+| Licencia | other (no disponible el detalle de terminos) |
+| Formato de pesos | GGUF (2 shards principales + draft + vision projector) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de tipo Mixture-of-Experts con 35B parametros totales y 3B activos. La cuantizacion L0xRE introduce varias innovaciones tecnicas: un esquema STQ PAIR1-W18 con asignacion ragged por experto a 1/8 bpw (80 tensores MoE ragged sobre 1.495 tensores totales), un indexer QSA, un shard Engram Q8_0 mapeado en memoria host que se comparte entre las variantes Low/Mid/High, un modelo borrador especulativo DFlash2 en Q6_K para decodificacion especulativa y un proyector de vision multimodal en BF16.
+El modelo base Qwen4-35B-A3B es un transformer MoE con 35.000 millones de parametros totales y 3.000 millones activos por token. Sobre el se anaden dos componentes propios del ecosistema L0xRE: un QSA indexer (indexador de attention lineal o dispersa, no detallado en la model card) y un shard Engram en Q8_0 mapeado en memoria host, compartido entre los tiers Low, Mid y High de la familia. La cuantizacion es STQ PAIR1-W18 mixed-bitrate con `escha_version = 2`, que aplica una asignacion ragged de 1/8 de bit por expertos sobre los 80 tensores MoE del tronco (1.495 tensores totales).
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base empleo RLHF o DPO. La verificacion del autor reporta paridad de perplejidad en WikiText-2: 7,34348 en C++ frente a 7,35161 en PyTorch Stage-5 (diferencia absoluta de 0,00813, Top-1 del 56,75%), y una puerta anti-bucle con 36/36 ejecuciones limpias (0 bucles en 6 prompts x 2 regimenes x 3 semillas).
+La release integra ademas un draft model especulativo DFlash2 en Q6_K (335 MB) para decodificacion especulativa, con `n_max = 3` en los benchmarks del autor, y un proyector de vision BF16 (903 MB) para entrada multimodal. El autor declara verificaciones reproducibles: paridad de perplejidad en WikiText-2 (diferencia absoluta de 0,00813, Top-1 del 56,75 %), 36/36 ejecuciones sin bucles anti-loop y encaje de 1M de contexto en 17.796 MiB de VRAM en una GPU de 24 GB. No se especifican en la informacion disponible los datos de entrenamiento (tokens, composicion, RLHF/DPO), el contexto original del modelo base ni innovaciones de attention mas alla del QSA indexer mencionado.
 
 ## Capacidades
 
-- Generacion de texto conversacional (el tag `conversational` esta presente).
-- Razonamiento y generacion de codigo: capacidades heredadas del modelo base Qwen4-35B-A3B, si bien no se detallan en la model card.
-- Vision multimodal: incluye proyector de vision BF16 (`mmproj-Qwen4-35B-A3B-BF16.gguf`), lo que habilita entrada de imagenes.
-- Decodificacion especulativa: soportada mediante el draft model DFlash2 en Q6_K.
-- Contexto largo: hasta 1M tokens segun la verificacion del autor.
-- Compatibilidad con endpoints: el tag `endpoints_compatible` sugiere integracion con APIs compatibles con OpenAI.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Generacion de texto conversacional (el tag `conversational` aparece en Hugging Face).
+- Razonamiento con modo "high thinking" (referenciado en los benchmarks del autor).
+- Entrada multimodal de vision, via proyector BF16 `mmproj-Qwen4-35B-A3B-BF16.gguf`.
+- Decodificacion especulativa con draft model DFlash2 (aceptacion reportada del 53,70 % en V4-Mid).
+- Contexto largo de hasta 1M tokens en GPU de 24 GB.
+- MoE con cache `--moe-cache-mib` configurable (2560/2816 MiB) para gestion de VRAM en configuraciones de 16 GB.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y multi-step reasoning: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponibles (idiomas no indicados).
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto de hasta 1M tokens, lo que permite mantener historiales largos y documentacion de referencia sin truncar.
-- Analisis de documentos extensos: con 1M tokens de contexto y un peso en GPU de 15,18 GiB, es adecuado para resumir o consultar contratos, informes o bases de codigo completas en una GPU de 24 GB.
-- Asistente de codigo en produccion: el formato GGUF y la compatibilidad con endpoints permiten desplegarlo tras una API compatible con OpenAI para autocompletado y revision de codigo.
-- Procesamiento de imagenes con contexto textual: el proyector de vision BF16 habilita tareas de VQA, extraccion de informacion de capturas o documentos escaneados combinados con texto largo.
-- Inferencia en GPUs de consumo de 16 GB: el perfil `qwen4-high-16gb` bajo 15,2 GiB de VRAM permite ejecutar el modelo en tarjetas como RTX 4060 Ti 16 GB o RTX 4070 Ti Super, con offloading ragged slab de cuatro clases.
-- Servicio de chat de baja latencia con decodificacion especulativa: el draft model DFlash2 Q6_K acelera la generacion en escenarios de streaming conversacional.
-- Evaluacion de cuantizaciones en investigacion: la paridad de perplejidad verificada (dPPL = 0,00813) y la puerta anti-bucle lo convierten en una referencia reproducible para estudiar el impacto de cuantizaciones mixed-bitrate en MoE.
+- Asistente conversacional local con contexto muy largo: el modelo soporta hasta 1M tokens de ventana (17.796 MiB en 24 GB), lo que permite mantener sesiones de chat sobre documentacion extensa o repositorios completos sin truncado, siempre que se ejecute con L0xRE-NEXT.
+- Analisis multimodal de documentos y capturas: con el proyector de vision BF16 integrado, se puede usar para extraer informacion de imagenes, diagramas o capturas de pantalla junto con texto, por ejemplo en revisiones de interfaces o clasificacion de imagenes de soporte.
+- Generacion de codigo asistida en escritorio: en una RTX 4090, el autor reporta 202,0 t/s con `--fanout 4` en el perfil de 16 GB hibrido, adecuado para autocompletado interactivo o revision de codigo en IDE local con contexto de 131.072 tokens.
+- Despliegue en estacion de trabajo de 16 GB con descarga de expertos a host: el cache MoE configurable (2560/2816 MiB) permite ejecutar el modelo en GPUs de 16 GB con 14.610-14.896 MiB de pico, util para entornos de desarrollo sin GPU de datacenter.
+- Inferencia con latencia reducida mediante decodificacion especulativa: el draft DFlash2 con `n_max=3` y aceptacion reportada del 53,70 % en V4-Mid sirve para reducir el coste por token en tareas de generacion larga, por ejemplo resumenes de documentos extensos.
+- Evaluaciones comparativas de cuantizaciones: el autor publica benchmarks N/150 reproducibles sobre RTX 4090 (Club 3090), utiles para investigadores que quieran medir calidad-per-token y economia de tokens entre cuantizaciones MoE.
+- Procesamiento batch local de texto con contexto de 131.072 tokens en q8_0 KV: adecuado para clasificacion, extraccion de entidades o analisis de contratos e informes sobre una unica GPU consumer.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card solo reporta metricas de verificacion interna:
+Datos publicados por el autor (receipts de verificacion de la release y barrido N/150 en tiers Low y Mid; V4-High queda fuera de ese barrido segun la propia model card):
 
-| Metrica | Valor |
-|---|---|
-| WikiText-2 PPL (C++) | 7,34348 |
-| WikiText-2 PPL (PyTorch Stage-5) | 7,35161 |
-| Diferencia absoluta de PPL | 0,00813 |
-| Top-1 | 56,75% |
-| Puerta anti-bucle | 36/36 ejecuciones limpias (0 bucles) |
-| VRAM all-GPU 24 GB con contexto 1M | ~18,3 GiB |
-| VRAM perfil hibrido 16 GB | < 15,2 GiB |
-| Peso GPU body+head | 15,1788 GiB |
+| Metrica | Resultado | Notas |
+|---|---|---|
+| WikiText-2 PPL (C++) | 7,34348 | Frente a 7,35161 en PyTorch Stage-5; dPPL = 0,00813 |
+| WikiText-2 Top-1 | 56,75 % | Receipt de verificacion del autor |
+| Anti-loop | 36/36 ejecuciones limpias | 6 prompts x 2 regimenes x 3 semillas |
+| VRAM all-GPU 24 GB | 17.796 MiB | 1M de contexto cargado |
+| VRAM hibrido 16 GB | 14.610 MiB (base) / 14.896 MiB (2816 MiB cache) | v0.3.3, RTX 4090 |
+| Throughput 16 GB hibrido | 202,0 t/s (`--fanout 4`) | Perfil `qwen4-high-16gb` |
+| Club 3090 N/150, V4-Low | 128/150 | #1 Non-CLI 99/110, -28 % tokens frente a Unsloth UD-IQ1_M, 1.150 s |
+| Club 3090 N/150, V4-Mid | No aplicable al tier High | Mejor aceptacion DFlash2 (53,70 %) de los 7 brazos |
+
+El barrido N/150 se ejecuto en una RTX 4090 con `v0.3.3` `sm_89`, perfil `high` thinking, `-c 131072` con KV `q8_0`, Engram Q8_0 compartido de 21,76 GB y DFlash2 con `n_max=3`. El modelo no incluye resultados de benchmarks en la informacion disponible para MMLU, HumanEval ni GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~18,3 GiB en modo all-GPU con contexto de 1M tokens; menos de 15,2 GiB en el perfil hibrido `qwen4-high-16gb`.
-- GPU recomendadas: GPU de 24 GB (RTX 4090, RTX 3090, A10G) para modo all-GPU con contexto completo; GPU de 16 GB (RTX 4060 Ti 16 GB, RTX 4070 Ti Super) para modo hibrido con offloading ragged slab.
-- Cabe en GPU de consumo: si, en tarjetas de 16 GB y 24 GB con los perfiles indicados.
-- Opciones de despliegue: runtime L0xRE-NEXT v0.3.1+ (recomendado v0.3.2+ para offloading ragged slab de cuatro clases en GPUs de 16 GB); formato GGUF compatible con el ecosistema llama.cpp/Ollama, si bien la model card solo menciona L0xRE-NEXT de forma explicita.
-- Latencia y throughput estimados: no disponible en la informacion proporcionada.
+- VRAM estimada: 15,1788 GiB para el tronco y head en GPU; 17.796 MiB de VRAM total cargada en configuracion all-GPU de 24 GB con contexto de 1M; 14.610 MiB de pico en configuracion hibrida de 16 GB con `--moe-cache-mib 2560`.
+- GPU recomendadas: RTX 4090 (24 GB) es la plataforma de referencia en los benchmarks del autor; GPU de 16 GB (perfil `qwen4-high-16gb`, v0.3.3) soportada en modo hibrido con shard Engram mapeado en host.
+- Cabe en GPU consumer: si, en RTX 4090 (24 GB) con contexto de 1M, y en GPUs de 16 GB con el perfil hibrido y cache MoE de 2560/2816 MiB.
+- Opciones de despliegue: exclusivamente el runtime L0xRE-NEXT v0.3.2+ (recomendado v0.3.3) segun la model card; no se mencionan soporte para llama.cpp, vLLM, Ollama ni TGI.
+- Latencia y throughput: 202,0 t/s con `--fanout 4` en el perfil hibrido de 16 GB; no se reportan cifras de latencia por token ni throughput para el perfil de 24 GB all-GPU.
+- Memoria anfitriona: el shard Engram Q8_0 (21,76 GB) es host-mapped y se comparte entre tiers, por lo que conviene disponer de al menos 24 GB de RAM libre.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| L0xRE-Qwen4-35B-A3B-High | 35B totales / 3B activos (no verificado) | Hasta 1M tokens | other | GGUF en Hugging Face |
-| Qwen4-35B-A3B (base) | 35B totales / 3B activos | no disponible | no disponible | no disponible en esta ficha |
-| Alternativas MoE comparables | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| L0xRE-Qwen4-35B-A3B-High (esta ficha) | 35B totales / 3B activos | Hasta 1M | PPL WT2 7,34348; 36/36 anti-loop; 202 t/s perfil 16 GB | other | Hugging Face + runtime L0xRE-NEXT |
+| Unsloth UD-IQ1_M (Qwen4-35B-A3B) | 35B / 3B activos (supuesto) | No disponible | V4-Low le supera en 128/150 con -28 % de tokens (datos del autor) | no disponible | GGUF, ecosistema llama.cpp |
+| Unsloth UD-IQ2_M (Qwen4-35B-A3B) | 35B / 3B activos (supuesto) | No disponible | V4-Low empatado con este tier segun la model card | no disponible | GGUF, ecosistema llama.cpp |
 
-No se dispone de datos de rendimiento ni de especificaciones verificadas de modelos alternativos en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa rigurosa.
+No hay en la informacion disponible resultados de benchmarks comparativos con modelos fuera de la familia Qwen4 cuantized.
 
 ## Limitaciones y advertencias
 
-- Licencia "other": las condiciones de uso comercial no estan detalladas en la informacion disponible; es imprescindible revisar el archivo de licencia antes de usar en produccion.
-- El recuento de parametros (35B totales / 3B activos) procede del nombre del modelo y no esta verificado; no debe inferirse tamano de pesos ni VRAM a partir de el.
-- Idiomas soportados no disponibles: no se puede garantizar un rendimiento multilingue concreto.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje; no se han publicado evaluaciones de factualidad.
-- La cuantizacion mixed-bitrate a ~3,56-3,66 bpw en el trunk puede degradar tareas sensibles (matematicas, codigo) respecto al modelo base en BF16; solo se ha verificado paridad de perplejidad en WikiText-2.
-- Requiere el runtime L0xRE-NEXT v0.3.1+; el soporte en otros runtimes GGUF no esta confirmado.
-- El shard Engram Q8_0 de 21,76 GB debe residir en memoria host, por lo que se necesita RAM del sistema suficiente ademas de la VRAM.
-- Sin descargas ni likes en el momento de la consulta: el modelo no cuenta con validacion de la comunidad.
-- No se han publicado resultados de benchmarks estandar, por lo que el rendimiento en tareas reales no esta cuantificado.
+- Dependencia estricta del runtime propietario L0xRE-NEXT v0.3.2+ (recomendado v0.3.3): la cuantizacion STQ PAIR1-W18 con `escha_version = 2`, el QSA indexer y el shard Engram host-mapped no son interpretables por formatos GGUF estandar, lo que impide usarlo en llama.cpp, Ollama o vLLM.
+- Licencia `other` sin detalle publicado: no se puede confirmar si se permite uso comercial ni redistribucion; hay que revisar los terminos del repositorio y del modelo base Qwen4-35B-A3B.
+- Recuento de parametros no verificado por el autor (35B/3B se toma del nombre del modelo), y la model card no incluye datos de entrenamiento, idiomas soportados ni evaluaciones estandar (MMLU, HumanEval, GSM8K).
+- El shard Engram requiere 21,76 GB de memoria anfitriona mapeada, lo que puede ser un cuello de botella en estaciones de trabajo con poca RAM.
+- La cuantizacion agresiva (3,56 bpw medio) implica riesgo de perdida de calidad frente al modelo base; la verificación del autor se limita a WikiText-2 y a un anti-loop test, sin evaluaciones de tareas complejas.
+- El barrido comparativo N/150 solo cubre los tiers Low y Mid; V4-High no esta incluido en esa comparativa, por lo que su calidad relativa frente a otras cuantizaciones no esta documentada.
+- Riesgo de alucinacion y sesgos: no disponibles en la informacion proporcionada; como modelo generativo de chat, son de esperar y deben mitigarse con evaluaciones propias.
+- Solo se ha publicado hace pocos dias (creado 2026-12-29) con 687 descargas y 1 like, lo que indica una validacion comunitaria muy limitada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/YourHighnessLA/L0xRE-Qwen4-35B-A3B-High
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.
+- Benchmarks N/150: https://github.com/seanyourhighness/L0xRE-Runtime/blob/main/docs/BENCHMARKS-N150.md
+- Releases del runtime L0xRE: https://github.com/seanyourhighness/L0xRE-Runtime/releases/tag/l0xre-v0.3.3
+- Repositorio L0xRE-Runtime: https://github.com/seanyourhighness/L0xRE-Runtime

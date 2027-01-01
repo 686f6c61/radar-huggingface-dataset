@@ -2,99 +2,108 @@
 
 ## Resumen
 
-Llama-3.3-70B-Instruct-NVFP4 es una cuantizacion en formato NVFP4 (4 bits en pesos, 16 bits en activaciones, W4A16) del modelo meta-llama/Llama-3.3-70B-Instruct, publicada por Xylolabs. El objetivo es reducir el peso en disco hasta 42,71 GB para poder servir el modelo de 70.000 millones de parametros en una unica GPU H100 de 80 GB con vLLM, manteniendo una fidelidad alta frente a la version en BF16.
+Llama-3.3-70B-Instruct-NVFP4 es una version cuantizada en formato NVFP4 (4 bits en pesos, W4A16) del modelo meta-llama/Llama-3.3-70B-Instruct, publicada por Xylolabs. El objetivo es reducir el peso en disco y en memoria del modelo de 70.000 millones de parametros hasta unos 42,7 GB, manteniendo las activaciones en 16 bits, de modo que el modelo pueda servirse en una unica GPU de 80 GB (H100) o en un NVIDIA DGX Spark sin sacrificar demasiada calidad respecto al original en BF16.
 
-La cuantizacion cubre las 560 capas de atencion y MLP con pesos de 4 bits, mientras que los embeddings, la capa de salida y las normalizaciones permanecen en BF16. El artefacto declara compatibilidad con `compressed-tensors` y con vLLM (versiones 0.34.0 y 0.36.0), e incluye metricas de divergencia KL y acuerdo top-1 frente al modelo original.
+La cuantizacion se aplica a las 560 capas de atencion y MLP, mientras que los embeddings, la capa de salida y las normalizaciones permanecen en BF16. Segun la model card, la divergencia KL media frente al modelo BF16 es de 0,039 con una concordancia top-1 del 93,13 % sobre ventanas de 512 tokens. El repositorio se actualizo el 29 de diciembre de 2026 con pesos mas precisos, que redujeron la KL media de 0,127 a 0,039.
 
-Es relevante ahora porque el despliegue de modelos de 70B en produccion sigue limitado por memoria: NVFP4 permite un ahorro sustancial de huella de memoria con una perdida pequena de calidad medible, lo que facilita servir el modelo en una sola H100/H200 sin tensor parallelism.
+Es relevante ahora porque permite ejecutar un modelo de 70B en hardware de inferencia moderno con soporte de FP4 (vLLM y GPUs con aceleracion FP4), y porque incluye instrucciones concretas de despliegue con `vllm serve` y una variante W4A4 para prompts largos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Llama 3.3), cuantizado a NVFP4 en capas de atencion y MLP |
-| Parametros totales | 70B (modelo base Llama-3.3-70B-Instruct; parametros exactos de la version cuantizada no disponibles) |
-| Parametros activos | No disponible (no es MoE) |
-| Longitud de contexto | No disponible en la model card; el ejemplo de despliegue usa `--max-model-len 8192` |
-| Tipos de cuantizacion | NVFP4 W4A16 (pesos 4 bits, activaciones 16 bits); embeddings, capa de salida y normas en BF16 |
+| Arquitectura | Transformer (Llama 3.3), cuantizacion NVFP4 W4A16 |
+| Parametros totales | 70.000 millones (heredados del modelo base; recuento no verificado en el repo) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | Hasta la del modelo base; en el ejemplo de despliegue se usa `--max-model-len 8192` (KV cache de 8.192 tokens = 2,7 GB). El maximo del modelo base no se detalla en la informacion disponible |
+| Tipos de cuantizacion | NVFP4 W4A16 (4 bits en pesos, 16 bits en activaciones); existe variante W4A4 |
 | Idiomas soportados | No disponible en la informacion proporcionada |
 | Licencia | Llama 3.3 Community License (con Acceptable Use Policy) |
-| Formato de pesos | safetensors (9 shards, 42,71 GB), compatible con `compressed-tensors` y vLLM |
+| Formato de pesos | Safetensors (formato NVFP4/ModelOpt), compatible con vLLM |
+| Tamano del repositorio | 42,7 GB |
+| Libreria | transformers, vLLM |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Llama-3.3-70B-Instruct, un transformer decoder-only de 70.000 millones de parametros propiedad de Meta. Xylolabs no reentrena weights: aplica cuantizacion post-entrenamiento en formato NVFP4 (tamano de bloque 4 bits, con activaciones en 16 bits) a las 560 capas de atencion y MLP. Las capas mas sensibles (embeddings, lm_head y normas) se mantienen en BF16 para preservar la calidad.
+El modelo es una cuantizacion post-entrenamiento (PTQ) del modelo denso Llama-3.3-70B-Instruct de Meta. No se reentrena el modelo: se parte de los pesos del modelo base y se aplica cuantizacion NVFP4 con las herramientas de ModelOpt de NVIDIA, asignando 4 bits a los pesos de las 560 capas de atencion y MLP y manteniendo en BF16 los embeddings, la capa de salida y las normalizaciones. El esquema es W4A16, es decir, pesos en 4 bits y activaciones en 16 bits.
 
-La cuantizacion se valida frente al original en BF16 usando 80 ventanas de WikiText-2, 41 de chat y 46 held-out de 512 tokens, en PyTorch con las escalas que aplica vLLM. No se dispone de informacion sobre datos de entrenamiento adicionales, RLHF, DPO ni innovaciones de entrenamiento en la informacion proporcionada; el modelo hereda las del modelo base.
+La model card reporta la fidelidad frente al modelo BF16 mediante divergencia KL y concordancia top-1 sobre 80 ventanas de WikiText-2, 41 ventanas de chat y 46 ventanas reservadas (held-out) de 512 tokens, en PyTorch y aplicando las escalas de peso que usa vLLM. No se detallan datos de entrenamiento, composicion del dataset ni procesos de RLHF o DPO, ya que corresponden al modelo base original y no se describen en esta ficha.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles (heredada del modelo base Instruct).
-- Razonamiento, matemeticas y generacion de codigo segun las capacidades del modelo base.
-- Soporte de tool calling / function calling y de agentes multi-paso, segun el modelo base.
-- Modo "thinking" o vision: no aplicable; el modelo base Llama 3.3 70B es solo texto.
-- Capacidades multilingues: no disponibles en la model card.
-- Ejecucion en vLLM con el pipeline `text-generation` y `text-generation-inference`/`endpoints_compatible`.
+- Generacion de texto conversacional (pipeline text-generation, modelo Instruct).
+- Razonamiento y uso general de lenguaje heredados de Llama-3.3-70B-Instruct.
+- Generacion de codigo y matematicas (capacidades del modelo base, no verificadas de forma especifica en esta informacion).
+- Compatibilidad con vLLM y con endpoints compatibles (tag `endpoints_compatible`).
+- Soporte de prompts largos con la variante W4A4 (hasta 1.701 tokens/s de lectura de prompt en DGX Spark con `--linear-backend humming`).
+- No se documentan capacidades de vision, audio, tool calling ni modo de pensamiento en la informacion disponible.
 
 ## Casos de uso
 
-- Servicio de chat en produccion en una sola GPU H100/H200: el modelo ocupa 42,7 GB en disco y 2,7 GB de KV cache para 8K tokens, con lo que cabe en 80 GB junto con el overhead de vLLM (~1,8 GB).
-- Inferencia a escala con vLLM y tensor parallelism opcional: reduce la huella por GPU permitiendo mayor batch y throughput.
-- Agentes y automatizacion de tareas: el modelo base soporta function calling y razonamiento multi-paso; este cuantizado mantiene fidelidad top-1 del 87,8 % respecto a BF16.
-- Retrieval-Augmented Generation con contexto de hasta 8K tokens: los KV cache estimados permiten interacciones multi-turno con contexto razonable.
-- Evaluacion comparativa de cuantizaciones: la model card incluye metricas KL/perplexity que facilitan comparar NVFP4 con otras cuantizaciones (GGUF, AWQ, GPTQ, etc.).
-- Prototipado de aplicaciones LLM en entornos con presupuesto de una GPU: permite correr un 70B Instruct en un unico acelerador profesional.
-- Generacion de documentacion tecnica y resumenes: capacidades de texto generales heredadas del modelo base Instruct.
+- Servicio de chat en produccion con vLLM: desplegar el modelo con `vllm serve Xylolabs/Llama-3.3-70B-Instruct-NVFP4 --max-model-len 8192` en una H100 de 80 GB permite servir un 70B con pesos de 42,7 GB y KV cache de 2,7 GB para 8.192 tokens.
+- Inferencia en un unico nodo DGX Spark: la model card indica que el modelo cabe en un DGX Spark con `--gpu-memory-utilization 0.6`, lo que facilita entornos de desarrollo y prototipado en escritorio.
+- Evaluacion de la calidad de cuantizacion frente a BF16: los datos de KL (0,039 media), top-1 (93,13 %) y perplejidad (5,90 frente a 5,50 en BF16) permiten a un equipo decidir si la perdida de precision es aceptable para su caso.
+- Procesamiento de prompts largos: la variante W4A4, indicada para prompts de 2.048 tokens o mas, alcanza 1.701 tokens/s de lectura de prompt frente a 655 tokens/s de la version W4A16, util para tareas de resumen o analisis de documentos largos.
+- Rellenado de texto y aplicaciones conversacionales multi-turno: el modelo hereda la naturaleza Instruct del base, por lo que puede sostener conversaciones con contexto de hasta 8.192 tokens (configuracion documentada).
+- Integracion en pipelines de inferencia con endpoints compatibles: la etiqueta `endpoints_compatible` y el soporte de text-generation-inference permiten conectar el modelo a infraestructura existente de servidores de modelos.
+- Punto de partida para experimentos de investigacion en cuantizacion: el repositorio incluye `accuracy-by-size.csv`, `BENCHMARKS.md` y graficas de KL y top-1 por tamano de fichero, utiles para estudiar el impacto de la cuantizacion NVFP4.
 
 ## Benchmarks y rendimiento
 
-La model card reporta metricas de fidelidad frente al modelo original en BF16 (divergencia KL y acuerdo top-1), no benchmarks de tarea (MMLU, HumanEval, GSM8K).
+Tabla de fidelidad frente al modelo BF16 (segun la model card, en PyTorch):
 
-| Metrica | Valor |
-|---|---|
-| Tamano de pesos | 42,71 GB |
-| WikiText-2 KL | 0,16359 |
-| Chat KL | 0,07016 |
-| Held-out KL | 0,14660 |
-| Mean KL | 0,12678 |
-| Top-1 agreement | 87,80 % |
-| Perplexity WikiText-2 (NVFP4, vLLM 0.36.0) | 6,18 (vs 5,50 en BF16) |
-| Perplexity Chat | 6,79 (vs 6,95 en BF16) |
-| Perplexity Held-out | 7,05 (vs 6,52 en BF16) |
+| Cuantizacion | Tamano | WikiText-2 KL | Chat KL | Held-out KL | KL media | Top-1 |
+|---|---:|---:|---:|---:|---:|---:|
+| Xylolabs NVFP4 (W4A16) | 42,71 GB | 0,06839 | 0,01990 | 0,02979 | 0,03936 | 93,13 % |
+
+Tabla de velocidad y perplejidad en vLLM 0.34.0 sobre un DGX Spark (con `--linear-backend humming` para la version W4A16):
+
+| Version | Prompt de 2.048 tokens | Un usuario | KL media | Perplejidad |
+|---|---:|---:|---:|---:|
+| Solo pesos, este fichero (W4A16) | 655 tokens/s | 5,8 tokens/s | 0,039 | 5,90 |
+| W4A4 (4 bits tambien en activaciones) | 1.701 tokens/s | 5,4 tokens/s | 0,088 | 6,37 |
+
+La perplejidad en BF16 en PyTorch es 5,50, segun la model card. No se han documentado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Pesos en disco/VRAM: 42,71 GB (safetensors, 9 shards).
-- KV cache para 8192 tokens: ~2,7 GB; overhead de vLLM ~1,8 GB.
-- GPU recomendada: NVIDIA H100 (80 GB) o H200 (80 GB); la model card indica explicitamente que el formato arranca en vLLM 0.34.0 y 0.36.0 sobre una H200.
-- No cabe en GPUs consumer (RTX 4090 24 GB) sin offload o tensor parallelism adicional.
-- Despliegue: vLLM (`vllm serve Xylolabs/Llama-3.3-70B-Instruct-NVFP4 --max-model-len 8192`); soporte de `text-generation-inference` y endpoints compatibles declarados en tags.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
-- Nota: el 2026-12-28 se reemplazaron los 9 shards; los antiguos producian texto no utilizable en vLLM. Descargar la version actual.
+- VRAM estimada para inferencia: pesos de 42,7 GB y KV cache de 2,7 GB para 8.192 tokens. La model card recomienda planificar para una GPU de 80 GB como la H100 o un DGX Spark.
+- GPUs recomendadas: H100 de 80 GB y NVIDIA DGX Spark, segun la model card; requiere soporte de NVFP4 en vLLM.
+- Compatibilidad con GPU consumer: el modelo con 42,7 GB de pesos y 2,7 GB de KV cache supera la VRAM de las GPUs consumer tipicas (24 GB en RTX 4090); no viene documentada su ejecucion en consumer GPU en la informacion disponible.
+- Opciones de despliegue: vLLM (comando `vllm serve` indicado en la model card), text-generation-inference (etiqueta en el repo), endpoints compatibles.
+- Ajuste recomendado en DGX Spark: `--gpu-memory-utilization 0.6`.
+- Lectura de prompt: 655 tokens/s para prompts de 2.048 tokens en W4A16 y 1.701 tokens/s en W4A4 sobre DGX Spark.
+- Generacion por usuario: 5,8 tokens/s (W4A16) y 5,4 tokens/s (W4A4) en el mismo hardware.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Xylolabs/Llama-3.3-70B-Instruct-NVFP4 | 70B | no disponible (ejemplo a 8K) | NVFP4 W4A16 | Llama 3.3 Community License | Hugging Face |
-| meta-llama/Llama-3.3-70B-Instruct (BF16) | 70B | 128K (segun modelo base) | BF16 | Llama 3.3 Community License | Hugging Face |
-| Otras cuantizaciones del mismo base (AWQ/GPTQ/GGUF) | 70B | heredado | 4-bit / 8-bit | Llama 3.3 Community License | Hugging Face |
+| Modelo | Parametros | Formato | Licencia | Contexto | Rendimiento documentado | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Xylolabs/Llama-3.3-70B-Instruct-NVFP4 (W4A16) | ~70B | NVFP4 W4A16, 42,7 GB | Llama 3.3 Community | Configuracion documentada hasta 8.192 tokens | KL media 0,039; top-1 93,13 % | Hugging Face, vLLM |
+| Xylolabs/Llama-3.3-70B-Instruct-NVFP4-W4A4 | ~70B | NVFP4 W4A4 | Llama 3.3 Community | Pensado para prompts largos | KL media 0,088; top-1 no disponible | Hugging Face |
+| meta-llama/Llama-3.3-70B-Instruct (BF16) | ~70B | BF16 | Llama 3.3 Community | Contexto completo del base | Perplejidad 5,50 en PyTorch (referencia) | Hugging Face |
 
-No se dispone de datos de comparativa directa frente a otras cuantizaciones en la informacion proporcionada.
+No se dispone de datos sobre otras cuantizaciones (GGUF, AWQ, GPTQ) en la informacion proporcionada para completar la comparativa.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion introduce degradacion medible: top-1 agreement del 87,80 % frente a BF16 y perplexities ligeramente superiores en WikiText-2 y held-out.
-- Requiere vLLM (probado en 0.34.0 y 0.36.0) y no es compatible con llama.cpp/Ollama en su forma NVFP4; para formatos GGUF habria que recurrir a otras cuantizaciones.
-- El 2026-12-28 se reemplazaron todos los shards; versiones anteriores son inutilizables en vLLM.
-- Licencia Llama 3.3 Community con Acceptable Use Policy adicional: revisar condiciones para uso comercial.
-- Sesgos, alucinaciones y limitaciones linguisticas heredados del modelo base; no hay evaluaciones especificas de esta cuantizacion mas alla de las metricas KL/perplexity.
-- Idiomas soportados y contexto maximo exacto no figuran en la model card; el contexto de la cuantizacion puede estar limitado por las restricciones de memoria de la configuracion de servicio.
+- La cuantizacion introduce perdida de calidad: KL media de 0,039 frente a BF16 y perplejidad de 5,90 frente a 5,50; la variante W4A4 tiene una KL media mayor (0,088).
+- Requiere hardware con soporte de NVFP4 y una version de vLLM compatible (los datos de velocidad proceden de vLLM 0.34.0).
+- El KV cache para 8.192 tokens ocupa 2,7 GB; contexto mayor en la configuracion documentada no esta cuantificado.
+- Licencia Llama 3.3 Community con Acceptable Use Policy: revisar las restricciones antes de uso comercial.
+- No se documentan los idiomas soportados en la informacion disponible.
+- Los pesos se reemplazaron el 29 de diciembre de 2026 (KL media de 0,127 a 0,039): descargar de nuevo el repositorio si se tiene una copia anterior.
+- Los parametros totales no estan verificados en el recuento del repositorio; no inferir tamano de VRAM a partir de ese recuento.
+- No hay informacion sobre sesgos, alucinacion o comportamiento multilingue especificos de esta cuantizacion.
+- Riesgo de alucinacion inherente al modelo base; la cuantizacion puede amplificarlo en tareas de recuperacion precisa.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/Llama-3.3-70B-Instruct-NVFP4
+- Repositorio en Hugging Face: https://huggingface.co/Xylolabs/Llama-3.3-70B-Instruct-NVFP4
 - Modelo base: https://huggingface.co/meta-llama/Llama-3.3-70B-Instruct
-- Model Zoo run guide: https://modelzoo.xylolabs.com/m/llama-3.3-70b-instruct-nvfp4/
+- Variante W4A4: https://huggingface.co/Xylolabs/Llama-3.3-70B-Instruct-NVFP4-W4A4
+- Guia de ejecucion del Model Zoo: https://modelzoo.xylolabs.com/m/llama-3.3-70b-instruct-nvfp4/
 - vLLM: https://github.com/vllm-project/vllm
-- Repositorio Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Repositorio de Xylolabs (activos y codigo): https://github.com/XylolabsInc/tensix-bfp-gptq
+- Ficheros de benchmark incluidos en el repositorio: `BENCHMARKS.md` y `accuracy-by-size.csv`

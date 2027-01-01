@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "kjarni-ai/beat-this",
+  "slug": "kjarni-ai-beat-this",
+  "author": "kjarni-ai",
+  "url": "https://huggingface.co/kjarni-ai/beat-this",
+  "created_at": "2027-01-01T12:13:36.000Z",
+  "updated_at": "2027-01-01T12:13:43.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "audio-classification",
+  "library": "kjarni",
+  "languages": [],
+  "tags": [
+    "kjarni",
+    "safetensors",
+    "beat_this",
+    "beat-tracking",
+    "downbeat-tracking",
+    "music",
+    "audio-classification",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 20318592,
+  "parameters_human": "20.3M",
+  "storage_bytes": 81290512,
+  "storage_human": "81 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "How to Open File Explorer in Windows 11 & 10: 6 Ways - wikiHow",
+      "url": "https://www.wikihow.com/Open-File-Explorer",
+      "snippet": "Oct 21, 2026 · You can open File Explorer with a keyboard shortcut, from the taskbar, using Windows Search, and more. In this …"
+    }
+  ]
+}

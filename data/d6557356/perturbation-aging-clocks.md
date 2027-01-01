@@ -1,101 +1,95 @@
 # d6557356/perturbation-aging-clocks
 
 ## Resumen
+Perturbation Aging Clocks es un paquete de benchmark y auditoría publicado por el laboratorio de Daniel Z. Bar (Gray Faculty of Medical & Health Sciences, Tel Aviv University) para evaluar cómo responden los relojes de envejecimiento transcriptómico humano, entrenados sin metadatos, a pantallas de perturbación en células individuales. No es un modelo generativo ni un predictor clínico de edad, sino un conjunto de 11 relojes congelados y múltiples conjuntos de diagnóstico que permiten medir desplazamientos de edad transcriptómica en experimentos Perturb-seq. El repositorio se publica íntegramente en `safetensors`, sin ficheros pickle, e incluye un helper de inferencia en NumPy puro que reproduce los checkpoints originales de PyTorch con una discrepancia inferior a 5e-5 años.
 
-Perturbation Aging Clocks es un paquete de benchmarks y modelos de regresión publicados por el laboratorio de Daniel Z. Bar (Gray Faculty of Medical & Health Sciences, Universidad de Tel Aviv) para auditar la respuesta de relojes transcriptómicos de envejecimiento humano a pantallas de perturbación single-cell. No es una arquitectura de red neuronal de propósito general, sino un conjunto de 11 relojes congelados (lineales Ridge y MLP residuales entrenados sobre pseudobulk y single-cell) más 62 miembros de un ensamblado Rashomon (58 estrictamente elegibles), 186 relojes nulos de diagnóstico y 56 ablaciones de cohorte, todos almacenados en `.safetensors`.
-
-El objetivo es evaluar de forma reproducible cómo responden las predicciones de edad transcriptómica a perturbaciones genéticas (Perturb-seq) en datos humanos, aplicando un criterio estricto de elegibilidad (`passes_strict_bar`) y controles de falsificación (permutaciones de edad de donantes, ablaciones de cohorte). El paquete procede de la cohorte CELLxGENE Census LTS `2025-11-08`, con 113 conjuntos de datos contribuyentes (94 de desarrollo y 19 de test), y suma unos 0,3 GB en el repositorio Hugging Face.
-
-Es relevante porque documenta explícitamente que los relojes pan-tejido single-cell tienen una precisión absoluta modesta de edad del donante y que las listas de perturbaciones con menor edad predicha son sensibles al muestreo celular, a la modalidad del modelo (pseudobulk frente a single-cell) y a la superposición directa con genes de estrés. La licencia MIT permite su uso y reutilización sin restricciones comerciales.
+El paquete cubre tres familias de modelos —regresión Ridge sobre pseudobulk (LinearPB), regresión lineal sobre célula única (LinearSC) y MLP residual (CleanScResMLP)—, además de un ensamble Rashomon de 62 miembros (58 estrictamente elegibles), 160 relojes nulos con edades barajadas y 56 ablaciones de cohorte y de cola de edad. El tamaño total del repositorio es de 0,3 GB, con los 11 modelos principales ocupando unos 47 MB. Su relevancia actual radica en que proporciona un marco reproducible para falsear afirmaciones de rejuvenecimiento a partir de firmas transcriptómicas, un problema habitual en estudios de Perturb-seq de longevidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelos lineales Ridge (pseudobulk y single-cell) y MLP residual sobre single-cell (`CleanScResMLP`); inferencia pura en NumPy más `safetensors` |
-| Parametros totales | No disponible en número de parámetros; tamaño del repo 0,3 GB y pesos principales ~47 MB (11 modelos) |
+| Arquitectura | Conjunto de modelos lineales (Ridge sobre pseudobulk, regresión lineal por célula única) y MLP residual; no es un transformer |
+| Parametros totales | No disponible en número de parámetros; 11 relojes principales de ~47 MB y ensamble Rashomon de 62 miembros (~14 MB) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (no es un modelo de lenguaje) |
-| Tipos de cuantizacion | No aplica (pesos en precisión de tipo `safetensors`; el autor indica coincidencia con PyTorch < 5e-5 años) |
-| Idiomas soportados | No disponible (modalidad biológica: transcritos humanos, ENSEMBL/HGNC) |
+| Longitud de contexto | No aplica; la entrada es un vector de expresión génica de 20.080 genes codificantes de proteína (orden Ensembl, CELLxGENE Census LTS 2025-11-08) |
+| Tipos de cuantizacion | No aplica; pesos en precisión nativa (lineales y MLP) |
+| Idiomas soportados | No disponible (modelo biológico, no lingüístico) |
 | Licencia | MIT |
-| Formato de pesos | `safetensors` (0 ficheros pickle) |
-| Entrada | Matriz `AnnData` con recuentos UMI brutos (no log-transformados ni escalados) |
-| Genes de referencia | 20 080 genes codificantes de proteína (Ensembl, CELLxGENE Census LTS 2025-11-08) |
-| Criterio estricto | Flag `passes_strict_bar` en `freeze_manifest.json`; 58 miembros estrictamente elegibles del ensamblado Rashomon de 62 |
-| Calibración | Metadatos embebidos `a0`, `a1`, `arm_name`, `arch`; coeficientes de sexo a cero (`b_sex = 0.0`) |
-| Reproducibilidad | `SHA256SUMS.txt` para todos los ficheros del repositorio |
-| Librería | `safetensors` |
+| Formato de pesos | safetensors (100 % del paquete, cero ficheros pickle) |
+
+Detalles adicionales del paquete:
+
+| Componente | Contenido | Tamano |
+|---|---|---|
+| `models/` | 11 relojes congelados: `LinearPB_PairOnly_Arm3_CleanCore` primario, 2 ablaciones de brazo (`Arm0`, `Arm2`), 3 `LinearSC` promediados Polyak y 5 `CleanScResMLP` promediados Polyak | ~47 MB |
+| `rashomon_ensemble/` | 56 relojes PB Rashomon (brazo x regularización, leave-fold-out, bootstraps) | ~14 MB |
+| `diagnostics/shuffled_nulls_10/` | 10 relojes nulos PB con edad de donante barajada intra-cohorte | ~3 MB |
+| `diagnostics/shuffled_nulls_100_pb.safetensors` | 100 relojes nulos PB full-dev | ~6 MB |
+| `diagnostics/matched_sc_nulls_linearsc_25.safetensors` | 25 nulos `LinearSC` de arquitectura emparejada | ~2 MB |
+| `diagnostics/matched_sc_nulls_resmlp_25.safetensors` | 25 nulos `CleanScResMLP` de arquitectura emparejada | ~204 MB |
+| `diagnostics/mechanism_cohort_ablations_56.safetensors` | 56 ablaciones de eliminación de cohorte y cola de edad (OneK1K, AIDA, BrainPFC, Eye, Fold-0, 330 pares de edad compartida, Oldest 100-600) | ~13 MB |
+| `diagnostics/shared_perm_null_ensembles_10x11.safetensors` | 10 ensambles nulos de permutación compartida (110 relojes) | ~13 MB |
+| `freeze_manifest.json` | Manifiesto congelado con flags `passes_strict_bar`, métricas OOB, pendientes de calibración y conteos del filtro `Arm3` | 48 KB |
+| `protein_coding_var.parquet` | Orden oficial de 20.080 genes Ensembl codificantes de proteína | 720 KB |
+| `primary_linear_arm3_weights.csv` | Pesos génicos legibles del modelo primario (`weight_std` y `weight_std_recalibrated = 0.520 * weight_std`) | 2,0 MB |
+| `training_datasets_credits.csv` | Atribución de 175 datasets de CELLxGENE Census LTS 2025-11-08 (79 colecciones, 113 contribuyentes: 94 dev y 19 test) | ~70 KB |
+| `score_anndata.py` | Helper de inferencia NumPy puro + safetensors | 14 KB |
+| `SHA256SUMS.txt` | Checksums SHA-256 de todos los ficheros | 15 KB |
 
 ## Arquitectura y entrenamiento
+Los relojes son modelos de regresión sobre vectores de expresión génica restringidos al espacio de 20.080 genes codificantes de proteína del orden Ensembl oficial de CELLxGENE Census LTS 2025-11-08. El modelo primario, `LinearPB_PairOnly_Arm3_CleanCore`, es una regresión Ridge entrenada sobre perfiles pseudobulk con apariamiento de donantes; se publican además dos ablaciones de brazo de características (`Arm0`, `Arm2`) para analizar la sensibilidad a la selección de genes. La rama de célula única incluye tres relojes `LinearSC` promediados con Polyak y cinco relojes neuronales `CleanScResMLP` también promediados con Polyak. Todos los checkpoints incorporan metadatos de calibración (`a0`, `a1`, `arm_name`, `arch`) y coeficientes de sexo anulados estrictamente (`b_sex = 0.0`).
 
-Los componentes principales son dos familias: relojes lineales Ridge sobre pseudobulk (`LinearPB`) y sobre perfiles single-cell (`LinearSC`), con ablaciones de brazos de features (`Arm0`, `Arm2`, `Arm3_CleanCore`) y Polyak-averaging de los modelos `LinearSC`; y cinco relojes neuronales `CleanScResMLP` (MLP residual sobre single-cell con Polyak-averaging). El modelo principal es `LinearPB_PairOnly_Arm3_CleanCore`, con pesos recalculados mediante `weight_std_recalibrated = 0.520 * weight_std` y pesos por gen publicados en `primary_linear_arm3_weights.csv`.
+El entrenamiento emplea 113 datasets contribuyentes procedentes de 79 colecciones de CELLxGENE Census LTS 2025-11-08, de los cuales 94 pertenecen al conjunto de desarrollo y 19 al de test; el manifiesto `training_datasets_credits.csv` documenta los DOI y URL de cita de cada colección. El paquete de diagnóstico incluye un ensamble Rashomon de 62 relojes (56 PB más 6 de célula única y ResMLP, con 58 estrictamente elegibles según el flag `passes_strict_bar` del manifiesto), 160 relojes nulos con edades de donante barajadas intra-cohorte y 56 ablaciones de mecanismo que cubren eliminación de cohortes (OneK1K, AIDA, BrainPFC, Eye, Fold-0), pares de edad compartida y colas de edad (Oldest 100-600) frente a extracciones aleatorias emparejadas, en modos `FullRefit` y `FixedMask`. No se documenta en la información disponible el uso de RLHF, DPO ni datos de texto.
 
-El entrenamiento usa datos de CELLxGENE Census LTS `2025-11-08`: 175 conjuntos bloqueados y 79 colecciones, de los cuales 113 son contribuyentes (94 de desarrollo y 19 de test). Se aplica una división bloqueante por fold con nulls de permutación de edad de donante dentro de cohorte (100 nulos PB de desarrollo completo, 10 nulos PB individuales, 25 nulos emparejados por arquitectura para `LinearSC` y 25 para `CleanScResMLP`), además de 56 ablaciones de cohorte y cola de edad (eliminación de OneK1K, AIDA, BrainPFC, Eye, Fold-0, 330 pares de edad compartida, y comparaciones `Oldest 100-600` frente a muestreos aleatorios aparcados, con modos `FullRefit` y `FixedMask`). También se incluyen 10 ensamblados nulos por permutación compartida (11 relojes por permutación, 110 relojes en total).
-
-Los detalles de tokens de entrenamiento y procedimiento RLHF/DPO no aplican (no es un modelo de lenguaje). El autor documenta que la precisión absoluta de edad del donante es modesta y recomienda evaluar las perturbaciones candidatas tanto con relojes pseudobulk como single-cell, con submuestras de células partidas por mitades y con criterios funcionales independientes.
+El preprocesado, implementado en `score_anndata.py`, espera UMI crudos sin normalizar en `adata.X`, mapea genes por identificador Ensembl (`feature_id` / `var_names`) o símbolo HGNC (`gene_name` / `var_names`) y aplica `log1p(CP10k)` con denominador limpio excluyendo genes `MT-`, `RPL` y `RPS`. La inferencia puede ejecutarse sin PyTorch, con solo `safetensors`, `numpy`, `pandas`, `scipy`, `anndata` y `huggingface_hub`.
 
 ## Capacidades
-
-- Predicción de edad transcriptómica de celdas single-cell humanas o de agregados pseudobulk a partir de recuentos UMI brutos.
-- Puntuación por gen o grupo de perturbación (por ejemplo `--groupby gene --control non-targeting`) devolviendo desplazamientos de edad frente a controles no dirigidos.
-- Integración de múltiples estimadores: `LinearPB_PairOnly_Arm3_CleanCore`, `LinearSC_PairOnly_Arm3_CleanCore`, `CleanScResMLP_PairOnly_Arm3_CleanCore`, `SC_median_8` y estadísticos del ensamblado Rashomon de 58 miembros (mediana, SD, IQR y fracción de relojes en dirección de reducción).
-- Diagnóstico de falsificación: relojes nulos por permutación de edad, ablaciones de cohorte y de cola de edad, comparaciones de robustez por submuestras.
-- Mapeo automático de genes por ID Ensembl (`feature_id` / `var_names`) o símbolo HGNC (`gene_name` / `var_names`) con normalización `log1p(CP10k)` de denominador limpio.
-- Inferencia sin PyTorch: script `score_anndata.py` basado en NumPy y `safetensors`, tanto en CLI como en Python.
-- Trazabilidad de datos: manifiesto de atribución de los 113 conjuntos contribuyentes con DOI y URL de citación oficial de CZ CELLxGENE.
-- Verificación de integridad mediante sumas SHA-256.
-- No dispone de generación de texto, razonamiento general, código, matemáticas, visión, audio, tool calling ni capacidades multilingües; no es un modelo de lenguaje.
+- Puntuación de edad transcriptómica por célula única o por grupos de perturbación a partir de matrices de UMI crudos en formato `.h5ad`.
+- Cálculo de desplazamientos de perturbación frente a controles no dirigidos (`--groupby gene --control non-targeting`), devolviendo métricas PB, SC y ResMLP.
+- Evaluación simultánea con relojes pseudobulk y de célula única para detectar discrepancias de modalidad.
+- Agregación del ensamble Rashomon estricto de 58 miembros con mediana, desviación estándar, rango intercuartílico y fracción de acuerdo a la baja.
+- Diagnóstico de falsificación mediante relojes nulos con edad barajada y ablaciones de cohorte y de cola de edad.
+- Puntuación complementaria `SC_median_8` sobre el conjunto de relojes de célula única.
+- Ejecución en línea de comandos o como módulo Python mediante `score_anndata(adata, include_rashomon=True)`.
+- Verificación de integridad del paquete mediante `SHA256SUMS.txt` y el manifiesto congelado.
+- No incluye generación de texto, visión, audio, tool calling ni capacidades de agentes.
 
 ## Casos de uso
-
-- Auditoría de pantallas Perturb-seq: puntuar un fichero `.h5ad` con `--groupby gene --control non-targeting` para obtener desplazamientos de edad por gen perturbado con el ensamblado Rashomon y su dispersión, identificando candidatos robustos frente a los sensibles al estimador.
-- Evaluación de robustez de candidatos: ejecutar relojes pseudobulk y single-cell, submuestras de células partidas por mitades y criterios funcionales independientes antes de priorizar perturbaciones, tal como recomienda el autor.
-- Control de falsificación mediante permutaciones: reproducir el protocolo de nulos por permutación de edad de donante (100 nulos PB, 25 `LinearSC`, 25 `CleanScResMLP`, 10 ensamblados de permutación compartida) para fijar un umbral de significación empírico antes de declarar un efecto de rejuvenecimiento.
-- Análisis de sensibilidad a cohorte: usar las 56 ablaciones (eliminación de OneK1K, AIDA, BrainPFC o Eye, Fold-0, pares de edad compartida, particiones de cola de edad) para comprobar si un hallazgo depende de un único conjunto de datos.
-- Integración en pipelines de bioinformática: el script `score_anndata.py` solo requiere `safetensors`, `numpy`, `pandas`, `scipy`, `anndata` y `huggingface_hub`, por lo que puede encajarse en flujos sin GPU ni PyTorch.
-- Reproducción de publicaciones: descargar el manifiesto congelado (`freeze_manifest.json`, flag `passes_strict_bar`, métricas OOB y pendientes de calibración) y las sumas SHA-256 para validar resultados frente al estudio del autor.
-- Selección de genes del reloj: consultar `primary_linear_arm3_weights.csv` y `protein_coding_var.parquet` para estudiar los pesos por gen del modelo principal y su recalibración.
+- Auditoría de estudios Perturb-seq de longevidad: el paquete permite puntuar un `.h5ad` de perturbación y comparar los desplazamientos frente a controles no dirigidos con relojes PB y SC a la vez, detectando candidatos que solo aparecen por artefacto de modalidad.
+- Control de falsos positivos en cribados de rejuvenecimiento: los 160 relojes nulos con edad barajada y las 56 ablaciones de cohorte permiten estimar la distribución nula de desplazamientos y descartar perturbaciones cuya señal cae dentro de la variabilidad esperada.
+- Validación de robustez al muestreo celular: el análisis con submuestras split-half de células y la mediana del ensamble Rashomon de 58 miembros permiten comprobar si un candidato sobrevive a la variación de muestreo.
+- Integración en pipelines bioinformáticos existentes: `score_anndata.py` solo requiere NumPy y `safetensors`, lo que facilita su incorporación a flujos de análisis de scRNA-seq sin dependencias de PyTorch ni GPU.
+- Reproducción de resultados publicados: el manifiesto congelado (`passes_strict_bar`, métricas OOB, pendientes de calibración y conteos del filtro `Arm3`) y los checksums SHA-256 permiten reproducir exactamente las puntuaciones de un análisis previo.
+- Análisis de sensibilidad a la composición de cohorte: las ablaciones de eliminación de cohortes concretas (OneK1K, AIDA, BrainPFC, Eye, Fold-0) permiten cuantificar cuánto depende un resultado de una fuente de datos concreta.
+- Interpretación génica del modelo primario: `primary_linear_arm3_weights.csv` expone los pesos por gen (estandarizados y recalibrados con factor 0,520), útiles para estudiar qué genes dominan la predicción de edad.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye cifras concretas de MMLU, HumanEval, GSM8K ni equivalentes, ni métricas numéricas de correlación edad-predicha frente a edad-del-donante. El autor indica únicamente que la precisión absoluta de edad del donante es modesta, que la inferencia en NumPy coincide con los checkpoints PyTorch originales en menos de 5e-5 años para los 11 modelos principales, y que existe un flag `passes_strict_bar` con métricas OOB y pendientes de calibración dentro de `freeze_manifest.json`.
+No se han publicado resultados de benchmarks en la información disponible. El repositorio incluye métricas OOB y pendientes de calibración en `freeze_manifest.json`, así como flags `passes_strict_bar` por reloj, pero no se proporcionan tablas numéricas de MMLU, HumanEval, GSM8K ni equivalentes, ya que el modelo no es de lenguaje. Tampoco se indican cifras de precisión absoluta frente a edad de donante más allá de la advertencia cualitativa de precisión "modesta" en relojes pan-tejido de célula única.
 
 ## Requisitos de hardware
-
-- VRAM estimada: no se requiere GPU para el uso previsto; el núcleo de 11 modelos ocupa ~47 MB y el repositorio completo 0,3 GB, por lo que la memoria necesaria es la de los `AnnData` cargados en RAM (escala con número de células y genes).
-- GPU recomendadas: no proceden; la inferencia se plantea en CPU con NumPy. Si el analista usa PyTorch para reproducir el entrenamiento no hay datos publicados de configuración.
-- GPU de consumo: no es relevante, no hay requisito de acelerador.
-- Despliegue: ejecución directa con `score_anndata.py` (CLI o Python), dependencias `safetensors`, `numpy`, `pandas`, `scipy`, `anndata` y `huggingface_hub`. No es compatible con vLLM, llama.cpp, Ollama ni TGI porque no es un modelo de lenguaje.
-- Latencia y throughput: no disponible.
+- Inferencia en CPU: suficiente para todos los modelos lineales y el ensamble Rashomon; el paquete completo ocupa 0,3 GB y los modelos principales unos 47 MB, por lo que cabe en memoria RAM convencional.
+- GPU: no es necesaria; el helper es NumPy puro y no hay backend CUDA documentado.
+- VRAM estimada: no disponible; los checkpoints más grandes son los 25 nulos `CleanScResMLP` (~204 MB), por lo que el pico de memoria de inferencia es del orden de unos cientos de megabytes.
+- GPUs recomendadas: no aplica; cualquier CPU moderna sirve. No se documentan pruebas con A100, H100 ni RTX 4090.
+- Opciones de despliegue: ejecución directa con `score_anndata.py` (línea de comandos o importado como módulo), con `safetensors`, `numpy`, `pandas`, `scipy`, `anndata` y `huggingface_hub`. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
+- Latencia y throughput: no disponibles; dependen del número de células del `.h5ad` y de si se activa `include_rashomon=True`.
 
 ## Comparativa con modelos similares
-
-| Modelo | Tipo | Tamaño | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Perturbation Aging Clocks (`d6557356/perturbation-aging-clocks`) | Suite de relojes transcriptómicos lineales y MLP para single-cell/Perturb-seq | 0,3 GB (repo); ~47 MB pesos núcleo | No aplica | No disponible | MIT | Hugging Face |
-| Alternativas de relojes transcriptómicos de envejecimiento | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-No se han identificado en la información proporcionada modelos comparables de la misma categoría con los que contrastar parámetros, contexto y rendimiento.
+No disponible. La información proporcionada no incluye referencias a otros modelos de relojes de envejecimiento transcriptómico ni a benchmarks comparativos con alternativas.
 
 ## Limitaciones y advertencias
-
-- El autor advierte explícitamente de que no es un predictor clínico de edad ni un detector autónomo de rejuvenecimiento; es una suite de investigación y falsificación.
-- La precisión absoluta de edad del donante de los relojes pan-tejido single-cell es modesta.
-- Las listas cortas de perturbaciones con menor edad predicha son sensibles al muestreo celular, a la modalidad del modelo (pseudobulk frente a single-cell), a la composición de la cohorte de entrenamiento y a la superposición directa con genes de estrés; conviene evaluar con relojes pseudobulk y single-cell, submuestras partidas por mitades y criterios funcionales independientes.
-- El autor impone `b_sex = 0.0` en todos los modelos, por lo que la variable sexo no contribuye a la predicción (conveniente reproducirlo para evitar fugas, pero conviene saberlo para interpretación).
-- Los datos de entrada deben ser recuentos UMI sin normalizar; pasar matrices log-transformadas o escaladas produce resultados incorrectos.
-- La cobertura de genes se restringe a los 20 080 genes codificantes de proteína de Ensembl en el orden congelado de CELLxGENE Census LTS `2025-11-08`; los genes fuera de esa lista no se puntúan.
-- No se proporcionan idiomas ni capacidades de lenguaje natural; el modelo no genera texto.
-- La licencia MIT permite uso comercial y modificación, sin restricciones conocidas más allá de la atribución.
-- La suite está congelada a la versión LTS citada de CELLxGENE; actualizaciones del censo pueden alterar los genes y las métricas de referencia.
-- No hay resultados de benchmarks ni de latencia en la información disponible, por lo que no se puede verificar el rendimiento frente a alternativas.
+- No es un predictor clínico de edad ni un detector autónomo de rejuvenecimiento; el autor lo declara explícitamente como suite de investigación y falsificación.
+- Los relojes pan-tejido de célula única tienen una precisión absoluta modesta frente a la edad del donante, según la model card.
+- Las listas cortas de perturbaciones con edad más baja son sensibles al muestreo celular, a la modalidad del modelo (pseudobulk frente a célula única), a la composición de la cohorte de entrenamiento y al solapamiento directo con genes de estrés.
+- La recomendación del autor es evaluar siempre con relojes PB y SC simultáneamente, con submuestras split-half de células y con puntos finales funcionales independientes.
+- Los coeficientes de sexo están forzados a 0,0, de modo que el modelo no captura efectos de sexo en la predicción.
+- La entrada debe ser necesariamente UMI crudos sin normalizar; el uso de datos ya transformados o escalados invalida las puntuaciones.
+- El conjunto de datos y las métricas están congelados (Census LTS 2025-11-08); no se documenta soporte para otros espacios génicos o especies distintas de la humana.
+- Licencia MIT: permite uso comercial con atribución y sin garantías, pero la advertencia de uso exclusivamente investigador del autor debe tenerse en cuenta en aplicaciones sensibles.
+- No se han publicado cifras de benchmarks en la información disponible, lo que impide cuantificar el rendimiento frente a alternativas.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/d6557356/perturbation-aging-clocks
-- Model card (referenciada): título del estudio del autor "Training cohorts and cell state shape transcriptomic age responses to single-cell perturbations" (sin URL publicada; no disponible)
-- Repositorio de genes de referencia: CELLxGENE Census LTS `2025-11-08` (URL específica no disponible)
-- Citas de los conjuntos de datos: `training_datasets_credits.csv` en el propio repositorio, con DOIs y URL oficiales de citación de CZ CELLxGENE
-- Ficheros auxiliares: `score_anndata.py`, `freeze_manifest.json`, `protein_coding_var.parquet`, `primary_linear_arm3_weights.csv`, `SHA256SUMS.txt` disponibles en el repositorio
-- Papers, blogs y demos adicionales: no disponibles
+- Repositorio Hugging Face: https://huggingface.co/d6557356/perturbation-aging-clocks
+- Referencia al estudio en preparación: "Can transcriptomic clocks be used on single-cell perturbations?" (citado en la model card, sin URL disponible)
+- CELLxGENE Census LTS 2025-11-08 (fuente de datos, DOI y URL por colección en `training_datasets_credits.csv`, no disponibles individualmente en esta búsqueda)

@@ -2,133 +2,122 @@
 
 ## Resumen
 
-DaViT (Ding et al. 2022) es una arquitectura de transformer de visión jerárquica que alterna atención de ventana (espacial) y atención por grupos de canales. El repositorio `fastforks/davit` no contiene pesos propios: es una model card que actúa como índice de las variantes oficiales publicadas por el equipo de timm (Microsoft, `msft_in1k`), que fastforks descarga desde sus repositorios de autor y verifica contra un hash SHA-256 registrado en la propia card.
+DaViT es una arquitectura de vision transformer jerarquica presentada por Ding et al. en 2022 que alterna atencion de ventana (espacial) y atencion por grupos de canales. Este repositorio, `fastforks/davit`, es una model card sin pesos propios: define como descargar los checkpoints originales publicados por el equipo de `timm` en Hugging Face, verificarlos mediante SHA-256 e integrarlos en la libreria `fastforks` para clasificacion de imagenes.
 
-El modelo resuelve clasificación de imágenes sobre ImageNet-1k (ILSVRC 2012), devolviendo logits sobre las 1000 clases. Se distribuye en tres variantes (tiny, small y base) con pesos bajo licencia Apache-2.0, lo que permite uso comercial. La relevancia actual del repo radica en su integración con la librería `fastforks`, que ofrece dos backends (`portable` y `kernels`) con aceleraciones medidas frente al código original.
+El repositorio cubre tres variantes: `davit_tiny.msft_in1k`, `davit_small.msft_in1k` y `davit_base.msft_in1k`, todas preentrenadas en ImageNet-1k (ILSVRC 2012). La entrada es una imagen RGB de 224x224 fija y la salida son logits de las 1000 clases de ImageNet-1k. El interes actual esta en los benchmarks publicados por el autor de la integracion: los kernels optimizados alcanzan 0.984-1.83 milisegundos por imagen frente a 9.88-20.0 milisegundos del codigo original, es decir, entre 7.0x y 8.4x mas rapido, con reduccion de memoria pico.
 
-La información disponible es exclusivamente de rendimiento, precisión y despliegue; no se documentan parámetros totales, longitud de contexto ni composición del dataset más allá de ImageNet-1k. Todos los datos numéricos de esta ficha proceden de la model card y de los benchmarks publicados por el autor del repo.
+Es una integracion de tier experimental orientada a despliegue en GPU CUDA con PyTorch, con dos backends (`portable` y `kernels`) y soporte para `torch.compile` y TensorRT. La licencia es Apache-2.0 tanto en codigo como en pesos, y el uso comercial esta marcado como permitido en la propia model card.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de visión jerárquica DaViT (atención de ventana espacial alternada con atención por grupos de canales) |
-| Parametros totales | no disponible |
+| Arquitectura | Vision transformer jerarquica DaViT con atencion alternada de ventana (espacial) y por grupos de canales |
+| Parametros totales | no disponible (tres variantes: tiny, small, base; el numero exacto de parametros no figura en la informacion disponible) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (entrada de imagen fija de 224x224) |
-| Tipos de cuantizacion | fp32 y fp16 documentados; no se detallan otras cuantizaciones |
-| Idiomas soportados | no disponible (tarea de clasificación de imágenes, sin componente textual) |
-| Licencia | Apache-2.0 (código y pesos; uso comercial permitido) |
-| Formato de pesos | safetensors (pesos alojados en repos de timm, no en este repo) |
-
-Variantes disponibles:
-
-| Variante | Pesos (enlace de autor) | SHA-256 (12 hex) | Licencia de pesos | Uso comercial |
-|---|---|---|---|---|
-| `davit_base.msft_in1k@1` | davit_base.msft_in1k.safetensors | `cd12f8bd194e` | Apache-2.0 | sí |
-| `davit_small.msft_in1k@1` | davit_small.msft_in1k.safetensors | `cef0f04c7349` | Apache-2.0 | sí |
-| `davit_tiny.msft_in1k@1` | davit_tiny.msft_in1k.safetensors | `085937207d2e` | Apache-2.0 | sí |
+| Longitud de contexto | no aplica (modelo de vision); entrada fija de 224x224 RGB |
+| Tipos de cuantizacion | no disponible (se evaluan fp16 y fp32) |
+| Idiomas soportados | no disponible (tarea de clasificacion de imagenes, sin procesamiento de lenguaje) |
+| Licencia | Apache-2.0 (codigo y pesos; uso comercial permitido segun la model card) |
+| Formato de pesos | safetensors (los pesos se alojan en los repositorios `timm/davit_*.msft_in1k` y se verifican con SHA-256) |
+| Backends | `portable` y `kernels` (CUDA) |
+| Salida | logits de 1000 clases de ImageNet-1k |
 
 ## Arquitectura y entrenamiento
 
-DaViT es un transformer de visión jerárquico que combina dos tipos de atención en bloques alternos: atención de ventana (spatial attention), que restringe el cálculo a ventanas locales para capturar detalle espacial, y atención por grupos de canales (channel-group attention), que reparte los canales en grupos para capturar dependencias globales con coste reducido. Esta alternancia produce representaciones multiescala propias de las arquitecturas jerárquicas tipo ConvNet, manteniendo el mecanismo de atención del transformer.
+DaViT (Ding et al., 2022) es un transformer de vision jerarquico que intercala dos mecanismos de atencion: atencion de ventana sobre el eje espacial y atencion por grupos de canales. Esta combinacion busca capturar tanto dependencias locales como globales manteniendo un coste computacional inferior al de un transformer de vision estandar de tamano equivalente. Los tres checkpoints disponibles (`tiny`, `small`, `base`) provienen de los repositorios oficiales de `timm` bajo el sufijo `msft_in1k`, lo que indica preentrenamiento en ImageNet-1k mediante el pipeline de Microsoft para timm.
 
-Los pesos publicados por timm (`msft_in1k`) están entrenados sobre ImageNet-1k (ILSVRC 2012, clasificación). No se documenta en la información disponible el número de tokens de entrenamiento, la composición del dataset más allá de ImageNet-1k, ni si se aplicaron etapas de RLHF/DPO (no aplicables a una tarea de clasificación). La innovación destacable del repo `fastforks/davit` no está en la arquitectura sino en la infraestructura de ejecución: dos backends (`portable` y `kernels`) con kernels optimizados, y verificación de integridad de los pesos mediante SHA-256.
+El entrenamiento se realizo sobre ImageNet-1k (ILSVRC 2012, tarea de clasificacion). La model card no documenta el numero de tokens ni epochs, la composicion exacta del dataset mas alla de ImageNet-1k, ni si se aplicaron etapas de RLHF o DPO (no aplicables en un clasificador de imagenes). El detalle tecnico relevante de esta integracion es la separacion entre backend `portable` (implementacion en PyTorch) y backend `kernels` (kernels CUDA optimizados alojados en `fastforks/kernel-libs`), verificados frente al codigo original de `huggingface/pytorch-image-models` en el commit `0df212b369a5`.
 
 ## Capacidades
 
-- Clasificación de imágenes sobre ImageNet-1k: devuelve logits sobre 1000 clases a partir de una única imagen RGB.
-- Entrada de tamaño fijo 224x224: la imagen se redimensiona (lado corto 235) y se recorta al centro.
-- Tres variantes de capacidad: tiny, small y base, con precisión creciente (top-1 de 83,94 % a 85,66 % en la validación medida).
-- Ejecución en GPU con backends `portable` (fp16/fp32) y `kernels` (kernels optimizados).
-- Compatibilidad con `torch.compile` y exportación a ONNX + TensorRT.
-- Verificación de integridad de pesos mediante SHA-256 contra el hash registrado en la card.
-- No soporta tool calling, agentes, razonamiento multi-paso, visión generativa, audio ni capacidades multilingües: es un clasificador de imágenes puro.
+- Clasificacion de imagenes en las 1000 clases de ImageNet-1k, con salida de logits.
+- Entrada de imagen RGB a resolucion fija de 224x224 (redimensionado del lado corto a 235 y recorte central).
+- Ejecucion en GPU CUDA con PyTorch mediante dos backends: `portable` y `kernels`.
+- Aceleracion con `torch.compile` y exportacion a ONNX con motor TensorRT en fp16.
+- Verificacion de integridad de pesos: los checkpoints se descargan desde los repositorios de `timm` y se validan contra hashes SHA-256 registrados en la model card.
+- No incluye generacion de texto, tool calling, razonamiento multi-paso, agentes ni capacidades multilingues: es un clasificador de imagenes puro.
 
 ## Casos de uso
 
-- Moderación de contenido visual: clasificar imágenes en las 1000 categorías de ImageNet para filtrar contenido no deseado en plataformas, usando la variante tiny por su bajo coste (6,33 ms por imagen en backend portable).
-- Etiquetado automático de catálogos de producto: asignar categorías visuales a imágenes de inventario antes de un etiquetado humano, con la variante base para maximizar precisión (85,66 % top-1).
-- Preprocesado en pipelines de visión: usar los logits como features o como filtro previo en sistemas de detección y segmentación, aprovechando la naturaleza jerárquica del modelo.
-- Clasificación en dispositivos con GPU de consumo: la variante tiny ocupa 96 MiB de memoria pico en backend portable, lo que permite desplegarla en GPUs modestas o en entornos de borde con GPU.
-- Servicio de inferencia de baja latencia: con TensorRT en fp16, la variante base alcanza 2,28 ms por imagen, adecuada para APIs de clasificación en tiempo real.
-- Validación de integridad en producción: el mecanismo de verificación SHA-256 permite garantizar que los pesos desplegados son exactamente los publicados por el autor, útil en entornos regulados.
-- Benchmarking de infraestructura: comparar backends (`portable` frente a `kernels` frente a TensorRT) sobre un modelo de referencia conocido para calibrar el rendimiento de un nuevo hardware.
+- Modulo de clasificacion en pipelines de vision: integrar `davit_base.msft_in1k` como clasificador de 1000 clases en un servicio de inferencia con CUDA, con latencia de 1.83 ms por imagen en el backend `kernels`, adecuado para procesar lotes grandes en tiempo real.
+- Filtrado y etiquetado automatizado de imagenes: usar las variantes `tiny` o `small` para preetiquetar datasets antes de revision humana, con 0.984-1.55 ms por imagen y memoria pico de 92-133 MiB en `kernels`.
+- Extraccion de caracteristicas para busqueda visual o clustering: el modelo actua como backbone jerarquico en el que se pueden cortar las salidas intermedias para obtener representaciones de imagen; la arquitectura DaViT esta disenada para este uso en tareas downstream.
+- Despliegue en edge o GPU de consumo: `davit_tiny.msft_in1k` ocupa 0.1 GiB de pico en fp16 y se ejecuta en 0.984 ms por imagen, lo que permite clasificacion en linea en tarjetas como la RTX 5060 Ti con margen amplio para batching.
+- Benchmarking y comparacion de implementaciones: el repositorio registra tiempos y memoria para el codigo original, `portable`, `kernels`, `torch.compile` y TensorRT, util como referencia para decidir la ruta de despliegue en produccion.
+- Prototipado academico con DaViT: la integracion permite reproducir los resultados de los checkpoints `timm` sin reimplementar la arquitectura, manteniendo la correspondencia con el codigo original en el commit indicado.
+- Validacion de integridad de artefactos en CI/CD: el mecanismo de hash SHA-256 sobre los pesos permite automatizar comprobaciones de que los checkpoints desplegados son exactamente los autorizados.
 
 ## Benchmarks y rendimiento
 
-Precisión en ImageNet-1k val (5000 imágenes aleatorias, top-1 / top-5 %):
+Precision en ImageNet-1k val (5000 imagenes aleatorias, top-1 / top-5 en %):
 
 | Variante | original fp32 | original fp16 | portable | portable fp32 | kernels |
 |---|---|---|---|---|---|
-| `davit_tiny.msft_in1k` | 83,94 / 96,50 | 83,92 / 96,50 | 83,94 / 96,56 | 83,92 / 96,60 | 83,92 / 96,58 |
-| `davit_small.msft_in1k` | 85,18 / 97,20 | 85,16 / 97,20 | 85,24 / 97,18 | 85,22 / 97,20 | 85,22 / 97,20 |
-| `davit_base.msft_in1k` | 85,58 / 97,10 | 85,58 / 97,10 | 85,66 / 97,12 | 85,70 / 97,12 | 85,64 / 97,12 |
+| `davit_tiny.msft_in1k` | 83.94 / 96.50 | 83.92 / 96.50 | 83.94 / 96.56 | 83.92 / 96.60 | 83.92 / 96.58 |
+| `davit_small.msft_in1k` | 85.18 / 97.20 | 85.16 / 97.20 | 85.24 / 97.18 | 85.22 / 97.20 | 85.22 / 97.20 |
+| `davit_base.msft_in1k` | 85.58 / 97.10 | 85.58 / 97.10 | 85.66 / 97.12 | 85.70 / 97.12 | 85.64 / 97.12 |
 
-Latencia y memoria (entrada 224x224, RTX 5060 Ti 16 GB, sm_120):
+Latencia y memoria en clasificacion sintetica (entrada 224x224, RTX 5060 Ti 16 GB, sm_120):
 
-| Variante | Tiempo original fp32 (ms) | original (ms) | portable (ms) | kernels (ms) | Aceleración kernels vs original | Memoria pico portable (MiB) |
+| Variante | original fp32 (ms) | original (ms) | portable (ms) | kernels (ms) | Speed-up kernels vs original | Memoria pico kernels (MiB alloc / reserved) |
 |---|---|---|---|---|---|---|
-| `davit_base.msft_in1k` | 13,4 | 20,0 | 11,7 | 2,09 | 6,4x | 212 / 224 |
-| `davit_small.msft_in1k` | 13,0 | 18,8 | 12,8 | 1,88 | 6,9x | 136 / 150 |
-| `davit_tiny.msft_in1k` | 6,93 | 9,88 | 6,33 | 1,17 | 5,9x | 96 / 116 |
+| `davit_base.msft_in1k` | 13.4 | 20.0 | 2.26 | 1.83 | 7.3x | 207 / 242 |
+| `davit_small.msft_in1k` | 13.0 | 18.8 | 2.00 | 1.55 | 8.4x | 133 / 172 |
+| `davit_tiny.msft_in1k` | 6.93 | 9.88 | 1.28 | 0.984 | 7.0x | 92 / 118 |
 
-`torch.compile` y TensorRT (fp16):
+Comparativa de rutas de compilacion y exportacion (224x224):
 
-| Variante | portable (ms) | compile (ms) | TensorRT (ms) | kernels (ms) | Compilación en frío (s) | Build ONNX+engine (s) |
+| Variante | portable | torch.compile | TensorRT fp16 | kernels | Preparacion compile | Preparacion ONNX + engine |
 |---|---|---|---|---|---|---|
-| `davit_base.msft_in1k` | 11,7 | 5,48 | 2,28 | 2,09 | 21,8 | 71,1 |
-| `davit_small.msft_in1k` | 12,8 | 5,54 | 1,92 | 1,88 | 21,8 | 66,4 |
-| `davit_tiny.msft_in1k` | 6,33 | 3,10 | 1,03 | 1,17 | 15,5 | 53,8 |
-
-Arranque y primera llamada:
-
-| Variante | Carga original (s) | Carga portable (s) | Carga kernels (s) | Primera llamada original (s) | Primera llamada portable (s) | Primera llamada kernels (s) |
-|---|---|---|---|---|---|---|
-| `davit_base.msft_in1k` | 0,99 | 1,84 | 3,74 | 0,56 | 0,27 | 0,08 |
-| `davit_small.msft_in1k` | 0,53 | 1,60 | 2,91 | 0,02 | 0,23 | 0,08 |
-| `davit_tiny.msft_in1k` | 0,39 | 1,47 | 2,35 | 0,85 | 0,25 | 0,12 |
+| `davit_base.msft_in1k` | 2.26 ms | 5.48 ms | 2.28 ms | 1.83 ms | 21.8 s | 71.1 s |
+| `davit_small.msft_in1k` | 2.00 ms | 5.54 ms | 1.92 ms | 1.55 ms | 21.8 s | 66.4 s |
+| `davit_tiny.msft_in1k` | 1.28 ms | 3.10 ms | 1.03 ms | 0.984 ms | 15.5 s | 53.8 s |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 93-244 MiB de memoria pico asignada según variante y backend (tiny: 93-134 MiB; small: 134-168 MiB; base: 209-244 MiB).
-- GPU recomendadas: cualquier GPU con soporte CUDA; los benchmarks se realizaron en una RTX 5060 Ti 16 GB (sm_120). Para TensorRT se recomienda GPU con soporte de kernels fp16.
-- Cabe en cualquier GPU de consumo con al menos 1 GiB de VRAM libre; no requiere GPU de datacenter.
-- Opciones de despliegue: librería `fastforks` con backends `portable` y `kernels`; exportación a ONNX + TensorRT; `torch.compile`. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI (son herramientas para modelos de lenguaje, no aplicables a este clasificador).
-- Latencia: 1,03-2,28 ms por imagen con TensorRT fp16; 1,17-2,09 ms con backend `kernels`; 6,33-11,7 ms con backend `portable`.
-- Throughput: no disponible de forma explícita; se puede estimar a partir de la latencia por imagen (~470-970 imágenes/s con TensorRT según variante).
+- VRAM para inferencia: 0.1 GiB de pico asignado en fp16 para `davit_tiny` y `davit_small`, y 0.2 GiB para `davit_base` (medido con el asignador de PyTorch en el backend `portable`).
+- Memoria pico con backend `kernels`: 92 MiB asignados / 118 MiB reservados en `tiny`, 133 / 172 MiB en `small` y 207 / 242 MiB en `base` (224x224).
+- Cabe con holgura en cualquier GPU de consumo con CUDA: los benchmarks se realizaron en una RTX 5060 Ti de 16 GB (sm_120). Por memoria, tambien cabe en GPUs de 4 GB o menos.
+- GPUs recomendadas: RTX 5060 Ti o superiores para reproducir los benchmarks; A100, H100 o L40S para despliegues de servidor con mayor concurrencia. No se proporcionan mediciones en esas GPU.
+- Opciones de despliegue: backends `portable` y `kernels` de `fastforks`; exportacion a ONNX con motor TensorRT en fp16; `torch.compile` (resulta mas lento que `portable` en los datos publicados: 5.48 ms frente a 2.26 ms en `base`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a un clasificador de vision.
+- Tiempos de arranque (load / primera llamada): `base` 0.99 s / 0.56 s en original, 1.41 s / 0.20 s en `portable` y 2.06 s / 0.04 s en `kernels`; `small` 0.53 s / 0.02 s en original, 1.36 s / 0.22 s en `portable` y 1.98 s / 0.06 s en `kernels`; `tiny` 0.39 s / 0.85 s en original, 1.29 s / 0.22 s en `portable` y 1.64 s / 0.04 s en `kernels`.
+- Throughput estimado a partir de la latencia por imagen: aproximadamente 546 imagenes/s en `base` y hasta 1016 imagenes/s en `tiny` con `kernels` (un solo flujo, 224x224, sin batching).
+- La preparacion de `torch.compile` cuesta entre 15.5 y 21.8 s en la primera llamada; la exportacion a ONNX y construccion del motor TensorRT entre 53.8 y 71.1 s.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de otros clasificadores de visión en la información proporcionada, por lo que la comparativa con alternativas (por ejemplo, otros transformers de visión de timm como ViT, Swin o ConvNeXt) no está disponible. Los únicos puntos de comparación documentados son las tres variantes del propio DaViT entre sí:
+| Modelo | Parametros | Resolucion de entrada | Top-1 ImageNet-1k (%) | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|---|
+| `davit_tiny.msft_in1k` | no disponible | 224x224 | 83.92-83.94 | Apache-2.0 | safetensors | Hugging Face (`timm`), via `fastforks` |
+| `davit_small.msft_in1k` | no disponible | 224x224 | 85.16-85.24 | Apache-2.0 | safetensors | Hugging Face (`timm`), via `fastforks` |
+| `davit_base.msft_in1k` | no disponible | 224x224 | 85.58-85.70 | Apache-2.0 | safetensors | Hugging Face (`timm`), via `fastforks` |
+| Alternativas de la misma categoria (ViT, Swin, ConvNeXt en `timm`) | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-| Variante | Top-1 (portable) | Latencia kernels (ms) | Memoria pico (MiB) | Licencia |
-|---|---|---|---|---|
-| `davit_tiny.msft_in1k` | 83,94 % | 1,17 | 93-134 | Apache-2.0 |
-| `davit_small.msft_in1k` | 85,24 % | 1,88 | 134-168 | Apache-2.0 |
-| `davit_base.msft_in1k` | 85,66 % | 2,09 | 209-244 | Apache-2.0 |
+La informacion proporcionada no incluye datos de otros modelos comparables aparte de las tres variantes de DaViT; no se dispone de cifras de parametros ni de benchmarks frente a ViT, Swin o ConvNeXt.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos: es una model card que apunta a los repositorios de timm. Si esos repositorios cambian o se eliminan, el paquete deja de funcionar.
-- La entrada es de tamaño fijo 224x224; no admite resoluciones variables sin un preprocesado específico.
-- El modelo solo clasifica en las 1000 clases de ImageNet-1k; no es un modelo generativo ni un detector de objetos.
-- No se documentan sesgos conocidos ni tasas de alucinación (no aplica a clasificación), pero los sesgos del dataset ImageNet-1k (desequilibrio de clases, sesgos culturales y geográficos) se heredan.
-- La licencia Apache-2.0 permite uso comercial, pero la card advierte que es un paquete de investigación y recomienda revisar las condiciones antes de cualquier otro uso.
-- El backend `kernels` tiene mayor tiempo de carga (2,35-3,74 s) que el original (0,39-0,99 s), lo que penaliza despliegues con arranques frecuentes.
-- La compilación con `torch.compile` (15,5-21,8 s) y la construcción de TensorRT (53,8-71,1 s) añaden latencia de preparación significativa.
-- Los benchmarks se realizaron en una única GPU (RTX 5060 Ti, sm_120) y con versiones concretas de torch (2.14.1+cu130) y fastforks (7ba7307f); el rendimiento puede variar en otro hardware.
-- No hay información sobre robustez ante imágenes fuera de distribución, adversarias o de dominios distintos a ImageNet.
+- El repositorio no aloja pesos: es una model card mas una capa de integracion. Sin conexion a los repositorios de `timm` y sin las comprobaciones SHA-256, no es funcional por si solo.
+- Tier experimental: la propia model card lo etiqueta como tal, por lo que no debe asumirse la misma madurez que una libreria estable en produccion.
+- Entrada rigida de 224x224 con redimensionado del lado corto a 235 y recorte central: las imagenes con aspect ratio extremo o sujetos pequenos pueden perder informacion.
+- Clasificacion limitada a las 1000 clases de ImageNet-1k: no reconoce categorias fuera de ese vocabulario ni devuelve cajas o mascaras.
+- Preentrenamiento unicamente en ImageNet-1k: los sesgos de ese dataset (predominio de categorias de objetos y escenas occidentales, desbalance de clases) se trasladan al clasificador; no se documentan evaluaciones de sesgo ni de robustez ante dominios desplazados.
+- Riesgo de sobreconfianza en logits fuera de distribucion: no hay informacion sobre calibracion ni sobre umbrales de rechazo.
+- Precision medida en 5000 imagenes aleatorias de la validacion, no en el conjunto completo; las diferencies entre backends estan en el rango de decimas de punto porcentual.
+- `torch.compile` no mejora los tiempos publicados: resulta entre 2x y 3x mas lento que `portable` en estos experimentos.
+- Uso comercial: la model card marca la licencia Apache-2.0 y el uso comercial como permitido, pero advierte de que el paquete original es de uso en investigacion y recomienda revisar las condiciones antes de cualquier otro uso.
+- Los benchmarks se han medido en una unica GPU (RTX 5060 Ti, sm_120, torch 2.14.1+cu130); el comportamiento en otras arquitecturas CUDA no esta documentado.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/fastforks/davit
-- Código de fastforks: https://github.com/kleinicke/fastforks
-- Kernels del backend `kernels`: https://huggingface.co/fastforks/kernels
-- Código original (timm): https://github.com/huggingface/pytorch-image-models (commit `0df212b369a5`)
-- Pesos davit_base: https://huggingface.co/timm/davit_base.msft_in1k
-- Pesos davit_small: https://huggingface.co/timm/davit_small.msft_in1k
-- Pesos davit_tiny: https://huggingface.co/timm/davit_tiny.msft_in1k
-- Benchmarks y protocolo: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
-- Card de referencia de licencia (davit_tiny): https://huggingface.co/timm/davit_tiny.msft_in1k/blob/982f32c73d98f9966df4a7178b32b820bed3c1b1/README.md
-- Paper original de DaViT (Ding et al. 2022): no disponible en la información proporcionada.
+- Model card en Hugging Face: https://huggingface.co/fastforks/davit
+- Codigo de fastforks: https://github.com/kleinicke/fastforks
+- Kernels del backend `kernels`: https://huggingface.co/fastforks/kernel-libs
+- Documentacion de benchmarks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
+- Definicion de variantes y hashes (card.toml): https://github.com/kleinicke/fastforks/blob/main/src/fastforks/classification/models/davit/card.toml
+- Codigo original (pytorch-image-models, commit `0df212b369a5`): https://github.com/huggingface/pytorch-image-models
+- Pesos `davit_base.msft_in1k`: https://huggingface.co/timm/davit_base.msft_in1k
+- Pesos `davit_small.msft_in1k`: https://huggingface.co/timm/davit_small.msft_in1k
+- Pesos `davit_tiny.msft_in1k`: https://huggingface.co/timm/davit_tiny.msft_in1k
+- Evidencia de licencia (README de `davit_tiny`): https://huggingface.co/timm/davit_tiny.msft_in1k/blob/982f32c73d98f9966df4a7178b32b820bed3c1b1/README.md

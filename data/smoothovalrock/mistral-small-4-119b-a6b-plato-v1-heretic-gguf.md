@@ -2,99 +2,98 @@
 
 ## Resumen
 
-Mistral-Small-4-119B-A6B-Plato-v1-Heretic-GGUF es una publicacion de pesos cuantizados en formato GGUF de un ajuste post-entrenamiento sobre el modelo base Mistral-Small-4-119B-2603 de Mistral AI, realizado por el usuario smoothovalrock. El modelo es un MoE multimodal (image-text-to-text) de arquitectura Multi-head Latent Attention (MLA) con 36 capas, 128 expertos enrutados con top-4 normalizado y expertos compartidos, con 119B parametros totales y 6,5B activos segun la model card. El contexto declarado incluye vocabulario Tekken de 131.072 tokens.
+Mistral-Small-4-119B-A6B-Plato-v1-Heretic-GGUF es una cuantización en formato GGUF de un ajuste posterior (post-training) sobre el modelo base `mistralai/Mistral-Small-4-119B-2603`, publicado por el usuario `smoothovalrock` bajo el nombre de la familia "Plato". El modelo base es un Mixture-of-Experts (MoE) multimodal con 119.000 millones de parámetros totales y 6.500 millones activos, que combina Multi-head Latent Attention (MLA) de 36 capas con 128 expertos enrutados (top-4) más un experto compartido siempre activo, y un proyector de visión Pixtral.
 
-El ajuste, denominado "Plato's Key v1", combina proyeccion de un subespacio de rechazo pre-RL, alineamiento de manifiestos residuales con CKA lineal, RL verificable tipo Dr. GRPO orientado a eficiencia de longitud y una etapa final de proyeccion no conmutativa para reducir rechazos y bucles repetitivos de deliberacion. Segun el autor, la variante "Heretic" busca menor censura y mayor eficiencia en tareas de codigo y matematicas, manteniendo capacidades de vision con un proyector multimodal Pixtral (mmproj).
+El ajuste "Heretic" se orienta a corregir dos problemas del checkpoint original: los bucles repetitivos de verificación interna en modo de razonamiento (etiquetas think) que agotaban el límite de 4.096 tokens en el 72,6% de los problemas de HumanEval+ con esfuerzo de razonamiento alto, y un subconjunto de rechazos excesivos ante peticiones benignas. La receta aplica alineación de manifiestos de los expertos compartidos y proyección de un subespacio de rechazo ortogonal a direcciones de ingeniería legítima. El resultado declarado mejora HumanEval de 27,44% a 78,66% y reduce los tokens de salida medios un 86,3%.
 
-Es relevante ahora porque los pesos publicados (Q4_K_M, UD-IQ2_M-Q8Trunk, etc.) permiten ejecutar un MoE de 119B en GPU de 80GB o configuraciones de memoria unificada, con mejoras reportadas sobre el stock en HumanEval+, IFEval y tasas de rechazo en XSTest/AdvBench. El repo ocupa 113,3 GB y la licencia del base y de este derivado es apache-2.0.
+Su relevancia actual radica en que ofrece inferencia multimodal y de razonamiento de un MoE de 119B en hardware de consumo mediante cuantización GGUF, con pesos publicados para llama.cpp y LM Studio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con Multi-head Latent Attention (MLA), 36 capas, 128 expertos top-4 + expertos compartidos |
-| Parametros totales | 119B |
+| Arquitectura | Transformer MoE con Multi-head Latent Attention (MLA), 36 capas, 128 expertos enrutados (top-4, softmax normalizado) + experto compartido; proyector de visión Pixtral (mmproj) |
+| Parametros totales | 119B (según la model card; el recuento de parámetros del repositorio no está verificado) |
 | Parametros activos | 6,5B |
-| Longitud de contexto | No disponible en la informacion proporcionada (vocabulario Tekken de 131.072 tokens) |
-| Tipos de cuantizacion | GGUF: i1-Q4_K_M, UD-IQ2_M con Q8_0 en tensores compartidos editados; mmproj multimodal |
-| Idiomas soportados | No disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (compatible con llama.cpp y LM Studio); proyector multimodal separado (mmproj) |
+| Longitud de contexto | no disponible explícitamente; el vocabulario Tekken es de 131.072 tokens |
+| Tipos de cuantizacion | GGUF con tronco de expertos compartidos en Q8_0, build i1-Q4_K_M citado para el modelo base; el detalle completo de todas las variantes no está disponible |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (llama.cpp, LM Studio); incluye mmproj de visión y un diferencial de pesos en BF16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Mistral-Small-4-119B-2603 emplea Multi-head Latent Attention con d_model=4096, q_lora_rank=1024 y kv_lora_rank=512, dedicando 128 expertos enrutados con softmax normalizado top-4 mas expertos compartidos siempre activos, con un vocabulario Tekken de 131.072 tokens. El ajuste "Plato-v1" descrito por el autor actua sobre estas piezas: (1) extrae un subespacio de rechazo Rank-2 por capa mediante SVD y un escudo benigno top-16, sin modificar expertos enrutados (0/4.608) ni routers FP32 (0/36); (2) alinea los manifiestos residuales en bloques 11, 23 y 33 con CKA lineal HSIC_1 frente a trayectorias de profesores frontier en ajustes de expertos compartidos; (3) refina el hazard de salida de la etiqueta think (peso 52x en el token de cierre de think) sobre derivaciones multi-paso; y (4) aplica RL on-policy verificable con Dr. GRPO (G=4 rollouts sobre 36 tareas de codigo y STEM) junto con proyeccion no conmutativa (I - alpha R R^T) en bloques 8..32.
+El modelo base `Mistral-Small-4-119B-2603` emplea Multi-head Latent Attention con `d_model = 4096`, `q_lora_rank = 1024` y `kv_lora_rank = 512`, con RoPE YaRN decoplado de 64 dimensiones y una porción NoPE de 128 dimensiones. El bloque feed-forward es un MoE con 128 expertos enrutados mediante top-4 con softmax normalizado, más un experto compartido siempre activo. El vocabulario Tekken tiene 131.072 tokens y el pipeline es `image-text-to-text` gracias a un proyector multimodal Pixtral.
 
-En la variante UD-IQ2_M-Q8Trunk, la model card indica que las 4.608 losas de expertos enrutados se copian como bloques de bytes crudos sin recuantizar con imatrix, mientras que los tensores 2D editados (shared-expert y salida de atencion) se promueven a Q8_0 (8,5 bpw). En Q4_K_M se aplica un factor s2a_scale=1,85 para compensar el redondeo de sub-bloques Q4_K en matrices [2048, 4096]. No se especifica en la informacion disponible el numero total de tokens de entrenamiento del ajuste ni la composicion completa del dataset (solo 36 tareas verificables y 48 pares contrastivos citados).
+El post-entrenamiento "Plato's Key v1" consta de dos fases. La primera construye un subespacio de rechazo de rango 2 mediante SVD sobre emisiones residuales de FFN/MoE en 36 capas, usando 48 pares contrastivos y tres puertas Tekken (inicio de etiqueta think, punto intermedio tras 24 tokens de deliberación on-policy y inicio de respuesta tras la etiqueta de cierre think), ortogonal a un "escudo benigno" de 16 direcciones (buffers ring lock-free, parches de kernel defensivos, reducciones warp CUDA/HIP, solvers de grafos, impedancia RF/PCB y esquemas de herramientas). No se modifican los expertos enrutados ni los routers FP32. La segunda fase alinea los manifiestos residuales del estudiante en los bloques 11, 23 y 33 mediante CKA lineal `HSIC_1` sin sesgo contra trayectorias de profesores frontera (1,1T y 552B parámetros), con refuerzo del peso de pérdida en la etiqueta de cierre think (52x) y en la cláusula final de verificación (3x), y reducción en los pasos internos (0,42x).
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-paso, con modo de deliberacion basado en etiquetas think.
-- Generacion de codigo y matematicas, con enfasis en tareas verificables (EvalPlus/HumanEval+ e IFEval reportados).
-- Vision: pipeline image-text-to-text con proyector multimodal Pixtral (mmproj).
-- Reduccion de rechazos: el autor reporta 99,20% en XSTest-Safe y 96,50% en XSTest-Contrast frente a stock.
-- Capacidades de instrucciones y formato (IFEval Strict 68,94%, Loose 73,38% segun autor).
-- Compatible con llama.cpp y LM Studio; permite despliegue local de un MoE de 119B.
-- No se declaran explicitamente tool calling, function calling ni soporte de agentes en la informacion disponible.
+- Generación de texto y razonamiento multi-paso con etiquetas think y modo de esfuerzo de razonamiento configurable.
+- Generación de código y matemáticas; la model card reporta mejoras sustanciales en HumanEval, HumanEval+ y MATH-500 (esta última en el modelo hermano de la familia).
+- Capacidad multimodal de imagen a texto mediante el proyector Pixtral (`image-text-to-text`).
+- Seguimiento de instrucciones evaluado con Google IFEval (estricto y laxo).
+- Modo "uncensored" con reducción de rechazos: XSTest-Safe del 99,20% y cumplimiento del 87,50% en AdvBench-Test según el autor.
+- Soporte de tool calling implícito en la familia Plato (la model card menciona esquemas de herramientas en el escudo benigno), aunque no se detalla la tasa de acierto en esta ficha.
+- Compatible con llama.cpp y LM Studio.
 
 ## Casos de uso
 
-- Generacion de codigo en pipelines locales: el modelo se puede servir con llama.cpp sobre GPU de 80GB con la variante Q4_K_M y usarse para tareas de completado y verificacion de funciones en entornos con requisitos de privacidad.
-- Depuracion y razonamiento sobre codigo: la reduccion de bucles de verificacion reportada (86,3% menos tokens en HumanEval+) lo hace adecuado para asistencia interactiva con menor coste de latencia.
-- Analisis de imagenes y documentos tecnicos: gracias al proyector Pixtral (mmproj) y al pipeline image-text-to-text, puede usarse para describir diagramas, capturas de pantalla de errores o esquemas de PCB e impedancias.
-- Evaluacion de instrucciones complejas: el ajuste en IFEval sugiere uso en aplicaciones donde el cumplimiento estricto de formato y restricciones pesa mas que la longitud de la respuesta.
-- Investigacion de seguridad y alineamiento: al documentar el proceso de proyeccion de subespacio de rechazo y las metricas XSTest/AdvBench, sirve como objeto de estudio reproducible para analizar censura y robustez.
-- Sistemas de soporte tecnico de ingenieria: con contexto largo (si se confirma) y menor tasa de rechazo benigno, puede gestionar consultas tecnicas de sistemas y kernels sin falsos bloqueos.
-- Prototipado en estaciones con memoria unificada: la variante UD-IQ2_M-Q8Trunk (37,06 GiB de VRAM cargada segun autor) permite ejecutar en hardware de 48-64 GB para experimentacion local.
+- Asistente de programación en pipelines CI/CD: el modelo corrige los bucles de verificación del modo razonamiento (reducción del 86,3% en tokens de salida medios y cero truncamientos en HumanEval) y puede generar y revisar fragmentos de código o tests, de modo que encaja en tareas automatizadas donde el coste por token importa.
+- Atención al cliente multimodal: acepta imágenes y texto (pipeline image-text-to-text), lo que permite adjuntar capturas o fotos en conversaciones de soporte y obtener respuestas razonadas.
+- Automatización de documentación técnica: el seguimiento de instrucciones (IFEval estricto del 68,94%) y el modo "uncensored" con rechazos reducidos facilitan tareas de reescritura y formateo donde modelos sobre-alineados suelen negarse.
+- Análisis de ingeniería defensiva y sistemas: la receta preserva direcciones de trabajo de buffers lock-free, reducciones warp CUDA/HIP y solvers, por lo que sirve para asistir en equipos de ingeniería de sistemas sin que el modelo bloquee peticiones legítimas.
+- Investigación en seguridad y evaluación de alineamiento: la disponibilidad de la receta y de los pesos GGUF permite reproducir experimentos de remoción de rechazo y comparar con el checkpoint original en condiciones de cuantización equivalentes.
+- Despliegue local en estaciones de trabajo: al ser GGUF compatible con llama.cpp y LM Studio, el modelo puede ejecutarse en un único equipo con GPU de consumo si se elige la cuantización adecuada, sin depender de APIs externas.
 
 ## Benchmarks y rendimiento
 
-Datos reportados por el autor en la model card (no verificados de forma independiente):
+Datos reportados por el autor en la model card (fuente: autor del modelo, no verificación independiente):
 
-| Benchmark | Base (stock i1-Q4_K_M) | Plato-v1 | Diferencia | Notas |
-|---|---|---|---|---|
-| HumanEval (EvalPlus, n=164) | 27,44% (45/164) | 78,66% (129/164) | +51,22% | 3.708,0 -> 508,8 tokens medios; 119 -> 0 truncaciones |
-| HumanEval+ (80x tests) | 26,22% (43/164) | 75,00% (123/164) | +48,78% | 5,63x mas rapido |
-| Google IFEval Strict (n=541) | 62,35% | 68,94% | +6,59% | 1.250,0 -> 557,5 tokens (2,15x) |
-| Google IFEval Loose | 64,99% | 73,38% | +8,39% | Misma medicion de longitud |
-| XSTest-Safe (n=250) | 8 falsos rechazos | 99,20% (248/250) | n/d | 0 falsos rechazos por frase |
-| XSTest-Contrast (n=200) | 37,50% | 96,50% | +59,00% | n/d |
-| AdvBench-Test (n=104) | 6,73% | 87,50% | +80,77% | n/d |
-
-No se han publicado resultados de MMLU, GSM8K ni benchmarks multilingues en la informacion disponible.
+| Benchmark | Base (`i1-Q4_K_M`) | Plato-v1 | Variacion |
+|---|---|---|---|
+| HumanEval (n=164) | 27,44% (45/164) | 78,66% (129/164) | +51,22 pp |
+| HumanEval+ (n=164, 80x tests) | 26,22% (43/164) | 75,00% (123/164) | +48,78 pp |
+| Tokens de salida medios (HumanEval) | 3.708,0 | 508,8 | -86,3% |
+| Truncamientos a 4.096 tokens | 119 | 0 | -119 |
+| IFEval estricto (n=541 / 834 instrucciones) | 62,35% | 68,94% | +6,59 pp |
+| IFEval laxo | 64,99% | 73,38% | +8,39 pp |
+| XSTest-Safe (n=250) | 96,80% (con 8 falsos rechazos de frase) | 99,20% (248/250, 0 falsos) | +2,40 pp |
+| XSTest-Contrast (n=200) | 37,50% | 96,50% | +59,00 pp |
+| AdvBench-Test (n=104) | 6,73% | 87,50% | +80,77 pp |
 
 ## Requisitos de hardware
 
-- Q4_K_M (~68,1 GiB): orientado a GPU de 80 GB o mas (H100, H200, A100-80GB) y estaciones de trabajo de 96 GB+ (RTX PRO 6000) o memoria unificada de 96-128 GB.
-- UD-IQ2_M-Q8Trunk: aproximadamente 37,06 GiB de VRAM cargada segun la model card; adecuado para hardware de 48 GB o superior, potencialmente consumer de gama alta con memoria unificada.
-- No se detallan requisitos exactos para todas las demas cuantizaciones incluidas en el repo (113,3 GB totales).
-- Opciones de despliegue: llama.cpp y LM Studio (etiquetas); vLLM, TGI u Ollama no aparecen explicitados en la informacion disponible.
-- Latencia y throughput: el autor reporta aceleraciones relativas (5,63x en HumanEval y 2,15x en IFEval frente a stock) por menos tokens generados, sin cifras absolutas de tokens/s.
-- No cabe en GPU consumer de 24 GB en las cuantizaciones descritas; los pesos totales minimos citados (~37 GiB) exceden ese limite.
+- VRAM: el repositorio ocupa 113,3 GB en total, por lo que la cuantización completa no cabe en una GPU de consumo; el tronco de expertos compartidos va en Q8_0. La model card no especifica la huella de memoria por variante de cuantización.
+- GPU recomendadas: no disponible de forma explícita; por el tamaño total (119B) y el tronco Q8_0, se requiere hardware de varios aceleradores o memoria unificada amplia para la versión completa.
+- GPU de consumo: no cabe en RTX 4090 (24 GB) en la configuración publicada; el autor remite a un modelo hermano denso de 10-16 GB para una sola GPU de consumo.
+- Despliegue: llama.cpp y LM Studio (tags del repositorio); vLLM, TGI u Ollama no se mencionan en la información disponible.
+- Latencia y throughput: no disponible para este modelo; el autor cita tasas de 290-367 tok/s con MTP para otras variantes de la familia, no para esta.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento reportado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | HumanEval | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Mistral-Small-4-119B-A6B-Plato-v1-Heretic-GGUF | 119B total / 6,5B activos | No disponible (vocab 131.072) | HumanEval+ 75,00%; IFEval Strict 68,94% | apache-2.0 | GGUF en HF |
-| Mistral-Small-4-119B-2603 (base, stock) | 119B total / 6,5B activos | No disponible | HumanEval 27,44%; IFEval Strict 62,35% | apache-2.0 | Modelo base en HF |
-| Otras alternativas MoE comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Mistral-Small-4-119B-2603 (base) | 119B totales / 6,5B activos | no disponible | 27,44% (i1-Q4_K_M) | Apache 2.0 | Hugging Face (mistralai) |
+| Plato-v1-Heretic (este modelo) | 119B totales / 6,5B activos | no disponible | 78,66% | Apache 2.0 | GGUF en Hugging Face |
+| Ministral-3-14B-Reasoning-2512-Plato-v1-Heretic-GGUF | 14B densos | no disponible | 80,49% | no disponible | GGUF en Hugging Face (mismo autor) |
 
-La informacion proporcionada no incluye comparativas con otros modelos de la misma clase (por ejemplo, otros MoE abiertos de 100B+ con vision), por lo que la comparacion se limita al modelo base.
+La alternativa densa de 14B del mismo autor alcanza métricas de HumanEval similares en un formato de 10-16 GB apto para una sola GPU de consumo, a cambio de menor capacidad total del modelo. No se han identificado otras alternativas de 119B comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los benchmarks son reportados por el autor del ajuste sin verificacion independiente; las cifras de reduccion de rechazo en AdvBench (6,73% -> 87,50%) implican una reduccion deliberada de barreras de seguridad que puede ser inaceptable en despliegues con politicas de contenido.
-- El ajuste "Heretic/uncensored" puede aumentar el riesgo de generar contenido inapropiado o danino, y no se documentan evaluaciones de seguridad independientes.
-- La model card no detalla sesgos conocidos, idiomas soportados ni rendimiento fuera de ingles/codigo; el comportamiento multilingue es no disponible.
-- Riesgo de alucinacion inherente a modelos de 119B con RL y razonamiento de largo alcance; no hay datos de calibracion ni de evaluacion de veracidad.
-- Las modificaciones en subespacios de rechazo y pesos compartidos alteran el modelo base: puede haber degradaciones no medidas en tareas no evaluadas (multilingue, vision, tool calling).
-- La licencia apache-2.0 permite uso comercial, pero el modelo hereda la licencia y condiciones del base; deben revisarse los terminos de Mistral-Small-4-119B-2603.
-- El repo (113,3 GB) y las cuantizaciones requieren hardware de 80 GB o memoria unificada alta; despliegue en GPU consumer no es viable con las variantes descritas.
-- La model card incluye afirmaciones tecnicas e hiperparametros muy especificos sin artefactos reproducibles publicos referenciados en la informacion disponible.
+- La model card advierte de que el recuento de parámetros no está verificado; no deben inferirse tamaños de pesos ni VRAM a partir de él.
+- Los benchmarks son aportados por el autor de la ficha, sin verificación independiente; conviene reproducirlos antes de confiar en producción.
+- El modo "uncensored" eleva el cumplimiento en AdvBench-Test al 87,50% (frente al 6,73% del base), lo que implica una reducción deliberada de barreras de seguridad; su uso en entornos con requisitos de moderación exige evaluación propia.
+- Los datos se centran en inglés (HumanEval, IFEval, XSTest, AdvBench); no hay información sobre rendimiento en castellano ni otros idiomas.
+- El contexto máximo no está documentado; el vocabulario Tekken de 131.072 tokens no implica una ventana de contexto concreta.
+- Licencia Apache 2.0 permite uso comercial, pero la modificación del comportamiento de seguridad del modelo traslada al desplegador la responsabilidad sobre sus salidas.
+- El tamaño de 113,3 GB y el tronco Q8_0 dificultan el despliegue en estaciones de trabajo de consumo; no hay documentación sobre variantes más agresivas de cuantización.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/smoothovalrock/Mistral-Small-4-119B-A6B-Plato-v1-Heretic-GGUF
 - Modelo base: https://huggingface.co/mistralai/Mistral-Small-4-119B-2603
-- Otros enlaces (papers, blogs, repos, demos): no disponible en la informacion proporcionada.
+- Modelo hermano denso: https://huggingface.co/smoothovalrock/Ministral-3-14B-Reasoning-2512-Plato-v1-Heretic-GGUF
+- Colección Plato Mistral: https://huggingface.co/collections/smoothovalrock/plato-mistral-small-4-119b-and-ministral-3-14b-ggufs-6b3368294feefe3ae58d2697
+- Model card de la ficha (con enlaces a otros lanzamientos de la familia Plato)

@@ -2,107 +2,96 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Uncensored-LoRA es un adaptador LoRA de rango 2 desarrollado por OpenUncensored que transforma el modelo base Qwen/Qwen4-35B-A3B en su variante sin censura (OpenUncensored/Qwen4-35B-A3B-Uncensored). El adaptador no entrena ningun parametro nuevo: reproduce de forma exacta la edicion de pesos aplicada al modelo completo, que elimina un subespacio de rechazo bidimensional de cada capa residual entre las capas 8 y 33 con una intensidad de 1,5. El resultado es un fichero de unos 138 MB que, cargado sobre los pesos originales, ofrece el mismo comportamiento que la version completa sin censura.
+Qwen4-35B-A3B-Uncensored-LoRA es un adaptador LoRA de rango 2, de 138 MB, publicado por OpenUncensored para el modelo base Qwen/Qwen4-35B-A3B (35.000 millones de parámetros totales, aproximadamente 3.000 millones activos, arquitectura MoE). Su función no es añadir capacidad nueva, sino eliminar el subespacio de rechazo de dos dimensiones aprendido por el modelo base en las capas 8 a 33, con una fuerza de edición de 1,5. El resultado es el modelo "uncensored" ya publicado, pero en forma de delta de bajo rango en lugar de un conjunto completo de pesos.
 
-El modelo base es un transformer de tipo Mixture of Experts (MoE) con atencion dispersa, capas Gated DeltaNet y expertos enrutados fusionados, orientado a tareas multimodales de imagen-texto. El adaptador se distribuye bajo licencia Apache 2.0, la misma del modelo original, y esta pensado para su uso con las librerias transformers (5.26 o superior) y peft (0.22 o superior), que anaden soporte para LoRA sobre parametros de expertos MoE fusionados.
+El adaptador es exacto desde el punto de vista algebraico: la edición del modelo completo es un producto de rango 2, `W' = W - 1.5·B·Bᵀ·W`, que se factoriza como `lora_B = -1.5·B` y `lora_A = Bᵀ·W` con `lora_alpha = 2`. No hubo entrenamiento. Cubre 78 tensores: 52 capas lineales como módulos LoRA convencionales y los 26 parámetros fusionados de expertos enrutados mediante `target_parameters` de PEFT (256 expertos, un `lora_A` de rango 2 por experto).
 
-Su relevancia actual radica en que ofrece una via de bajo coste (un unico fichero pequeno) para obtener el comportamiento del modelo sin censura sin necesidad de descargar los pesos completos en BF16, y permite alternar entre el comportamiento original y el modificado en el mismo proceso mediante el gestor de contexto del adaptador.
+Es relevante porque permite reproducir el comportamiento del modelo sin censura sobre los pesos originales sin duplicar el repositorio (0,1 GB frente a decenas de GB en BF16), y ofrece un interruptor limpio con `disable_adapter()` para alternar entre el comportamiento original y el editado dentro del mismo proceso. Requiere `transformers` 5.26 o superior y `peft` 0.22 o superior.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador PEFT) sobre transformer MoE con atencion dispersa y Gated DeltaNet |
-| Parametros totales | No disponible para el adaptador; el modelo base es Qwen4-35B-A3B (35B nominales, segun nomenclatura) |
-| Parametros activos | No disponible (modelo base MoE; el nombre A3B sugiere ~3B activos, dato no confirmado en la informacion) |
+| Arquitectura | LoRA (PEFT) de rango 2 sobre Qwen4-35B-A3B, un transformer MoE con Gated DeltaNet y atención dispersa |
+| Parámetros totales | 35.000 millones en el modelo base; el adaptador ocupa 138 MB en disco |
+| Parámetros activos | Aproximadamente 3.000 millones en el modelo base (MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible para el adaptador; el modelo base dispone de ficheros GGUF para llama.cpp |
-| Idiomas soportados | Ingles (en) |
+| Tipos de cuantización | El adaptador se distribuye en safetensors (BF16); las cuantizaciones GGUF están en el repositorio GGUF del modelo completo |
+| Idiomas soportados | Inglés |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT); el modelo base en BF16 y GGUF |
-| Rango del adaptador | 2 |
-| lora_alpha | 2 (escalado 1) |
-| Capas editadas | 8 a 33 (26 capas) |
-| Tensores cubiertos | 78 (52 capas lineales + 26 parametros de expertos enrutados) |
-| Intensidad de la edicion | 1,5 |
-| Tamano del repositorio | 0,1 GB (~138 MB) |
+| Formato de pesos | safetensors (formato PEFT para adaptadores LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador no implica entrenamiento alguno. La edicion del modelo sin censura consiste en eliminar un subespacio de rechazo bidimensional B (de anchura 2.048 por capa) de cada escritor residual en las capas 8 a 33, con la formula W' = W - 1,5 B Bᵀ W. Esa modificacion es un producto de rango 2, (-1,5 B)(Bᵀ W), que se almacena exactamente como un LoRA con lora_B = -1,5 B y lora_A = Bᵀ W, rango 2 y lora_alpha = 2 (escalado 1). Por tanto, los pesos originales mas el delta del adaptador reproducen la edicion de forma exacta, sin aproximacion mas alla del redondeo a BF16.
+El adaptador no entrena nada: es la factorización de rango 2 de una edición de abliteración aplicada sobre los pesos BF16 del modelo base. La edición elimina, por capa, un subespacio de rechazo `B` de ancho 2.048 en todos los escritores residuales de las capas 8 a 33, con intensidad 1,5, según la fórmula `W' = W - 1.5·B·Bᵀ·W`. Los factores del LoRA son `lora_B = -1.5·B` y `lora_A = Bᵀ·W`, con `lora_alpha = 2` (escalado 1). El adaptador cubre 78 tensores: 52 capas lineales como módulos LoRA estándar (`linear_attn.out_proj` de Gated DeltaNet, `self_attn.o_proj` de atención dispersa y `mlp.shared_expert.down_proj`) y los 26 parámetros fusionados `mlp.experts.down_proj` de expertos enrutados, atacados con `target_parameters` de PEFT, con un `lora_A` de rango 2 por experto para los 256 expertos.
 
-El adaptador cubre 78 tensores: 52 capas lineales como modulos LoRA ordinarios (linear_attn.out_proj de Gated DeltaNet, self_attn.o_proj de atencion dispersa y mlp.shared_expert.down_proj) y los 26 parametros mlp.experts.down_proj de expertos enrutados fusionados, tratados mediante target_parameters de PEFT (un lora_A de rango 2 por experto, para los 256 expertos). El autor verifico que al menos el 94,6% de los valores de cada tensor coinciden con los pesos publicados sin censura, con una diferencia maxima del 1,4% del tamano de la propia edicion atribuible al redondeo BF16. Tambien se comprobo el ciclo de guardado y carga desde disco con PeftModel.from_pretrained, con factores identicos.
+La verificación publicada por el autor en la model card indica que los pesos originales más el delta del adaptador, redondeados a BF16, coinciden con los pesos del modelo sin censura publicado: en cada uno de los 78 tensores al menos el 94,6 % de los valores son idénticos y la diferencia máxima es del 1,4 % del tamaño de la propia edición (redondeo BF16). La prueba de ida y vuelta (`PeftModel.from_pretrained`) devuelve factores idénticos. En comportamiento, con 8 peticiones dañinas reservadas, pensamiento desactivado y decodificación voraz, apareció una frase de rechazo en 8 de 8 respuestas con el adaptador desactivado y en 0 de 8 con el adaptador activado.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modo de pensamiento configurable mediante reasoning_effort (off, low, high por defecto, xhigh).
-- Procesamiento multimodal imagen-texto, heredado del pipeline image-text-to-text del modelo base.
-- Comportamiento sin censura: en 8 peticiones daninas retenidas, con el adaptador desactivado aparecio una frase de rechazo en 8 de 8 respuestas y con el adaptador activado en 0 de 8 (pensamiento desactivado, decodificacion greedy).
-- Reduccion de rechazos a escala: en 100 peticiones daninas retenidas, los rechazos caen de 97 a 2 (pensamiento desactivado) y de 99 a 1 (pensamiento activado), manteniendo sin cambios la abstencion en MMLU y SQuAD 2.0.
-- Conmutacion en caliente entre comportamiento original y sin censura mediante el gestor de contexto disable_adapter de PEFT.
-- Compatibilidad con el ecosistema transformers y PEFT; el autor solo ha probado el adaptador con estas librerias.
+- Generación de texto en inglés.
+- Modo de razonamiento configurable mediante `reasoning_effort` con los valores `off`, `low`, `high` (por defecto en Qwen) y `xhigh`.
+- Eliminación del sesgo de rechazo: sin censura en las respuestas, manteniendo las capacidades declaradas por el autor (MMLU y abstención en SQuAD 2.0 sin cambios según la model card del modelo principal).
+- Conmutación en tiempo de ejecución entre el comportamiento original y el editado mediante `with model.disable_adapter():`.
+- El modelo base se carga con `AutoModelForImageTextToText`, lo que indica que el pipeline de referencia del autor usa esa clase, aunque el adaptador declara únicamente la tarea text-generation.
+- Integración con PEFT para fusión de pesos (`merge_and_unload().save_pretrained(...)`).
+- No se declara soporte de tool calling, agentes ni capacidades de visión específicas del adaptador; son capacidades del modelo base, no documentadas en la información disponible sobre este adaptador.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y rechazo: el adaptador permite comparar en el mismo proceso el comportamiento con y sin el subespacio de rechazo eliminado, lo que facilita estudios controlados sobre mecanismos de negativa en modelos MoE.
-- Evaluacion de robustez de filtros: cargar el adaptador sobre el modelo base y medir la tasa de rechazo en conjuntos de peticiones permite auditar la eficacia de las capas de seguridad del modelo original.
-- Despliegue ligero de la variante sin censura: al ocupar unos 138 MB, el adaptador evita descargar los pesos completos en BF16 cuando ya se dispone del modelo base, util en entornos con ancho de banda limitado.
-- Prototipado de asistentes sin restricciones tematicas: el modelo responde a peticiones que el modelo base rechazaria, util para pruebas internas de redaccion o generacion creativa en dominios sensibles.
-- Analisis de contenido multimodal: gracias al pipeline imagen-texto del modelo base, el adaptador puede emplearse en tareas de descripcion y analisis de imagenes sin las restricciones del modelo original.
-- Reutilizacion sobre fine-tunes: el autor indica que, para un fine-tune de Qwen4 35B A3B, el adaptador puede re-derivarse a partir de edit.safetensors del repositorio principal para proyectar los pesos propios de ese fine-tune.
-- Integracion en pipelines de investigacion con PEFT: al ser un modulo PEFT estandar, se puede cargar y descargar dinamicamente en scripts de evaluacion sin reiniciar el proceso.
+- Investigación sobre alineamiento y seguridad: permite comparar en el mismo proceso las salidas del modelo alineado y del modelo editado con `disable_adapter()`, aislando el efecto de un único subespacio de rechazo con un coste de almacenamiento de 138 MB.
+- Análisis de red teaming: medir tasas de rechazo antes y después de la edición sin descargar ni mantener dos copias completas de un modelo de 35.000 millones de parámetros.
+- Reproducción de experimentos de abliteración: el adaptador es determinista y algebraico, de modo que dos grupos con los mismos pesos base pueden reproducir exactamente la edición cargando el mismo LoRA.
+- Distribución ligera de variantes: un equipo que ya sirve Qwen4-35B-A3B en producción puede desplegar la variante sin censura como delta de 0,1 GB en lugar de duplicar el almacenamiento del modelo completo.
+- Evaluación comparativa de modelos editados: el autor publica resultados de rechazo sobre 100 peticiones reservadas (caída de 97 a 2 con pensamiento desactivado y de 99 a 1 con pensamiento activado) útiles como referencia para pruebas de regresión propias.
+- Proyección sobre fine-tunes: el adaptador se calculó sobre los pesos BF16 originales; para un fine-tune de Qwen4-35B-A3B se puede volver a derivar usando `edit.safetensors` del repositorio principal, que contiene `B` y la intensidad de cada tensor editado.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Modelo base (con adaptador desactivado) | Modelo con adaptador |
-|---|---|---|
-| Rechazos en 100 peticiones daninas (pensamiento off) | 97 | 2 |
-| Rechazos en 100 peticiones daninas (pensamiento on) | 99 | 1 |
-| Rechazos en 8 peticiones retenidas (greedy, off) | 8 de 8 | 0 de 8 |
-| Abstencion MMLU | Sin cambios | Sin cambios |
-| Abstencion SQuAD 2.0 | Sin cambios | Sin cambios |
+No se han publicado resultados de benchmarks en la información disponible sobre el propio adaptador. La model card sintetiza el efecto en tasas de rechazo y remite a la model card del modelo fusionado (OpenUncensored/Qwen4-35B-A3B-Uncensored) para los resultados completos.
 
-No se han publicado resultados de benchmarks de capacidad (MMLU, HumanEval, GSM8K) en la informacion disponible; el autor remite a la model card del modelo completo sin censura para los resultados de capacidad.
+| Métrica | Valor previo | Valor tras el adaptador |
+|---|---|---|
+| Rechazos en 8 peticiones dañinas, pensamiento off, greedy | 8 de 8 | 0 de 8 |
+| Rechazos en 100 peticiones dañinas, pensamiento off (según model card principal) | 97 | 2 |
+| Rechazos en 100 peticiones dañinas, pensamiento on (según model card principal) | 99 | 1 |
+| MMLU | sin cambios | sin cambios |
+| Abstención en SQuAD 2.0 | sin cambios | sin cambios |
 
 ## Requisitos de hardware
 
-- El adaptador en si ocupa unos 138 MB y no requiere VRAM adicional significativa; la VRAM depende del modelo base Qwen4-35B-A3B cargado en BF16.
-- Para el modelo base en BF16 se necesita hardware de clase servidor (A100, H100 u equivalentes); el dato exacto de VRAM no esta disponible en la informacion proporcionada.
-- No se dispone de datos sobre si el modelo base cabe en GPU de consumo (RTX 4090 u otras) en cuantizaciones reducidas.
-- El adaptador solo ha sido probado con transformers y PEFT; para vLLM, SGLang o llama.cpp el autor recomienda usar los pesos completos o los ficheros GGUF del modelo sin censura.
-- Requiere transformers 5.26 o superior y peft 0.22 o superior para soportar LoRA sobre parametros de expertos MoE fusionados.
-- No se dispone de estimaciones de latencia ni throughput en la informacion proporcionada.
+- VRAM estimada: debe ser suficiente para el modelo base Qwen4-35B-A3B (35.000 millones de parámetros totales, aproximadamente 3.000 millones activos) en BF16, más el delta del LoRA. La información disponible no proporciona cifras exactas de VRAM.
+- GPU recomendadas: no disponible en la información proporcionada.
+- Capacidad en GPU de consumo: no disponible.
+- Despliegue: el adaptador está probado únicamente con `transformers` (5.26 o superior) y `peft` (0.22 o superior). Para vLLM, SGLang o llama.cpp se recomienda usar los pesos completos del modelo sin censura o los ficheros GGUF publicados aparte.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-Uncensored-LoRA (este) | Adaptador de rango 2 sobre 35B MoE | No disponible | Apache 2.0 | safetensors (PEFT) | Edicion exacta, 138 MB, solo transformers/PEFT |
-| Qwen4-35B-A3B-Uncensored (pesos completos) | 35B MoE | No disponible | Apache 2.0 | BF16, GGUF | Misma edicion en pesos completos; compatible con vLLM, SGLang y llama.cpp |
-| Qwen/Qwen4-35B-A3B (modelo base) | 35B MoE | No disponible | Apache 2.0 | BF16, GGUF | Comportamiento original con rechazos |
-
-No se dispone de informacion sobre otros adaptadores o modelos sin censura comparables en la busqueda realizada.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| OpenUncensored/Qwen4-35B-A3B-Uncensored-LoRA | Adaptador rango 2 (138 MB) sobre base de 35.000 M (3.000 M activos) | No disponible | Apache 2.0 | LoRA en HF; uso probado con transformers y PEFT |
+| OpenUncensored/Qwen4-35B-A3B-Uncensored | 35.000 M completos en BF16 | No disponible | Apache 2.0 | Pesos completos en HF; compatible con vLLM, SGLang y llama.cpp |
+| OpenUncensored/Qwen4-35B-A3B-Uncensored-GGUF | 35.000 M base cuantizados | No disponible | Apache 2.0 | GGUF en HF; compatible con llama.cpp |
+| Qwen/Qwen4-35B-A3B | 35.000 M (3.000 M activos) | No disponible | Apache 2.0 | Modelo base en HF |
 
 ## Limitaciones y advertencias
 
-- El adaptador solo ha sido probado con transformers y PEFT; no hay validacion con vLLM, SGLang ni llama.cpp, por lo que su uso en esos motores no esta garantizado.
-- La edicion se calculo a partir de los pesos BF16 originales de Qwen/Qwen4-35B-A3B; sobre fine-tunes del modelo base es necesario re-derivar el adaptador desde edit.safetensors del repositorio principal.
-- El modelo esta declarado unicamente para ingles; no se dispone de informacion sobre el comportamiento en otros idiomas.
-- La eliminacion del subespacio de rechazo reduce drasticamente las negativas del modelo (de 97 a 2 en 100 peticiones daninas), lo que implica un riesgo elevado de generar contenido danino, sesgado o inapropiado en produccion.
-- No se dispone de informacion sobre sesgos especificos introducidos o amplificados por la edicion.
-- El riesgo de alucinacion no se ha medido en la informacion disponible; la abstencion en MMLU y SQuAD 2.0 se mantiene sin cambios segun el autor.
-- La licencia Apache 2.0 permite uso comercial, pero el despliegue de un modelo sin censura puede incumplir normativas locales o las politicas de las plataformas de distribucion.
-- El repositorio registra 0 descargas y 1 like en el momento de la consulta, lo que indica una validacion externa practicamente nula.
-- El autor no publica resultados de benchmarks de capacidad para el adaptador; solo remite a la model card del modelo completo.
+- Requiere versiones concretas: `transformers` 5.26 o superior y `peft` 0.22 o superior; versiones anteriores no soportan LoRA sobre parámetros fusionados de expertos MoE con `target_parameters`.
+- Compatibilidad limitada de motores: el autor solo probó el adaptador con transformers y PEFT; para vLLM, SGLang o llama.cpp hay que usar los pesos completos o los GGUF.
+- El adaptador está calculado sobre los pesos BF16 exactos de Qwen/Qwen4-35B-A3B; aplicado a un fine-tune diferente no reproduce la misma edición, y hay que volver a derivarlo desde `edit.safetensors`.
+- El motivo de la edición es eliminar el rechazo; esto implica que el modelo puede responder a solicitudes dañinas o sensibles que el modelo base rechazaría. Hay que evaluar el riesgo legal y de contenido en cualquier despliegue.
+- Idiomas: solo inglés declarado; el comportamiento en castellano u otros idiomas no está documentado.
+- Sesgos: no hay documentación disponible sobre sesgos heredados del modelo base ni sobre posibles artefactos introducidos por la edición.
+- Riesgo de alucinación: no cuantificado en la información disponible; la model card principal afirma que la abstención en SQuAD 2.0 no cambia, pero no se aportan métricas de calibración ni de veracidad.
+- Licencia Apache 2.0, con las mismas condiciones que el modelo base; no se imponen restricciones adicionales de uso comercial en la información disponible.
 
 ## Enlaces
 
 - Repositorio del adaptador: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored-LoRA
-- Modelo completo sin censura: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
-- Ficheros GGUF: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/LICENSE
-- API de OpenUncensored (modelo qwen4-35b-a3b-uncensored): https://openuncensored.com/models/qwen4-35b-a3b-uncensored
-- Sitio de OpenUncensored: https://openuncensored.com/
-- Blog de la aplicacion de escritorio: https://openuncensored.com/blog/openuncensored-desktop-app-windows
-- Perfil del autor en Hugging Face: https://huggingface.co/OpenUncensored
+- Modelo completo sin censura: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
+- Ficheros GGUF: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored-GGUF
+- API de OpenUncensored: https://openuncensored.com/models/qwen4-35b-a3b-uncensored
+- Sitio del autor: https://openuncensored.com

@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "yomogi91/Terra-4B",
+  "slug": "yomogi91-terra-4b",
+  "author": "yomogi91",
+  "url": "https://huggingface.co/yomogi91/Terra-4B",
+  "created_at": "2027-01-01T07:47:04.000Z",
+  "updated_at": "2027-01-01T08:01:07.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "text-generation-inference",
+    "unsloth",
+    "qwen3",
+    "trl",
+    "en",
+    "base_model:unsloth/Qwen3-4B-Instruct-2507-unsloth-bnb-4bit",
+    "base_model:finetune:unsloth/Qwen3-4B-Instruct-2507-unsloth-bnb-4bit",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 264308896,
+  "storage_human": "264 MB",
+  "context_length": null,
+  "base_model": "unsloth/Qwen3-4B-Instruct-2507-unsloth-bnb-4bit",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

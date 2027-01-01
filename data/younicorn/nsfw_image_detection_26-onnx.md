@@ -2,95 +2,98 @@
 
 ## Resumen
 
-`nsfw_image_detection_26-ONNX` es la versión en formato ONNX del clasificador de imágenes `Falconsai/nsfw_image_detection_26`, publicada por el usuario Younicorn. Se trata de un modelo de clasificación de imágenes basado en Vision Transformer (ViT) que determina si una imagen contiene contenido no apto para todo público (NSFW), tarea habitual en pipelines de moderación de contenido. El repositorio no contiene un único modelo, sino un conjunto de grafos ONNX exportados en seis precisiones distintas (fp16, int16, int8, q8, q4f16 y q4), lo que permite elegir el equilibrio entre tamaño, velocidad y plataforma de ejecución.
+`Younicorn/nsfw_image_detection_26-ONNX` es un repositorio de grafos ONNX cuantizados del clasificador de imagenes `Falconsai/nsfw_image_detection_26`, un modelo basado en Vision Transformer (ViT) dedicado a la deteccion de contenido no apto para todo publico. Lo publica el usuario Younicorn y no introduce un modelo nuevo: empaqueta el modelo base en seis precisiones distintas (`fp16`, `int16`, `int8`, `q8`, `q4f16` y `q4`) con sus pesos externos, de modo que cualquier runtime de ONNX Runtime pueda cargarlos directamente en Python, C++, C#, WebGPU o WASM.
 
-La relevancia de esta ficha radica en que el modelo está pensado para ejecutarse fuera del ecosistema PyTorch: cualquier programa con ONNX Runtime (Python, C++, C#, transformers.js) puede cargar los grafos directamente, incluidos entornos de navegador con WebGPU o WASM. Según la model card, todas las precisiones publicadas mantienen una fidelidad de 1.000 (similitud coseno respecto al grafo float32 de referencia) sobre entradas reales, y las variantes que perdían calidad o no aportaban ventajas fueron eliminadas del repositorio.
+Su relevancia practica esta en la compresion: el grafo `fp16` ocupa 172 MB y el `q4` baja a 49 MB, con una fidelidad medida frente al grafo float32 de referencia de 1.000 en casi todas las variantes y 0.999 en `int8`. En GPU, `fp16` alcanza 208.9 ejecuciones por segundo y `q4f16` 184.9 sobre una RTX 4070 Ti; en CPU, las variantes enteras se quedan en 14.7 (`int8`, `q8`) y 11.0 (`q4`) ejecuciones por segundo.
 
-El repositorio ocupa 1,0 GB en total, aunque cada precisión individual pesa entre 49 MB (q4) y 172 MB (fp16). El modelo base está bajo licencia Apache 2.0, por lo que su uso comercial está permitido con las obligaciones habituales de atribución.
+El repo esta pensado para despliegues de moderacion de imagenes en entornos con recursos limitados, incluido el navegador via onnxruntime-web 1.30 o superior. El pipeline declarado es `image-classification` y la licencia es Apache 2.0, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer (ViT) exportado a ONNX |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (clasificación de imágenes) |
-| Tipos de cuantizacion | fp16, int16 (A16W8), int8 estático (W8A8), q8 dinámico, q4f16, q4 |
-| Idiomas soportados | no disponible |
+| Arquitectura | Vision Transformer (ViT) exportado a ONNX; detalles de capas y dimensiones no disponibles |
+| Parametros totales | No disponible (el repo ocupa 1.0 GB e incluye seis precisiones con pesos externos) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (clasificacion de imagen; resolucion de entrada no disponible) |
+| Tipos de cuantizacion | `fp16`, `int16` (A16W8), `int8` (W8A8 estatico), `q8` (int8 dinamico), `q4f16` (pesos 4 bits, computo fp16), `q4` (pesos 4 bits, computo fp32) |
+| Idiomas soportados | No disponible (tarea de vision; las etiquetas de salida no se detallan en la informacion) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | ONNX con pesos externos (`*.onnx_data`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un clasificador de imágenes basado en Vision Transformer, heredado de `Falconsai/nsfw_image_detection_26`. La model card de esta versión ONNX no detalla el número de capas, dimensiones ocultas ni el proceso de entrenamiento del modelo base (datos, número de tokens o imágenes, uso de RLHF/DPO), por lo que esos datos deben consultarse en la ficha del modelo original.
+El modelo base es un Vision Transformer segun la etiqueta `vit` del repositorio, especializado en clasificacion binaria o multietiqueta de contenido NSFW. La informacion disponible no detalla el numero de capas, la dimension de los embeddings, la resolucion de entrada ni el tamano exacto del checkpoint original; solo se conoce el prefijo de nombre `nsfw_image_detection_26` y que el pipeline es `image-classification`.
 
-La aportación técnica de este repositorio es exclusivamente la conversión y cuantización a ONNX. Cada precisión se distribuye como `onnx/{component}_{precision}.onnx` acompañado de sus pesos externos `*.onnx_data`. Las precisiones disponibles son: fp16 (pesos y cómputo en float16), int16 (activaciones int16 con pesos int8, A16W8), int8 estático (W8A8), q8 dinámico (pesos y activaciones int8), q4f16 (pesos de 4 bits con cómputo float16) y q4 (pesos de 4 bits con cómputo float32). Los grafos float32 de referencia no se publican.
-
-Según las mediciones del autor en una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29, la fidelidad respecto al grafo float32 es de 1.000 en todas las precisiones. En cuanto a rendimiento: fp16 alcanza 208,9 ejecuciones/s en GPU con 449 MB de memoria; q4f16 alcanza 184,9 ejecuciones/s en GPU con 265 MB; int8 y q8 rinden 14,7 ejecuciones/s en CPU con 117 MB y 112 MB respectivamente; q4 rinde 11,0 ejecuciones/s en CPU con 71 MB. Una ejecución equivale a una llamada de todos los componentes sobre entradas grabadas.
+El trabajo de este repositorio es de conversion y cuantizacion, no de entrenamiento. Las variantes se generan a partir de un grafo float32 de referencia que no se publica, y se eliminan las precisiones que perdian calidad o no aportaban ganancia. La fidelidad se mide como similitud coseno de las salidas frente al grafo float32 sobre entradas reales, con valores de 1.000 para `fp16`, `int16`, `q8`, `q4f16` y `q4`, y 0.999 para `int8`. Las etiquetas `model-surgeon` y `attested-lineage` aparecen en el repositorio, lo que sugiere un proceso de cirugia de modelo con trazabilidad de linaje, aunque no se documenta el procedimiento. No hay informacion sobre dataset de entrenamiento, numero de tokens, tecnicas de alineacion (RLHF/DPO) ni innovaciones de decodificacion.
 
 ## Capacidades
 
-- Clasificación binaria de imágenes en contenido NSFW o seguro (pipeline `image-classification`).
-- Ejecución en múltiples plataformas mediante ONNX Runtime: Python, C++, C#, transformers.js.
-- Ejecución en navegador con WebGPU y WASM (requiere onnxruntime-web 1.30 o superior; la importación `onnxruntime-web/webgpu` es necesaria para el proveedor WebGPU actual).
-- Ejecución en NPU y WebNN en las precisiones int16 e int8.
-- Ejecución en TensorRT con la precisión int8.
-- No dispone de generación de texto, tool calling, razonamiento multi-paso ni capacidades multilingües, al ser un clasificador de imágenes.
+- Clasificacion de imagenes para detectar contenido no apto para todo publico (pipeline `image-classification`).
+- Inferencia en Python, C++, C# y transformers.js mediante ONNX Runtime.
+- Ejecucion en navegador con onnxruntime-web 1.30 o superior, usando el proveedor WebGPU (`onnxruntime-web/webgpu` con `executionProviders: ["webgpu"]`) o WASM.
+- Ejecucion en NPU y WebNN con las variantes `int16` e `int8`, y en TensorRT con `int8`.
+- Seleccion de precision segun el compromiso entre tamano, velocidad y fidelidad: de 172 MB y 208.9 ejecuciones por segundo en `fp16` en GPU hasta 49 MB y 11.0 ejecuciones por segundo en `q4` en CPU.
+- No dispone de generacion de texto, tool calling, razonamiento multi-paso ni capacidades multimodales mas alla de la clasificacion de imagen.
 
 ## Casos de uso
 
-- Moderación de contenido en plataformas de subida de imágenes: el modelo clasifica cada imagen entrante y permite rechazar o marcar automáticamente contenido NSFW antes de que llegue a revisión humana, usando la precisión int8 en CPU para servidores sin GPU.
-- Filtrado en el navegador del usuario: con la precisión q4f16 o fp16 y onnxruntime-web 1.30, el clasificador puede ejecutarse en el cliente vía WebGPU antes de subir una imagen, reduciendo el tráfico y protegiendo la privacidad del contenido.
-- Pipelines de moderación en aplicaciones móviles o de escritorio: las precisiones int16 e int8 están orientadas a NPU, lo que permite integrar el clasificador en dispositivos sin GPU dedicada.
-- Servicios de moderación a gran escala: la precisión fp16 alcanza 208,9 ejecuciones/s en una RTX 4070 Ti, suficiente para procesar lotes de imágenes en tiempo real en un servidor con una sola GPU de gama media.
-- Integración en sistemas de terceros no basados en Python: al ser grafos ONNX, pueden cargarse desde aplicaciones C++ o C# sin dependencias de PyTorch, lo que facilita su incorporación en backends existentes.
-- Clasificación por lotes en entornos con memoria limitada: la precisión q4 ocupa 49 MB y consume 71 MB de memoria en CPU, adecuada para contenedores pequeños o funciones serverless con límites estrictos de RAM.
-- Auditoría de contenido en repositorios de imágenes: el modelo puede ejecutarse sobre conjuntos de datos almacenados para etiquetar automáticamente imágenes NSFW y generar informes de moderación.
+- Moderacion de imagenes subidas por usuarios en una plataforma web: el grafo `int8` o `q8` de 87-89 MB se ejecuta a 14.7 imagenes por segundo en CPU, suficiente para filtrar en el backend antes de almacenar el contenido.
+- Filtrado en el cliente dentro del navegador: con `q4f16` (50 MB) u `fp16` (172 MB) y onnxruntime-web 1.30 sobre WebGPU, la imagen se evalua localmente antes de subirla, reduciendo coste de servidor y exposicion de contenido sensible.
+- Moderacion en dispositivos de borde o moviles: las variantes `int16` e `int8` estan pensadas para NPU y WebNN, con 89 MB de peso y 117 MB de memoria en `int8`, lo que permite desplegar en hardware sin GPU dedicada.
+- Pipeline de revision de catalogos de imagenes a gran escala: `fp16` en GPU procesa 208.9 imagenes por segundo en una RTX 4070 Ti, adecuado para barridos nocturnos de bibliotecas de millones de imagenes.
+- Servicio de clasificacion dentro de una aplicacion .NET o C++: el formato ONNX con pesos externos se carga directamente desde el runtime del lenguaje sin dependencias de Python.
+- Prototipado y evaluacion en entornos sin GPU: `q4` ocupa 71 MB de memoria y 49 MB de disco, y funciona en CPU con WASM o el runtime nativo, lo que permite validar el comportamiento del modelo en un portatil.
+- Uso como componente de una cadena de moderacion combinada: al ser un clasificador puro, se puede encadenar antes o despues de modelos de deteccion de texto o de politica de contenido en un pipeline de seguridad.
 
 ## Benchmarks y rendimiento
 
-La model card no publica métricas de precisión, recall, F1 ni resultados de benchmarks estándar (MMLU, HumanEval, etc.) para el modelo base ni para las versiones ONNX. Los únicos datos disponibles son las mediciones de fidelidad y rendimiento del autor:
+No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8N ni similares) en la informacion disponible. Los unicos datos de rendimiento son las mediciones del propio autor sobre una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29:
 
-| Precision | Tamano | Plataforma | Fidelidad a float32 | Velocidad | Memoria |
+| Precision | Tamano | Ejecucion | Fidelidad a float32 | Velocidad | Memoria |
 |---|---|---|---|---|---|
-| fp16 | 172 MB | GPU, CPU, WebGPU, WASM | 1.000 | 208,9 runs/s (GPU) | 449 MB |
-| int16 | 89 MB | NPU, CPU, WebNN, WASM | 1.000 | no disponible | no disponible |
-| int8 | 89 MB | NPU, TensorRT, CPU, WebNN, WASM | 1.000 | 14,7 runs/s (CPU) | 117 MB |
-| q8 | 87 MB | CPU, WASM | 1.000 | 14,7 runs/s | 112 MB |
-| q4f16 | 50 MB | GPU, CPU, WebGPU, WASM | 1.000 | 184,9 runs/s (GPU) | 265 MB |
-| q4 | 49 MB | CPU, WASM | 1.000 | 11,0 runs/s | 71 MB |
+| `fp16` | 172 MB | GPU, CPU, WebGPU, WASM | 1.000 | 208.9 ejec/s (GPU) | 449 MB |
+| `int16` | 89 MB | NPU, CPU, WebNN, WASM | 1.000 | No medido | No medido |
+| `int8` | 89 MB | NPU, TensorRT, CPU, WebNN, WASM | 0.999 | 14.7 ejec/s (CPU) | 117 MB |
+| `q8` | 87 MB | CPU, WASM | 1.000 | 14.7 ejec/s | 112 MB |
+| `q4f16` | 50 MB | GPU, CPU, WebGPU, WASM | 1.000 | 184.9 ejec/s (GPU) | 265 MB |
+| `q4` | 49 MB | CPU, WASM | 1.000 | 11.0 ejec/s | 71 MB |
 
-No se han publicado resultados de benchmarks de calidad de clasificación (exactitud, precisión, recall) en la información disponible.
+Una ejecucion equivale a una llamada de cada componente del grafo sobre entradas grabadas. La memoria corresponde al proceso con carga ligera; lotes mayores o el pool de memoria por defecto de ONNX Runtime consumen mas. Las celdas vacias en la tabla original no se midieron en las condiciones propias de esa precision.
 
 ## Requisitos de hardware
 
-- VRAM estimada: entre 265 MB (q4f16) y 449 MB (fp16) en GPU según las mediciones del autor; las precisiones para CPU (int8, q8, q4) consumen entre 71 MB y 117 MB de RAM.
-- GPU recomendadas: el autor midió con una NVIDIA RTX 4070 Ti (12 GB); cualquier GPU con CUDA y al menos 1 GB de VRAM libre es suficiente para las precisiones fp16 y q4f16.
-- Cabe en GPU de consumo: sí, en cualquier GPU de consumo moderna con soporte CUDA, dado el bajo consumo de memoria (menos de 500 MB).
-- Opciones de despliegue: ONNX Runtime (Python, C++, C#), onnxruntime-web 1.30 o superior (WebGPU y WASM), TensorRT (precisión int8), WebNN y NPU (precisiones int16 e int8).
-- Latencia y throughput: fp16 a 208,9 ejecuciones/s en GPU; q4f16 a 184,9 ejecuciones/s en GPU; int8 y q8 a 14,7 ejecuciones/s en CPU; q4 a 11,0 ejecuciones/s en CPU. No hay datos de latencia por imagen individual.
+- VRAM estimada: 449 MB de memoria de proceso con `fp16` en GPU y 265 MB con `q4f16`, medidos en carga ligera sobre una RTX 4070 Ti.
+- Memoria en CPU: 117 MB con `int8`, 112 MB con `q8` y 71 MB con `q4`.
+- GPU recomendadas: cualquier GPU con soporte CUDA suficiente para ONNX Runtime; las mediciones publicadas se hicieron en una RTX 4070 Ti de 12 GB. No se han publicado datos para A100, H100 u otras GPU.
+- Cabe en GPU de consumo: si, con margen amplio; el grafo `fp16` completo ocupa 172 MB de pesos y 449 MB de memoria de proceso, por lo que una GPU de gama media o baja es suficiente.
+- Opciones de despliegue: ONNX Runtime en Python, C++ y C#; onnxruntime-web 1.30 o superior para WebGPU y WASM; TensorRT para la variante `int8`; WebNN y NPU para `int16` e `int8`; transformers.js para flujos JavaScript.
+- Latencia y throughput: 208.9 ejecuciones por segundo en GPU con `fp16`, 184.9 con `q4f16`, 14.7 en CPU con `int8` y `q8`, y 11.0 en CPU con `q4`. No se publican latencias individuales ni datos de throughput con lotes mayores.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. La comparativa con el modelo base `Falconsai/nsfw_image_detection_26` (formato PyTorch, no ONNX) es la única referencia directa:
+| Modelo | Parametros | Contexto/entrada | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `Younicorn/nsfw_image_detection_26-ONNX` | No disponible (repo de 1.0 GB con seis precisiones) | Imagen; resolucion no disponible | 208.9 ejec/s en GPU con `fp16` (RTX 4070 Ti) | Apache 2.0 | ONNX, pesos externos |
+| `Falconsai/nsfw_image_detection_26` (modelo base) | No disponible | Imagen; resolucion no disponible | No disponible | Apache 2.0 | Pesos originales del modelo base |
+| Otros clasificadores NSFW de la familia Falconsai | No disponible | No disponible | No disponible | No disponible | No disponible en la informacion proporcionada |
 
-| Modelo | Formato | Precisiones | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Younicorn/nsfw_image_detection_26-ONNX | ONNX | fp16, int16, int8, q8, q4f16, q4 | Apache 2.0 | Hugging Face (75 descargas) |
-| Falconsai/nsfw_image_detection_26 | PyTorch (modelo base) | no disponible | Apache 2.0 | Hugging Face |
+No se dispone de datos de modelos comparables de terceros en la informacion proporcionada, por lo que la comparativa se limita al modelo base del que derivan estos grafos.
 
 ## Limitaciones y advertencias
 
-- El modelo es un clasificador binario NSFW; no se han publicado métricas de exactitud, precisión o recall, por lo que no es posible evaluar su tasa de falsos positivos y falsos negativos sin pruebas propias.
-- Riesgo de alucinación no aplica en el sentido habitual, pero sí existe riesgo de clasificación errónea en imágenes ambiguas o de contexto artístico o médico.
-- La model card no documenta sesgos conocidos del modelo base; se recomienda auditar el comportamiento en distintos grupos demográficos y tipos de contenido antes de usarlo en producción.
-- La licencia Apache 2.0 permite uso comercial con atribución, pero el modelo está etiquetado como `not-for-all-audiences`, lo que refleja la naturaleza del contenido que clasifica.
-- Para WebGPU en navegador es obligatorio usar onnxruntime-web 1.30 o superior con la importación `onnxruntime-web/webgpu`; la importación genérica `onnxruntime-web` puede producir salidas incorrectas en algunos grafos fp16.
-- Los grafos float32 de referencia no se publican, por lo que no es posible reproducir las mediciones de fidelidad del autor sin partir de otra fuente.
-- No se dispone de información sobre idiomas soportados ni sobre el proceso de entrenamiento del modelo base.
+- El modelo es un clasificador binario o multietiqueta de contenido NSFW: no genera texto, no razona y no admite instrucciones; cualquier uso fuera de clasificacion de imagenes requiere otro componente.
+- Riesgo de falsos positivos y negativos inherente a los clasificadores de moderacion; la informacion disponible no incluye metricas de precision, recall, AUC ni matrices de confusion, por lo que no se puede cuantificar su fiabilidad.
+- La fidelidad de 0.999 de `int8` frente a float32 es una similitud coseno media, no una garantia de que las decisiones de clasificacion coincidan en todos los casos; conviene validar el umbral de decision tras cuantizar.
+- En navegador, la importacion plana de `onnxruntime-web` mantiene un proveedor WebGPU antiguo en el que algunos grafos `fp16` dan salidas incorrectas; es obligatorio importar `onnxruntime-web/webgpu` con version 1.30 o superior para usar WebGPU.
+- El repositorio esta marcado como `not-for-all-audiences`: el propio modelo trata contenido sensible y su despliegue debe acompanarse de politicas de uso y registro.
+- La licencia Apache 2.0 permite uso comercial, pero se hereda del modelo base y no se documentan restricciones adicionales del autor del modelo original en esta ficha.
+- No se publica el grafo float32 de referencia ni el procedimiento de cuantizacion, lo que limita la reproducibilidad exacta de las mediciones de fidelidad.
+- No hay informacion sobre sesgos demograficos, de genero o culturales del clasificador, ni sobre su comportamiento con imagenes artisticas, medicas o de desnudez no sexual.
 
 ## Enlaces
 
-- Repositorio ONNX: https://huggingface.co/Younicorn/nsfw_image_detection_26-ONNX
+- Repositorio Hugging Face: https://huggingface.co/Younicorn/nsfw_image_detection_26-ONNX
 - Modelo base: https://huggingface.co/Falconsai/nsfw_image_detection_26
+- Documentacion de onnxruntime-web (referenciada en la model card): no disponible como enlace en la informacion proporcionada
+- Paper, blog, repositorio de codigo o demo: no disponibles en la informacion proporcionada

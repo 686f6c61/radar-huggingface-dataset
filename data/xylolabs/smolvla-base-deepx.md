@@ -2,100 +2,102 @@
 
 ## Resumen
 
-SmolVLA-base-DEEPX es un checkpoint optimizado para NPU de lerobot/smolvla_base, un modelo vision-language-action (VLA) disenado para control de robots manipuladores. Lo publica Xylolabs como grafos DXNN para el acelerador DEEPX DX-M1, cuantizados a INT8 mediante GPTQ, con el objetivo de ejecutar la inferencia de politica robotica en un NPU de borde en lugar de una GPU de servidor.
+SmolVLA-base-DEEPX es una exportación del modelo vision-language-action (VLA) `lerobot/smolvla_base` de LeRobot a los graph DXNN propietarios de la NPU DEEPX DX-M1, publicada por Xylolabs. No se trata de un modelo nuevo: es una cuantización INT8 con GPTQ de las capas lineales del SmolVLA original, empaquetada para ejecutarse sobre el runtime abierto `dx-open-runtime` en hardware de borde.
 
-El paquete incluye 198 grafos GPTQ que ejecutan las capas lineales en el NPU, mientras que la atencion, las normalizaciones y el flow matching se ejecutan en el host. Sobre 64 observaciones del robot SO-100, la variante por defecto (two-plane) cumple el limite de precision en 57 de 64 episodios con un error maximo de 4,4 grados y un tiempo de 1,20 s por chunk de 50 acciones, con 73 MiB de memoria pico en host.
+El problema que resuelve es la ejecución de políticas robóticas VLA en aceleradores NPU de bajo consumo en lugar de GPUs. El paquete incluye 198 grafos INT8 GPTQ que ejecutan las capas lineales en la NPU, mientras que el host se encarga de la atención, las normalizaciones y el flow matching. El repositorio ocupa 0,7 GB y la ficha no declara el número de parámetros del modelo base.
 
-Su relevancia actual radica en que demuestra un flujo de despliegue reproducible para cuantizacion de modelos VLA en NPUs especializadas, con herramientas de puntuacion incluidas (dx_open_vla) y dos configuraciones de compromiso precision/velocidad. El tamano del repositorio es de 0,7 GB y la licencia es Apache 2.0.
+Su relevancia radica en que permite desplegar SmolVLA —un modelo de robótica del ecosistema LeRobot— en placas DX-M1 M.2 con un consumo de memoria de host de 73 MiB en modo two-plane y 59 MiB en modo fast, con tiempos de 1,20 s y 1,00 s por chunk de 50 acciones respectivamente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language-action (VLA) con flow matching; capas lineales en NPU, atencion/norms/flow matching en host |
+| Arquitectura | Vision-language-action (VLA) de LeRobot; layout de ejecución dividido NPU/host con 198 grafos INT8 GPTQ para capas lineales |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | INT8 GPTQ (198 grafos) |
+| Tipos de cuantizacion | INT8 GPTQ en las capas lineales; resto de operaciones en precisión del host |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Grafos DXNN (DXRT) para NPU DX-M1, con pack/twoplane.txt y SHA256SUMS |
+| Formato de pesos | Grafos DXNN propietarios (library `dxrt`), con carpetas `pack/`, `graphs/` y `eval/` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es lerobot/smolvla_base, un VLA que combina percepcion visual, instrucciones en lenguaje natural y prediccion de acciones para brazos roboticos (SO-100 en los experimentos publicados). El checkpoint de Xylolabs no reentrena el modelo: aplica cuantizacion GPTQ a las capas lineales (198 grafos INT8) para ejecutarlas sobre el NPU DX-M1, y mantiene en el host la atencion, las normalizaciones y el bucle de flow matching.
+El modelo base es `lerobot/smolvla_base` (revisión `5e8d12a6e2975b0e5e5fce7c8caf47c371d257b6`), una política VLA de LeRobot que combina percepciones visuales y de lenguaje con acciones robóticas. Esta exportación no reentrena el modelo: cuantiza sus capas lineales a INT8 mediante GPTQ y las compila en 198 grafos DXNN para la NPU DX-M1. La atención, las normalizaciones y el bloque de flow matching permanecen en el host.
 
-No se proporcionan datos sobre el dataset de entrenamiento del modelo base en esta ficha, ni sobre el proceso de cuantizacion mas alla de la referencia a GPTQ. La innovacion principal del paquete es el pipeline de despliegue: el runtime dx-open-runtime, la herramienta dx_open_vla para inferencia y evaluacion, y las configuraciones two-plane (por defecto, mayor precision) y fast (menor latencia).
+La ejecución se organiza en dos variantes documentadas. La variante two-plane, por defecto, mantiene la precisión de los chunks completos de 50 acciones mediante el fichero `pack/twoplane.txt`. La variante fast elimina ese fichero, reduce el tiempo por chunk de 1,20 s a 1,00 s y el pico de memoria del host de 73 MiB a 59 MiB, a costa de una degradación notable en la fidelidad de las acciones.
+
+No se documentan en la ficha datos sobre el dataset de entrenamiento original, el número de tokens, ni si hubo etapas de RLHF o DPO para el modelo base.
 
 ## Capacidades
 
-- Generacion de acciones continuas para brazos roboticos (SO-100) a partir de observaciones visuales y prompt de tarea.
-- Control multi-paso por chunks de 50 acciones (n_action_steps por defecto 50).
-- Modo two-plane (por defecto) orientado a precision cuando el robot ejecuta el chunk completo.
-- Variante fast para replanificacion frecuente cada pocos pasos.
-- Evaluacion integrada con dx_open_vla --score sobre ficheros .obs con prompt incluido.
-- Ejecucion en NPU de borde DX-M1 con host de bajo consumo de memoria (73 MiB two-plane / 59 MiB fast).
-- No dispone de capacidades generales de texto, codigo o matematicas: es un modelo especifico de robotica.
+- Política vision-language-action para control robótico: genera chunks de 50 acciones a partir de observaciones y un prompt de tarea incluido en los ficheros `.obs`.
+- Inferencia multimodal de visión y lenguaje, heredada de `lerobot/smolvla_base`.
+- Ejecución en NPU DEEPX DX-M1 mediante `dx-open-runtime` y el formato de grafos DXNN.
+- Evaluación integrada: el runtime `dx_open_vla` permite puntuar episodios (`--score model/eval --out out`) sobre 64 observaciones del entorno SO-100.
+- Compatibilidad con el ecosistema LeRobot y el paquete de despliegue `dx-open-suite`.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni otros modos especiales.
 
 ## Casos de uso
 
-- Manipulacion robotica de borde: desplegar una politica VLA en un brazo SO-100 con una plataforma DX-M1 sin GPU, usando el runtime dx-open-runtime y los grafos INT8 ya compilados.
-- Prototipado rapido de pipelines VLA: validar la precision frente a PyTorch FP32 con los 64 ficheros .obs incluidos y la puntuacion automatica antes de integrar en un robot fisico.
-- Robotica educativa e investigacion: reproducir experimentos de SmolVLA en un entorno de bajo coste siguiendo el quickstart reproducible con Ubuntu 26.04 x86-64.
-- Evaluacion de cuantizacion GPTQ en politicas VLA: comparar los modos two-plane y fast en terminos de nRMSE (0,023 vs 0,069) y error maximo (4,4 vs 21,7 grados) para ajustar el compromiso precision/latencia.
-- Integracion en bucles de control con replanificacion frecuente: usar el modo fast (1,00 s por chunk de 50 acciones) cuando el planificador reevalua cada pocos pasos.
-- Benchmarking de NPUs para robotica: medir throughput y memoria del DX-M1 frente a otras opciones de despliegue (GPU, CPU) con el plan reproducible del repositorio.
+- Control de brazos robóticos SO-100 en entornos de borde: el checkpoint está validado sobre 64 observaciones SO-100 y genera chunks de 50 acciones en 1,20 s, adecuado para estaciones de robótica con presupuesto térmico limitado donde una GPU no es viable.
+- Robótica autónoma embebida con NPU dedicada: al ejecutar las capas lineales en la NPU DX-M1 y dejar atención y flow matching en el host, se libera a la CPU principal y se mantiene un consumo de memoria de host de 59-73 MiB.
+- Prototipado rápido de políticas VLA en placas M.2: el script de instalación de `dx-open-runtime` v0.7.4 y el runtime `dx_open_vla` permiten desplegar con dos comandos sobre Ubuntu 26.04 x86-64 sin recompilar grafos.
+- Evaluación comparativa de cuantización: las métricas de acuerdo con PyTorch FP32 (nRMSE medio 0,023 en two-plane y 0,069 en fast) sirven para decidir si la variante fast es aceptable cuando el robot replanifica cada pocas acciones.
+- Líneas de producción con brazos de bajo grado de libertad: el límite de tolerancia de 2° por articulación y 5 puntos en la pinza permite estimar si el modelo cumple los requisitos de precisión de la tarea antes de desplegarlo.
+- Investigación en robótica de borde reproducible: el paquete incluye observaciones, prompts y un script de puntuación, lo que facilita reproducir los resultados publicados en un entorno controlado.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor (firmware 2.8.1, runtime v0.4.0, media sobre 48 chunks, 64 observaciones SO-100; limite de 2 grados por articulacion y 5 puntos en el gripper). Es acuerdo con PyTorch FP32, no tasa de exito de tarea.
+Las métricas publicadas son de acuerdo con PyTorch FP32 sobre 64 observaciones SO-100 (media de 48 chunks), con DX-M1 M.2 sobre PCIe Gen3 x4, host Ryzen 5 9600X, firmware 2.8.1 y runtime `v0.4.0`. El límite de aceptación es 2° por articulación y 5 puntos en la pinza. No es una medida de éxito en la tarea.
 
 | Metrica | Two-plane (por defecto) | Fast |
 |---|---:|---:|
-| Dentro del limite en las 50 acciones | 57 de 64 | 32 de 64 |
-| Dentro del limite en las primeras 15 / 5 acciones | 64 / 64 | 51 / 63 |
-| Peor error | 4,4 grados (shoulder pan) | 21,7 grados (shoulder lift) |
-| nRMSE medio de accion (unidades normalizadas) | 0,023 | 0,069 |
+| Dentro del límite en las 50 acciones | 57 de 64 | 32 de 64 |
+| Dentro del límite en las primeras 15 / 5 acciones | 64 / 64 | 51 / 63 |
+| Peor error | 4,4° (shoulder pan) | 21,7° (shoulder lift) |
+| nRMSE medio de acción (unidades normalizadas) | 0,023 | 0,069 |
 | Tiempo por chunk de 50 acciones | 1,20 s | 1,00 s |
-| Memoria pico en host | 73 MiB | 59 MiB |
+| Memoria de host, pico | 73 MiB | 59 MiB |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- Acelerador: NPU DEEPX DX-M1 con el paquete dxm1-open.
-- Host: Ubuntu 26.04 x86-64 con soporte AVX2/FMA; memoria pico en host de 73 MiB (two-plane) o 59 MiB (fast).
-- GPU no requerida; el diseno esta orientado a ejecucion en NPU de borde.
-- Software: dx-open-runtime v0.7.4 (instalacion prebuilt via script), uv 0.14.0, huggingface-hub para la descarga.
-- Herramienta de ejecucion/evaluacion: dx_open_vla (--pack, --graphs, --obs, --out, --score).
-- Latencia: 1,20 s por chunk de 50 acciones en two-plane y 1,00 s en fast, segun el autor.
-- Throughput: no disponible.
+- Acelerador NPU DEEPX DX-M1 en formato M.2; los benchmarks se midieron sobre PCIe Gen3 x4.
+- Host de referencia: Ryzen 5 9600X con Ubuntu 26.04 x86-64, AVX2 y FMA.
+- Pico de memoria de host: 73 MiB en two-plane y 59 MiB en fast.
+- No se indica si el modelo cabe en GPU de consumo; la exportación está pensada para ejecutarse con `dx-open-runtime`, no con vLLM, llama.cpp, Ollama ni TGI.
+- Despliegue: instalación de `dx-open-runtime` v0.7.4 mediante `scripts/install.sh --prebuilt`, descarga del modelo con `huggingface-hub` y ejecución con `dx_open_vla --pack model/pack --graphs model/graphs --obs ... --out out`.
+- Latencia: 1,20 s (two-plane) o 1,00 s (fast) por chunk de 50 acciones; no se publican tasas de throughput más allá de este dato.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Precision | Tamano | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Xylolabs/SmolVLA-base-DEEPX | VLA sobre NPU DX-M1, INT8 GPTQ | nRMSE 0,023 (two-plane) | repo 0,7 GB | Apache 2.0 | Hugging Face |
-| lerobot/smolvla_base | VLA base (PyTorch) | FP32 de referencia | no disponible | Apache 2.0 (segun el modelo base) | Hugging Face |
-| Politicas VLA generales (p. ej. OpenVLA, RT-2) | VLA en GPU | no disponible | no disponible | no disponible | no disponible |
-
-La comparativa con otras arquitecturas VLA no puede detallarse con datos de la informacion disponible.
+| SmolVLA-base-DEEPX | no disponible | no disponible | Apache 2.0 | Hugging Face, `dxrt`, NPU DX-M1 | Exportación cuantizada INT8 GPTQ de `lerobot/smolvla_base`; 1,20 s por chunk de 50 acciones |
+| `lerobot/smolvla_base` | no disponible | no disponible | Apache 2.0 | Hugging Face, PyTorch | Modelo base original sin cuantizar ni compilar para NPU; ejecución en GPU/CPU |
+| Otras exportaciones VLA para NPU | no disponible | no disponible | no disponible | no disponible | No se dispone de datos en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- Los benchmarks miden acuerdo con PyTorch FP32, no exito de tarea en el robot real; no hay datos de tasa de exito.
-- La variante fast degrada significativamente la precision: solo 32 de 64 episodios cumplen el limite y el peor error sube a 21,7 grados. No es recomendable si el robot ejecuta el chunk completo.
-- El modelo solo soporta la tarea para la que fue entrenado (control del brazo SO-100); no es un modelo de lenguaje general.
-- Requiere hardware DEEPX DX-M1 y el runtime dx-open-runtime; no es portable a GPU sin recompilar los grafos.
-- Al ser un proyecto de comunidad no vinculado a DEEPX Co., Ltd., no hay soporte oficial del fabricante.
-- Idiomas soportados y detalle del dataset de entrenamiento del modelo base no disponibles en la informacion proporcionada.
-- Licencia Apache 2.0: uso comercial permitido conforme a los terminos de la licencia; revisar NOTICE.
+- La cuantización INT8 GPTQ y la partición NPU/host introducen errores de hasta 4,4° por articulación en modo two-plane y de hasta 21,7° en modo fast, por encima del límite de 2° utilizado en la evaluación.
+- El modo fast solo cumple el límite en 32 de 64 observaciones frente a 57 de 64 en two-plane; no es apto si el robot ejecuta el chunk completo sin replanificar.
+- Las métricas publicadas miden acuerdo con PyTorch FP32, no tasa de éxito en tareas reales de manipulación.
+- La exportación solo está validada para la NPU DX-M1 y el runtime `dx-open-runtime`; no hay soporte documentado para otras plataformas.
+- Requiere un host x86-64 con AVX2 y FMA y Ubuntu 26.04; los grafos DXNN son binarios propietarios.
+- No se documentan sesgos, cobertura idiomática ni composición del dataset del modelo base.
+- El proyecto es comunitario y no está afiliado, respaldado ni patrocinado por DEEPX Co., Ltd.; las marcas DEEPX y DX-M1 pertenecen a dicha empresa.
+- Licencia Apache 2.0 con aviso adicional en `NOTICE` que debe revisarse antes de uso comercial.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/SmolVLA-base-DEEPX
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/SmolVLA-base-DEEPX
 - Modelo base: https://huggingface.co/lerobot/smolvla_base/tree/5e8d12a6e2975b0e5e5fce7c8caf47c371d257b6
-- Model Zoo run guide: https://modelzoo.xylolabs.com/m/smolvla-base-deepx/
-- dx-open-suite: https://github.com/XylolabsInc/dx-open-suite
-- dx-open-runtime: https://github.com/XylolabsInc/dx-open-runtime
-- BENCHMARKS.md: https://huggingface.co/Xylolabs/SmolVLA-base-DEEPX/blob/main/BENCHMARKS.md
-- LICENSE: https://huggingface.co/Xylolabs/SmolVLA-base-DEEPX/blob/main/LICENSE
-- NOTICE: https://huggingface.co/Xylolabs/SmolVLA-base-DEEPX/blob/main/NOTICE
+- Guía del Model Zoo: https://modelzoo.xylolabs.com/m/smolvla-base-deepx/
+- Repositorio dx-open-suite: https://github.com/XylolabsInc/dx-open-suite
+- Runtime dx-open-runtime: https://github.com/XylolabsInc/dx-open-runtime
+- Script de instalación del runtime (v0.7.4): https://raw.githubusercontent.com/XylolabsInc/dx-open-runtime/v0.7.4/scripts/install.sh
+- Notas de benchmarks: https://huggingface.co/Xylolabs/SmolVLA-base-DEEPX/blob/main/BENCHMARKS.md
+- Licencia: https://huggingface.co/Xylolabs/SmolVLA-base-DEEPX/blob/main/LICENSE
+- Aviso legal: https://huggingface.co/Xylolabs/SmolVLA-base-DEEPX/blob/main/NOTICE

@@ -1,108 +1,103 @@
 # halt95/Hy4.1-flash-W4A16-Merlin
 
 ## Resumen
-Hy4.1-flash-W4A16-Merlin es un checkpoint cuantizado en INT4 por el usuario halt95 del modelo Hy4.1 Flash de Tencent, un modelo de mezcla de expertos (MoE) con 220B parametros y capacidades opcionales de imagen (pipeline image-text-to-text). La cuantizacion W4A16 reduce el peso total a 142 GiB, de forma que un contexto de 262.144 tokens cabe en cuatro GPU de 24 GB (RTX 3090), servido mediante el motor Merlin 3.0.3.3 en desarrollo por el mismo autor.
+Hy4.1-flash-W4A16-Merlin es una cuantización W4A16 del modelo Hy4.1 Flash de Tencent, un modelo mixto de expertos (MoE) de tipo latente con 220B parámetros totales y 512 expertos enrutados por capa (capas 1 a 41), preparado por halt95 para ejecutarse en GPUs Ampere con 24 GB de VRAM. Convierte los expertos en INT4 g128 simétrico mediante GPTQ sobre pesos rotados y mantiene en FP8 y BF16 los demás bloques, lo que reduce el tamaño total a 142 GiB y permite servir una ventana de contexto de 262.144 tokens sobre 4× RTX 3090.
 
-El objetivo es hacer desplegable un MoE de gran tamano en hardware consumer Ampere (sm86) manteniendo la calidad cerca del modelo BF16 original, con cuantizacion GPTQ/compressed-tensors en los expertos enrutados, FP8 en parte de las proyecciones de atencion y en las tablas Engram, y KV cache FP8 (`fp8_ds_mla`). Ademas incorpora un drafter DFly2.1 de 5 capas para decodificacion especulativa.
+Su relevancia radica en hacer viable en hardware de consumo y semiprofesional un modelo de razonamiento multimodal (texto e imagen) con contexto largo, mediante el motor Merlin 3.0.3.4, decodificación especulativa DFly2.1, caché KV en FP8 (`fp8_ds_mla`) y tablas Engram empaquetadas. Los resultados de la model card indican 136 tok/s de decodificación en un solo hilo (4K de contexto), 439 tok/s con ocho peticiones simultáneas y 4.113 tok/s de prefill con prompts de 100K.
 
-Es relevante porque ofrece una receta concreta de ejecucion local de unMoE de 220B con contexto largo en GPUs asequibles, aunque el proyecto esta en estado de pruebas y depende de un motor propio en lugar de vLLM estandar pese a la etiqueta de libreria.
+El checkpoint se publica en safetensors con el formato compressed-tensors y está orientado a vLLM y al motor Merlin, con licencia Tencent Hy License 1.0 e idiomas inglés y chino. Su estado declarado es "testing", por lo que conviene tratarlo como candidato de evaluación antes de producción.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE con expertos enrutados (latent-MoE), tablas Engram, atencion MLA, drafter DFly2.1 |
-| Parametros totales | 220B (modelo base Hy4.1-flash) |
+| Arquitectura | MoE latente (latent-MoE) sobre transformer, 512 expertos enrutados por capa en capas 1 a 41, con decodificación especulativa DFly2.1 y tablas Engram |
+| Parametros totales | 220B (según model card del modelo base) |
 | Parametros activos | no disponible |
 | Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | W4A16 (INT4 g128 simetrica GPTQ en expertos), FP8 block-128 y FP8 por fila, BF16 (residuales), FP8 KV cache |
+| Tipos de cuantizacion | W4A16 (expertos enrutados INT4 g128 simétrico GPTQ; proyecciones de atención y linear_gate en FP8 bloque-128; Engram en FP8; capa 0, proyecciones restantes, expertos compartidos, routers, indexers, embeddings, lm_head y encoder visual en BF16; KV cache FP8 `fp8_ds_mla`) |
 | Idiomas soportados | en, zh |
 | Licencia | tencent-hy-license (Tencent Hy License 1.0) |
-| Formato de pesos | safetensors (compressed-tensors), KV cache `fp8_ds_mla` |
+| Formato de pesos | safetensors con compressed-tensors; runs on Merlin 3.0.3.4 y vLLM |
 
 ## Arquitectura y entrenamiento
-El modelo base es un MoE de Tencent con 512 expertos enrutados por capa en las capas 1 a 41, atencion de tipo MLA (multi-head latent attention) y tablas Engram (4 tablas, 660M filas de 96 elementos). Este checkpoint de halt95 no reentrena el modelo: repaqueta y cuantiza sus pesos. Los expertos enrutados se cuantizan a INT4 con grupo de 128 simetrico usando GPTQ sobre pesos rotados, con calibracion propia de halt95 (296 filas de texto, 1.011.210 tokens, mayoritariamente de datasets publicos de chat, codigo, tool calling, matematicas y JSON, con respuestas finales generadas por Qwen4-35B-A3B BF16). Las proyecciones `q_b_proj`, `o_proj` y `linear_gate` de las capas 1 a 41 usan los bytes FP8 block-128 originales de Tencent en `Hy4.1-flash-INT4`. Las tablas Engram van en FP8 con una escala por fila y se mantienen en RAM de host fijada durante el servicio.
+La arquitectura es un MoE latente de 220B parámetros con 512 expertos enrutados por capa entre las capas 1 y 41, proyecciones latentes y tablas Engram de 4 de 660M filas × 96 dimensiones con una escala por fila. Incluye un drafter DFly2.1 de cinco capas para decodificación especulativa (atención q_b, linear_gate, o_proj y fusión MLP en INT4 g128; q_a, kv_a, kv_b, corrección de logit, puertas de fusión, cabeza de confianza y normas en BF16) y soporte de visión mediante un encoder visual en BF16, activable con `--vision`.
 
-El resto de componentes (capa 0, otras proyecciones de atencion, expertos compartidos, proyecciones latentes, routers, indexadores, normas, embedding, lm_head y codificador de vision) permanecen en BF16, con algunos tensores pequenos en F32 (hiper-conexion, attention sink, proyecciones del indexador comprimido). El drafter especulativo DFly2.1 tiene 5 capas: sus proyecciones de atencion y MLP se cuantizan a INT4 g128 simetrico, mientras que `q_a`, `kv_a`, `kv_b`, correccion de logits, compuertas de fusion, cabeza de confianza y normas quedan en BF16. No se detalla en la informacion disponible el dataset de pretraining del modelo base ni si hubo RLHF/DPO.
+En cuanto al entrenamiento, no se dispone de datos sobre tokens de entrenamiento ni de composición del dataset: la información aportada corresponde a la cuantización. Sí se detalla el calibrado de esta versión: 296 filas de texto (1.011.210 tokens), 253 procedentes de un pool de datasets públicos (chat, código, tool calling, matemáticas, JSON, resúmenes de noticias) con la última respuesta generada por Qwen4-35B-A3B en BF16, y 43 prompts propios con texto en chino y conversaciones con resultados de herramientas respondidos por Hy4.1 Flash, todo renderizado con la plantilla de chat y sin imágenes. La cuantización de expertos se realizó con GPTQ sobre pesos rotados y calibrado propio de halt95.
 
 ## Capacidades
-- Generacion de texto conversacional en ingles y chino.
-- Procesamiento de imagenes como opcion (pipeline image-text-to-text; desactivado por defecto, se activa con `--vision` o `VISION=1`).
-- Razonamiento con modo "thinking" activado y esfuerzo alto por defecto.
-- Escritura de codigo en Python, C++, SQL y otros lenguajes.
-- Matematicas y generacion de JSON estructurado.
-- Tool calling y conversaciones con resultados de herramientas.
-- Casos de agente y registros de agente (agent logs) empleados en la calibracion, lo que indica soporte para flujos multietapa.
-- Contexto largo de hasta 262.144 tokens con KV cache en FP8.
-- Decodificacion especulativa mediante el drafter DFly2.1.
+- Generación de texto en inglés y chino con razonamiento en modo "thinking" y nivel de esfuerzo alto por defecto.
+- Entrada multimodal imagen-texto (encoder visual incluido, desactivado por defecto y activable con `--vision`).
+- Tool calling y conversación multi-turno con plantilla de chat propia.
+- Capacidades de agente y razonamiento en varios pasos (la calibración incluye agent logs y JSON de herramientas).
+- Contexto largo de 262.144 tokens con pool KV de 609.398 tokens en 4× RTX 3090.
+- Decodificación especulativa integrada mediante el drafter DFly2.1.
+- Ajuste de muestreo recomendado: temperature 0.9, top_p 1 y min_p 0.1 (Merlin aplica min_p 0.1 automáticamente).
+- Procesamiento en streaming OpenAI-compatible servido por Merlin en `127.0.0.1:8000`.
 
 ## Casos de uso
-- Asistente de chat en ingles y chino: el modelo soporta conversaciones multi-turno de hasta 262K tokens con KV pool de 609.398 tokens en 4x RTX 3090, suficiente para dos sesiones completas simultaneas o cuatro de 131K.
-- Analisis de codigo sobre repositorios grandes: el contexto de 262K permite cargar varios archivos y preguntar sobre ellos; la calibracion incluye Python, C++, SQL y otros lenguajes, y el drafter acelera la generacion de codigo.
-- Razonamiento matematico y resolucion de problemas: modo thinking con esfuerzo alto por defecto; adecuado para tareas que requieren cadena de razonamiento visible.
-- Agentes con tool calling: el modelo se calibro con datos de tool calling, JSON de herramientas y logs de agente, por lo que encaja en pipelines de agente con llamadas a funciones.
-- Atencion al cliente automatizada en chino e ingles: ventana de 262K para historial extenso y conversaciones con resultados de herramientas; en servidor OpenAI-compatible expone 8 solicitudes concurrentes (16 con `--swarm` experimental).
-- Procesamiento de documentos con imagenes: activando `--vision` el modelo acepta imagen y texto, util para extraer informacion de capturas o documentos escaneados.
-- Despliegue local en laboratorios con 4x RTX 3090: alternativa a clusteres A100/H100 para evaluar un MoE de 220B en contexto largo; reporta 133,2 tok/s en decodificacion de una corriente con 4K y 113,5 tok/s con 262K.
+- Atención al cliente multi-turno en inglés y chino: la ventana de 262K permite mantener historiales largos y documentos de referencia en un mismo contexto sin resumir.
+- Análisis de repositorios y generación de código en pipelines de CI/CD: la calibración cubre Python, C++, SQL y tool calling, y el modelo puede invocar funciones para operar en flujos automatizados.
+- Agentes con contexto masivo (logs de sistema, trazas de herramientas): el pool KV de 609.398 tokens permite dos sesiones completas de 262K simultáneas o cuatro de 131K.
+- Procesamiento de documentos con imágenes: con el encoder visual activado, la pipeline `image-text-to-text` permite extraer información de capturas y diagramas junto al texto.
+- Asistentes de razonamiento en local con tarjetas de 24 GB: el paquete W4A16 está orientado a 4× RTX 3090 y permite servir un modelo de 220B sin GPUs de centro de datos.
+- Evaluación comparativa de cuantizaciones: la model card proporciona divergencia KL frente al BF16 (0,234 global, 0,100 en textos cortos, 0,248 en textos largos) para decidir si el ahorro de 142 GiB compensa la pérdida de fidelidad.
+- Generación de JSON estructurado para integraciones: la calibración incluyó salidas JSON y tool JSON, lo que reduce la tasa de errores de formato en llamadas a API.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks en la informacion disponible.
 
-No se han publicado resultados de benchmarks tipo MMLU, HumanEval o GSM8K en la informacion disponible. Si se ofrecen metricas de rendimiento de inferencia y de fidelidad de cuantizacion:
+La model card únicamente publica una evaluación de fidelidad de la cuantización frente al modelo BF16 (divergencia KL sobre 38 textos, 95.639 tokens), sin métricas estándar de MMLU, HumanEval o GSM8K:
 
-| Metrica | Valor |
-|---|---|
-| GPUs de prueba | 4x RTX 3090 (24 GB) |
-| Decodificacion, una corriente (4K / 262K) | 133,2 / 113,5 tok/s |
-| Decodificacion, 8 concurrentes (ocho conversaciones de 16K) | 404,2 tok/s (suma) |
-| Prefill con prompt de 100K | 4.082 tok/s |
-| Contexto maximo | 262K |
-| KV pool | 609.398 tokens (2 sesiones completas o 4 de 131K) |
-| Con `--swarm` (experimental) | 16 peticiones concurrentes, KV pool de 542.135 tokens |
+| Metrica | Este paquete | Release INT4 de Tencent | BF16 (perturbación de una fila BF16) |
+|---|---:|---:|---:|
+| KL divergencia, todos los textos | 0,234 | 0,246 | 0,134 |
+| KL divergencia, 31 textos cortos (9.623 tokens) | 0,100 | 0,114 | 0,054 |
+| KL divergencia, 7 textos largos (86.016 tokens) | 0,248 | 0,261 | 0,143 |
+| Misma primera opción (%) | 88,2 % | 87,9 % | 92,5 % |
 
-Fidelidad frente al modelo BF16 (38 textos fijos, 95.639 tokens, divergencia KL media por token en nats, limite inferior calculado sobre los 20 tokens mas probables):
+Rendimiento medido (thinking alto, 4× RTX 3090, Merlin 3.0.3.4):
 
-| Modelo comparado | KL todos los textos | 31 textos cortos (9.623 tokens) | 7 textos largos (86.016 tokens) | Misma primera eleccion |
-|---|---:|---:|---:|---:|
-| Este pack | 0,234 | 0,100 | 0,248 | 88,2 % |
-| Release INT4 de Tencent | 0,246 | 0,114 | 0,261 | 87,9 % |
-| BF16 con embedding movido un paso de redondeo | 0,134 | 0,054 | 0,143 | 92,5 % |
+| GPUs | Decode un hilo (4K / 262K) | 8 simultáneos | Prefill (100K) | Contexto máximo |
+|---|---|---|---|---|
+| 4× RTX 3090 (24 GB) | 136 / 117 tok/s | 439 tok/s | 4.113 tok/s | 262K |
+
+Con `--swarm` (experimental) se sirven 16 peticiones simultáneas con un pool KV de 542.135 tokens.
 
 ## Requisitos de hardware
-- VRAM: el checkpoint ocupa 142 GiB, por lo que con overhead de ejecucion requiere 4 GPU de 24 GB como minimo en la configuracion probada.
-- GPUs recomendadas segun la informacion: 4x RTX 3090 (Ampere, sm86); el autor enlaza una matriz de hardware adicional en el repositorio de Merlin.
-- No cabe en una unica GPU consumer.
-- Despliegue: motor Merlin 3.0.3.3 o superior (`./setup.sh --model hy4.1flash`), que levanta un servidor OpenAI-compatible en `127.0.0.1:8000`. Aunque el repo esta etiquetado con libreria `vllm`, no se documenta en la info disponible un despliegue con vLLM estandar, llama.cpp, Ollama o TGI.
-- Se recomienda fijar `min_p` 0.1 junto a temperatura 0.9 y top_p 1 (valores de Tencent); sin `min_p` aparecen palabras chinas aisladas en texto ingles.
-- Las tablas Engram (FP8) residen en RAM de host fijada, por lo que se necesita memoria de sistema adicional no cuantificada en la info disponible.
-- Throughput y latencia: 133,2 tok/s por corriente en 4K y 113,5 tok/s en 262K; 404,2 tok/s agregados con 8 peticiones; prefill de 4.082 tok/s con 100K en 4x RTX 3090.
+- VRAM recomendada: 4× RTX 3090 (24 GB cada una) para el contexto completo de 262K, con un pool KV de 609.398 tokens.
+- Tamaño del peso: 142 GiB, más las tablas Engram (FP8, 660M filas × 96) alojadas en RAM de host fija.
+- GPUs compatibles: Ampere sm86 (RTX 3090); el paquete se etiqueta como apto para Ampere.
+- No cabe en una única GPU de consumo: requiere reparto multi-GPU (4 tarjetas de 24 GB) para el contexto completo.
+- Opciones de despliegue: Merlin 3.0.3.3 o superior (recomendado, con `./setup.sh --model hy4.1flash` y servidor OpenAI-compatible) y vLLM como librería principal; `--swarm` experimental para 16 peticiones concurrentes.
+- Throughput y latencia declarados: 136 tok/s en un hilo (4K), 117 tok/s a 262K, 439 tok/s agregados en ocho peticiones simultáneas de 16K, 4.113 tok/s de prefill con 100K de prompt.
+- Recomendación de inferencia: ajustar min_p 0.1 además de temperature 0.9 y top_p 1 si no se usa el lanzador de Merlin, para evitar mezcla de palabras en chino en texto en inglés.
 
 ## Comparativa con modelos similares
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Hy4.1-flash-W4A16-Merlin | 220B (MoE, INT4) | 262.144 | Decode 136 tok/s en 4× RTX 3090; KL 0,234 frente a BF16 | tencent-hy-license | Hugging Face (halt95) |
+| tencent/Hy4.1-flash (BF16) | 220B (MoE) | 262.144 | No disponible; referencia en KL | tencent-hy-license | Hugging Face (Tencent) |
+| tencent/Hy4.1-flash-INT4 | 220B (MoE, INT4) | 262.144 | KL 0,246 | tencent-hy-license | Hugging Face (Tencent) |
 
-| Modelo | Parametros | Contexto | Licencia | Formato / despliegue |
-|---|---|---|---|---|
-| Hy4.1-flash-W4A16-Merlin | 220B MoE (INT4 expertos) | 262K | Tencent Hy License 1.0 | safetensors, Merlin 3.0.3.3 |
-| Hy4.1-flash (BF16, Tencent) | 220B MoE | no disponible | Tencent Hy License 1.0 | BF16, requiere mas VRAM |
-| Hy4.1-flash-INT4 (Tencent) | 220B MoE (INT4) | no disponible | Tencent Hy License 1.0 | FP8/INT4 originales de Tencent, despliegue no detallado |
-
-No se dispone en la informacion proporcionada de datos de rendimiento de terceros ni de otros modelos comparables de mismo tamano o tarea.
+No hay datos públicos comparables de otros modelos de la misma categoría en la información disponible.
 
 ## Limitaciones y advertencias
-- Estado del proyecto: "testing"; depende del motor Merlin 3.0.3.3, con `--swarm` aun experimental.
-- La divergencia KL frente al BF16 es apreciable (0,234) y el modelo es sensible a cambios minimos en los pesos; las metricas KL solo son comparables con pruebas sobre los mismos textos.
-- Sesgos conocidos: no disponible.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; se trata de un modelo de lenguaje instructivo de 220B con generacion auto-regresiva.
-- Contexto: maximo de 262K tokens, pero en 4x RTX 3090 solo caben 2 sesiones completas simultaneas o 4 de 131K.
-- Idiomas: solo ingles y chino; sin garantias en castellano.
-- Sin `min_p` 0.1 aparecen palabras chinas aisladas en texto en ingles, lo que afecta a la calidad percibida si se sirve sin Merlin.
-- Licencia Tencent Hy License 1.0: revisar restricciones de uso comercial en el archivo LICENSE antes de produccion.
-- La vision esta desactivada por defecto y las tablas Engram consumen RAM de host fijada, que debe dimensionarse aparte de la VRAM.
-- El tamano del repositorio es 152,7 GB; prever espacio en disco y tiempo de descarga/verificacion.
+- Estado declarado "testing": el propio autor advierte de que la versión está en pruebas.
+- La evaluación de calidad es de fidelidad de cuantización (divergencia KL 0,234 frente a BF16), no de rendimiento de tarea; el modelo reacciona fuertemente a perturbaciones mínimas de pesos, sobre todo en textos largos (KL 0,248, 88,2 % de coincidencia en la primera opción).
+- Riesgo de alucinación propio de todo MoE de gran escala; no se publican benchmarks de tarea ni tasas de error.
+- Idiomas limitados a inglés y chino; sin datos sobre soporte de castellano u otras lenguas.
+- La cuantización INT4 de los expertos enrutados y la caché KV FP8 pueden degradar aún más la precisión en tareas numéricas o de código sensibles.
+- Sin `min_p` 0.1 aparecen palabras chinas sueltas en texto en inglés.
+- Tablas Engram de 660M filas en RAM fija de host: requisito adicional de memoria del sistema no cuantificado en la model card.
+- La licencia Tencent Hy License 1.0 es "other" y no es una licencia OSI; conviene revisar los términos de uso comercial antes de desplegar en producción.
+- El modo visión está desactivado por defecto y la cuantización se calibró sin imágenes.
+- La ventana de 262K solo se alcanza con el reparto recomendado; en configuraciones menores el contexto efectivo se reduce.
 
 ## Enlaces
-- Hugging Face del modelo: https://huggingface.co/halt95/Hy4.1-flash-W4A16-Merlin
+- Hugging Face: https://huggingface.co/halt95/Hy4.1-flash-W4A16-Merlin
 - Modelo base: https://huggingface.co/tencent/Hy4.1-flash
-- Release INT4 de Tencent: https://huggingface.co/tencent/Hy4.1-flash-INT4
+- Cuantización INT4 de Tencent: https://huggingface.co/tencent/Hy4.1-flash-INT4
 - Motor Merlin: https://github.com/halt95/merlin-engine
-- Bench card: https://github.com/halt95/merlin-engine/blob/merlin-v3.0.3.3/benchmarks/2026-12-24/Hy4.1-Flash-BENCH-CARD.md
-- Matriz de hardware: https://github.com/halt95/merlin-engine/blob/merlin-v3.0.3.3/docs/merlin/hardware-matrix.md
+- Bench card: https://github.com/halt95/merlin-engine/blob/merlin-v3.0.3.4/benchmarks/2026-12-30/Hy4.1-Flash-BENCH-CARD.md
+- Matriz de hardware: https://github.com/halt95/merlin-engine/blob/merlin-v3.0.3.4/docs/merlin/hardware-matrix.md
 - Licencia: https://huggingface.co/halt95/Hy4.1-flash-W4A16-Merlin/blob/main/LICENSE

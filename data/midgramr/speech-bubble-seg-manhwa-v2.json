@@ -25,8 +25,8 @@
     "base_model:finetune:kitsumed/yolov8m_seg-speech-bubble",
     "region:us"
   ],
-  "likes": 0,
-  "downloads_30d": 212,
+  "likes": 1,
+  "downloads_30d": 218,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

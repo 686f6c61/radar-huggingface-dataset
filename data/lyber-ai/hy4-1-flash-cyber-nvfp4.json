@@ -5,7 +5,7 @@
   "author": "lyber-ai",
   "url": "https://huggingface.co/lyber-ai/Hy4.1-Flash-Cyber-NVFP4",
   "created_at": "2026-12-30T01:18:35.000Z",
-  "updated_at": "2026-12-30T06:40:57.000Z",
+  "updated_at": "2027-01-01T03:08:37.000Z",
   "license": "lyber-community-model-license-1.0",
   "license_family": "non-commercial",
   "pipeline_tag": "image-text-to-text",
@@ -77,7 +77,7 @@
     "safetensors"
   ],
   "is_conversational": true,
-  "gated": false,
+  "gated": true,
   "disabled": false,
   "removed": false,
   "removed_at": null,

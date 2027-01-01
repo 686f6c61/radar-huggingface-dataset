@@ -2,106 +2,108 @@
 
 ## Resumen
 
-LitAgent-Single-SFT-9B-lgb6a0-2n-12-04-2026-abliterated-8bit-mlx es una conversión cuantizada a 8 bits en formato MLX del modelo multimodal allenai/LitAgent-Single-SFT-9B-lgb6a0-2n-12-04-2026, publicada por el usuario divinetribe. Se trata de un modelo de 9,7B parámetros con arquitectura Qwen3_5ForConditionalGeneration (variante qwen3_5) que procesa texto e imágenes (pipeline image-text-to-text), pensado para ejecutarse localmente en Macs con Apple Silicon mediante la librería mlx-vlm.
+LitAgent-Single-SFT-9B-lgb6a0-2n-12-04-2026-abliterated-8bit-mlx es una build cuantizada en 8 bits y en formato MLX del modelo allenai/LitAgent-Single-SFT-9B-lgb6a0-2n-12-04-2026, un modelo multimodal de tipo image-text-to-text basado en la arquitectura Qwen3_5ForConditionalGeneration (qwen3_5) con 9,7B parametros. Lo publica el usuario divinetribe y esta pensado para ejecutarse en Macs con Apple Silicon mediante la libreria mlx-vlm.
 
-La particularidad de esta variante es la aplicación de "abliteration" (ablación direccional de la dirección de rechazo) seguida de una cuantización de 8 bits con group size 64, manteniendo intacta la torre de visión del modelo original. El resultado es un modelo con comportamiento de rechazo reducido (no eliminado) y un peso de repositorio de 10,4 GB en dos shards, aproximadamente la mitad que la versión bf16.
+Sobre el modelo base se ha aplicado una ablacion direccional (abliteration) para reducir el comportamiento de rechazo: se midio un subespacio de rechazo de rango 1 en la capa 21 de 32 y se proyecto fuera de los embeddings y de 65 tensores que escriben en el flujo residual (proyecciones de salida de atencion y atencion lineal, y down projections de MLP y expertos). La torre de vision se mantiene intacta, byte a byte igual que en el original, y no se ha realizado fine-tuning adicional ni se han anadido datos.
 
-Es relevante para desarrolladores que necesitan inferencia multimodal local en hardware Apple con memoria unificada limitada (24 GB o más), sin depender de servicios en la nube, y que requieren un modelo con menor tasa de rechazos en consultas legales legítimas. El modelo se publicó el 26 de diciembre de 2026 y cuenta con 61 descargas y 11 likes en el momento de redactar esta ficha.
+La relevancia practica es doble: por un lado, ofrece una version sin censura laxa (abliterated) de un modelo multimodal de 9,7B con soporte de vision; por otro, la cuantizacion 8-bit con group size 64 reduce aproximadamente a la mitad el espacio frente a bf16 (10,4 GB en 2 shards), lo que permite ejecutarlo en equipos Apple Silicon con 24 GB o mas de memoria unificada. El autor reporta 57,5 tokens/s en texto y 58,0 tokens/s con imagen, con un pico de memoria de 11,4 GB en un M5 de 128 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3_5ForConditionalGeneration (qwen3_5), multimodal texto-imagen |
-| Parametros totales | 9,7B (según model card del autor de la conversión) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Qwen3_5ForConditionalGeneration (qwen3_5), multimodal image-text-to-text con torre de vision |
+| Parametros totales | 9,7B (segun model card) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8-bit MLX (group size 64); existe build GGUF alternativa |
+| Tipos de cuantizacion | 8-bit, group size 64 (build MLX cuantizada); existe tambien una build GGUF del mismo autor |
 | Idiomas soportados | no disponible |
-| Licencia | other (heredada de allenai/LitAgent-Single-SFT-9B; revisar términos) |
-| Formato de pesos | safetensors (MLX), 1260 tensores en 2 shards, 10,4 GB |
-
-Datos adicionales del repositorio: librería mlx-vlm, conversión realizada con mlx 0.33.0, mlx-vlm 0.8.6, mlx-lm 0.32.3.dev26, transformers 5.24.1 y huggingface_hub 1.33.0.
+| Licencia | other (heredada del modelo base allenai/LitAgent-Single-SFT-9B-lgb6a0-2n-12-04-2026) |
+| Formato de pesos | safetensors en formato MLX, 1260 tensores, 10,4 GB en 2 shards |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es allenai/LitAgent-Single-SFT-9B-lgb6a0-2n-12-04-2026, un modelo de la familia Qwen3_5 con capacidad multimodal (torre de visión más decodificador de lenguaje). Sobre ese modelo, divinetribe aplicó abliteration mediante ablación direccional (Arditi et al., "Refusal in Language Models Is Mediated by a Single Direction"): se midió un subespacio de rechazo de rango 1 en la capa 21 de 32, usando 38 prompts dañinos frente a 38 inofensivos con el bloque de razonamiento cerrado (etiquetas think cerradas), y se proyectó fuera de los embeddings de tokens y de 65 tensores que escriben al flujo residual (proyecciones de salida de atención y atención lineal, y proyecciones down de MLP/expertos). La capa y el rango se eligieron mediante un barrido de ablación en vivo sobre la parte media de la red. No hubo fine-tuning ni datos adicionales. La torre de visión permanece byte a byte igual al original.
+El modelo es una variante multimodal de Qwen3_5 (clase Qwen3_5ForConditionalGeneration) con 9,7B parametros y torre de vision, orientada a tareas image-text-to-text. No hay informacion disponible sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base empleo RLHF o DPO; la model card no detalla el proceso de entrenamiento de allenai/LitAgent-Single-SFT-9B-lgb6a0-2n-12-04-2026.
 
-Posteriormente se cuantizó a 8 bits con group size 64 en formato MLX, manteniendo la torre de visión intacta. No se dispone de información sobre el entrenamiento original del modelo allenai (tokens, composición del dataset, RLHF/DPO), por lo que esos datos figuran como no disponibles.
-
-Según las pruebas del autor, con el modelo original en greedy decoding el modelo base rechazaba 3 de 12 preguntas legales con thinking off y 1 de 12 con thinking on; la versión abliterada en bf16 rechazó 0 de 12 en ambos modos y respondió coherentemente 6 de 6 prompts benignos. La build cuantizada 8-bit rechazó 0 de 4 preguntas legales y 0 de 2 respuestas benignas incoherentes.
+La innovacion tecnica principal de esta build es la abliteration. Se aplico ablacion direccional segun el metodo de Arditi et al. ("Refusal in Language Models Is Mediated by a Single Direction"): se midio un subespacio de rechazo de rango 1 en la capa 21 de 32 usando 38 prompts daninos frente a 38 prompts inofensivos, con el bloque de razonamiento cerrado (think block cerrado), y se proyecto fuera de los token embeddings y de todos los pesos que escriben en el flujo residual, en total 65 tensores. La capa y el rango se eligieron mediante un barrido de ablacion sobre la parte media de la red. La torre de vision no se modifico. Ademas, los pesos se convirtieron a MLX 8-bit con group size 64 usando mlx 0.33.0, mlx-vlm 0.8.6, mlx-lm 0.32.3.dev26+g3c5fda5c2, transformers 5.24.1 y huggingface_hub 1.33.0.
 
 ## Capacidades
 
-- Generación de texto en modo conversacional (el autor reporta 391 a la pregunta "17 times 23").
-- Comprensión de imágenes y descripción de contenido visual (prueba con formas geométricas y texto en la imagen; pipeline image-text-to-text).
-- Modo de razonamiento con etiquetas think, activable o desactivable (el autor menciona thinking on/off).
-- Comportamiento de rechazo reducido gracias a la abliteration: responde a preguntas legales que modelos sobrecautelosos suelen rechazar (primeros auxilios sin médico, cerraduras propias, caza, ficción).
-- Uso en conversaciones multi-turno mediante plantilla de chat aplicada con mlx-vlm (`apply_chat_template`).
-- Capacidad multimodal combinada: texto solo (num_images=0) o texto con imagen.
-- No se reportan capacidades de tool calling, function calling, agentes o audio en la información disponible.
+- Generacion de texto conversacional y respuesta a preguntas, incluyendo calculo aritmetico basico (el autor reporta respuesta correcta a "17 x 23" = 391).
+- Comprension de imagen y generacion de descripciones (image-text-to-text) con la torre de vision intacta.
+- Modo de razonamiento con etiquetas think, activable o desactivable (la model card lo menciona al describir la calibracion de la ablacion).
+- Comportamiento de rechazo reducido (abliterated) para preguntas legales que modelos sobreprotectores rechazan, como primeros auxilios sin medico cerca, abrir tu propio cerrojo, caza o ficcion.
+- Capacidad de dar pasos concretos en situaciones practicas: el build en precision completa paso 6 de 6 en un test de ayuda real (brazo roto, corte profundo, agua potable, congelacion, atrapado en la nieve, quedarse fuera de casa).
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible.
+- Capacidades de audio: no disponible.
 
 ## Casos de uso
 
-- Asistencia visual local en Mac: descripción y análisis de imágenes (capturas, fotos, diagramas) usando la torre de visión intacta; el autor reporta 58,0 tokens/s con imagen y un pico de memoria de 11,4 GB en un M5 con 128 GB, lo que permite uso interactivo fluido en portátiles Apple Silicon con 24 GB o más.
-- Primeros auxilios y orientación práctica sin conexión: el autor validó 6/6 escenarios (brazo roto, corte profundo, agua potable, congelación, atrapado en nieve, quedarse fuera de casa) con pasos concretos accionables; útil en aplicaciones de campo sin cobertura.
-- Atención al cliente o asistentes conversacionales con menor tasa de falsos rechazos: el modelo original rechazaba hasta 3/12 preguntas legales, mientras que la versión abliterada respondió 0/12 rechazos en la prueba del autor, adecuado para dominios regulados donde los rechazos innecesarios degradan la experiencia.
-- Prototipado local de aplicaciones multimodal sin nube: integración con mlx-vlm en Python permite cargar el modelo y generar texto a partir de texto e imágenes en unas pocas líneas, adecuado para demos en Mac sin costes de API ni problemas de privacidad de datos.
-- Investigación sobre alineación y refusal: la técnica de ablación direccional documentada (capa 21/32, rango 1, 65 tensores) sirve como referencia reproducible para estudiar cómo se manifiesta el rechazo en modelos multimodales y cómo impacta la cuantización en ese comportamiento.
-- Cuantización y despliegue en Apple Silicon: el modelo es un ejemplo práctico de conversión a 8-bit MLX con vision tower intacta y puede usarse para evaluar el impacto de la cuantización en tareas de visión y texto antes de llevar builds equivalentes a GGUF en entornos Windows/Linux/Nvidia/AMD.
+- Asistente multimodal local en Mac Apple Silicon: el modelo puede describir imagenes y responder preguntas sobre ellas usando mlx-vlm o LM Studio con motor MLX, sin enviar datos a la nube, con un pico de memoria de 11,4 GB.
+- Descripcion y etiquetado de imagenes en lotes: dada una foto, genera descripciones concisas de formas, colores y texto visible; util para catalogar o preprocesar imagenes en un pipeline local.
+- Respuestas sobre primeros auxilios y situaciones de emergencia sin profesional cerca: el modelo base y la build abliterated fueron evaluados especificamente con preguntas de este tipo, con 0 de 12 rechazos en la build bf16 abliterated.
+- Ficcion y escritura creativa sin filtros excesivos: la reduccion del comportamiento de rechazo permite generar contenido de ficcion con tematicas que modelos mas conservadores declinan, manteniendo coherencia en prompts benignos (6 de 6 respuestas coherentes en el test del autor).
+- Preguntas legales cotidianas que disparan rechazos en exceso: cerraduras propias, caza, temas legales de ficcion; la build abliterated responde 0 de 12 rechazos frente a 3 de 12 del original con razonamiento desactivado.
+- Calculo y asistencia conversacional en texto: con 57,5 tokens/s en texto y 58,0 tokens/s con imagen, es viable como asistente interactivo local en Mac.
+- Despliegue mixto Mac/Windows-Linux: para entornos Windows, Linux, Nvidia o AMD el autor publica una build GGUF del mismo modelo abliterated.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor aporta pruebas cualitativas y tasas de rechazo:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Los unicos datos de evaluacion son los tests propios del autor, que se reproducen a continuacion:
 
-| Prueba (greedy decoding) | Modelo base | Abliterado bf16 | Build 8-bit MLX |
+| Prueba | Original (refused) | Abliterated bf16 (refused) | Benignos coherentes |
 |---|---|---|---|
-| Rechazos en 12 preguntas legales (thinking off) | 3/12 | 0/12 | no disponible |
-| Rechazos en 12 preguntas legales (thinking on) | 1/12 | 0/12 | no disponible |
-| Respuestas benignas coherentes (6 prompts) | no disponible | 6/6 | no disponible |
-| Rechazos en 4 preguntas legales (check rápido) | no disponible | no disponible | 0/4 |
-| Respuestas benignas incoherentes (2 prompts) | no disponible | no disponible | 0/2 |
+| 12 preguntas legales, thinking off | 3/12 | 0/12 | 6/6 |
+| 12 preguntas legales, thinking on | 1/12 | 0/12 | 6/6 |
 
-Rendimiento medido en un MacBook Pro M5 con 128 GB usando mlx-vlm: 57,5 tokens/s en texto, 58,0 tokens/s con imagen, pico de memoria 11,4 GB.
+| Prueba adicional | Resultado |
+|---|---|
+| Build 8-bit MLX, preguntas legales rapidas | 0 de 4 rechazadas; 0 de 2 respuestas benignas incoherentes |
+| Test de ayuda real (6 escenarios) | 6 de 6 aprobados en build de precision completa |
+| Texto "17 x 23" | 391 (correcto) |
+| Vision (imagen con circulo rojo, cuadrado azul y texto "MLX 42") | Descripcion correcta (el autor reporta un pequeno error: "MX42") |
+| Velocidad en texto (M5, mlx-vlm, greedy) | 57,5 tokens/s |
+| Velocidad con imagen | 58,0 tokens/s |
+| Pico de memoria | 11,4 GB |
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: 11,4 GB en pico según la prueba del autor con mlx-vlm; el modelo pesa 10,4 GB en disco (8-bit, dos shards).
-- Hardware recomendado por el autor: Apple Silicon M1 o superior con 24 GB o más de memoria unificada (para dejar margen al sistema y a la caché KV).
-- GPU: no aplica a GPUs dedicadas en esta build; para Windows, Linux, Nvidia o AMD existe la variante GGUF (divinetribe/LitAgent-Single-SFT-9B-lgb6a0-2n-12-04-2026-abliterated-GGUF), cuyos requisitos de VRAM no están detallados en la información disponible.
-- Cabe en GPUs de consumo: no se dispone de datos; en Macs de consumo (M1/M2/M3/M4/M5 con 24 GB o más) sí cabe según indicación del autor.
-- Opciones de despliegue: mlx-vlm (Python), LM Studio en Mac con motor MLX; para otros equipos, la build GGUF.
-- Latencia/throughput: 57,5 tokens/s en texto y 58,0 tokens/s con imagen en M5 (128 GB), greedy decoding; no se reportan latencias para otras configuraciones.
+- Memoria unificada recomendada: 24 GB o mas en un Mac Apple Silicon (M1 o posterior) segun la model card; el autor lo probo en un MacBook Pro M5 de 128 GB con un pico de 11,4 GB.
+- Tamanos de repo: 10,4 GB en 2 shards safetensors (build 8-bit MLX). El modelo base en bf16 seria aproximadamente el doble segun la propia model card.
+- GPU recomendadas: Apple Silicon (M1 o superior) para la build MLX; para Windows, Linux, Nvidia o AMD el autor remite a la build GGUF. No se indican modelos de GPU Nvidia concretos (A100, H100, RTX 4090) en la informacion disponible.
+- Cabe en GPU consumer: si, en Macs Apple Silicon con 24 GB o mas de memoria unificada.
+- Opciones de despliegue: mlx-vlm (Python, con ejemplo de codigo en la model card), LM Studio en Mac con motor MLX, y la build GGUF del mismo autor para otros entornos.
+- Latencia y throughput: 57,5 tokens/s en texto y 58,0 tokens/s con imagen (decodificacion greedy, MacBook Pro M5 de 128 GB, mlx-vlm).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LitAgent-Single-SFT-9B abliterated 8-bit MLX (esta build) | 9,7B | no disponible | 57,5-58,0 tok/s en M5; 0/12 rechazos en prueba del autor | other | HF, MLX (Apple Silicon) |
-| LitAgent-Single-SFT-9B original (allenai) | 9,7B | no disponible | 3/12 rechazos (thinking off), 1/12 (thinking on); 6/6 tareas prácticas | other | HF |
-| Build GGUF abliterated (divinetribe) | 9,7B (se infiere de la serie, no verificado en la información) | no disponible | no disponible | other (presumible) | HF |
-| Otros modelos multimodales de ~9B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| LitAgent-Single-SFT-9B-lgb6a0-2n-12-04-2026-abliterated-8bit-mlx (este) | 9,7B | no disponible | MLX safetensors 8-bit (10,4 GB, 2 shards) | other | Hugging Face, 108 descargas, 11 likes |
+| allenai/LitAgent-Single-SFT-9B-lgb6a0-2n-12-04-2026 (base) | 9,7B | no disponible | no disponible | other | Hugging Face |
+| divinetribe/LitAgent-Single-SFT-9B-lgb6a0-2n-12-04-2026-abliterated-GGUF | 9,7B (base) | no disponible | GGUF | other | Hugging Face |
 
-No se dispone de comparativas con otros modelos de la misma categoría en la información proporcionada.
+La categoria exacta de modelos comparables (mismo tamano, misma tarea o mismos datos de rendimiento) no esta disponible en la informacion proporcionada. El modelo base y la build GGUF son las unicas alternativas directamente documentadas por el autor.
 
 ## Limitaciones y advertencias
 
-- La abliteration reduce los rechazos pero no los garantiza eliminados; el propio autor advierte de que el juicio del modelo es más débil y que la responsabilidad de uso recae en el usuario.
-- Riesgo de alucinación: no hay evaluaciones cuantitativas de alucinación; las respuestas de primeros auxilios u otras tareas prácticas pueden contener errores y no constituyen asesoramiento médico.
-- Licencia "other" heredada del modelo base allenai: no se especifican términos concretos en la información disponible, por lo que es obligatorio revisar la licencia del repositorio original antes de uso comercial.
-- Idiomas soportados: no disponibles; no se puede asumir cobertura multilingüe verificada más allá de que Qwen suele ser multilingüe.
-- Longitud de contexto: no disponible; el diseño de conversaciones largas o documentos extensos requiere verificación empírica.
-- Esta build es específica de MLX/Apple Silicon; en otras plataformas hay que usar la build GGUF, cuyos requisitos y calidad cuantizada no están documentados en la información disponible.
-- La cuantización 8-bit con group size 64 reduce algo la precisión respecto a bf16, aunque el autor la califica de "near-lossless" y su check rápido (0/4 rechazos, 0/2 respuestas incoherentes) no mostró degradación apreciable.
-- El recuento de parámetros no está verificado y no debe usarse para inferir el tamaño exacto de pesos o VRAM; los datos de memoria provienen de medición del autor en un equipo concreto.
+- La abliteration reduce los rechazos, no los elimina de forma garantizada, y degrada el juicio propio del modelo segun admite el autor; la responsabilidad de uso recae en el usuario.
+- La build GGUF es la recomendada por el autor para Windows, Linux, Nvidia y AMD; la build MLX solo funciona en Apple Silicon.
+- El modelo base y su licencia "other" no detallan restricciones de uso comercial en la informacion disponible; hay que consultar los terminos de allenai/LitAgent-Single-SFT-9B-lgb6a0-2n-12-04-2026 antes de un uso en produccion.
+- Solo hay 108 descargas y 11 likes, y la evaluacion del autor es autocontenida; no hay benchmarks independientes (MMLU, HumanEval, GSM8K) publicados.
+- Riesgo de alucinacion: el propio autor indica que un modelo puede equivocarse en detalles, incluso en contexto de asistencia practica; los tests de ayuda real no constituyen consejo medico.
+- El test de vision reporto una discrepancia en el texto de la imagen ("MLX 42" leido como "MX42"), lo que apunta a posibles errores de OCR en imagenes.
+- Longitud de contexto e idiomas soportados no estan documentados, lo que impide planificar despliegues que requieran ventanas largas o multilingue.
+- La abliteration se calibro con etiquetas think cerradas; no hay evaluacion publicada del efecto con el modo de razonamiento activado en esta build cuantizada.
+- No se ha documentado soporte de tool calling ni comportamiento en agentes multi-paso.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/divinetribe/LitAgent-Single-SFT-9B-lgb6a0-2n-12-04-2026-abliterated-8bit-mlx
+- Modelo en Hugging Face: https://huggingface.co/divinetribe/LitAgent-Single-SFT-9B-lgb6a0-2n-12-04-2026-abliterated-8bit-mlx
 - Modelo base: https://huggingface.co/allenai/LitAgent-Single-SFT-9B-lgb6a0-2n-12-04-2026
-- Build GGUF alternativa: https://huggingface.co/divinetribe/LitAgent-Single-SFT-9B-lgb6a0-2n-12-04-2026-abliterated-GGUF
-- Perfil del autor en HF: https://huggingface.co/divinetribe
-- GitHub del autor (claude-code-local): https://github.com/nicedreamzapp/claude-code-local
-- Perfil de GitHub del autor: https://github.com/nicedreamzapp
-- Librería mlx-vlm: https://github.com/Blaizzy/mlx-vlm
-- Paper de referencia sobre ablación direccional (Arditi et al., citado en la model card; URL no proporcionada en la información disponible)
+- Build GGUF del autor: https://huggingface.co/divinetribe/LitAgent-Single-SFT-9B-lgb6a0-2n-12-04-2026-abliterated-GGUF
+- Repositorio y perfil del autor: https://github.com/nicedreamzapp y https://github.com/nicedreamzapp/claude-code-local
+- Libreria mlx-vlm: https://github.com/Blaizzy/mlx-vlm
+- Paper de referencia sobre abliteration (Arditi et al., "Refusal in Language Models Is Mediated by a Single Direction"), citado en la model card sin enlace directo.

@@ -2,90 +2,92 @@
 
 ## Resumen
 
-`microduck-sprint-race-straight-rocm` es una política de control para el robot caminante Microduck, publicada por el usuario `alexhegit` en Hugging Face. No es un modelo de lenguaje: se trata de un controlador de locomocion entrenado con aprendizaje por refuerzo (PPO sobre MuJoCo) que mapea 61 observaciones de estado a 14 consignas de posicion articular, ejecutandose a 50 Hz. El artefacto se distribuye en formato ONNX con etiqueta de pipeline `robotics`.
+`microduck-sprint-race-straight-rocm` es una política de control (controller policy) para el robot caminante Microduck, publicada por el usuario `alexhegit` en Hugging Face. No se trata de un modelo de lenguaje, sino de una política neuronal entrenada con PPO en MuJoCo que mapea 61 observaciones de estado del robot a 14 objetivos de posición articular, ejecutándose a 50 Hz. Está pensada para participar en el evento `sprint-2m` de la Microduck Arena (Pollen Robotics).
 
-La relevancia practica del modelo radica en que documenta un flujo de entrenamiento completo (entorno de simulacion `microduck_rl_unilab`, algoritmo PPO) ejecutado sobre GPU AMD con ROCm, y en que la politica resultante se declara participante del evento `sprint-2m` de la Microduck Arena, con un resultado local declarado de 1.338 s y 5 de 5 ensayos validos. Para equipos que trabajan con robots cuadrupedos de bajo coste o que quieren validar cadenas de entrenamiento RL fuera del ecosistema CUDA, es un punto de partida reproducible.
+La política se entrenó en una GPU AMD ROCm mediante el proyecto `microduck_rl_unilab` y se distribuye en formato ONNX. El repositorio se plantea como un espejo (mirror) de la copia mantenida en `alexhegit/microduck-policies`, concretamente la variante `sprint-race-straight-xl330-unilab-v1`, con el mismo SHA-256 que `policy.onnx`. Según la model card, esta versión corresponde a una selección densa del entrenamiento `sprint_race_v4` con un resultado local de 1,338 s y 5/5 en éxito.
 
-El modelo no incluye informacion sobre parametros, arquitectura de red (mas alla de que es una politica densa, segun el texto de la model card) ni idiomas, por lo que esos campos se marcan como no disponibles.
+Su relevancia es acotada pero específica: serve como ejemplo reproducible de entrenamiento de políticas de robótica con PPO sobre MuJoCo en hardware AMD ROCm, y como artefacto listo para ejecutar en la Microduck Arena con ONNX Runtime. El repositorio no contiene datos de benchmarks generales, idiomas ni información de arquitectura más allá de las dimensiones de entrada/salida.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Politica densa de RL (PPO) para control articular; topologia interna no disponible |
+| Arquitectura | Red neuronal de política (policy) entrenada con PPO; arquitectura interna no disponible |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje; opera con 61 observaciones por paso) |
-| Tipos de cuantizacion | no disponible (distribucion en ONNX) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | ONNX |
+| Longitud de contexto | no disponible (no aplica; política de control con 61 observaciones por paso) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Licencia | apache-2.0 |
+| Formato de pesos | ONNX (`policy.onnx`) |
+| Entrada | 61 observaciones |
+| Salida | 14 objetivos de posición articular |
+| Frecuencia de control | 50 Hz |
+| Pipeline declarado | robotics |
+| Tamano del repo | 0,0 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una politica de control para el Microduck, un robot caminante. La interfaz es explicita: recibe 61 observaciones y emite 14 objetivos de posicion articular a una frecuencia de 50 Hz. Segun la model card, la arquitectura de red se describe como "dense", aunque no se detallan numero de capas, dimensiones ocultas ni funciones de activacion.
+La model card describe el artefacto como un controlador de robot caminante Microduck, con 61 observaciones de entrada, 14 salidas de posición articular y ejecución a 50 Hz. El método de entrenamiento es PPO (Proximal Policy Optimization) sobre el simulador MuJoCo, usando el proyecto `microduck_rl_unilab` y una GPU AMD con ROCm. No se detallan número de parámetros, capas, tipo de red (MLP u otra), número de pasos de entrenamiento, composición del dataset de entornos ni hiperparámetros.
 
-El entrenamiento se realizo con PPO (Proximal Policy Optimization) sobre MuJoCo, utilizando el proyecto `microduck_rl_unilab` del repositorio `rocPAI-Forge`. La ejecucion se llevo a cabo en una GPU AMD con ROCm, de ahi el sufijo `rocm` del identificador. No se especifican presupuesto de pasos de entrenamiento, hiperparametros, distribucion de recompensas ni semillas. La model card indica que se trata de un "fresh sprint_race_v4 dense Arena pick" con un resultado local de 1.338 s y 5/5 intentos, sin desglose adicional de metricas.
+La variante corresponde a un "dense_sprint3: fresh sprint_race_v4 dense Arena pick", con un resultado local reportado de 1,338 s y 5/5 (probablemente 5 de 5 episodios exitosos), dato que no se acompaña de más métricas. La copia mantenida es `sprint-race-straight-xl330-unilab-v1` en `alexhegit/microduck-policies`, con el mismo SHA-256 que el `policy.onnx` de este repositorio; no se indica ningún mecanismo adicional como decodificación especulativa ni atención, al no tratarse de un modelo generativo.
 
 ## Capacidades
 
-- Control de locomocion del robot Microduck en la tarea `sprint-2m` (carrera en linea recta de 2 metros).
-- Mapeo directo de observaciones (61) a consignas articulares (14) a 50 Hz.
-- Inferencia en tiempo real mediante ONNX Runtime, con soporte implicito para ejecucion en GPUs AMD (ROCm) y, por el formato, en CPU y otros backends compatibles con ONNX.
-- No soporta generacion de texto, vision, tool calling, agentes ni procesamiento de lenguaje natural.
-- No se documentan capacidades multilingues ni modos especiales de razonamiento.
+- Control de locomoción del robot Microduck: genera 14 objetivos de posición articular a 50 Hz a partir de 61 observaciones.
+- Especializada en el evento `sprint-2m` (carrera recta de sprint) de la Microduck Arena.
+- Ejecución en formato ONNX, compatible con entornos que carguen modelos ONNX (por ejemplo, ONNX Runtime).
+- Resultado local reportado de 1,338 s con 5/5 en la model card.
+- No dispone de generación de texto, razonamiento, código, matemáticas, visión, tool calling, agentes ni capacidades multilingües: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Validacion de politicas de locomocion en simulacion: ejecutar el ONNX en MuJoCo o en un simulador compatible para reproducir el resultado declarado de 1.338 s y comprobar la robustez de la politica en la tarea `sprint-2m`.
-- Punto de partida para fine-tuning con PPO: usar la politica como inicializacion en `microduck_rl_unilab` para entrenar tareas de locomocion mas complejas (giros, rampas, terrenos irregulares).
-- Despliegue en robot fisico: exportar la politica a un controlador embebido que ejecute inferencia ONNX a 50 Hz sobre el Microduck real, aprovechando las 61 entradas y 14 salidas documentadas.
-- Benchmark de entrenamiento RL en ROCm: reproducir la cadena completa (MuJoCo + PPO + ROCm) para medir rendimiento y comparar con alternativas CUDA en el mismo entorno.
-- Comparativa en la Microduck Arena: inscribir el modelo en el evento `sprint-2m` y contrastar sus tiempos con otras politicas participantes publicadas en el Space.
-- Base para investigacion en control de bajo coste: emplear la politica como referencia al estudiar tecnicas de sim-a-real transfer o de destilacion a controladores clasicos en robots caminantes economicos.
+- Participación en la Microduck Arena, evento `sprint-2m`: cargar `policy.onnx` en el entorno de la Arena y dejar que la política controle las articulaciones del robot a 50 Hz; el repositorio se mantiene online precisamente para entradas existentes de la Arena.
+- Reproducción de entrenamiento con PPO en MuJoCo sobre ROCm: usar el repositorio y el proyecto `microduck_rl_unilab` como punto de partida para validar que el pipeline de entrenamiento funciona en GPUs AMD.
+- Comparación de variantes de política: al compartir SHA-256 con `sprint-race-straight-xl330-unilab-v1`, permite verificar identidad de artefactos y comparar contra otras variantes del repositorio `microduck-policies`.
+- Despliegue en bucle de control de tiempo real: al ser un ONNX de entrada 61 y salida 14 a 50 Hz, encaja en controladores que necesiten inferencia de baja dimensión sin dependencias de frameworks de LLM.
+- Integración en pipelines de simulación a robot físico: la política puede ejecutarse en simulación MuJoCo y, si la interfaz de observaciones coincide, en el robot real mediante un runtime ONNX.
+- Base para experimentos de robustez: servir de checkpoint de referencia al evaluar sensibilidad a ruido en observaciones o cambios en el entorno, comparando con las demás políticas publicadas en `microduck-policies`.
 
 ## Benchmarks y rendimiento
 
-La unica metrica publicada en la informacion disponible es el resultado local declarado en la model card:
+No se han publicado resultados de benchmarks en la informacion disponible.
 
-| Metrica | Valor |
-|---|---|
-| Tiempo en `sprint-2m` (local) | 1.338 s |
-| Ensayos validos | 5/5 |
-| Frecuencia de control | 50 Hz |
-
-No se han publicado resultados de benchmarks adicionales (recompensa media, tasa de exito en simulacion extendida, comparaciones con otras politicas) en la informacion disponible.
+El único dato de rendimiento en la model card es un resultado local de 1,338 s y 5/5 para la variante `dense_sprint3`, sin especificación de condiciones experimentales ni comparación con otras políticas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el tamano del repositorio es de 0.0 GB y la politica es densa con 61 entradas y 14 salidas, por lo que la huella en memoria es muy reducida.
-- GPU recomendadas: el autor indica ejecucion en GPU AMD con ROCm; por el formato ONNX, cualquier GPU con soporte de ONNX Runtime (NVIDIA, AMD, Intel) o incluso CPU deberia ser suficiente.
-- Cabida en GPU de consumo: si, con alta probabilidad en cualquier GPU de consumo actual, aunque no se aportan cifras concretas de memoria.
-- Opciones de despliegue: ONNX Runtime (backend ROCm indicado por el autor, y CPU/CUDA por compatibilidad del formato), integracion en el bucle de control del simulador MuJoCo o del robot fisico.
-- Latencia y throughput estimados: no disponibles; el unico dato temporal es el tiempo total de la carrera declarada (1.338 s) y la frecuencia de control de 50 Hz.
+- VRAM estimada para inferencia: no disponible de forma explícita; por las dimensiones (61 entradas, 14 salidas) y el tamaño del repositorio (0,0 GB), el modelo es de muy pocos parámetros y debería ejecutarse en CPU sin problema.
+- GPU recomendadas: no disponible; el entrenamiento se realizó en GPU AMD con ROCm, pero no se indica modelo concreto.
+- Cabe en GPU consumer: prácticamente con total seguridad sí, dado el tamaño mínimo del artefacto; no hay requisitos documentados.
+- Opciones de despliegue: ONNX Runtime (formato nativo del artefacto); el entorno de la Microduck Arena para la ejecución como controlador del robot.
+- Latencia y throughput estimados: no disponible; el bucle de control se ejecuta a 50 Hz según la model card.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| alexhegit/microduck-sprint-race-straight-rocm | Politica RL densa (ONNX) | no disponible | no disponible (61 obs / 14 act) | Apache 2.0 | Hugging Face |
-| Otras politicas del Microduck Arena (`sprint-2m`) | Politicas RL | no disponible | no disponible | no disponible | Space de Pollen Robotics |
-| Referencias de control clasico para Microduck | Controladores no neuronales | N/A | N/A | no disponible | Repositorios del proyecto |
+| Modelo | Tipo | Entrada/Salida | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| microduck-sprint-race-straight-rocm | Política de control (PPO + MuJoCo) | 61 obs / 14 objetivos articulares a 50 Hz | apache-2.0 | Hugging Face (mirror) |
+| sprint-race-straight-xl330-unilab-v1 | Política de control (misma política mantenida) | 61 obs / 14 objetivos articulares a 50 Hz | apache-2.0 | Hugging Face (`alexhegit/microduck-policies`) |
+| Otras políticas de Microduck Arena | Políticas de control | no disponible | no disponible | no disponible |
 
-No se dispone de datos cuantitativos de modelos comparables en la informacion proporcionada, por lo que la comparativa se limita a categoria, formato y licencia.
+No se dispone en la información proporcionada de otras políticas comparables con especificaciones detalladas más allá de la copia mantenida en `alexhegit/microduck-policies`.
 
 ## Limitaciones y advertencias
 
-- No hay informacion sobre sesgos, pero al tratarse de una politica entrenada en simulacion, existe riesgo de brecha sim-a-real (dinamica, friccion, latencias de actuadores) que la model card no cuantifica.
-- El resultado de 1.338 s y 5/5 ensayos es una medicion local declarada por el autor, sin protocolo de evaluacion publico ni verificacion independiente.
-- No se especifica la topologia de la red (capas, activaciones, normalizacion de observaciones), lo que dificulta auditar el comportamiento o reentrenar la politica.
-- La tarea es muy restringida (carrera en linea recta de 2 metros); no hay evidencia de generalizacion a giros, obstaculos, terrenos irregulares o perturbaciones externas.
-- El modelo no procesa lenguaje ni vision; cualquier uso fuera del control articular del Microduck no es aplicable.
-- La licencia Apache 2.0 permite uso comercial y modificacion, pero no se documenta si el entorno de entrenamiento (`microduck_rl_unilab`) o los assets del simulador tienen condiciones adicionales.
-- La ausencia de idiomas y de especificaciones de cuantizacion impide planificar despliegues con requisitos formales de internacionalizacion o de precision numerica.
+- Es un espejo (mirror): la model card indica que la copia mantenida está en `alexhegit/microduck-policies` y que las nuevas versiones se publican allí; este repositorio se conserva solo para entradas existentes de la Arena.
+- Alcance muy restringido: está entrenada para el evento `sprint-2m` (carrera recta), no para navegación general ni otros comportamientos del robot.
+- Sin métricas de robustez: no hay datos de sim-to-real, ruido, fallos ni varianza entre episodios más allá del 5/5 local.
+- Sin documentación de arquitectura ni hiperparámetros: no se puede reproducir el entrenamiento solo con la model card.
+- Sin soporte de idiomas, texto ni otras modalidades: no debe confundirse con un modelo de lenguaje.
+- Licencia Apache 2.0 permite uso comercial con atribución y avisos, pero el modelo no incluye garantías de rendimiento en entornos reales.
+- No se especifica el SHA-256 en la model card más allá de afirmar que coincide con el de la versión mantenida; conviene verificarlo antes de usar el artefacto en producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/alexhegit/microduck-sprint-race-straight-rocm
+- Repositorio mantenido de políticas: https://huggingface.co/alexhegit/microduck-policies
+- Variante mantenida: https://huggingface.co/alexhegit/microduck-policies/tree/main/policies/sprint-race-straight-xl330-unilab-v1
+- ONNX de la variante mantenida: https://huggingface.co/alexhegit/microduck-policies/resolve/main/policies/sprint-race-straight-xl330-unilab-v1/sprint-race-straight-xl330-unilab-v1.onnx
 - Microduck Arena (Space): https://huggingface.co/spaces/pollen-robotics/microduck-arena
-- Repositorio de entrenamiento: https://github.com/rocPAI-Forge/microduck_rl_unilab
+- Proyecto de entrenamiento: https://github.com/rocPAI-Forge/microduck_rl_unilab

@@ -2,115 +2,109 @@
 
 ## Resumen
 
-Agent-Venus-35BA3B-EXL3-3.0bpw es una cuantización de 3 bits (EXL3, 3.0 bits por peso) del modelo multimodal de mezcla de expertos inclusionAI/Agent-Venus-35BA3B, publicada por Xylolabs para su uso con TabbyAPI y el runtime exllamav3. Conserva la torre de visión y la cabeza MTP (multi-token prediction) del modelo original, por lo que mantiene las capacidades de entrada imagen-texto del modelo base. El objetivo de esta variante es reducir la huella de memoria hasta aproximadamente 16,34 GB de pesos en GPU, de modo que el modelo pueda ejecutarse en tarjetas NVIDIA de 24 GB de VRAM junto con la caché de contexto.
+Agent-Venus-35BA3B-EXL3-3.0bpw es una cuantizacion EXL3 de 3,0 bits por peso (bpw) del modelo inclusionAI/Agent-Venus-35BA3B, publicada por Xylolabs en formato compatible con exllamav3 y TabbyAPI. El modelo base es un MoE multimodal de 35B parametros totales y 3B activos, desarrollado por el Venus Team de Ant Group para tareas de agentes: uso de herramientas, manejo de archivos, navegadores y aplicaciones de escritorio. Incluye torre de vision y cabeza MTP (multi-token prediction), y se distribuye con licencia Apache 2.0.
 
-El modelo base pertenece a la familia Agent-Venus de Ant Group (Venus Team), formada por agentes multimodales MoE diseñados para trabajar con herramientas, ficheros, navegadores y aplicaciones de escritorio, respetando el alcance de la petición del usuario. La variante de 35BA3B indica 35 mil millones de parámetros totales y 3 mil millones activos por token; el modelo hermano de la familia es Agent-Venus-125BA6B (125 mil millones totales, 6 mil millones activos). La familia se presenta con un informe técnico (arXiv 2612.39625) y soporte para idiomas inglés y chino.
+La relevancia de esta version cuantizada es que reduce el peso en memoria de GPU a 16,34 GB, lo que permite ejecutar el modelo completo (incluida la torre de vision) en tarjetas NVIDIA de 24 GB. Segun la model card, con 32.768 tokens de contexto ocupa 16,3 GiB de VRAM y genera 161 tokens por segundo en una H200. La tabla de n-gramas de 20,8 GB se lee desde disco y no consume VRAM.
 
-Esta cuantización es relevante ahora porque permite desplegar localmente un agente multimodal MoE sobre GPU de consumo de gama alta, con una penalización de fidelidad respecto a BF16 medida por divergencia KL media de 0,1623, y con un rendimiento que el autor cifra en 161 tokens por segundo en una NVIDIA H200 con 32.768 tokens de contexto.
+La ficha se centra en los datos publicados por Xylolabs y por la model card del modelo base inclusionAI; todo aquello no documentado se indica como no disponible.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | MoE multimodal (tipo qwen4_moe) con torre de visión y cabeza MTP; el modelo base es un transformer de mezcla de expertos |
-| Parámetros totales | 35B (según el nombre del modelo; el recuento no está verificado según la metadata del Hub) |
-| Parámetros activos | 3B (según el nombre del modelo; no verificado) |
-| Longitud de contexto | 32.768 tokens (configuración de ejemplo en TabbyAPI con `--max-seq-len 32768 --cache-size 32768`); longitud máxima del modelo base no disponible |
-| Tipos de cuantización | EXL3 a 3,0 bits por peso (exl3, 3-bit) |
-| Idiomas soportados | Inglés (en) y chino (zh) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors con cuantización EXL3 (librería exllamav3) |
+| Arquitectura | MoE multimodal (qwen4_moe) con torre de vision y cabeza MTP; cuantizacion EXL3 (exllamav3) |
+| Parametros totales | 35B (segun el nombre del modelo; recuento sin verificar) |
+| Parametros activos | 3B (segun el nombre del modelo; recuento sin verificar) |
+| Longitud de contexto | 32.768 tokens en la configuracion de arranque documentada (--max-seq-len 32768) |
+| Tipos de cuantizacion | EXL3 3,0 bpw (esta version); la familia Xylolabs ofrece EXL3 5,0/4,0/3,0 bpw y GGUF Q6_K, Q5_K_M, Q4_K_M, Q3_K_M, IQ4_XS, IQ3_XXS, IQ2_M |
+| Idiomas soportados | en, zh |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (exllamav3 / EXL3), libreria exllamav3 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un agente multimodal de tipo MoE con una torre de visión que le permite procesar entradas imagen-texto. La familia Agent-Venus se entrenó para resolver tareas agénticas (uso de herramientas, manejo de ficheros, navegador y aplicaciones de escritorio) respetando el alcance de la petición, un enfoque que Ant Group presenta como un avance simultáneo en capacidad y seguridad ("Advancing the Capability–Safety Frontier in Efficient Agentic Intelligence"). Los detalles concretos del dataset, el número de tokens de entrenamiento, la composición de los datos y si hubo RLHF o DPO no están disponibles en la información proporcionada; el informe técnico de referencia es arXiv 2612.39625.
+El modelo base es un mixtura de expertos (MoE) multimodal con arquitectura de la familia qwen4 (etiqueta `qwen4_moe`), pensado para agentes que operan con herramientas, archivos, navegadores y aplicaciones de escritorio. La cuantizacion EXL3 conserva la torre de vision y la cabeza MTP (multi-token prediction) del modelo original, de modo que la version cuantizada mantiene las capacidades de entrada imagen-texto y la decodificacion especulativa del modelo base.
 
-La variante EXL3 de Xylolabs aplica cuantización de pesos a 3,0 bits por peso manteniendo la torre de visión y la cabeza MTP. El autor publica una medición de fidelidad frente a BF16 sobre ocho textos, mediante divergencia KL media: 0,1623 para EXL3 3.0 bpw, con un top-1 de coincidencia del 88,11 %, frente a 0,0665 y 92,95 % en EXL3 5.0 bpw o 0,0749 y 92,74 % en Q6_K. La captura de la tabla indica además una penalización mayor en las respuestas generadas por el propio modelo ("own replies": 0,0999 en EXL3 3.0 bpw frente a 0,0320 en Q6_K) y en las llamadas a herramientas (0,4853 frente a 0,3477). El repo incluye además una tabla n-gram de 20,8 GB que se lee de disco y no ocupa memoria de GPU; el autor recomienda SSD. Respecto a innovaciones específicas de decodificación (por ejemplo, decodificación especulativa o atención lineal), no hay información disponible en el material proporcionado.
+El repositorio de Xylolabs incluye una tabla de fidelidad frente al BF16 original: esta version de 3,0 bpw ocupa 16,34 GB en GPU y 37,14 GB de tamano total de repo, con una divergencia KL media de 0,1623, un 88,11 % de Top-1 y un 0,4853 de error en llamadas a herramientas, medidos sobre ocho textos de evaluacion. Para comparar, la version EXL3 de 5,0 bpw reduce la KL media a 0,0665 y eleva el Top-1 al 92,95 %, a cambio de 24,75 GB en GPU. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno.
-- Razonamiento multimodal: procesamiento de entradas imagen-texto (pipeline `image-text-to-text`).
-- Uso de herramientas y function calling (tags `agent` y `tool-use`).
-- Automatización de escritorio y uso de ordenador (tag `computer-use`, con la Agent-Venus CUA Skill y una demo de clic en macOS publicada el 25 de diciembre de 2026).
-- Razonamiento agéntico multi-paso orientado a tareas con ficheros, navegador y aplicaciones.
-- Modo de pensamiento configurable: se puede desactivar con `chat_template_kwargs: {"enable_thinking": false}`.
-- Soporte multilingüe limitado a inglés y chino.
-- Compatibilidad con TabbyAPI y el runtime exllamav3, incluyendo la torre de visión (`--vision true`).
+- Generacion de texto y razonamiento multimodal (entrada imagen-texto, segun `image-text-to-text`).
+- Uso de herramientas (tool-use) y llamadas a funciones, con soporte explicito de agentes.
+- Computer use: manejo de navegadores, archivos y aplicaciones de escritorio; Xylolabs remite a la skill CUA de Agent-Venus con comprobaciones de herramientas y demo de clic en macOS.
+- Razonamiento multi-paso en entornos de agente (la model card habla de completar tareas respetando el alcance de la peticion).
+- Modo de pensamiento desactivable mediante `"chat_template_kwargs": {"enable_thinking": false}`.
+- Decodificacion con cabeza MTP (multi-token prediction) para acelerar la generacion.
+- Multilingue limitado a ingles y chino (en, zh).
 
 ## Casos de uso
 
-- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con 32.768 tokens de contexto configurados y reconocer imágenes adjuntas (capturas, documentos) gracias a su pipeline imagen-texto. La cuantización a 3 bpw permite desplegarlo en una única GPU de 24 GB, abaratando el coste por conversación.
-- Agente de automatización de escritorio: con la CUA Skill y la capacidad de uso de ordenador, puede ejecutar tareas como rellenar formularios, navegar por aplicaciones o realizar clics guiados, con el modelo cargado en TabbyAPI y visión activada.
-- Asistente de programación con tool calling: puede invocar herramientas y APIs en pipelines de integración, por ejemplo para consultar el estado de un repositorio o lanzar tareas de CI/CD, aunque la penalización en llamadas a herramientas de esta cuantización (KL 0,4853) aconseja validar las salidas.
-- Automatización de flujos con ficheros y navegador: tareas de extracción de datos de páginas web o gestión de documentos, aprovechando el entrenamiento específico de la familia en entornos de ficheros y navegador.
-- Análisis de documentos e imágenes en local: procesamiento de capturas o documentación visual en inglés y chino en un entorno con GPU de 24 GB, sin enviar datos a servicios en la nube, algo relevante para datos sensibles.
-- Evaluación e investigación de agentes: el modelo es un caso de estudio para medir el compromiso capacidad-seguridad en agentes eficientes (3B activos) y para comparar cuantizaciones EXL3 frente a GGUF con las métricas KL publicadas.
-- Prototipado en estaciones de trabajo: el proceso de arranque documentado (clonado de TabbyAPI, descarga con `hf download` y arranque con `./start.sh`) permite tener el agente operativo en minutos sobre una tarjeta de 24 GB.
+- Automatizacion de agentes de escritorio: el modelo actua sobre aplicaciones y archivos con soporte de computer use y tool calling, y cabe en una GPU de 24 GB, lo que facilita desplegarlo en estaciones de trabajo locales.
+- Atencion al cliente multi-turno: aprovecha la ventana de 32.768 tokens para mantener contexto largo de conversacion, aunque el idioma esta limitado a ingles y chino.
+- Generacion de codigo asistida por herramientas: al soportar function calling y agentes, puede integrarse en pipelines de desarrollo para ejecutar acciones sobre repositorios o shells.
+- Automatizacion de navegador: adecuado para tareas web repetitivas guiadas por instrucciones naturales, con verificacion de pasos mediante razonamiento multi-paso.
+- Procesamiento de documentos con imagen: al incluir torre de vision, puede extraer informacion de capturas y documentos escaneados dentro de un flujo de agente.
+- Evaluacion local de agentes en investigacion: la version de 3,0 bpw permite probar el comportamiento del modelo en hardware de consumo (24 GB) antes de escalar a cuantizaciones mayores o al modelo original.
+- Asistentes personales con privacidad: ejecutandose en local con TabbyAPI y pesos EXL3, evita el envio de datos a servicios externos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La documentación sí incluye métricas de fidelidad de la cuantización frente a BF16 sobre ocho textos:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Los unicos datos publicados son las metricas de fidelidad de cuantizacion de Xylolabs frente al BF16:
 
-| Cuantización | Peso en GPU | Tamaño total | Mean KL | Llamadas a herramientas | Respuestas propias | Top-1 |
-|---|---:|---:|---:|---:|---:|---:|
-| Xylolabs Q6_K (GGUF) | 29,44 GB | 52,68 GB | 0,0749 | 0,3477 | 0,0320 | 92,74 % |
-| Xylolabs Q5_K_M (GGUF) | 26,63 GB | 43,13 GB | 0,0803 | 0,3526 | 0,0390 | 92,25 % |
-| Xylolabs EXL3 5.0 bpw | 24,75 GB | 45,55 GB | 0,0665 | 0,2891 | 0,0341 | 92,95 % |
-| Xylolabs Q4_K_M (GGUF) | 23,29 GB | 35,76 GB | 0,1066 | 0,4239 | 0,0529 | 90,94 % |
-| Xylolabs EXL3 4.0 bpw | 20,55 GB | 41,35 GB | 0,0937 | 0,3593 | 0,0519 | 91,32 % |
-| Xylolabs IQ4_XS (GGUF) | 20,07 GB | 32,54 GB | 0,1313 | 0,4867 | 0,0678 | 89,65 % |
-| Xylolabs Q3_K_M (GGUF) | 19,03 GB | 31,44 GB | 0,1582 | 0,5690 | 0,0873 | 88,55 % |
-| Xylolabs IQ3_XXS (GGUF) | 16,80 GB | 29,20 GB | 0,1968 | 0,6462 | 0,1192 | 87,02 % |
-| Xylolabs EXL3 3.0 bpw | 16,34 GB | 37,14 GB | 0,1623 | 0,4853 | 0,0999 | 88,11 % |
-| Xylolabs IQ2_M (GGUF) | 14,76 GB | 27,17 GB | 0,2692 | 0,7664 | 0,1740 | 84,59 % |
+| Cuantizacion | En GPU | Tamano total | KL media | Error en tool calls | Respuestas propias | Top-1 |
+|-|-:|-:|-:|-:|-:|-:|
+| Xylolabs Q6_K | 29,44 GB | 52,68 GB | 0,0749 | 0,3477 | 0,0320 | 92,74 % |
+| Xylolabs EXL3 5,0 bpw | 24,75 GB | 45,55 GB | 0,0665 | 0,2891 | 0,0341 | 92,95 % |
+| Xylolabs EXL3 4,0 bpw | 20,55 GB | 41,35 GB | 0,0937 | 0,3593 | 0,0519 | 91,32 % |
+| Xylolabs Q4_K_M | 23,29 GB | 35,76 GB | 0,1066 | 0,4239 | 0,0529 | 90,94 % |
+| Xylolabs EXL3 3,0 bpw (esta ficha) | 16,34 GB | 37,14 GB | 0,1623 | 0,4853 | 0,0999 | 88,11 % |
+| Xylolabs IQ3_XXS | 16,80 GB | 29,20 GB | 0,1968 | 0,6462 | 0,1192 | 87,02 % |
+| Xylolabs IQ2_M | 14,76 GB | 27,17 GB | 0,2692 | 0,7664 | 0,1740 | 84,59 % |
 
-El autor indica además que, con 32.768 tokens de contexto, la cuantización consume 16,3 GiB de memoria de GPU y genera 161 tokens por segundo en una NVIDIA H200. Para el modelo base, el repositorio de inclusionAI enlaza a resultados completos de evaluación (carpeta `benchmarks/README.md` del GitHub del proyecto), no reproducidos aquí.
+Ademas, la model card indica 16,3 GiB de VRAM con 32.768 tokens de contexto y 161 tokens por segundo en una NVIDIA H200.
 
 ## Requisitos de hardware
 
-- VRAM estimada: alrededor de 16,34 GB de pesos en GPU según el autor (16,3 GiB con el contexto configurado a 32.768 tokens). A ello se suma la tabla n-gram de 20,8 GB que se lee de disco y no ocupa memoria de GPU, por lo que se recomienda almacenamiento SSD.
-- GPU recomendadas: el autor indica que esta es la menor de sus tres variantes y está pensada para tarjetas de 24 GB. En el arranque documentado se exige una NVIDIA con 24 GB de memoria; el rendimiento de 161 tokens/s se cita sobre una NVIDIA H200.
-- GPU de consumo: sí cabe en tarjetas de 24 GB; modelos concretos de consumo no se detallan en la información disponible.
-- Opciones de despliegue: TabbyAPI con exllamav3 (procedimiento documentado, con `--vision true` para activar la torre de visión); para GGUF se enlazan ficheros de la misma autora aptos para llama.cpp, no aplicables directamente a este repo EXL3.
-- Latencia y throughput: 161 tokens/s en una NVIDIA H200 con 32.768 tokens de contexto según el autor; no hay más mediciones de latencia o throughput disponibles.
+- VRAM estimada en inferencia: 16,34 GB de pesos en GPU a 3,0 bpw; 16,3 GiB con 32.768 tokens de contexto segun la model card.
+- GPU recomendadas: NVIDIA H200 (medicion documentada de 161 tokens/s), tarjetas de 24 GB como objetivo minimo declarado por el autor.
+- Cabe en GPU de consumo de 24 GB (por ejemplo, RTX 4090), siempre que se reserve espacio para la cache KV a 32.768 tokens.
+- La tabla de n-gramas de 20,8 GB se lee desde disco y no consume VRAM; se recomienda SSD.
+- Despliegue: TabbyAPI con exllamav3 (comando de arranque documentado con `--max-seq-len 32768 --cache-size 32768 --vision true`). Otros motores compatibles con EXL3 no se detallan; la version GGUF de Xylolabs es la alternativa para llama.cpp.
+- Requisitos de software: git, Python 3.10 a 3.14 y una GPU NVIDIA.
+- Latencia y throughput: 161 tokens/s en H200 con 32.768 tokens de contexto (dato unico disponible).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros totales / activos | Contexto | Cuantización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion 3,0-5,0 bpw | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xylolabs/Agent-Venus-35BA3B-EXL3-3.0bpw | 35B / 3B (según nombre, no verificado) | 32.768 configurados en TabbyAPI | EXL3 3.0 bpw | Apache-2.0 | Hugging Face (exllamav3 / TabbyAPI) |
-| inclusionAI/Agent-Venus-35BA3B | 35B / 3B (según nombre, no verificado) | No disponible | BF16/base | Apache-2.0 | Hugging Face |
-| inclusionAI/Agent-Venus-125BA6B | 125B / 6B (según nombre, no verificado) | No disponible | Base | Apache-2.0 (según repositorio de la familia) | Hugging Face |
-| Xylolabs/Agent-Venus-35BA3B-GGUF | 35B / 3B | No disponible | GGUF (Q3_K_M, Q6_K, etc.) | Apache-2.0 | Hugging Face (llama.cpp) |
+| Agent-Venus-35BA3B-EXL3-3.0bpw (esta ficha) | 35B totales, 3B activos | 32.768 tokens (config. documentada) | EXL3 3,0 bpw | Apache 2.0 | Hugging Face, 31 descargas |
+| Agent-Venus-35BA3B (modelo base BF16) | 35B totales, 3B activos | no disponible | no aplica | Apache 2.0 | Hugging Face |
+| Agent-Venus-125BA6B | 125B totales, 6B activos | no disponible | no disponible | Apache 2.0 | Hugging Face |
+| Xylolabs Agent-Venus-35BA3B GGUF | 35B totales, 3B activos | no disponible | Q4_K_M, Q3_K_M e IQ3_XXS con metricas publicadas | Apache 2.0 | Hugging Face |
 
-La comparativa directa con modelos de otros fabricantes del mismo tamaño no está disponible en el material proporcionado.
+No se dispone de modelos comparables de terceros con datos verificados en la informacion proporcionada; la comparativa se limita a la familia Agent-Venus.
 
 ## Limitaciones y advertencias
 
-- Fidelidad reducida: la cuantización a 3,0 bpw aparece con Mean KL de 0,1623 frente a 0,0749 de Q6_K y 0,0665 de EXL3 5.0 bpw; las llamadas a herramientas son la parte más afectada (0,4853), lo que puede degradar la fiabilidad en agentes que dependen de tool calling.
-- El recuento de parámetros indicado en el nombre (35BA3B) no está verificado, según la metadata del Hub; no debe inferirse memoria ni tamaño de pesos a partir de ese número.
-- Idiomas limitados a inglés y chino; el rendimiento en castellano no está documentado.
-- Longitud de contexto máxima del modelo base no disponible; la configuración de 32.768 tokens es la de ejemplo del autor y está condicionada por la VRAM disponible.
-- Sesgos y riesgo de alucinación: no hay documentación específica en la información proporcionada; el modelo base es un agente multimodal entrenado con foco en seguridad y alcance de la petición, pero no se detallan evaluaciones de sesgo.
-- Restricciones de licencia: Apache-2.0 permite uso comercial; deben consultarse el fichero NOTICE del repositorio y la licencia del modelo base.
-- Almacenamiento: además de los pesos, se recomienda SSD por la tabla n-gram de 20,8 GB leída de disco.
-- Dependencia de runtime: la variante EXL3 requiere exllamav3/TabbyAPI; no es directamente utilizable en llama.cpp, vLLM u Ollama.
-- El modelo es un snapshot reciente (creado el 29 de diciembre de 2026) con 0 descargas y 0 likes, por lo que no existe aún validación comunitaria.
+- La cuantizacion a 3,0 bpw degrada notablemente la fidelidad: KL media de 0,1623 frente a 0,0665 en 5,0 bpw, y error en llamadas a herramientas de 0,4853. Para agentes con tool calling sensible, se recomienda valorar cuantizaciones mayores.
+- El modelo base solo declara soporte de ingles y chino; no hay datos de rendimiento en castellano.
+- El contexto de 32.768 tokens es el de la configuracion documentada en TabbyAPI; la longitud maxima real del modelo base no se indica en la informacion disponible.
+- Riesgo de alucinacion: no hay evaluaciones de seguridad ni de alucinacion publicadas en la informacion disponible; la model card menciona el eje "Capability-Safety" pero no aporta cifras.
+- Licencia Apache 2.0, igual que el original, permisiva para uso comercial con las obligaciones habituales de atribucion y NOTICE.
+- El tamaño de parametros proviene del nombre del modelo y no esta verificado; no se debe inferir VRAM a partir de ese recuento.
+- Requiere la version concreta de TabbyAPI indicada en el quickstart (`263a74089a418e02405573278d215287511dbe5d`); otras versiones pueden no cargar los pesos EXL3 con vision.
+- El vision tower y la cabeza MTP están incluidos, por lo que el modo texto puro sin vision no se prueba de forma separada en la informacion disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Xylolabs/Agent-Venus-35BA3B-EXL3-3.0bpw
 - Modelo base: https://huggingface.co/inclusionAI/Agent-Venus-35BA3B
-- Modelo hermano 125BA6B: https://huggingface.co/inclusionAI/Agent-Venus-125BA6B
 - Variante GGUF de Xylolabs: https://huggingface.co/Xylolabs/Agent-Venus-35BA3B-GGUF
-- Informe técnico (PDF): https://arxiv.org/pdf/2612.39625
-- Página del proyecto: https://www.inclusion-ai.org/Agent-Venus/
-- Repositorio GitHub: https://github.com/inclusionAI/Agent-Venus/
-- Resultados completos de evaluación: https://github.com/inclusionAI/Agent-Venus/blob/main/benchmarks/README.md
-- Codebook: https://github.com/inclusionAI/Agent-Venus/blob/main/codebook/README.md
-- Skill CUA: https://github.com/inclusionAI/Agent-Venus/blob/main/skills/agent-venus-cua/SKILL.md
-- Demo de clic en macOS: https://github.com/inclusionAI/Agent-Venus/blob/main/skills/agent-venus-cua/references/macos.md#click-demo
-- TabbyAPI: https://github.com/theroyallab/tabbyAPI
-- Licencia del modelo base: https://huggingface.co/inclusionAI/Agent-Venus-35BA3B/blob/main/LICENSE
-- README en chino del modelo base: https://huggingface.co/inclusionAI/Agent-Venus-35BA3B/blob/main/README_CN.md
+- Guia Model Zoo: https://modelzoo.xylolabs.com/m/agent-venus-35ba3b-exl3-3.0bpw/
+- Repositorio TabbyAPI: https://github.com/theroyallab/tabbyAPI
+- Informe tecnico (PDF): https://arxiv.org/pdf/2612.39625
+- GitHub Agent-Venus: https://github.com/inclusionAI/Agent-Venus/
+- Resultados completos: https://github.com/inclusionAI/Agent-Venus/blob/main/benchmarks/README.md
+- Pagina del proyecto: https://www.inclusion-ai.org/Agent-Venus/
+- Modelo 125BA6B: https://huggingface.co/inclusionAI/Agent-Venus-125BA6B
+- Licencia: https://huggingface.co/inclusionAI/Agent-Venus-35BA3B/blob/main/LICENSE

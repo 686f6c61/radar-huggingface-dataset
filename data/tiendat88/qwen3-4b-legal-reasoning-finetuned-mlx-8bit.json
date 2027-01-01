@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "Tiendat88/qwen3-4b-legal-reasoning-finetuned-mlx-8bit",
+  "slug": "tiendat88-qwen3-4b-legal-reasoning-finetuned-mlx-8bit",
+  "author": "Tiendat88",
+  "url": "https://huggingface.co/Tiendat88/qwen3-4b-legal-reasoning-finetuned-mlx-8bit",
+  "created_at": "2027-01-01T10:24:12.000Z",
+  "updated_at": "2027-01-01T10:34:20.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "mlx",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "mlx",
+    "safetensors",
+    "qwen3",
+    "8-bit",
+    "text-generation",
+    "conversational",
+    "en",
+    "base_model:VietTung04/qwen3-4b-legal-reasoning-finetuned",
+    "base_model:quantized:VietTung04/qwen3-4b-legal-reasoning-finetuned",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4022468096,
+  "parameters_human": "4.02B",
+  "storage_bytes": 4285580988,
+  "storage_human": "4.3 GB",
+  "context_length": null,
+  "base_model": "VietTung04/qwen3-4b-legal-reasoning-finetuned",
+  "formats": [
+    "mlx",
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

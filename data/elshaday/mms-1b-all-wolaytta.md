@@ -2,85 +2,83 @@
 
 ## Resumen
 
-Elshaday/mms-1b-all-wolaytta es un modelo de reconocimiento automático del habla (ASR) para el wolaytta, una lengua etíope de bajos recursos, desarrollado por el usuario Elshaday a partir del modelo multilingüe `facebook/mms-1b-all` de Meta. Adapta la arquitectura Masivamente Multilingüe del Habla (MMS) de Meta a una única lengua, con el objetivo de cubrir una carencia notable de tecnología del habla en idiomas africanos poco representados.
+Elshaday/mms-1b-all-wolaytta es un modelo de reconocimiento automático del habla (ASR) especializado en wolaytta (codigo ISO 639-3: wal), una lengua de Etiopia de bajos recursos. Se trata de un ajuste fino (fine-tuning) del modelo base facebook/mms-1b-all de Meta, que forma parte de la familia Massively Multilingual Speech (MMS), construida sobre la arquitectura wav2vec2. El modelo realiza la transcripcion de audio a texto en wolaytta.
 
-El modelo resuelve el problema de la transcripción de audio en wolaytta mediante una arquitectura Wav2Vec2 con cabeza CTC (Connectionist Temporal Classification), heredada del modelo base. Se distribuye como un fine-tuning del checkpoint multilingüe de 1.000 millones de parámetros de Meta, lo que permite reutilizar el preentrenamiento multilingüe y adaptarlo a una lengua concreta con recursos limitados.
+Con un tamano de repositorio de 3,9 GB, el modelo se publica en formato safetensors y es compatible con la libreria transformers (`pipeline: automatic-speech-recognition`). Su relevancia principal radica en que el wolaytta cuenta con muy pocos recursos digitales de voz, por lo que un modelo ASR ajustado especificamente para esta lengua facilita aplicaciones de transcripcion, archivado y accesibilidad linguistica en un contexto de baja disponibilidad de datos.
 
-Es relevante por su enfoque en lenguas de bajos recursos: el wolaytta (código ISO `wal`) cuenta con muy pocos modelos ASR públicos, y este checkpoint contribuye a la investigación en reconocimiento de voz multilingüe y al desarrollo de aplicaciones de voz para lenguas etíopes. El repositorio ocupa 3,9 GB y se publica bajo licencia MIT.
+El acceso al modelo esta restringido (gated): requiere aceptar las condiciones en la pagina de Hugging Face. La licencia declarada es MIT. Los parametros exactos del ajuste fino no estan verificados y no deben inferirse del recuento del repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Wav2Vec2 con cabeza CTC (Connectionist Temporal Classification) |
-| Parametros totales | Heredados de `facebook/mms-1b-all` (aprox. 1.000 millones; no verificado en este repositorio) |
-| Parametros activos | no disponible (arquitectura densa, no MoE) |
-| Longitud de contexto | no disponible (no aplica a ASR; ventana dependiente de la longitud del audio) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors en precision original; cuantizacion no especificada) |
-| Idiomas soportados | wolaytta (`wal`), con identificadores de escritura `wal-script_ethiopic` y `wal-script_latin` |
+| Arquitectura | wav2vec2 (fine-tuning de facebook/mms-1b-all) |
+| Parametros totales | No disponible (recuento sin verificar; no inferir del tamano de pesos) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Wolaytta (wal) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (libreria Transformers) |
+| Formato de pesos | safetensors (tambien con soporte transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura MMS-1B-All de Meta, un backbone Wav2Vec2 que procesa audio a 16.000 Hz y produce logits mediante una capa de salida CTC. El modelo base `facebook/mms-1b-all` fue preentrenado de forma masiva y multilingüe por Meta AI en miles de lenguas, y este repositorio representa un ajuste fino (fine-tune) sobre ese checkpoint para el wolaytta. La model card no detalla los datos de entrenamiento utilizados para el fine-tuning, el número de horas de audio, la composición del dataset ni si se emplearon técnicas de alineación o adapters de idioma específicos.
+La arquitectura subyacente es wav2vec2, un modelo de codificacion de audio auto-supervisado que aprende representaciones del habla a partir de audio no etiquetado y posteriormente se ajusta para tareas de transcripcion. El modelo parte de facebook/mms-1b-all, el checkpoint multilingue de MMS-1B, y se ha ajustado de forma especifica para el wolaytta. No se dispone en la informacion proporcionada de detalles sobre el volumen de datos de entrenamiento, la composicion del corpus de wolaytta ni si se aplico algun esquema de refinamiento adicional (RLHF/DPO no aplica de forma directa en ASR).
 
-No se documentan innovaciones técnicas adicionales en la model card: el pipeline estándar para MMS-1b-all implica seleccionar el identificador de idioma correspondiente en el procesador (`target_lang`) para activar los adapters de idioma del modelo; el código de ejemplo del autor usa `wal-script_ethiopic`. No hay información sobre RLHF, DPO ni decodificación especulativa, que no aplican de forma estándar a modelos ASR.
+La innovacion relevante es el uso de adaptacion en un modelo multilingue masivo para transferir capacidad a una lengua con pocos recursos, lo que reduce la necesidad de grandes corpus transcritos en wolaytta.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en wolaytta: transcripción de audio mono a 16 kHz a texto.
-- Soporte de dos convenciones de escritura mediante identificadores: `wal-script_ethiopic` y `wal-script_latin`.
-- Entrada de audio a 16 kHz, mono; salida de transcripción de texto.
-- Integración con la librería `transformers` (clases `AutoProcessor` y `Wav2Vec2ForCTC`).
-- Hereda del modelo base MMS la arquitectura de adapters de idioma para selección de lengua objetivo.
-- No dispone de capacidades de generación de texto libre, visión, tool calling, razonamiento multi-paso ni modo de reflexión (es un modelo ASR puro).
+- Reconocimiento automatico del habla (audio a texto) en wolaytta.
+- Transcripcion de audio en un unico idioma objetivo (wal); no se documenta deteccion automatica de idioma.
+- Compatible con el pipeline `automatic-speech-recognition` de transformers.
+- Soporte de inferencia mediante endpoints (tag `endpoints_compatible`).
+- Capacidad para ajustarse a un corpus de baja disponibilidad, lo que facilita la transcripcion de grabaciones existentes.
+- No se documentan capacidades de tool calling, razonamiento multietapa, vision, audio adicional ni modo de pensamiento.
 
 ## Casos de uso
 
-- Transcripción de grabaciones de investigación en wolaytta: el modelo convierte archivos de audio de entrevistas, corpus lingüísticos o grabaciones de campo en texto para estudios sociolingüísticos y construcción de datasets.
-- Subtitulado y accesibilidad de contenido en wolaytta: se puede usar para generar subtítulos de vídeos o podcasts en esta lengua, facilitando el acceso a personas con discapacidad auditiva.
-- Investigación en reconocimiento de voz de bajos recursos: sirve como punto de partida para fine-tunings adicionales y para comparar metodologías de adaptación en lenguas etíopes.
-- Desarrollo de aplicaciones de voz para comunidades wolayttahablantes: asistentes de dictado o transcripción de notas de voz, una vez validada la calidad en el dominio concreto.
-- Evaluación de modelos multilingües frente a monolingües: permite medir cuánto mejora un fine-tune específico respecto al modelo base MMS en el mismo test set.
-- Generación de datos etiquetados: transcripción asistida de audio para construir corpus de texto en wolaytta, que a su vez pueden alimentar modelos de traducción o TTS.
+- Transcripcion y archivado de grabaciones en wolaytta: convertir entrevistas, programas de radio o material oral historico a texto para su preservacion digital, aprovechando que es un modelo especializado en la lengua.
+- Subtitulado y accesibilidad: generar subtitulos automaticos para contenido audiovisual en wolaytta destinado a personas con discapacidad auditiva o para divulgacion en la comunidad.
+- Investigacion linguistica conversacional: transcribir corpus de habla wolaytta para construir bases de datos anotadas, entrenar modelos posteriores o analizar variacion dialectal.
+- Educacion y materiales digitales: convertir lecciones en audio a texto para crear apuntes o material de estudio asequible en wolaytta.
+- Aplicaciones de atencion en servicios publicos: transcripcion de llamadas o consultas en wolaytta para registro y analisis posterior, con revision humana.
+- Sistemas de busqueda sobre audio: indexar contenido hablado en wolaytta creando transcripciones que permitan la consulta textual.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
-La model card menciona que el modelo debería evaluarse sobre un conjunto de test de wolaytta retenido usando WER (Word Error Rate) y CER (Character Error Rate), pero no incluye los resultados ni el número de utterances del test set.
-
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: alrededor de 4 GB en fp32 para los ~1.000 millones de parámetros del backbone; el repositorio ocupa 3,9 GB en disco en safetensors, por lo que en fp32 la VRAM está en ese orden de magnitud (estimación no verificada, ya que la model card no proporciona cifras).
-- GPU recomendadas: una GPU con al menos 4-8 GB de VRAM para inferencia en fp32, como RTX 3060, RTX 4070 o RTX 4090; GPUs de clase A100 o H100 para cargas por lotes y alto throughput.
-- Consumo por lotes: con batching de audio largo la memoria crece con la duración de los audios, por lo que conviene segmentar audios extensos.
-- Opciones de despliegue: Hugging Face `transformers` en Python (serie `Wav2Vec2ForCTC`); opciones de cuantizacion o exportación como ONNX no están documentadas en el repositorio.
+- El modelo esta pensado para inferencia de ASR en wav2vec2; el tamano de repo es 3,9 GB, pero los parametros exactos no estan verificados.
+- VRAM estimada para inferencia: no disponible con precision; un checkpoint wav2vec2 de la familia MMS-1B suele requerir varios GB de VRAM en precision completa, pero no debe asumirse una cifra concreta sin verificacion.
+- GPU recomendadas: no disponibles datos especificos; para modelos de esta escala se recomiendan GPU de datacenter (A100, H100) o GPU consumer de gama alta (RTX 3090/4090) si se dispone de memoria suficiente.
+- Cabe en consumer GPU: no se dispone de verificacion; depende del uso de cuantizacion o reduccion de precision, que no esta documentada.
+- Opciones de despliegue: transformers (pipeline automatic-speech-recognition) y endpoints compatibles; no se documenta soporte de llama.cpp, Ollama, vLLM o TGI para este checkpoint concreto.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Elshaday/mms-1b-all-wolaytta | ~1.000 millones (heredados de MMS-1b-all) | no aplica (ASR) | wolaytta (`wal`) | MIT | Fine-tune monoidioma de MMS-1b-all; sin benchmarks publicados |
-| facebook/mms-1b-all | ~1.000 millones | no aplica (ASR) | miles de lenguas | CC-BY-NC (según model card del modelo base) | Modelo base multilingüe de Meta; incluye wolaytta entre sus lenguas |
-| facebook/wav2vec2-large-xlsr-53 | ~300 millones | no aplica (ASR) | 53 lenguas (preentrenamiento) | Apache 2.0 / no disponible en concreto | Modelo base alternativo para fine-tuning en lenguas de bajos recursos |
-| Whisper (large / medium) de OpenAI | 769M / 1550M | no aplica (ASR) | ~99 lenguas (no todas las etíopes) | MIT (código) / pesos con licencia propia | No cubre wolaytta de forma garantizada |
+| Elshaday/mms-1b-all-wolaytta | No disponible (base MMS-1B) | No disponible | Sin benchmarks publicados | MIT | Gated en Hugging Face |
+| facebook/mms-1b-all | Familia MMS-1B (multilingue) | No disponible | Sin datos en la informacion proporcionada | No disponible en la informacion | Publico en Hugging Face |
+| Otros ajustes wav2vec2 para lenguas de bajos recursos | No disponible | No disponible | No disponible | Variable | No disponible |
+
+La comparativa detallada con modelos concretos de ASR para lenguas etiopicas no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La calidad del reconocimiento puede variar según hablante, acento, entorno de grabación y estilo de habla; la propia model card lo advierte.
-- El rendimiento en habla espontánea puede diferir del obtenido en habla leída.
-- El wolaytta tiene varias convenciones de escritura; la salida de transcripción puede depender del script usado durante el entrenamiento del adapter de idioma.
-- No debe asumirse un rendimiento igual en otras lenguas: el modelo está especializado en wolaytta.
-- No hay datos de evaluación publicados (WER/CER): antes de uso en producción se recomienda una evaluación independiente sobre un test set propio.
-- Riesgo de alucinación: no es un modelo generativo libre, pero pueden producirse transcripciones erróneas en segmentos ambiguos o con ruido; se recomienda revisión humana en aplicaciones sensibles.
-- La licencia del checkpoint es MIT, pero el modelo base `facebook/mms-1b-all` tiene su propia licencia; Verificar las condiciones del modelo base antes de uso comercial del fine-tune.
-- El recuento de parámetros no está verificado en este repositorio; el tamaño de 3,9 GB corresponde al repo completo con pesos safetensors.
+- Sesgos conocidos: al entrenarse con datos limitados de wolaytta, el modelo puede presentar sesgo hacia los dominios y voces presentes en el corpus de ajuste.
+- Riesgo de alucinacion: en ASR es posible que el modelo genere transcripciones incorrectas o silencios; conviene aplicar revision humana en usos criticos.
+- Limitaciones de idioma: solo esta documentado el soporte de wolaytta (wal); no se garantiza el rendimiento en otros idiomas o dialectos.
+- Restricciones de licencia: la licencia es MIT, pero el acceso esta restringido (gated) y requiere aceptar las condiciones en Hugging Face.
+- Caveat de produccion: el modelo base es MMS-1B y el ajuste fino no esta verificado; no se deben inferir tamanos de pesos ni requisitos de VRAM a partir del recuento de parametros sin verificar.
+- No se documentan resultados de benchmarks, por lo que la calidad real en datos nuevos debe evaluarse antes de un despliegue productivo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Elshaday/mms-1b-all-wolaytta
 - Modelo base: https://huggingface.co/facebook/mms-1b-all
-- Paper de MMS (Meta AI): https://arxiv.org/abs/2305.15425 (Massively Multilingual Speech; referencia del proyecto MMS-1b-all)
+- Paper de MMS (no enlazado en la informacion proporcionada; referencia conocida: Massively Multilingual Speech, Meta AI)

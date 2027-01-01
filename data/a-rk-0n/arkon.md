@@ -1,105 +1,91 @@
 # a-rk-0n/arkon
 
 ## Resumen
+Arkon (a-rk-0n/arkon) es una distribución GGUF de inferencia en punto fijo cuantizado (Q14.18) del modelo base BlinkDL/rwkv7-g1, con 7.200.194.560 parámetros de pesos completos y un diseño orientado a ejecución libre de operaciones en coma flotante (zero-mul) en x86_64, ARM64 con NEON/AVX2 y RISC-V con extensión RVV. Lo desarrolla el autor a-rk-0n y se publica bajo licencia Apache 2.0 en formato GGUF, tamaño de repositorio 14,3 GB y 16.507 descargas en el momento de la consulta.
 
-Arkon (`a-rk-0n/arkon`) es una cuantización en formato GGUF del modelo base `BlinkDL/rwkv7-g1`, publicada por el usuario `a-rk-0n` como parte de la familia de artefactos `Arkon v1.0.28`. El modelo emplea la arquitectura recurrente RWKV-7 (familia RWKV, alternativa a los transformers con estado lineal), lo que le permite gestionar secuencias de texto mediante un estado recurrente en lugar de un mecanismo de atención cuadrático. Cuenta con 7.200.194.560 parámetros y está orientado a generación de texto conversacional y tareas de razonamiento multi-turno.
+Su relevancia radica en que propone un motor de inferencia local para CPU sin coma flotante y con cuantización de punto fijo Q14.18, junto a un ecosistema de herramientas (arkond, OMRI y el formato de plugins .arkplug) documentado en preprints depositados en CERN Zenodo. El modelo admite 16 idiomas, entre ellos español, ruso, chino, japonés y árabe, y está etiquetado como compatible con endpoints conversacionales.
 
-La publicación destaca por su enfoque en cuantizaciones de baja precisión (INT3 e INT4, además de primitivas en torno a 1,60 y 2,0 bits por peso) y por su motor de inferencia propio, `arkond`, escrito en Rust y C11 con aritmética de punto fijo Q14.18 sin operaciones en coma flotante. El repositorio ocupa 14,3 GB e incluye pesos en GGUF con soporte para `mmap`, optimizaciones NEON y AVX2 para ARM64 y x86_64 respectivamente.
-
-La relevancia actual radica en que Arkon propone una alternativa ejecutable en hardware modesto (VRAM por debajo de 2 GiB mediante streaming por capas) para un modelo de 7,2B parámetros con licencia Apache 2.0 y cobertura multilingüe de 17 idiomas, acompañada de documentación científica (preprints auto-depositados en Zenodo) sobre cuantización, memoria y especulación.
+La arquitectura base es RWKV-7 (recurrente lineal de tipo State Space Model), con 7,2B parámetros y sin atención cuadrática clásica. No hay información disponible sobre longitud de contexto máxima, número de tokens de entrenamiento ni esquema de cuantizaciones soportadas más allá de GGUF.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RWKV-7 (recurrente lineal, familia `BlinkDL/rwkv7-g1`) |
-| Parametros totales | 7.200.194.560 (aproximadamente 7,2B) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | INT3, INT4, paneles `ARKTPN01` de 1,60 bpw, primitivas RHT+Trellis de 2,0 bpw |
-| Idiomas soportados | en, ru, zh, de, fr, es, pt, it, pl, uk, ja, ko, ar, tr, hi, vi, he (17 idiomas) |
+| Arquitectura | Recurrente lineal RWKV-7 (base BlinkDL/rwkv7-g1), incorpora optimizaciones zero-mul y aritmética de punto fijo Q14.18 |
+| Parametros totales | 7.200.194.560 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF; cuantizaciones adicionales no disponibles (la model card menciona Q14.18 en el motor y paneles ARKTPN01 a 1.60 bpw, pero no se detallan tipos GGUF concretos) |
+| Idiomas soportados | en, ru, zh, de, fr, es, pt, it, pl, uk, ja, ko, ar, tr, hi, vi, he |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
+El modelo deriva de BlinkDL/rwkv7-g1 y conserva la arquitectura RWKV-7, un modelo de espacio de estados lineal recurrente con evolución de estado sigilo ideológica que evita la atención cuadrática y permite inferencia con memoria constante. La contribución de a-rk-0n se centra en el motor y el cómputo: arkond, implementado en Rust y C11 con aritmética de punto fijo Q14.18, sin operaciones en coma flotante en x86_64 y ARM64 (full-ELF zero-float). La model card menciona además optimizaciones zero-mul, soporte RISC-V RVV, y formatos experimentales como ARKTPN01 (paneles Base-3 a 1.60 bpw), ARKEMB01 y ROSA-256 para decodificación especulativa con paridad de argmax.
 
-Arkon es una cuantización del modelo `BlinkDL/rwkv7-g1`, perteneciente a la séptima generación de la arquitectura RWKV. A diferencia de los transformers estándar, RWKV-7 combina componentes de atención lineal y recurrencia con estado, de modo que el coste de memoria durante la inferencia no crece cuadráticamente con la longitud de la secuencia. El modelo cuenta con aproximadamente 7,2B de parámetros totales en un único conjunto de pesos (no es una arquitectura MoE).
-
-El modelo original `rwkv7-g1` está entrenado en un corpus multilingüe que cubre los 17 idiomas listados. La información disponible no detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de ajuste como RLHF o DPO. Las innovaciones técnicas documentadas por el autor se centran en el motor `arkond` y en las técnicas de cuantización: codificación FWHT, paneles Base-3 `ARKTPN01` de 1,60 bpw, primitivas RHT+Trellis de 2,0 bpw, streaming por capas para ejecución en menos de 2 GiB de VRAM y decodificación especulativa `ROSA` con paridad argmax del 100% en los tests reportados.
+No hay información disponible sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO. Los preprints referenciados documentan mejoras de infraestructura (streaming sub-2GiB, cuantización zero-RAM, especulación ROSA, memoria direccionable y grabable), pero no requisitos de entrenamiento del modelo base. Se han publicado 8 preprints autodepositados en Zenodo, no sujetos a revisión por pares, que describen estos componentes.
 
 ## Capacidades
-
-- Generación de texto conversacional en 17 idiomas (inglés, ruso, chino, alemán, francés, español, portugués, italiano, polaco, ucraniano, japonés, coreano, árabe, turco, hindi, vietnamita y hebreo).
-- Razonamiento multi-turno dentro de un dialogo con estado recurrente (sin recálculo completo de la atención sobre contextos largos).
-- Inferencia eficiente en hardware de consumo y ARM64 gracias a `mmap`, NEON y AVX2.
-- Ejecución en punto fijo Q14.18 sin operaciones en coma flotante en x86_64 y ARM64 (motor `arkond`).
-- Decodificación especulativa `ROSA` con paridad argmax idéntica a la decodificación greedy (según los tests del autor).
-- Integración con endpoints compatibles mediante la etiqueta `endpoints_compatible` del Hub.
-- No se documenta soporte nativo de vision, audio, tool calling ni function calling en la información disponible.
+- Generación de texto conversacional en 16 idiomas, incluidos español, inglés, ruso, chino, japonés, coreano, árabe, hindi, hebreo y vietnamita.
+- Inferencia con memoria constante propia de modelos recurrentes RWKV-7, adecuada para secuencias largas sin atención cuadrática.
+- Soporte de cuantización y ejecución GGUF, con motor arkond en CPU (x86_64, ARM64 con NEON/AVX2 y RISC-V RVV).
+- Decodificación especulativa ROSA con paridad de argmax (según la documentación del proyecto).
+- Mecanismos de memoria y parcheado de estado mediante ARKQL y plugins .arkplug (declarados en los preprints).
+- Compatibilidad con endpoints de tipo OpenAI (tag endpoints_compatible).
+- Capacidades de tool calling / agentes: no disponible en la información proporcionada.
+- Capacidades de visión o audio: no disponibles en la información proporcionada.
 
 ## Casos de uso
-
-- Asistente conversacional multilingüe en dispositivos: desplegando el GGUF con cuantización INT4 sobre CPU ARM64 o GPU domesticas, el modelo puede gestionar dialogos en 17 idiomas con un footprint de memoria reducido gracias al estado recurrente RWKV-7.
-- Inferencia en equipos con poca VRAM: el pipeline de streaming por capas del motor `arkond` permite ejecutar los 7,2B en tornos a 2 GiB de VRAM, habilitando despliegues en GPUs de 4-8 GB.
-- Procesamiento de texto en el borde (edge computing): la combinación de `mmap`, NEON y cuantizaciones de baja precisión permite servir el modelo en servidores ARM64 sin GPU dedicada.
-- Investigación en cuantización: el modelo sirve como referencia reproducible para comparar esquemas INT3/INT4 frente a las primitivas RHT+Trellis de 2,0 bpw o los paneles `ARKTPN01` de 1,60 bpw.
-- Experimentos de memoria y anonimato: los preprints del autor documentan memoria reversible L0–L3 con `crypto-shredding`, util para entornos con requisitos de borrado seguro de historiales conversacionales.
-- Herramientas internas de generacion de texto en producción con requisitos de licencia permisiva (Apache 2.0) y despliegue self-hosted.
+- Asistente conversacional local en CPU sin GPU: el modelo en GGUF puede ejecutarse con arkond en estaciones de trabajo x86_64 o ARM64 sin operaciones de coma flotante, ideal para entornos aislados con requisitos de reproducibilidad numérica.
+- Generación de texto en 16 idiomas: clúster de redacción multilingüe para medios o soporte con detección y generación en español, inglés, árabe o hindi usando un único punto de inferencia.
+- Despliegue en dispositivos ARM64 (Raspberry Pi, servidores ARM, SoC con NEON): el motor nativo con cuantización GGUF permite servir un modelo de 7,2B en hardware limitado sin dependencias de CUDA.
+- Investigación en arquitecturas recurrentes: RWKV-7 es una familia alternativa a Transformer; sirve para experimentos de memoria de estado, especulación ROSA y cuantización a 1.60 bpw.
+- Servicio de inferencia con memoria constante para sesiones largas: la naturaleza recurrente de RWKV-7 permite mantener el estado sin escalar el KV cache, útil en chat multi-turno extenso.
+- Integración en pipelines con endpoints compatibles OpenAI: gracias al tag endpoints_compatible, puede exponerse tras un gateway para aplicaciones que ya hablan el protocolo /v1/chat/completions.
+- Experimentación con parcheado de estado ARKQL y plugins .arkplug: casos de personalización y manipulación post-entrenamiento del estado recurrente en entornos reproducibles.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: inferior a 2,00 GiB en modo streaming por capas (según el preprint "Arkon-Stream Sub-2GiB"), aproximadamente 3,50 GiB mediante adaptación de un solo pase (Null-Space Woodbury).
-- GPU recomendadas: no se especifica un modelo concreto; el objetivo declarado es la ejecución en hardware de consumo y ARM64.
-- Cabe en GPU de consumo: si, con cuantización INT4 o primitivas de 1,60–2,0 bpw y el motor de streaming por capas.
-- Opciones de despliegue: motor propio `arkond` (Rust + C11), compatible con la etiqueta `endpoints_compatible` del Hub; se desconoce si existe soporte oficial en vLLM, llama.cpp, Ollama o TGI para RWKV-7 GGUF.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Con 7,2B parámetros en GGUF, las estimaciones habituales oscilan entre ~4 GiB (cuantización de 4 bits) y ~14 GiB (fp16/base), pero no hay cifras oficiales publicadas en la model card.
+- GPU recomendadas: no disponible. El proyecto está orientado a CPU con arkond, no a GPU NVIDIA/AMD.
+- Cabe en consumer GPU: no disponible en la información proporcionada; el diseño del proyecto es explícitamente para ejecución en CPU x86_64, ARM64 y RISC-V.
+- Opciones de despliegue: arkond (Rust + C11) con Q14.18; GGUF puede cargarse en herramientas compatibles con el formato, aunque la model card no detalla compatibilidad con vLLM, llama.cpp, Ollama o TGI para RWKV-7.
+- Latencia y throughput estimados: no disponibles. La model card menciona streaming sub-2GiB y un "80 MiB mmap commutator" en preprints, sin cifras de tokens/segundo.
 
 ## Comparativa con modelos similares
-
-| Modelo | Arquitectura | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Arquitectura | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Arkon (`a-rk-0n/arkon`) | RWKV-7 recurrente, GGUF cuantizado | 7,2B | no disponible | Apache 2.0 | Hugging Face |
-| `BlinkDL/rwkv7-g1` (modelo base) | RWKV-7 | no disponible | no disponible | no disponible en la informacion | Hugging Face |
-| Qwen2.5-7B-Instruct | Transformer denso | 7,6B | 32k (estandar del modelo) | Qwen License | Hugging Face, vLLM, llama.cpp |
-| Mistral-7B-Instruct v0.3 | Transformer denso | 7,2B | 32k | Apache 2.0 | Hugging Face, vLLM, llama.cpp |
+| a-rk-0n/arkon | 7.2B | RWKV-7 (recurrente) | No disponible | Apache 2.0 | GGUF en Hugging Face |
+| BlinkDL/rwkv7-g1 (base) | No disponible | RWKV-7 | No disponible | No disponible en esta ficha | Hugging Face |
+| Modelos Transformer 7B (referencia genérica) | 7B | Transformer denso | 4K-32K típico | Variable | Variable |
 
-La comparativa con Qwen2.5-7B-Instruct y Mistral-7B-Instruct v0.3 se ofrece como referencia general de la categoría; no se dispone de datos de benchmarks que permitan cuantificar la diferencia de rendimiento frente a Arkon.
+No se ofrecen comparativas detalladas con modelos de terceros porque la información proporcionada no incluye benchmarks ni especificaciones de alternativas concretas.
 
 ## Limitaciones y advertencias
-
-- Modelo cuantizado: la precisión INT3/INT4 puede degradar tareas de razonamiento y matemáticas frente al modelo base `BlinkDL/rwkv7-g1`.
-- Riesgo de alucinacion inherente a los modelos generativos de 7,2B parámetros; no se han publicado datos de evaluación que acoten el riesgo.
-- No se documenta tool calling, function calling ni modo de razonamiento estructurado, lo que limita su uso en agentes complejos.
-- Longitud de contexto no disponible; la ficha no puede confirmar el máximo de tokens soportado en despliegue.
-- La mayor parte de la documentación técnica está en ruso; la disponibilidad de documentación en inglés es parcial.
-- Las cuantizaciones extremas (1,60 bpw, 2,0 bpw) requieren el motor `arkond` y su cadena de herramientas, lo que introduce dependencia de software no estándar.
-- Los preprints citados por el autor son auto-depositados en Zenodo y no han pasado revisión por pares académica.
-- La licencia Apache 2.0 permite uso comercial; sin embargo, las dependencias del modelo base `rwkv7-g1` deben verificarse por separado (no disponibles en la información proporcionada).
+- Riesgo de alucinación: no hay datos específicos publicados; como todo modelo de 7B sin evaluación externa, el riesgo es relevante y no cuantificado.
+- Sesgos conocidos: no disponible en la información proporcionada.
+- Limitaciones de contexto y idioma: aunque soporta 16 idiomas, no se han publicado evaluaciones por idioma ni contextos máximos; la cobertura real en español, hindi, hebreo o vietnamita es desconocida.
+- Licencia Apache 2.0: permisiva para uso comercial, siempre que se cumplan las obligaciones de atribución y aviso. El modelo base BlinkDL/rwkv7-g1 debe verificarse individualmente para confirmar compatibilidad de licencia.
+- Preprints autodepositados en Zenodo: los 8 documentos referenciados no han pasado revisión por pares de revista o conferencia; las afirmaciones de rendimiento y los formatos experimentales (ARKTPN01, ARKEMB01, ROSA-256) deben considerarse provisionales.
+- Motor sin coma flotante: la promesa de "zero-float" y Q14.18 implica que el comportamiento numérico puede divergir de la inferencia en fp32/fp16 del modelo base; no hay datos de equivalencia publicados.
+- Sin datos de tipo de cuantización GGUF concretos (Q4_0, Q8_0, etc.) publicados en la model card, lo que dificulta estimar tamaño y calidad reales.
+- El repositorio tiene 14,3 GB, lo que puede ser un problema de descarga en entornos con ancho de banda restringido.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/a-rk-0n/arkon
 - Modelo base: https://huggingface.co/BlinkDL/rwkv7-g1
-- Web del proyecto: https://a-rk-on.github.io
+- Web del proyecto Arkon / OMRI: https://a-rk-on.github.io
 - Mirror: https://a-rk-0n.github.io
-- OMRI tab: https://a-rk-on.github.io/#omri
-- Preprints:
-  - https://doi.org/10.5281/zenodo.25245857
-  - https://doi.org/10.5281/zenodo.25558191
-  - https://doi.org/10.5281/zenodo.25320884
-  - https://doi.org/10.5281/zenodo.25330409
-  - https://doi.org/10.5281/zenodo.25321036
-  - https://doi.org/10.5281/zenodo.25321394
-  - https://doi.org/10.5281/zenodo.25367892
-  - https://doi.org/10.5281/zenodo.25373011
-  - https://doi.org/10.5281/zenodo.25380821
-  - https://doi.org/10.5281/zenodo.25392895
-  - https://doi.org/10.5281/zenodo.25401816
-- Referencias arXiv citadas en tags:
-  - https://arxiv.org/abs/2503.14456
-  - https://arxiv.org/abs/2411.05239
-  - https://arxiv.org/abs/2507.04453
+- Tab OMRI: https://a-rk-on.github.io/#omri
+- Preprint OMRI (Concept DOI): https://doi.org/10.5281/zenodo.25320884
+- Preprint OMRI (Version 1.0.7): https://doi.org/10.5281/zenodo.25330409
+- Preprint OMRI Capas (Paper 1): https://doi.org/10.5281/zenodo.25321036
+- Preprint OMRI-KV (Paper 2): https://doi.org/10.5281/zenodo.25321394
+- Preprint Tri-Engine (Paper 3): https://doi.org/10.5281/zenodo.25367892
+- Preprint Memory Ark (Paper 4): https://doi.org/10.5281/zenodo.25373011
+- Preprint Streaming sub-2GiB (Paper 5): https://doi.org/10.5281/zenodo.25380821
+- Preprint Woodbury Plugins (Paper 6): https://doi.org/10.5281/zenodo.25392895
+- Preprint ARKQL (Paper 7): https://doi.org/10.5281/zenodo.25401816
+- Referencias arXiv citadas en los tags: arXiv:2503.14456, arXiv:2411.05239, arXiv:2507.04453 (enlaces completos no disponibles en la información proporcionada)
+- Preprints Zenodo adicionales del proyecto: Version DOI 10.5281/zenodo.25852845 (v1.0.30), Concept DOI 10.5281/zenodo.25245857

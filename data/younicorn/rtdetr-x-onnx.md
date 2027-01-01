@@ -1,94 +1,84 @@
 # Younicorn/rtdetr-x-ONNX
 
 ## Resumen
+`rtdetr-x-ONNX` es un repositorio de grafos ONNX derivados de RT-DETR-X, un modelo transformer de detección de objetos en tiempo real publicado originalmente por Ultralytics/Baidu. El repositorio, creado por el usuario Younicorn, empaqueta varias precisiones (fp16 e int16) en una única estructura de directorios `onnx/{componente}_{precision}.onnx` con pesos externos, de modo que cualquier runtime compatible con ONNX Runtime puede cargarlos directamente.
 
-Younicorn/rtdetr-x-ONNX es un repositorio de grafos ONNX derivados del modelo RT-DETR-X (Real-Time Detection Transformer, variante extra-large) publicado por Ultralytics. El autor, Younicorn, empaqueta en un unico repositorio distintas precisiones del modelo listas para ejecutarse con cualquier runtime compatible con ONNX (Python, C++, C#, transformers.js), sin necesidad de framework de entrenamiento. El modelo resuelve deteccion de objetos en tiempo real con arquitectura transformer end-to-end, eliminando la necesidad de NMS posterior.
+El modelo resuelve la tarea de detección de objetos (bboxes y clases) sin necesidad de post-procesado tipo NMS, ya que RT-DETR emplea un decodificador DETR con consultas aprendidas. La relevancia práctica está en la portabilidad: los grafos están cuantizados y verificados frente al grafo float32 de referencia, lo que permite ejecutarlos en CPU, GPU, NPU, WebGPU y WASM con pérdidas de fidelidad medidas (coseno 0,993).
 
-El repositorio se centra en la portabilidad y el despliegue eficiente: incluye precisiones fp16 (133 MB) e int16 (236 MB, con activaciones int16 y pesos int8, esquema A16W8). El paquete completo ocupa 0,6 GB e incluye pesos externos junto a los grafos. La relevancia actual radica en que permite ejecutar un detector transformer de ultima generacion en GPU, CPU, NPU, WebNN y WASM, incluyendo navegador con onnxruntime-web 1.30 o superior.
-
-La licencia es AGPL-3.0, heredada del checkpoint original de Ultralytics, lo que condiciona su uso en productos propietarios. El modelo no incluye idiomas ni capacidades de texto: es puramente de vision por computador para deteccion.
+El repositorio pesa 0,6 GB en total y está bajo licencia AGPL-3.0, heredada del modelo original `rtdetr-x.pt` de Ultralytics. No incluye los grafos float32, que se usan solo como referencia interna.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RT-DETR-X (Real-Time Detection Transformer, transformer end-to-end) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (modelo de vision, sin contexto textual) |
-| Tipos de cuantizacion | fp16 (float16), int16 (activaciones int16, pesos int8, A16W8) |
-| Idiomas soportados | no disponible (modelo de deteccion de objetos, sin idioma) |
+| Arquitectura | RT-DETR (transformer de detección de objetos en tiempo real, sin NMS) |
+| Parametros totales | no disponible (no se declara el recuento en la model card) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión, entrada de imagen) |
+| Tipos de cuantizacion | fp16 (pesos y cómputo float16); int16 (activaciones int16, pesos int8, A16W8) |
+| Idiomas soportados | no disponible (modelo de visión; las etiquetas de clase dependen del dataset COCO) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | ONNX con pesos externos (`*.onnx_data`) |
+| Formato de pesos | ONNX con pesos externos (`*.onnx_data`); un grafo por componente y precisión |
+| Tamano del repositorio | 0,6 GB |
+| Tarea (pipeline) | object-detection |
+| Libreria | onnx |
 
 ## Arquitectura y entrenamiento
+RT-DETR es un detector basado en transformer que elimina el NMS clásico de los detectores de una etapa mediante un decodificador con consultas de objeto (object queries). El repositorio no aporta detalles propios de entrenamiento: se limita a exportar el checkpoint `rtdetr-x.pt` de Ultralytics a ONNX en dos precisiones.
 
-El modelo subyacente es RT-DETR-X, un detector de objetos basado en transformer que combina un backbone convolucional con un decoder transformer para producir predicciones directas de cajas y clases sin post-procesamiento NMS. La variante "x" corresponde a la escala extra-large del checkpoint original de Ultralytics (`rtdetr-x.pt`).
-
-El repositorio no entrena el modelo: exporta el checkpoint a grafos ONNX en dos precisiones. La precision fp16 usa pesos y computo en float16; la int16 emplea activaciones int16 con pesos int8 (A16W8), orientada a NPU, CPU, WebNN y WASM. Los grafos float32 de referencia se usan para construir las variantes pero no se publican. No se dispone de informacion sobre el dataset de entrenamiento, numero de tokens o proceso de ajuste del checkpoint original en la informacion proporcionada.
+Las precisiones publicadas son `fp16` (pesos y cómputo float16, 133 MB por programa) e `int16` (activaciones int16 y pesos int8, A16W8, 236 MB por programa). Según la model card, las variantes que perdían calidad o no aportaban ganancia se eliminaron y no se listan; los grafos float32 son la referencia y no se publican. La fidelidad reportada frente a float32 es de 0,993 (similitud coseno) en ambas precisiones, evaluada sobre entradas reales.
 
 ## Capacidades
-
-- Deteccion de objetos en imagenes (pipeline object-detection).
-- Inferencia end-to-end sin NMS posterior, propia de la arquitectura RT-DETR.
-- Ejecucion multiplataforma via ONNX Runtime: Python, C++, C#, transformers.js.
-- Soporte en navegador con WebGPU y WASM (onnxruntime-web 1.30 o superior).
-- Ejecucion en GPU (CUDA), CPU, NPU y WebNN segun la precision.
-- No dispone de generacion de texto, razonamiento, codigo, tool calling, agentes ni capacidades multilingues.
+- Detección de objetos en imágenes: salida de cajas delimitadoras y clases en formato COCO.
+- Inferencia sin NMS: el decodificador DETR produce directamente el conjunto de detecciones.
+- Ejecución multiplataforma mediante ONNX Runtime: Python, C++, C#, transformers.js y navegador.
+- Soporte en navegador: WebGPU con `onnxruntime-web/webgpu` 1.30 o superior; WASM desde cualquiera de las dos importaciones.
+- Ejecución en NPU y WebNN con la variante `int16`.
+- No incluye capacidades de generación de texto, tool calling, agentes ni multimodalidad conversacional.
 
 ## Casos de uso
-
-- Deteccion de objetos en tiempo real en aplicaciones de servidor: el grafo fp16 alcanza 31,1 imagenes/s en una RTX 4070 Ti, adecuado para analisis de video con baja latencia.
-- Despliegue en navegador sin backend: la precision fp16 corre en WASM/WebGPU con onnxruntime-web 1.30 o superior, permitiendo deteccion en cliente sin enviar imagenes al servidor.
-- Vision en dispositivos edge con NPU: la precision int16 (A16W8) esta pensada para NPU, CPU, WebNN y WASM, con 236 MB de tamano.
-- Integracion en pipelines C++ o C#: los grafos ONNX se cargan directamente desde cualquier runtime ONNX, sin dependencias de PyTorch.
-- Sistemas de vigilancia y conteo de objetos: la salida end-to-end sin NMS simplifica el post-procesamiento en produccion.
-- Prototipado rapido con transformers.js: el modelo se integra en aplicaciones JavaScript sin conversiones adicionales.
-- Analisis de imagenes en entornos con memoria limitada: fp16 ocupa 491 MB en proceso bajo carga ligera, viable en GPUs consumer de 12 GB.
+- Detección en el navegador sin backend: cargando el grafo `fp16` con `onnxruntime-web/webgpu` (1.30+) se pueden procesar imágenes en cliente para etiquetado, privacidad por diseño o aplicaciones de cámara web.
+- Procesado en CPU de servidor: la variante `int16` (A16W8) está pensada para CPU y NPU, útil en despliegues sin GPU donde el coste por inferencia importa más que la latencia.
+- Integración en pipelines de C++ o C#: al ser ONNX estándar, se puede enlazar directamente desde aplicaciones de escritorio o servicios .NET sin dependencias de Python.
+- Automatización de control de calidad industrial: detección de piezas o defectos en imágenes fijas con un modelo RT-DETR-X de alta precisión, ejecutado en GPU local (se midieron 31,1 imágenes/s en una RTX 4070 Ti en fp16).
+- Análisis de imágenes en dispositivos con NPU: la precisión `int16` está marcada como compatible con NPU y WebNN, adecuada para SoCs con acelerador de IA.
+- Prototipado rápido con transformers.js: carga directa en aplicaciones JavaScript/TypeScript para demos de detección sin infraestructura de servidor.
 
 ## Benchmarks y rendimiento
+Datos de la model card, medidos en una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29:
 
-Datos medidos por el autor en una NVIDIA RTX 4070 Ti (12 GB) e Intel i7-8700K con ONNX Runtime 1.29:
+| Precision | Tamano | Ejecuta en | Calidad (COCO-val) | Fidelidad vs float32 | Velocidad | Memoria |
+|---|---|---|---|---|---|---|
+| `fp16` | 133 MB | GPU, CPU, WebGPU, WASM | f1 66,85 % · acuerdo 99,37 % | 0,993 | 31,1 imágenes/s (GPU) | 491 MB |
+| `int16` | 236 MB | NPU, CPU, WebNN, WASM | f1 67,05 % · acuerdo 98,48 % | 0,993 | no medido | no medido |
 
-| Precision | Tamano | Ejecucion | Calidad | Velocidad | Memoria |
-|---|---|---|---|---|---|
-| fp16 | 133 MB | GPU, CPU, WASM | coco-val f1 66,85 %; agreement 99,37 % | 31,1 imagenes/s (GPU) | 491 MB |
-| int16 | 236 MB | NPU, CPU, WebNN, WASM | coco-val f1 67,05 %; agreement 98,48 % | no disponible | no disponible |
-
-La "fidelity" se mide como similitud coseno de las salidas frente al grafo float32 en entradas reales (1 = identico). La velocidad y memoria no medidas en las condiciones propias de cada precision aparecen vacias en la model card.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros no aplican a este tipo de modelo).
 
 ## Requisitos de hardware
-
-- VRAM estimada: 491 MB en fp16 bajo carga ligera; int16 no reportado.
-- GPU recomendadas: RTX 4070 Ti (12 GB) medida por el autor; cualquier GPU con CUDA y al menos ~1 GB libre para fp16.
-- Cabe en GPU consumer: si, en fp16 con 491 MB de memoria de proceso.
-- Opciones de despliegue: ONNX Runtime (Python, C++, C#, transformers.js), onnxruntime-web 1.30+ para WebGPU/WASM, WebNN para NPU.
-- Latencia y throughput: 31,1 imagenes/s en GPU con fp16 (RTX 4070 Ti); int16 sin dato de velocidad.
+- VRAM: en `fp16` el proceso consume 491 MB con carga ligera según la model card; un batch mayor o el pool de memoria por defecto de ONNX Runtime incrementan el consumo.
+- GPU recomendadas: RTX 4070 Ti (medida de referencia); cualquier GPU NVIDIA con CUDA y soporte de float16 debería ejecutar `fp16`. No se han publicado mediciones en A100, H100 ni RTX 4090.
+- Cabe en GPU de consumo: sí, con 491 MB de memoria en `fp16` cabe en cualquier GPU consumer moderna.
+- Opciones de despliegue: ONNX Runtime (Python, C++, C#, C API), `onnxruntime-web` (WebGPU 1.30+ o WASM), WebNN y ejecución en NPU para `int16`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un detector de objetos).
+- Throughput: 31,1 imágenes/s en GPU con `fp16`. Para `int16` no se publicaron datos de velocidad ni memoria.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto/entrada | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Younicorn/rtdetr-x-ONNX | no disponible | no aplica | coco-val f1 66,85 % (fp16) | AGPL-3.0 | Hugging Face, ONNX |
-| Younicorn/rtdetr-l-ONNX | no disponible | no aplica | no disponible | AGPL-3.0 | Hugging Face, ONNX |
-| deepghs/yolos (rtdetr-x ONNX) | no disponible | no aplica | no disponible | no disponible | Hugging Face, ONNX |
+| `Younicorn/rtdetr-x-ONNX` | no disponible | imagen (resolución no declarada) | f1 66,85 % COCO-val (`fp16`), 67,05 % (`int16`) | AGPL-3.0 | ONNX en HF |
+| RT-DETR-X original (Ultralytics, `rtdetr-x.pt`) | no disponible | imagen | referencia float32 (fidelidad 0,993 de las variantes) | AGPL-3.0 | PyTorch `.pt` |
+| Otros detectores ONNX de la misma familia | no disponible | no disponible | no disponible | variable | no disponible |
 
-La comparativa se limita a variantes del mismo modelo y exportaciones ONNX de RT-DETR; no se dispone de datos de benchmarks de los modelos alternativos en la informacion proporcionada.
+No se dispone en la información proporcionada de datos comparativos frente a YOLO, DETR u otros detectores.
 
 ## Limitaciones y advertencias
-
-- Licencia AGPL-3.0: impone obligaciones de copyleft que afectan al uso comercial en productos propietarios; debe revisarse antes de integrar en produccion.
-- Modelo exclusivamente de vision: no procesa texto ni mantiene contexto conversacional.
-- No se publican los grafos float32 de referencia, solo fp16 e int16.
-- La precision int16 no tiene datos de velocidad ni memoria medidos en sus condiciones propias.
-- El rendimiento reportado (31,1 imagenes/s) corresponde a una RTX 4070 Ti; en hardware inferior la velocidad sera menor.
-- Riesgo de sesgos y alucinaciones de deteccion inherente al checkpoint original de Ultralytics, no evaluado en la model card.
-- El repositorio tiene 82 descargas y 0 likes; validacion comunitaria limitada.
+- Licencia AGPL-3.0: impone obligaciones de copyleft; el uso comercial cerrado puede requerir licencia alternativa de Ultralytics.
+- Solo se publican dos precisiones (`fp16` e `int16`); no hay versión float32 disponible en el repositorio.
+- La variante `int16` no tiene mediciones publicadas de velocidad ni memoria, por lo que su rendimiento en producción debe validarse.
+- En navegador, la model card advierte de que la importación `onnxruntime-web` simple (no `/webgpu`) usa un proveedor WebGPU antiguo en el que algunos grafos `fp16` dan salidas incorrectas; es necesario `onnxruntime-web/webgpu` 1.30 o superior.
+- Las métricas de velocidad y memoria se midieron con carga ligera; lotes mayores o el pool de memoria por defecto de ONNX Runtime aumentan el consumo.
+- El modelo depende de las etiquetas de clase del dataset de entrenamiento (COCO en las métricas); no se documentan clases personalizadas ni fine-tuning incluido.
+- Riesgo de sesgos y alucinaciones: no se documenta análisis de sesgos ni robustez fuera del dominio COCO; las métricas son únicamente sobre COCO-val.
+- No se declaran idiomas ni capacidades de texto; cualquier aplicación multilingüe debe resolverse fuera del modelo.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/Younicorn/rtdetr-x-ONNX
 - Checkpoint original: https://github.com/ultralytics/assets/releases/latest/download/rtdetr-x.pt
-- Repositorio relacionado (rtdetr-l-ONNX): https://huggingface.co/Younicorn/rtdetr-l-ONNX
-- Exportacion ONNX alternativa: https://huggingface.co/deepghs/yolos
-- Despliegue ONNXRuntime RT-DETR (C++/Python): https://github.com/CVHub520/rtdetr-onnxruntime-deploy

@@ -2,79 +2,86 @@
 
 ## Resumen
 
-yolo26s-ONNX es un repositorio de grafos ONNX exportados a partir del modelo de deteccion de objetos yolo26s, publicado por el usuario Younicorn. Incluye el grafo de referencia en float32 y una variante en float16, organizados como `onnx/{component}_{precision}.onnx` con los pesos externos en ficheros `*.onnx_data` adyacentes. El objetivo es facilitar el despliegue directo en cualquier runtime compatible con ONNX Runtime (Python, C++, C#, transformers.js), incluido el navegador mediante WebGPU y WASM.
+yolo26s-ONNX es un repositorio de grafos ONNX exportados a partir del modelo de deteccion de objetos Ultralytics yolo26s, publicado por el usuario Younicorn. El repositorio ofrece dos precisiones (fp32 y fp16) que pueden cargarse directamente en cualquier programa que use ONNX Runtime: Python, C++, C#, transformadores.js, etc. El objetivo es facilitar el despliegue de deteccion de objetos sin depender de dependencias especificas de un framework.
 
-El modelo resuelve la tarea de deteccion de objetos sobre imagenes, con una huella muy reducida (39 MB en fp32, 20 MB en fp16) y un rendimiento medido de 49,0 imagenes/s en GPU para fp32 y 36,7 imagenes/s para fp16 sobre una NVIDIA RTX 4070 Ti. Su relevancia actual radica en que permite ejecutar deteccion de objetos en entornos sin GPU dedicada o directamente en el cliente web, con una fidelidad verificada frente al grafo float32 de referencia (similitud coseno del 90,70 % en fp16).
-
-La licencia AGPL-3.0 heredada del modelo original de Ultralytics condiciona su uso en productos comerciales cerrados, un aspecto critico a evaluar antes de integrarlo en produccion.
+El modelo resuelve tareas de deteccion de objetos sobre imagenes, con metricas publicadas sobre COCO val (f1 de 69.26 % en fp32 y 71.28 % en fp16, con una fidelidad de 1.000 respecto a float32). Es relevante porque permite ejecutar el modelo en GPU, CPU, WebGPU y WASM, con un tamano de repositorio de 0.1 GB, lo que reduce la friccion para integrarlo en aplicaciones web o de escritorio. Los derechos de autor de los grafos originales pertenecen a Ultralytics y la licencia es AGPL-3.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal de deteccion de objetos (familia YOLO, yolo26s); arquitectura interna no detallada en la informacion disponible |
+| Arquitectura | Grafo ONNX derivado de yolo26s (Ultralytics); arquitectura interna no disponible |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
-| Tipos de cuantizacion | fp32 y fp16 (variantes que perdian calidad o no aportaban nada fueron eliminadas) |
-| Idiomas soportados | no disponible (modelo de vision, sin capacidades linguisticas) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (modelo de vision, no de texto) |
+| Tipos de cuantizacion | fp32 y fp16 |
+| Idiomas soportados | no disponible (modelo de vision) |
 | Licencia | AGPL-3.0 |
 | Formato de pesos | ONNX con pesos externos (`*.onnx_data`) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo mas alla de su pertenencia a la familia YOLO (yolo26s) y de que se trata de un modelo de deteccion de objetos. El repositorio no contiene el modelo entrenado en si, sino sus grafos ONNX exportados desde el checkpoint original `yolo26s.pt` publicado por Ultralytics.
+La model card no describe la arquitectura interna del modelo original yolo26s. Lo que se publica son grafos ONNX exportados desde el fichero `yolo26s.pt` de Ultralytics, organizados como `onnx/{component}_{precision}.onnx` con los pesos externos en ficheros `*.onnx_data` adyacentes. Se ofrecen dos precisiones: `fp32` (39 MB, pesos y computo en float32) y `fp16` (20 MB, pesos y computo en float16). Las variantes que perdian calidad o no aportaban ventajas se eliminaron.
 
-No se proporcionan datos sobre el numero de tokens, la composicion del dataset de entrenamiento, ni si se emplearon tecnicas de ajuste como RLHF o DPO (no aplicables a un modelo de vision). La innovacion tecnica destacable del repositorio es la exportacion sistematica a ONNX con soporte de pesos externos, lo que permite cargar los grafos en ONNX Runtime 1.29 en GPU (CUDA) y CPU, y en el navegador con onnxruntime-web 1.30 o superior mediante los proveedores WebGPU y WASM. El autor indica que las variantes que perdian calidad o no aportaban mejoria fueron descartadas, y que el grafo float32 se publica como referencia de la que derivan las demas precisiones.
+No se dispone de informacion sobre el conjunto de datos de entrenamiento original, el numero de tokens ni si se emplearon tecnicas de refinamiento como RLHF o DPO. Tampoco se detallan innovaciones tecnicas del exportado mas alla de la propia conversion a ONNX y la opcion de ejecutar WebGPU mediante el proveedor de ONNX Runtime, que requiere onnxruntime-web 1.30 o posterior para evitar salidas incorrectas en algunos grafos fp16.
 
 ## Capacidades
 
-- Deteccion de objetos en imagenes (pipeline `object-detection`).
-- Inferencia en GPU con CUDA, en CPU y en navegador mediante WebGPU y WASM.
-- Ejecucion desde multiples lenguajes a traves de ONNX Runtime: Python, C++, C# y transformers.js.
-- Variante fp16 con menor huella de memoria (20 MB frente a 39 MB) y fidelidad del 90,70 % respecto al grafo float32.
-- No dispone de generacion de texto, razonamiento, codigo, matematicas, vision generativa, tool calling, agentes ni capacidades multilingues, al no ser un modelo de lenguaje.
+- Deteccion de objetos sobre imagenes, con metricas publicadas sobre COCO val y coco-val-agreement.
+- Ejecucion multiplataforma mediante ONNX Runtime en Python, C++, C#, transformadores.js y otros lenguajes compatibles.
+- Ejecucion en navegador con WebGPU (onnxruntime-web 1.30 o posterior) y con WASM desde la importacion estandar.
+- Dos precisiones seleccionables: fp32 (mayor fidelidad) y fp16 (menor tamano y mayor velocidad en GPU).
+- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas, tool calling, agentes ni multilingue.
 
 ## Casos de uso
 
-- Deteccion de objetos en el navegador: el modelo puede cargarse con onnxruntime-web 1.30 o superior usando el proveedor WebGPU (`executionProviders: ["webgpu"]`) o WASM, lo que permite procesar imagenes en el cliente sin enviar datos a un servidor, adecuado para aplicaciones de privacidad estricta.
-- Vigilancia y analitica de video en el borde: con 49,0 imagenes/s en GPU para fp32 y 36,7 imagenes/s para fp16 sobre una RTX 4070 Ti, el modelo es apto para pipelines de deteccion en tiempo real en equipos de gama media.
-- Procesamiento por lotes en CPU: la variante fp32 corre en CPU y en WebGPU/WASM, lo que permite desplegar deteccion en servidores sin GPU dedicada para tareas de indexado o etiquetado offline.
-- Integracion en aplicaciones de escritorio en C# o C++: al ser un grafo ONNX estandar, puede incrustarse en aplicaciones nativas mediante ONNX Runtime sin dependencias de frameworks de aprendizaje profundo completos.
-- Prototipado rapido en Python: cualquier programa de ONNX Runtime puede cargar los grafos directamente, lo que simplifica la experimentacion y la comparacion de precisiones (fp32 frente a fp16) sin reentrenar.
-- Sistemas de control de calidad industrial: la huella reducida (39 MB en fp32, 381 MB de memoria en proceso) permite ejecutar deteccion en dispositivos con recursos limitados para inspeccion visual de piezas.
+- Deteccion de objetos en aplicaciones web: cargar el grafo fp16 en el navegador con WebGPU permite ejecutar inferencia local sin enviar imagenes a un servidor, aprovechando la compatibilidad con onnxruntime-web 1.30.
+- Procesamiento de imagenes en el borde (edge): el tamanio de 20 MB en fp16 y el consumo de 295 MB de memoria del proceso lo hacen adecuado para dispositivos con recursos limitados y ejecucion en CPU o WASM.
+- Integracion en pipelines de C++ o C#: al publicarse grafos ONNX con pesos externos, cualquier aplicacion de escritorio puede cargarlos con ONNX Runtime sin dependencias de Python ni de Ultralytics.
+- Analisis de video en tiempo casi real: los 49.0 images/s en fp32 con GPU (RTX 4070 Ti) permiten procesar flujos de camara en aplicaciones de vigilancia o control de calidad.
+- Prototipado rapido en Python: el grafo fp32 sirve como referencia de fidelidad 1.000 frente a float32 para validar detectores en entornos de investigacion.
+- Sistemas de conteo y localizacion de objetos en entornos de escritorio que requieran precision moderada sin acceso a red, aprovechando la ejecucion local con ONNX Runtime.
 
 ## Benchmarks y rendimiento
 
-| Precision | Tamano | Ejecucion | Calidad | Velocidad | Memoria |
-|---|---|---|---|---|---|
-| fp32 | 39 MB | GPU, CPU, WebGPU, WASM | detection coco-val: f1 69,26 % | 49,0 imagenes/s (GPU) | 381 MB |
-| fp16 | 20 MB | GPU, CPU, WebGPU, WASM | detection coco-val: f1 71,28 %; agreement con fp32: 90,70 % | 36,7 imagenes/s (GPU) | 295 MB |
+| Precision | Tamano | Ejecucion | Calidad (COCO val) | Fidelidad a float32 | Velocidad (GPU) | Memoria |
+|---|---|---|---|---|---|---|
+| fp32 | 39 MB | GPU, CPU, WebGPU, WASM | detection coco-val: f1 69.26 % | referencia | 49.0 images/s | 381 MB |
+| fp16 | 20 MB | GPU, CPU, WebGPU, WASM | detection coco-val: f1 71.28 % · coco-val-agreement: 90.70 % | 1.000 | 36.7 images/s | 295 MB |
 
-Las mediciones se realizaron en una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29: la GPU con CUDA y la CPU para las precisiones disenadas para ella. La fidelidad se define como la similitud coseno de las salidas frente al grafo float32 sobre entradas reales (1 = identico). La memoria corresponde al proceso en carga ligera; un lote mayor o el pool de memoria por defecto de ONNX Runtime consumen mas. El tamano indicado es el que carga un programa (un decodificador fusionado o su par dividido, no ambos). Las celdas de velocidad o memoria vacias no se midieron en las condiciones propias de esa precision.
+Las mediciones se realizaron en una NVIDIA RTX 4070 Ti (12 GB) con CUDA y en un Intel i7-8700K para CPU, con ONNX Runtime 1.29. La memoria se refiere al consumo del proceso con carga ligera; lotes mayores o el pool de memoria por defecto de ONNX Runtime consumen mas. No se publican resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de texto.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no se publica VRAM dedicada; la memoria de proceso medida es de 381 MB en fp32 y 295 MB en fp16 en carga ligera.
-- GPU recomendadas: el autor midio sobre una NVIDIA RTX 4070 Ti (12 GB); por la huella reducida, cualquier GPU con soporte CUDA deberia ser suficiente.
-- Cabe en GPU de consumo: si, con amplio margen, dado el tamano de 39 MB (fp32) y 20 MB (fp16).
-- Opciones de despliegue: ONNX Runtime 1.29 (GPU con CUDA y CPU), onnxruntime-web 1.30 o superior (WebGPU y WASM), y cualquier runtime compatible con ONNX en Python, C++, C# o transformers.js.
-- Latencia y throughput: 49,0 imagenes/s en GPU para fp32 y 36,7 imagenes/s para fp16 sobre RTX 4070 Ti; no se publican cifras de CPU ni de WebGPU/WASM.
+- VRAM estimada: no disponible de forma explicita; el consumo de memoria del proceso es de 381 MB en fp32 y 295 MB en fp16 con carga ligera.
+- GPU recomendadas: se ha medido en una NVIDIA RTX 4070 Ti (12 GB); no se han probado otras GPU.
+- Cabe en GPU de consumo: si, con las cifras anteriores (295-381 MB de memoria del proceso), aunque no hay pruebas publicadas en modelos concretos de GPU de gama media o baja.
+- Opciones de despliegue: ONNX Runtime (Python, C++, C#, transformadores.js), onnxruntime-web con WebGPU (1.30+) y WASM.
+- Latencia y throughput estimados: 49.0 images/s en fp32 y 36.7 images/s en fp16 con GPU (RTX 4070 Ti). No se publican cifras para CPU.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de modelos comparables en la informacion proporcionada. El repositorio no incluye comparativas frente a otras variantes de YOLO ni frente a modelos de deteccion alternativos.
+| Modelo | Tamano | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| yolo26s-ONNX | 39 MB (fp32) / 20 MB (fp16) | no disponible | COCO val f1 69.26 % (fp32), 71.28 % (fp16) | AGPL-3.0 | Hugging Face |
+| yolo26s (Ultralytics, `.pt`) | pesos originales | no disponible | no disponible | AGPL-3.0 | Ultralytics releases |
+| Otros export ONNX de YOLO | no disponible | no disponible | no disponible | AGPL-3.0 (heredada) | Hugging Face u otros |
+
+No se dispone de informacion sobre modelos comparables equivalentes en el mismo tamano y tarea dentro de la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia AGPL-3.0: impone obligaciones de copyleft fuerte; el uso en productos comerciales cerrados requiere evaluacion legal, ya que la licencia proviene del modelo original de Ultralytics.
-- Riesgo de alucinacion: no aplica en el sentido de modelos de lenguaje, pero si existe riesgo de falsos positivos y falsos negativos propios de la deteccion de objetos; la calidad medida es f1 69,26 % en fp32 sobre coco-val.
-- La variante fp16 presenta una fidelidad del 90,70 % respecto al grafo fp32, por lo que puede degradar detecciones en casos limite.
-- En el navegador, la importacion simple de `onnxruntime-web` mantiene el proveedor WebGPU antiguo, con el que algunos grafos fp16 producen salidas incorrectas; es necesario importar `onnxruntime-web/webgpu` (1.30 o superior) para el proveedor WebGPU actual.
-- No se dispone de informacion sobre sesgos, dominio de entrenamiento ni cobertura de clases mas alla del conjunto coco-val.
-- El repositorio no incluye el modelo entrenado ni documentacion de entrenamiento; solo los grafos exportados.
+- Licencia AGPL-3.0: uso comercial sujeto a obligaciones de copyleft; conviene revisar los terminos antes de integrarlo en productos distribuidos.
+- Modelo de vision: no soporta texto, contexto conversacional, tool calling ni agentes; no aplica la nocion de longitud de contexto.
+- La model card no detalla sesgos del modelo ni el dataset de entrenamiento original.
+- Riesgo de alucinacion no aplicable en el sentido habitual; si es posible la deteccion erronea o la falta de deteccion en imagenes fuera de la distribucion de COCO.
+- Ejecucion en navegador: WebGPU requiere onnxruntime-web 1.30 o posterior; con la importacion estandar, algunos grafos fp16 producen salidas incorrectas.
+- Las cifras de memoria y velocidad corresponden a condiciones de carga ligera; lotes mayores o el pool de memoria por defecto de ONNX Runtime incrementan el consumo.
+- No se documentan precisions adicionales (int8, etc.); solo fp32 y fp16 estan publicadas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Younicorn/yolo26s-ONNX
-- Checkpoint original: https://github.com/ultralytics/assets/releases/latest/download/yolo26s.pt
+- Repositorio en Hugging Face: https://huggingface.co/Younicorn/yolo26s-ONNX
+- Pesos originales de Ultralytics: https://github.com/ultralytics/assets/releases/latest/download/yolo26s.pt
+- ONNX Runtime: https://onnxruntime.ai/
+- onnxruntime-web: https://www.npmjs.com/package/onnxruntime-web

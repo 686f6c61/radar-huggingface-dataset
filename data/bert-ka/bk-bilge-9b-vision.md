@@ -2,100 +2,97 @@
 
 ## Resumen
 
-BK-Bilge-9B-Vision es un modelo vision-lenguaje (VLM) de 9.000 millones de parametros orientado al turco, desarrollado por Berat (`bert-ka`) como proyecto comunitario independiente no respaldado oficialmente por TUBITAK BILGEM. Combina el LLM `BILGEM-AI/Bilge-9B-base` (arquitectura Qwen3) con el codificador visual `google/siglip2-so400m-patch14-384` y un proyector MLP que reduce la imagen a 81 tokens visuales, permitiendo tareas de image-text-to-text con foco en turco y soporte secundario de ingles.
+BK-Bilge-9B-Vision es un modelo de lenguaje y visión (VLM) de código abierto orientado al turco, desarrollado de forma independiente por el usuario de Hugging Face `bert-ka`. Combina el modelo de lenguaje BILGEM-AI/Bilge-9B-base (arquitectura Qwen3, unos 9.000 millones de parámetros) con el codificador visual google/siglip2-so400m-patch14-384 como torre de visión. El problema que aborda es la falta de modelos multimodal con buen rendimiento nativo en turco, un idioma con cobertura limitada en los VLM generalistas.
 
-Su relevancia radica en que cubre un nicho poco servido: la comprension visual en turco. Segun el autor, obtiene un 32,8 % de ROUGE-L en su benchmark propio Turkish-VLM-Mix frente al 16,8 % de LLaVA-1.5-7B y el 21,5 % de Qwen2.5-VL-3B-Instruct, a costa de un rendimiento inferior en la deteccion de objetos inexistentes (POPE Adversarial F1 del 62,5 %).
+El modelo se construye en tres fases: alineación del proyector multimodal, SFT multimodal con datos turcos e ingleses y una fase de ajuste anti-alucinación (v1.1) sobre datos VQA de COCO y RLAIF-V. El autor reporta una mejora relevante en tareas VQA en turco frente a alternativas como LLaVA-1.5-7B y Qwen2.5-VL-3B-Instruct, y advierte de que el modelo tiene un sesgo afirmativo ("yes-bias") mitigado en la versión 1.1. El proyecto no es oficial de TÜBİTAK ni de TÜBİTAK BİLGEM.
 
-El repositorio ocupa 1,7 GB, la licencia del LLM base es `bilge-community-1.0` y los datos visuales empleados tienen restricciones de uso no comercial, por lo que no es apto tal cual para produccion comercial sin revisar las licencias de los datasets de LLaVA.
+La relevancia actual reside en su combinación de licencia comunitaria turca, soporte nativo de turco e inglés y su enfoque de adaptación con LoRA sobre una base ya existente, dentro de modelos de unos 9.000 millones de parámetros con codificador SigLIP2. Su ventana de contexto y demás especificaciones no constan en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VLM: LLM Qwen3 (Bilge-9B-base) + vision encoder SigLIP2-SO400M-384 + proyector MLP de 2 capas con GELU + PixelShuffle 3x3 |
-| Parametros totales | no disponible (LLM base de ~9B, mas SigLIP2-SO400M y adaptadores LoRA) |
+| Arquitectura | VLM: LLM Qwen3 (~9B) + codificador visual SigLIP2-SO400M-384 + proyector PixelShuffle 3x3 y MLP GELU de 2 capas |
+| Parametros totales | ~9B (según modelo base Bilge-9B-base); detalle exacto no disponible |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en BF16, epoca de `lm_head` en FP32) |
-| Idiomas soportados | Turco (tr) e ingles (en) |
-| Licencia | bilge-community-1.0 (TUBITAK Bilge Community License v1.0); datos visuales LLaVA solo para investigacion / no comercial |
-| Formato de pesos | safetensors, con LoRA (r=32, alpha=64) y codigo de modelado propio (`modeling_bilge_vl.py`) |
+| Tipos de cuantizacion | no disponible (inferencia anunciada en BF16 con `lm_head` en FP32) |
+| Idiomas soportados | tr, en |
+| Licencia | Bilge Community License v1.0 (`bilge-community-1.0`); visión y datasets con restricciones (ver limitaciones) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo empalma tres bloques: un LLM base `BILGEM-AI/Bilge-9B-base` derivado de Qwen3 (~9B), un codificador visual `SigLIP2-SO400M-384` con las cuatro ultimas capas afinadas, y un proyector que a partir de un PixelShuffle 3x3 obtiene 81 tokens visuales que se inyectan al LLM mediante un MLP de dos capas con activacion GELU. Alrededor del LLM se aplican dos adaptadores LoRA: uno de SFT en turco y otro multimodal con rango 32 y alpha 64, mientras la capa `lm_head` se mantiene en FP32.
+El modelo acopla el LLM `BILGEM-AI/Bilge-9B-base` (Qwen3, ~9B) con el codificador visual `google/siglip2-so400m-patch14-384` al que se le hacen fine-tuning de las 4 últimas capas. Las características visuales pasan por un PixelShuffle 3x3 que reduce la secuencia a 81 tokens visuales, seguido de un MLP GELU de 2 capas que las proyecta al espacio del LLM. El LLM se adapta mediante LoRA: un LoRA de SFT en turco y un LoRA multimodal con rango 32 y alpha 64.
 
-El entrenamiento se dividio en dos fases. En la fase 1 de alineacion se entrena solo el proyector durante 1.200 pasos con datos LLaVA-EN y Flickr30K-TR. En la fase 2, de SFT, se ejecutan 2.500 pasos con una mezcla del 75 % de turco (`bert-ka/llava-tr-50k-annotations`) y 25 % de ingles (`HuggingFaceH4/llava-instruct-mix-vsft`), complementada con replay de texto en turco (`serhatkagans/turkish-chat-sft-v3`); la eval loss descendio de 1,895 a 1,334. No se documenta uso de RLHF ni DPO en la version 1, aunque el autor lo plantea para la v2.
+El entrenamiento se estructura en tres etapas. Primera, alineación (1.200 pasos) donde solo se entrena el proyector usando datos LLaVA-EN y Flickr30K-TR. Segunda, SFT (2.500 pasos) con mezcla 75% turco (`bert-ka/llava-tr-50k-annotations`), 25% inglés (`llava-instruct-mix-vsft`) y repetición de texto en turco; la eval loss baja de 1,895 a 1,334. Tercera, ajuste continuo anti-alucinación (600 pasos, visión congelada) con 30% VQA COCO positiva y con negativos difíciles en turco/inglés, 10% RLAIF-V (`chosen`) y 60% LLaVA-TR/EN y repetición de texto, bajando la eval loss de 1,287 a 0,886. No se mencionan RLHF ni DPO completos; el autor anota DPO multimodal como objetivo de la v2.
 
 ## Capacidades
 
-- Generacion de texto condicionada a imagen (image-text-to-text) con respuestas conversacionales en turco e ingles.
-- Descripcion de escenas, reconocimiento de objetos y anotaciones visuales.
-- Razonamiento multimodal de un solo turno y soporte para plantillas de chat (`apply_chat_template`).
-- Capacidad OCR limitada: la resolucion efectiva de 384x384 y los 81 tokens visuales restringen la lectura de texto pequeno.
-- No se documenta vision de alta resolucion, audio, tool calling ni function calling.
-- No se documenta modo de razonamiento explicito con etiquetas think.
-- Multilingue limitado a turco e ingles.
+- Generación de texto y respuestas visuales en turco e inglés a partir de imagen y texto (pipeline `image-text-to-text`).
+- Comprensión de imágenes mediante SigLIP2 con atención visual de 81 tokens.
+- Conversación multiturno en turco e inglés (se reporta una coherencia de turco del 99,5% en VQA).
+- Tareas VQA, descripción de imágenes y moderación de respuestas alucinadas (enfocado con la fase anti-alucinación).
+- Ajuste de chat mediante plantilla de chat del tokenizer (`apply_chat_template`).
+- Control de parada con `stop_ids` e inferencia con parámetros de temperatura y penalización de repetición.
+- Soporte de solo imagen (sin audio ni vídeo documentado).
+- No se documenta tool calling ni uso de agentes.
 
 ## Casos de uso
 
-- Etiquetado visual en turco a escala: el modelo puede generar descripciones y anotaciones en turco para imagenes de un catalogo o dataset, aprovechando su entrenamiento mayoritariamente turco (75 % de la mezcla SFT).
-- Asistentes de accesibilidad para usuarios hispanohablantes de turco: generar descripciones textuales en turco de imagenes enviadas por el usuario en una aplicacion conversacional.
-- Moderacion de contenido con criterio linguistico turco: clasificar imagenes acompanadas de texto turco, con supervision humana por las limitaciones de POPE.
-- Educacion y estudio del turco: apoyo a estudiantes que necesitan descripciones visuales en turco con vocabulario correcto en ese idioma.
-- Investigacion academica comparativa de VLMs multilingues: punto de referencia para evaluar rendimiento turco frente a modelos genericos como LLaVA-1.5-7B o Qwen2.5-VL.
-- Prototipado de buscadores de imagenes con consultas en turco: generacion de descripciones indexables en turco para catalogo interno.
-- Soporte a ONGs o administraciones turcas por su enfoque linguistico local, siempre que las licencias de los datasets visuales se respeten en uso no comercial.
+- Atención al cliente en turco: conversaciones multimodales (capturas, fotos de producto o tickets) con respuestas coherentes en turco; su fortaleza reportada en VQA turca lo hace adecuado para usuarios finales turcos.
+- Descripción de imágenes en redes sociales o medios: generación de alt-text y descripciones cortas en turco e inglés a partir de una imagen enviada.
+- Moderación y verificación de contenido visual: su ajuste anti-alucinación (F1 78,2 en POPE Adversarial) lo orienta a tareas de detección de afirmaciones falsas sobre imágenes.
+- Asistencia en e-commerce: identificación de productos y generación de fichas en turco a partir de fotos, con control de longitud mediante `max_new_tokens`.
+- Prototipado de asistentes de accesibilidad: lectura de escenas y respuesta a preguntas sobre la imagen para usuarios con discapacidad visual, en turco.
+- Investigación en VLM de bajo recurso: base de pruebas para experimentos de adaptación multimodal en turco con LoRA y datasets comunitarios.
+- Evaluación de modelos anti-halucinación: banco de referencia para comparar mecanismos anti-halucinación en VLMs de ~9B con inglés y turco.
 
 ## Benchmarks y rendimiento
 
-Los datos son del autor, evaluados con n=200 y decodificacion greedy en su propio conjunto Turkish-VLM-Mix.
-
 | Modelo | POPE Adversarial F1 (%) | Turkish-VLM-Mix TR ROUGE-L (%) |
 |---|---:|---:|
-| BK-Bilge-9B-Vision (v1) | 62,5 | 32,8 |
+| BK-Bilge-9B-Vision (v1.1) | 78,2 | 31,7 |
 | LLaVA-1.5-7B | 80,0 | 16,8 |
 | Qwen2.5-VL-3B-Instruct | 86,5 | 21,5 |
 
-No se han publicado resultados de MMLU, GSM8K, HumanEval ni otros benchmarks estandar en la informacion disponible.
+Los datos corresponden a evaluación con n=200 y decodificación greedy según el autor. En la versión 1.0 el autor reporta F1=62,5 y Acc=45,5 en POPE Adversarial (yes-bias), que en la v1.1 pasa a F1=78,2, Acc=78,5 y Yes=53,0. La mejora de eval loss en SFT se reporta como 1,895 → 1,334 (v1) y 1,287 → 0,886 (v1.1).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 9B parametros del LLM mas SigLIP2-SO400M y LoRA, en BF16 son aproximadamente 20-22 GB; en cuantizacion 8 bits alrededor de 12-14 GB; en 4 bits alrededor de 8-10 GB (estimacion propia, no detallada por el autor).
-- GPU recomendadas: A100 40 GB, H100 80 GB o L40S 48 GB para ejecucion comoda en BF16 con contextos amplios.
-- Cabe en GPU consumer de gama alta: RTX 4090 24 GB en BF16, y RTX 4080/3090 16 GB o superiores solo si se cuantiza.
-- Opciones de despliegue: la model card solo documenta `transformers >=5.0.0` con `peft >=0.20.0` y codigo de carga propio `load_bilge_vl`; no se documenta soporte en vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
-- Nota importante del autor: usar `repetition_penalty=1.0` y `add_special_tokens=False`, y dejar que `load_bilge_vl` mantenga `lm_head` en FP32.
+- VRAM estimada: no disponible de forma oficial; por tamaño (~9B) se espera en BF16 un rango aproximado de 18-20 GB para pesos, sin contar KV cache ni imagen.
+- GPU recomendadas: no documentadas; por tamaño son razonables A100 40/80 GB, H100 o RTX 4090 24 GB (en BF16 con precaución de contexto).
+- Cabe en GPU de consumo: previsiblemente en RTX 4090/3090 (24 GB) en BF16 si el contexto es moderado; el autor no publica requisitos oficiales.
+- Opciones de despliegue: el autor muestra script propio `modeling_bilge_vl.load_bilge_vl` con `transformers>=5.0.0`, `peft>=0.20.0` y `accelerate`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| BK-Bilge-9B-Vision | ~9B LLM + SigLIP2-SO400M | no disponible | tr, en | bilge-community-1.0 | Hugging Face (`bert-ka/BK-Bilge-9B-Vision`) |
-| LLaVA-1.5-7B | 7B | 4K tokens tipicos (no detallado aqui) | en principalmente | LLaMA-based | Hugging Face |
-| Qwen2.5-VL-3B-Instruct | 3B | no disponible | multilingue | Apache 2.0 | Hugging Face |
+| Modelo | Parámetros | Contexto | POPE Adv. F1 | VQA turco ROUGE-L | Licencia | Disponibilidad |
+|---|---:|---|---:|---:|---|---|
+| BK-Bilge-9B-Vision (v1.1) | ~9B | no disponible | 78,2 | 31,7 | bilge-community-1.0 | Hugging Face |
+| LLaVA-1.5-7B | 7B | no disponible | 80,0 | 16,8 | no disponible en la información | Hugging Face |
+| Qwen2.5-VL-3B-Instruct | 3B | no disponible | 86,5 | 21,5 | no disponible en la información | Hugging Face |
 
-En el cherry propio turco el modelo de `bert-ka` supera a los dos comparadores; en evaluacion estandar de alucinacion de objetos (POPE Adversarial) queda 17,5 puntos por debajo de LLaVA-1.5-7B y 24 puntos por debajo de Qwen2.5-VL-3B-Instruct.
+En VQA turca supera de forma clara a las dos alternativas; en POPE Adversarial queda por detrás de ambas. La comparativa se limita a los datos reportados por el autor.
 
 ## Limitaciones y advertencias
 
-- Sesgo de confirmacion positivo (yes-bias) en POPE Adversarial: se debe a que la v1 se entreno con datos de descripcion mayoritariamente positivos; el autor lo reconoce.
-- OCR limitado: 384x384 y 81 tokens visuales reducen la lectura de texto pequeno, documentos y tablas densas.
-- Riesgo de halucinacion en descripciones de objetos inexistentes, tanto en turco como en ingles.
-- Disponibilidad linguistica acotada a turco e ingles; el rendimiento en castellano no esta medido.
-- Licencia `bilge-community-1.0` con enlace `https://bilge.gov.tr/license`, no estandar; revisar condiciones antes de produccion.
-- Los datasets de LLaVA (`llava-instruct-mix-vsft` y derivados) son de uso solo para investigacion o no comercial, lo que puede condicionar productos derivados.
-- Proyecto comunitario no oficial: el propio autor advierte que no es un producto de TUBITAK BILGEM.
-- No hay informes de tool calling, agentes, ni verificacion en entornos de produccion maduros.
-- Requiere `transformers >=5.0.0` y `peft >=0.20.0`, y codigo de carga propio, lo que complica integraciones estandar.
+- Alucinación: el propio autor indica que los 81 tokens visuales limitan la lectura de texto pequeño, documentos densos, tablas y conteo fino.
+- OCR y documentos: `384x384` con 81 tokens limita el reconocimiento de texto y tablas; errores documentados.
+- Sesgo afirmativo ("yes-bias"): mitigado en v1.1 pero con Yes=53,0, aún no equilibrado.
+- Idiomas: el modelo está orientado al turco e inglés; no se garantiza comportamiento correcto en otros idiomas.
+- Licencia: la base LLM usa `BILGEM-AI/Bilge-9B-base` bajo Bilge Community License v1.0 (`https://bilge.gov.tr/license`); los datasets visuales (LLaVA, COCO, RLAIF-V) son de solo investigación/no comercial, lo que condiciona el uso comercial del modelo combinado.
+- El proyecto es una contribución comunitaria (`bert-ka`), no oficial de TÜBİTAK ni de TÜBİTAK BİLGEM.
+- Restricción de inferencia: usar `repetition_penalty=1.0` y `add_special_tokens=False`; mantener `lm_head` en FP32.
+- `transformers>=5.0.0` y `peft>=0.20.0` obligatorios en el ejemplo oficial; verificaciones de compatibilidad adicionales no documentadas.
+- Obligación de informar al usuario final de que las salidas son producto de IA (según la model card).
+- No hay datos de ventana de contexto, cuantizaciones ni benchmarks adicionales; no deben asumirse.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/bert-ka/BK-Bilge-9B-Vision
-- LLM base: https://huggingface.co/BILGEM-AI/Bilge-9B-base
-- Encoder visual: https://huggingface.co/google/siglip2-so400m-patch14-384
+- Modelo base LLM: https://huggingface.co/BILGEM-AI/Bilge-9B-base
+- Codificador visual: https://huggingface.co/google/siglip2-so400m-patch14-384
 - Licencia: https://bilge.gov.tr/license
-- Dataset de anotaciones turcas: https://huggingface.co/datasets/bert-ka/llava-tr-50k-annotations
-- Dataset LLaVA instruct mix: https://huggingface.co/datasets/HuggingFaceH4/llava-instruct-mix-vsft
-- Dataset chat SFT en turco: https://huggingface.co/datasets/serhatkagans/turkish-chat-sft-v3
+- Datasets: `bert-ka/llava-tr-50k-annotations`, `HuggingFaceH4/llava-instruct-mix-vsft`, `detection-datasets/coco`, `openbmb/RLAIF-V-Dataset`, `serhatkagans/turkish-chat-sft-v3`

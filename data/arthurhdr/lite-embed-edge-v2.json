@@ -44,7 +44,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 38,
+  "downloads_30d": 65,
   "trending_score": 0,
   "parameters": 27931008,
   "parameters_human": "27.9M",
@@ -66,5 +66,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Interencheres - Welcome to Atlas!",
+      "url": "https://atlas.interencheres.com/",
+      "snippet": "By checking this box, I acknowledge having read the Terms & Conditions Interencheres, as well as the pricing conditions Interencheres"
+    }
+  ]
 }

@@ -1,98 +1,108 @@
 # QuincySx/pp-ocrv6-medium-coreml
 
 ## Resumen
-pp-ocrv6-medium-coreml es una conversión a Core ML de los grafos oficiales de detección y reconocimiento de texto de PP-OCRv6 (variante Medium) de PaddleOCR. Lo publica el usuario QuincySx y su objetivo es ejecutar la tubería completa de OCR —detector de cajas de texto y reconocedor de líneas— de forma local en dispositivos Apple (macOS 14 y iOS 17 o superior), sin dependencias de PaddlePaddle ni de PyTorch en tiempo de inferencia.
 
-El paquete incluye dos variantes de precisión: FP16 (69,60 MB compilado, 46,41 MB en archivo comprimido) e INT8 simétrico por canal con activaciones en FP16 (35,47 MB compilado, 20,44 MB en archivo comprimido). Ambas comparten un diccionario de 18.708 entradas y admiten chino, inglés y japonés, con decodificación CTC voraz y salida de logits ya normalizados por softmax.
+pp-ocrv6-medium-coreml es una conversión a Core ML del par de modelos PP-OCRv6 en variante Medium de PaddleOCR: un detector de texto (DB, Differentiable Binarization) y un reconocedor CTC con un diccionario de 18.708 entradas. Lo publica el usuario QuincySx en Hugging Face y deriva de los grafos ONNX oficiales `PaddlePaddle/PP-OCRv6_medium_det_onnx` y `PaddlePaddle/PP-OCRv6_medium_rec_onnx`, por lo que no hay entrenamiento ni ajuste adicional: es una portabilidad de inferencia orientada a hardware Apple.
 
-Su relevancia actual es de índole práctica: permite integrar OCR multilingüe en aplicaciones macOS e iOS o en scripts locales sobre Apple Silicon con un consumo de almacenamiento inferior a 70 MB, sin servicio en la nube y sin GPU dedicada. El repositorio se publicó el 29 de diciembre de 2026 y, en el momento de redactar esta ficha, no registra descargas ni valoraciones.
+El objetivo es ejecutar OCR de forma local en macOS 14+ e iOS 17+ sin depender de servicios en la nube ni de PyTorch en tiempo de ejecución. Los bundles incluyen ML Programs precompilados y se distribuyen en tres variantes (FP16, INT8 e Hybrid9), con tamaños de archivo entre 20,44 MB y 46,41 MB por variante. Es relevante ahora porque PP-OCRv6 Medium ofrece mejor precisión que la variante Small y porque la conversión elimina la dependencia de ONNX Runtime en aplicaciones Swift y en el ecosistema Apple Silicon.
+
+El modelo cubre detección de regiones de texto y reconocimiento de líneas en tres idiomas declarados (chino, inglés y japonés) mediante un único alfabeto compartido. El repositorio ocupa 0,2 GB e incluye scripts de reconocimiento, validación y conversión.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Detector DBNet (probabilidad de mapa) más reconocedor CRNN con CTC; grafos PaddleOCR PP-OCRv6 Medium convertidos a Core ML MIL y compilados como ML Programs |
-| Parametros totales | No disponible (el repositorio ocupa 0,2 GB; los tamaños por bundle no se detallan) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de visión); resolución de entrada del detector limitada a 1152×864, 864×1152 o 960×960, y reconocedor con altura fija de 48 px y anchos de 160, 320, 640, 960 o 1536 px |
-| Tipos de cuantizacion | FP16 (pesos y cómputo) e INT8 simétrico por canal con activaciones FP16 (umbral de pesos 512 en detector y 16.384 en reconocedor) |
-| Idiomas soportados | Chino (zh), inglés (en), japonés (ja) |
+| Arquitectura | Dos redes: detector DB (Differentiable Binarization) y reconocedor CTC con convoluciones; grafo PP-OCRv6 Medium convertido a Core ML MIL |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision); entrada del detector 1152x864, 864x1152 o 960x960; reconocedor con altura 48 y anchos 160, 320, 640, 960 o 1536 |
+| Tipos de cuantizacion | FP16, INT8 simetrico per-channel con activaciones FP16, e Hybrid9 (detector INT8 + reconocedor mixto con 9 convoluciones pointwise adicionales en FP16) |
+| Idiomas soportados | zh, en, ja |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Bundles Core ML compilados (`.mlmodelc`) empaquetados en `.tar.gz`; los grafos fuente son ONNX |
+| Formato de pesos | Core ML (.mlmodelc precompilado), empaquetado en .tar.gz; grafos fuente ONNX |
+| Vocabulario | 18.708 entradas (alfabeto `[""] + caracteres + [" "]`, espacio en indice 18709); salida del reconocedor con 18.710 clases |
+| Entradas/salidas | Detector: tensor NCHW en orden BGR, salida `prob_map` 1x1xHxW; reconocedor: 1x3x48xW, salida `logits` 1xTx18710 con softmax ya aplicado |
+| Tamano de artefactos | Hybrid9: 26,55 MB comprimido / 41,54 MB compilado; FP16: 46,41 MB / 69,60 MB; INT8: 20,44 MB / 35,47 MB |
+| Libreria | coreml (coremltools 9.0 recomendado para la conversion) |
 
 ## Arquitectura y entrenamiento
-El modelo replica la arquitectura de dos etapas de PP-OCRv6 Medium. El detector es una red de segmentación de texto tipo DBNet que produce un mapa de probabilidad (`prob_map`, forma 1×1×H×W) a partir de entradas NCHW en orden de canales BGR, normalizadas con media [0,485, 0,456, 0,406] y desviación [0,229, 0,224, 0,225], con relleno de ceros. Sobre ese mapa se aplica el postprocesado estándar de DBNet con umbral binario 0,20, umbral de caja 0,45 y ratio de unclip 1,4.
 
-El reconocedor recibe cada línea recortada a 48 px de altura, normalizada con `pixel / 127,5 - 1` y rellenada a la derecha hasta el ancho de bucket más pequeño que encaje. Su salida son logits con forma 1×T×18.710 (10.000 caracteres del diccionario más índices especiales), que se decodifican con CTC voraz: argmax, colapso de duplicados consecutivos y eliminación del índice en blanco 0. El alfabeto se define como `[""] + caracteres + [" "]`, con el espacio en el índice 18.709.
+El repositorio no entrena nada: parte de los grafos ONNX oficiales de PaddleOCR PP-OCRv6 Medium, verifica su SHA-256 y baja ONNX a Core ML MIL sin pasar por PyTorch. La conversion sustituye una operacion `reshape` de ONNX ensamblada dinamicamente por una expansion equivalente con eje singleton para que Core ML pueda compilarla. Los tres bundles comparten el mismo numero de capas en ejecucion y el mismo diccionario de 18.708 entradas.
 
-La conversión no utiliza PyTorch: se descargan los grafos ONNX fijados por revisión de los repositorios `PaddlePaddle/PP-OCRv6_medium_det_onnx` y `PaddlePaddle/PP-OCRv6_medium_rec_onnx`, se verifica su SHA-256 y se baja el grafo ONNX a MIL de Core ML con coremltools 9.0. Una modificación técnica destacable es la sustitución de una expansión dinámica de reshape de ONNX por una expansión equivalente de eje singleton, necesaria para conservar las predicciones correctas en CPU. No se proporcionan datos de entrenamiento, número de tokens ni uso de RLHF o DPO, ya que se trata de una conversión directa de modelos preentrenados.
+La variante Hybrid9 mantiene el detector en INT8 y en el reconocedor conserva las nueve convoluciones pointwise finales en FP16, dejando 39 tensores de peso comprimidos a INT8. La variante INT8 aplica compresion simetrica per-channel de pesos con activaciones FP16; la documentacion advierte de que puede alterar predicciones, incluidos mayusculas y espacios. El postprocesado sigue los valores por defecto de DB: umbral binario 0,20, umbral de caja 0,45 y ratio de unclip 1,4. La decodificacion del reconocedor es CTC voraz: argmax, colapso de indices duplicados consecutivos y eliminacion del indice blank 0.
+
+Datos de entrenamiento: no disponibles en la informacion proporcionada. Tampoco se documentan fases de RLHF o DPO, que no aplican a un modelo de OCR.
 
 ## Capacidades
-- Detección de regiones de texto en imágenes (mapa de probabilidad con cajas delimitadoras medidas en píxeles de la imagen original, desde la esquina superior izquierda).
-- Reconocimiento de líneas de texto con puntuación de confianza media por token.
-- OCR multilingüe limitado a chino, inglés y japonés con un único diccionario de 18.708 entradas.
-- Ejecución local en macOS 14+ e iOS 17+ mediante ML Programs precompilados.
-- Selección automática de dispositivo en Core ML o ejecución forzada solo en CPU.
-- Dos niveles de fidelidad y tamaño (FP16 e INT8) para ajustar el compromiso entre precisión y almacenamiento.
-- No incluye clasificación de orientación, clasificación de contenido sensible ni detección de caras; para documentos rotados es necesario un postprocesador de detector con cuadriláteros y rectificación previa de cada recorte.
+
+- Deteccion de texto en imagenes con mapas de probabilidad por pixel y umbrales configurables.
+- Reconocimiento de lineas de texto mediante CTC voraz con confianza media por token.
+- Devolucion de cajas delimitadoras en pixeles de la imagen original, medidas desde la esquina superior izquierda.
+- Soporte multilingue para chino, ingles y japones en un unico alfabeto compartido.
+- Ejecucion local en Apple Silicon, macOS 14+ e iOS 17+ con ML Programs precompilados.
+- Despliegue sin PyTorch en tiempo de ejecucion, con pipeline de ejemplo en OpenCV, NumPy y Core ML.
+- No incluye clasificacion de contenido sensible ni deteccion de caras.
+- No realiza seleccion de idioma por peticion; no hay modo de razonamiento ni tool calling (no es un modelo generativo de lenguaje).
 
 ## Casos de uso
-- Digitalización de capturas de pantalla en macOS: el script `recognize.py` incluido implementa un pipeline horizontal completo con OpenCV, NumPy y Core ML que devuelve texto, confianza y cajas; es adecuado para indexar o extraer texto de capturas de forma local sin subir imágenes a un servicio externo.
-- Extracción de texto en aplicaciones Swift para macOS e iOS: los bundles `PPOCRv6Det.mlmodelc` y `PPOCRv6Rec.mlmodelc` se cargan directamente con Core ML y se alimentan con un multi-array Float32 llamado `x`, por lo que encajan en apps nativas que necesitan OCR sin red.
-- Archivado y búsqueda de documentos escaneados en entornos sin conexión: con menos de 70 MB de modelo compilado y ejecución en Apple Silicon, se puede procesar lotes de imágenes en un portátil sin GPU, manteniendo los datos en el propio equipo.
-- Procesamiento de documentos en japonés y chino en flujos de trabajo locales: el diccionario compartido de 18.708 caracteres cubre zh, en y ja, lo que permite OCR de material multilingüe con un único paquete y sin modelos adicionales.
-- Integración en pipelines de automatización de escritorio: un script de línea de comandos basado en el ejemplo puede extraer texto de capturas antes de aplicar reglas o enviar los resultados a un índice local, con verificación de integridad SHA-256 del archivo descargado.
-- Despliegue en iOS con presupuesto de almacenamiento reducido: la variante INT8 ocupa 20,44 MB en archivo comprimido y 35,47 MB compilada, adecuada para apps móviles que necesitan OCR básico y pueden tolerar cambios en mayúsculas y espacios en las predicciones.
-- Prototipado rápido de evaluaciones de OCR: el script `validate-coreml.py` permite comparar las salidas de Core ML con los grafos ONNX fijados, útil para equipos que quieran certificar la fidelidad de la conversión antes de integrarla.
-- Test de regresión sobre documentos estructurados: los mismos grafos sirven como referencia frente a cambios en el pipeline de visión de una aplicación, gracias a la conversión reproducible con revisiones fijadas de los ONNX.
+
+- Digitalizacion de capturas de pantalla mixtas chino-ingles: el pipeline de ejemplo procesa capturas horizontales de principio a fin con el diccionario embebido, y la variante Hybrid9 es la recomendada por el autor para este escenario por su equilibrio entre tamano y fidelidad de decodificacion.
+- Extraccion de texto en aplicaciones Swift para macOS: los bundles `.mlmodelc` se cargan con Core ML pasando un multi-array Float32 llamado `x`, lo que permite integrar OCR en una app nativa sin dependencias de Python ni de ONNX Runtime.
+- Automatizacion documental en servidores Apple Silicon: el detector admite tres resoluciones fijas (1152x864, 864x1152, 960x960), lo que encaja con paginas orientadas en vertical u horizontal y con recortes cuadrados.
+- OCR en dispositivo iOS 17+: los ML Programs precompilados evitan el tiempo de compilacion en el primer arranque, util en apps de escaneo de documentos donde la latencia de inicializacion importa.
+- Procesado previo a RAG sobre documentos en japones o chino: la salida incluye texto, confianza media por token y rectangulos, lo que permite filtrar lineas de baja confianza antes de indexar.
+- Segmentacion de lineas de texto para pipelines propios: el `prob_map` 1x1xHxW a umbral 0,20 sirve como mascara de regiones, y el reconocedor acepta cinco anchos (160 a 1536) para ajustar el coste por linea.
+- Verificacion de integraciones en CI: los scripts de validacion comparan cada variante compilada contra los grafos ONNX fijados en cinco anchos y dos configuraciones de computo, util para regresiones al actualizar coremltools.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible. El autor solo aporta verificaciones de fidelidad frente a los grafos ONNX de referencia en Apple M4 Pro (macOS 27.2.1, Xcode 27.2):
 
-| Comprobacion | FP16 | INT8 |
-|---|---|---|
-| Texto decodificado identico en cinco anchos y dos configuraciones de computo | 10 / 10 | 10 / 10 |
-| IoU minimo de la mascara del detector en tres formas y dos configuraciones | 0,9944 | 0,9854 |
-| Fragmentos de referencia acertados en 32 capturas sinteticas zh/en (608 fragmentos, sensible a mayusculas) | 601 / 608 | 601 / 608 |
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye comprobaciones de equivalencia frente a los grafos ONNX:
 
-Los siete fallos en ambos casos corresponden a instancias de la cadena "OpenAI". El conjunto es una regresión estrecha con frases repetidas, ocho tamaños de fuente y fondos claros y oscuros, y no estima la precisión general de OCR. No se han medido latencia ni throughput.
+| Comprobacion | Hybrid9 | FP16 | INT8 |
+|---|---|---|---|
+| Texto decodificado identico en cinco anchos y dos configuraciones de computo | 10 / 10 | 10 / 10 | 10 / 10 |
+| IoU minimo de mascara del detector en tres formas y dos configuraciones | 0,9854 | 0,9944 | 0,9854 |
+
+Prueba de regresion en SmallPin con 96 capturas sinteticas chino-ingles (24 textos renderizados de cuatro formas, 6.924 caracteres): 46 ediciones de caracteres con Hybrid9, 56 con INT8 y 43 con FP16, medidas como distancia de Levenshtein sensible a mayusculas, incluidos signos, espacios y saltos de linea, antes de correccion con Vision. En 32 capturas adicionales renderizadas en navegador las tres variantes hicieron seis ediciones. El autor advierte de que estas muestras relacionadas sirvieron para elegir variante y no estiman la precision general.
 
 ## Requisitos de hardware
-- Almacenamiento: 46,41 MB (FP16) o 20,44 MB (INT8) en archivo comprimido; 69,60 MB (FP16) o 35,47 MB (INT8) una vez compilado y descomprimido.
-- VRAM estimada: no aplica como VRAM de GPU dedicada; el modelo usa memoria unificada en Apple Silicon y ejecuta CPU o Neural Engine/GPU según la selección automática de Core ML.
-- Hardware probado: Apple M4 Pro con macOS 27.2.1 y Xcode 27.2.
-- Compatibilidad declarada: macOS 14+ e iOS 17+; los Intel Mac y los dispositivos iOS no se incluyeron en la evaluación, por lo que deben validarse por separado.
-- GPU recomendadas: no procede; el despliegue está orientado a Apple Silicon y a CPU de Apple.
-- Cabe en GPU de consumo convencional: no aplica (no hay runtime CUDA ni paquete GGUF en este repositorio).
-- Opciones de despliegue: Core ML (Swift), coremltools 9.0 para inspección y conversión, el script Python `recognize.py` con OpenCV y NumPy, y el validador `validate-coreml.py` con onnxruntime para comparar con ONNX. No hay soporte publicado para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+
+- Evaluado en un Apple M4 Pro con macOS 27.2.1 y Xcode 27.2, tanto con seleccion automatica de dispositivo de Core ML como en ejecucion solo CPU.
+- Tamanos de artefacto: INT8 35,47 MB, Hybrid9 41,54 MB y FP16 69,60 MB compilados, por lo que cualquiera cabe con holgura en el almacenamiento y en memoria de dispositivos Apple actuales.
+- No cabe plantear requisitos de VRAM de GPU dedicada: el destino son Apple Silicon, macOS 14+ e iOS 17+; no se documenta soporte CUDA ni de GPU NVIDIA.
+- No hay datos de evaluacion en Mac con CPU Intel ni en dispositivos iOS; el autor indica explicitamente que no se usaron en la evaluacion y recomienda probar en el hardware objetivo.
+- Opciones de despliegue: Core ML nativo (Swift, `MLModel`), coremltools 9.0 para conversion y carga, y pipeline Python con `huggingface_hub`, `coremltools==9.0`, `numpy` y `opencv-python-headless`.
+- Latencia y throughput: no disponibles. La model card no publica tiempos de inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamano | Idiomas | Licencia | Estado |
-|---|---|---|---|---|---|
-| QuincySx/pp-ocrv6-medium-coreml | Core ML (detector DBNet + reconocedor CTC), FP16/INT8 | 69,60 MB FP16 / 35,47 MB INT8 compilado | zh, en, ja | Apache 2.0 | Disponible (publicado el 29/12/2026, 0 descargas) |
-| QuincySx/pp-ocrv6-small-coreml | Core ML, conversion pequena de la misma familia | No disponible | No disponible | No disponible | Disponible, referenciado por el autor |
-| PaddlePaddle/PP-OCRv6_medium_det_onnx | ONNX del detector original | No disponible | No aplica (es detector) | No disponible | Modelo base fijado por revision |
-| PaddlePaddle/PP-OCRv6_medium_rec_onnx | ONNX del reconocedor original | No disponible | No disponible | No disponible | Modelo base fijado por revision |
+| Modelo | Parametros | Contexto / entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| QuincySx/pp-ocrv6-medium-coreml | no disponible | Detector 1152x864, 864x1152, 960x960; reconocedor 48 x {160, 320, 640, 960, 1536} | Apache 2.0 | Repository en HF, 0 descargas, 1 like, 0,2 GB |
+| QuincySx/pp-ocrv6-small-coreml (conversion previa) | no disponible | no disponible | Apache 2.0 | Disponible en HF; el autor mantiene la version Small por separado |
+| PaddlePaddle/PP-OCRv6_medium_det_onnx (fuente ONNX) | no disponible | Grafo ONNX oficial, mismas formas de entrada | no disponible en la informacion proporcionada | Disponible en HF; requiere ONNX Runtime |
+| PaddlePaddle/PP-OCRv6_medium_rec_onnx (fuente ONNX) | no disponible | Altura 48, anchos 160 a 1536 | no disponible en la informacion proporcionada | Disponible en HF; requiere ONNX Runtime |
 
 ## Limitaciones y advertencias
-- Sesgos: no se documenta ninguna evaluación de sesgo; el rendimiento en idiomas distintos de zh, en y ja no está soportado.
-- Alucinacion y errores de reconocimiento: la variante INT8 puede alterar predicciones de texto, incluido el uso de mayúsculas y los espacios, frente a FP16; el propio autor lo advierte.
-- Evaluación limitada: la validación se hizo con 32 capturas sintéticas y no estima la precisión general de OCR; Intel Mac e iOS no fueron probados.
-- Orientación de página: no hay clasificador de orientación; los documentos rotados requieren un postprocesador con cuadriláteros y rectificación previa de cada recorte.
-- Líneas largas: el reconocedor usa anchos fijos (160 a 1536 px); las líneas anormalmente largas deben dividirse.
-- Contenido sensible: el modelo no clasifica contenido sensible ni detecta caras; no es apto para moderación de contenido.
-- Cuantización: Core ML Tools 9 puede emitir avisos de escalas cero durante la cuantización; hay que verificar la salida compilada antes de desplegar.
-- Licencia: Apache 2.0 permite uso comercial, pero conviene revisar el aviso y la licencia incluidos en el archivo comprimido.
-- Producción: no hay métricas de latencia, throughput ni evaluación en hardware distinto del M4 Pro; la variable de entorno o configuración de dispositivo (automático frente a solo CPU) afecta a la reproducibilidad de las salidas.
+
+- La cuantizacion INT8 puede cambiar predicciones respecto al grafo original, incluido el uso de mayusculas y espacios; el autor recomienda FP16 si se busca la mayor fidelidad frente al ONNX fuente.
+- La resolucion del detector esta fija a tres formas concretas, por lo que imagenes de otras relaciones de aspecto deben redimensionarse con relleno de ceros y descartar el padding al mapear las cajas.
+- Los documentos rotados requieren un postprocesado de deteccion con cuadrilateros y rectificacion de cada recorte antes del reconocimiento.
+- Las lineas de texto excepcionalmente largas deben dividirse, y el reconocedor solo admite cinco anchos predefinidos.
+- No se evaluo en Macs con CPU Intel ni en dispositivos iOS, que el autor senala como casos a validar.
+- Los resultados de regresion (46, 56 y 43 ediciones sobre 6.924 caracteres) provienen de capturas sinteticas y no estiman la precision general en produccion.
+- No realiza clasificacion de contenido sensible ni deteccion de caras; no hay filtrado de contenido.
+- El modelo no genera texto libre ni soporta tool calling, agentes o modo de razonamiento: es un pipeline de deteccion y reconocimiento.
+- El idioma se limita a chino, ingles y japones con un unico alfabeto compartido; el comportamiento fuera de esos idiomas no esta documentado.
+- Licencia Apache 2.0: uso comercial permitido, con las obligaciones de la licencia (incluir aviso y licencia); los bundles incluyen un archivo de licencia y otro de aviso.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/QuincySx/pp-ocrv6-medium-coreml
-- Variante FP16: https://huggingface.co/QuincySx/pp-ocrv6-medium-coreml/resolve/main/ppocrv6-medium-coreml-fp16.tar.gz
-- Variante INT8: https://huggingface.co/QuincySx/pp-ocrv6-medium-coreml/resolve/main/ppocrv6-medium-coreml-int8.tar.gz
-- Version pequeña de la misma familia: https://huggingface.co/QuincySx/pp-ocrv6-small-coreml
-- Detector ONNX base: PaddlePaddle/PP-OCRv6_medium_det_onnx, revision 61323801669c338b7891481ec7bac61ce31b576a
-- Reconocedor ONNX base: PaddlePaddle/PP-OCRv6_medium_rec_onnx, revision 50c7eacafc52fa7bcf4194e8cd08e46f8558504b
-- Scripts incluidos en el repositorio: `recognize.py`, `validate-coreml.py`, `convert-ppocr-coreml.py`, `SHA256SUMS.txt`
-- Paper, blog o demo adicionales: no disponible
+
+- Repositorio en Hugging Face: https://huggingface.co/QuincySx/pp-ocrv6-medium-coreml
+- Paquete Hybrid9: https://huggingface.co/QuincySx/pp-ocrv6-medium-coreml/resolve/main/ppocrv6-medium-coreml-hybrid9.tar.gz
+- Paquete FP16: https://huggingface.co/QuincySx/pp-ocrv6-medium-coreml/resolve/main/ppocrv6-medium-coreml-fp16.tar.gz
+- Paquete INT8: https://huggingface.co/QuincySx/pp-ocrv6-medium-coreml/resolve/main/ppocrv6-medium-coreml-int8.tar.gz
+- Conversion Small previa: https://huggingface.co/QuincySx/pp-ocrv6-small-coreml
+- Modelo base (detector ONNX): https://huggingface.co/PaddlePaddle/PP-OCRv6_medium_det_onnx
+- Modelo base (reconocedor ONNX): https://huggingface.co/PaddlePaddle/PP-OCRv6_medium_rec_onnx
+- Scripts incluidos en el repo: `recognize.py`, `validate-coreml.py`, `convert-ppocr-coreml.py` y `SHA256SUMS.txt`

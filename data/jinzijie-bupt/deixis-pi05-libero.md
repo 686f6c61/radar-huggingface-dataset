@@ -1,87 +1,104 @@
 # jinzijie-bupt/deixis-pi05-libero
 
 ## Resumen
-Deixis-pi05-libero es un modelo de vision-language-action (VLA) publicado por el usuario jinzijie-bupt en Hugging Face. Se trata de una política π0.5 condicionada por puntos (point-conditioned) para el entorno de simulación robótica LIBERO, derivada del checkpoint oficial OpenPI LIBERO. El modelo resuelve el problema de seguir instrucciones contrafactuales en robótica: en lugar de leer la instrucción textual para identificar el objeto, utiliza una representación de "deixis" (dos puntos marcados en la imagen) para señalar el objeto a recoger y el destino.
 
-El modelo se apoya en un puntero externo (pointer) que lee la instrucción y genera los puntos sobre la imagen de cámara; la política π0.5 consume imágenes RGB frontales y de muñeca junto con el estado del robot para generar comandos de efector final y acciones de gripper. Es relevante ahora por su enfoque innovador de desacoplar la comprensión del lenguaje de la ejecución motora mediante señales visuales puntuales, lo que permite evaluar instrucciones contrafactuales y de negación en entornos robóticos simulados.
+Deixis pi0.5 LIBERO es una política de manipulación robótica condicionada por puntos (point-conditioned policy) derivada del modelo π0.5 de Physical Intelligence y entrenada para el entorno de simulación LIBERO. La desarrolla el grupo de investigación liderado por Zijie Jin (usuario jinzijie-bupt en Hugging Face) y se publica junto al artículo "Deixis: Following Counterfactual Robot Instructions through Two Points" (arXiv:2612.46275).
 
-El modelo cuenta con 3.616.757.520 parámetros totales según los metadatos del Hub (3.35B actualizados durante el fine-tuning completo), un tamaño de repositorio de 7.2 GB y está etiquetado para la tarea `robotics` con licencia Gemma y únicamente idioma inglés.
+El modelo resuelve un problema concreto: ejecutar instrucciones robóticas en las que el objeto a recoger y el destino se indican mediante marcadores visuales superpuestos en la imagen de cámara (discos de colores), en lugar de depender únicamente de una instrucción textual. Para ello combina un modelo visión-lenguaje-acción (VLA) de arquitectura basada en PaliGemma con un puntero externo que "lee" la instrucción y marca los puntos en la vista frontal. El checkpoint aquí publicado corresponde a la semilla 0 del entrenamiento y está pensado para emparejarse con los checkpoints `deixis-pointer-base` y `deixis-pointer-negation`.
+
+Con 3.616.757.520 parámetros en pesos safetensors (3,35B actualizados en el fine-tuning) y un repositorio de 7,2 GB, el modelo es relevante porque demuestra que un VLA grande y preentrenado puede adaptarse a instrucciones contrafactuales mediante condicionamiento por puntos con un coste de fine-tuning moderado (3.000 pasos), sin reentrenar desde cero. Su licencia Gemma y su dependencia de la calibración de cámara condicionan su uso en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language-action (VLA) PyTorch, derivada de π0.5 (PaliGemma) |
-| Parametros totales | 3.616.757.520 (metadatos Hub); 3.35B actualizados en fine-tuning |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Vision-language-action (VLA) derivado de π0.5 / PaliGemma, con condicionamiento por puntos |
+| Parametros totales | 3.616.757.520 (metadatos del Hub); 3,35B actualizados en el fine-tuning |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos safetensors en bf16 según entrenamiento) |
-| Idiomas soportados | en (inglés) |
+| Tipos de cuantizacion | no disponible (checkpoint en bf16 para entrenamiento; no se indican cuantizaciones oficiales) |
+| Idiomas soportados | en |
 | Licencia | gemma (Gemma Terms of Use) |
-| Formato de pesos | safetensors (repo PyTorch, 7.2 GB) |
+| Formato de pesos | safetensors (PyTorch, librería pytorch) |
 
 ## Arquitectura y entrenamiento
-La arquitectura es una política de visión-lenguaje-acción del tipo π0.5, derivada de los pesos de PaliGemma y adaptada para robótica. El input combina dos vistas RGB (frontal y de muñeca) más el estado del robot. La vista frontal a 256 píxeles incorpora discos superpuestos alrededor de los puntos de recogida (magenta, radio 28 px), destino (cian, radio 32 px) y gripper (radio 40 px); la vista de muñeca se oscurece hasta que el disco del gripper solapa el objetivo actual. Un tercer input muestra un recorte cercano de 64 píxeles ampliado a 224 píxeles. El prompt es fijo: `pick up the marked object and place it on the marked target`. La salida es una secuencia de 10 acciones de efector final y gripper, de las que se ejecutan las 5 primeras antes de solicitar un nuevo chunk.
 
-El entrenamiento parte del checkpoint oficial OpenPI LIBERO (`gs://openpi-assets/checkpoints/pi05_libero/`), convertido a PyTorch. Se entrena con LIBERO-Spatial, LIBERO-Object, un subconjunto de LIBERO-90 y escenas relacionales de cuencos de LIBERO-90, con pesos de muestreo 0.32, 0.24, 0.15 y 0.12 respectivamente, más 300 demostraciones scriptadas exitosas en layouts aleatorizados con peso 0.20. El entrenamiento usa predicciones cacheadas del puntero. El fine-tuning completo actualiza 3.35B parámetros durante 3.000 pasos, con AdamW (β = 0.9, 0.95), clipping de gradiente 1.0, tamaño de batch efectivo 32, microbatch 4, precisión bf16, y un schedule cosine que decae del 5e-5 al 10% de ese valor tras 300 pasos de warm-up.
+El modelo es una política VLA derivada de π0.5, el modelo de Physical Intelligence basado en PaliGemma, adaptada al entorno LIBERO. La entrada son dos imágenes RGB (vista frontal y vista de muñeca) junto con el estado del robot; la salida es una secuencia de comandos para el efector final y acciones de agarre. El modelo está condicionado por puntos: un puntero externo marca en la vista frontal el objeto a recoger (disco magenta) y el destino (disco cian), con radios de 28, 32 y 40 píxeles según el rol, y se le presenta además un recorte ampliado de 64 píxeles escalado a 224. La vista de muñeca se muestra en gris hasta que el disco del gripper se superpone al objetivo. El prompt de texto es fijo (`pick up the marked object and place it on the marked target`), por lo que el modelo sigue los puntos marcados y no la instrucción textual.
+
+El entrenamiento parte del checkpoint oficial OpenPI LIBERO (`gs://openpi-assets/checkpoints/pi05_libero/`) convertido a PyTorch y hace fine-tuning completo de 3,35B parámetros durante 3.000 pasos, con AdamW (β = (0,9; 0,95)), recorte de gradiente a 1,0, batch efectivo 32, microbatch 4 y precisión bf16. El optimizador aplica 300 pasos de calentamiento y luego decae la tasa de aprendizaje de 5e-5 al 10 % con un calendario coseno. Los datos de entrenamiento combinan LIBERO-Spatial (peso 0,32), LIBERO-Object (0,24), un subconjunto de LIBERO-90 (0,15), escenas relacionales de cuencos de LIBERO-90 (0,12) y 300 demostraciones guionizadas adicionales en disposiciones aleatorizadas (0,20). El entrenamiento utiliza predicciones cacheadas del puntero.
 
 ## Capacidades
-- Generación de comandos motores de efector final y gripper para tareas de manipulación robótica en el simulador LIBERO.
-- Condicionamiento por puntos (point-conditioning): sigue los puntos marcados en la vista de cámara (recogida en magenta, destino en cian, gripper con radio 40 px).
-- Consumo conjunto de dos vistas RGB (frontal 256 px y muñeca) y estado del robot.
-- Prompt fijo de manipulación; no lee instrucciones variables de forma independiente (depende del puntero externo).
-- Generación de chunks de acción (10 acciones, ejecutando las 5 primeras).
-- Soporte de un tercer input de recorte cercano (64 px ampliado a 224 px).
-- Capacidad de funcionar con un puntero base (LIBERO-CF) o un puntero de negación (test de negación).
-- No se documentan capacidades multilingües, tool calling, agentes textuales ni visión general.
+
+- Generación de comandos de efector final y acciones de agarre a partir de entrada multimodal (RGB frontal, RGB de muñeca y estado del robot).
+- Condicionamiento por puntos: el objeto y el destino se especifican mediante marcadores visuales en lugar de texto.
+- Ejecución en dos cámaras con control de visibilidad de la vista de muñeca (gating) según la superposición del gripper con el objetivo.
+- Seguimiento de instrucciones contrafactuales, bien variando el objeto (CF-Spatial, CF-Object), bien con instrucciones negadas cuando se empareja con el puntero de negación.
+- Generación de secuencias de 10 acciones por chunk, ejecutando las 5 primeras y solicitando un chunk nuevo.
+- Capacidad de fine-tuning desde un VLA preentrenado, lo que permite adaptaciones específicas de tarea.
+- No se reportan capacidades de tool calling, agentes multi-paso, matemáticas, código ni diálogo multilingüe (el único idioma declarado es inglés).
 
 ## Casos de uso
-- Evaluación de políticas VLA en LIBERO: el modelo se ejecuta con `scripts/serve_pi05.py` para servir la política y `scripts/eval_libero_cf.py` para evaluar tareas clásicas y contrafactuales sobre el simulador LIBERO.
-- Investigación en seguimiento de instrucciones contrafactuales: combinado con el puntero base, permite medir cuánto depende la ejecución del marcado visual frente al texto original (CF-Spatial, CF-Object).
-- Test de negación de instrucciones: emparejado con el puntero de negación, sirve para evaluar la capacidad de rechazar o desambiguar instrucciones inválidas en un tercer conjunto de pruebas.
-- Desarrollo de tuberías de manipulación pick-and-place: el chunk de 10 acciones con ejecución de 5 permite implementar control por re-planificación a ciclo cerrado en entornos simulados.
-- Investigación sobre descomposición de tareas de lenguaje y acción: al separar el puntero (comprensión) de la política (ejecución), el modelo sirve como base para estudiar errores atribuibles a cada módulo.
-- Prototipado de sistemas de robótica con conditioning visual puntual: el uso de discos marcados sobre vistas de cámara a resoluciones definidas permite replicar el pipeline de percepción en nuevos ensamblajes experimentales.
-- Benchmarking reproducible: disponer de resultados publicados (Original spatial, CF-Spatial, CF-Object, Negation) permite usar el modelo como línea base en comparaciones de nuevas políticas o punteros.
+
+- Investigación en políticas VLA: reproducción de los resultados del artículo sobre LIBERO-Spatial, LIBERO-Object, CF-Spatial, CF-Object y la prueba de negación, usando el puntero correspondiente.
+- Evaluación de seguimiento de instrucciones contrafactuales: emparejado con `deixis-pointer-negation` permite medir cómo responde el modelo cuando la instrucción contradice el marcado, escenario 92/108 (85,2 %) en la tercera partición.
+- Benchmarking de métodos de condicionamiento por puntos: permite comparar contra el checkpoint π0.5 base de OpenPI y contra variantes con prompt textual.
+- Simulación de tareas de pick-and-place relacionales: las escenas de cuencos de LIBERO-90 aprendidas durante el entrenamiento permiten validar comportamientos relacionales en simulación antes de transferir los scripts al robot.
+- Generación de datos de entrenamiento/imitación: las 300 demostraciones guionizadas añadidas muestran una receta para expandir políticas con datos sintéticos y pueden usarse como plantilla en nuevos entornos LIBERO.
+- Integración en pipelines de evaluación automatizados: el servidor `serve_pi05.py` expone la política por HTTP (puerto 8000) y el script `eval_libero_cf.py` lanza trabajos por lotes desde un fichero JSON de jobs.
+- Referencia para adaptar VLA open source a cámaras calibradas en laboratorio, usando el parche de fine-tuning de 3.000 pasos como plantilla.
 
 ## Benchmarks y rendimiento
 
-| Test | Policy seed 0 | Pooled |
-|---|---:|---:|
-| Original spatial | 144/150 (96.0%) | 422/450 (93.8%) |
-| CF-Spatial | 98/150 (65.3%) | 829/1,350 (61.4%) |
-| CF-Object | 65/150 (43.3%) | 485/1,350 (35.9%) |
-| Negation, third set | 92/108 (85.2%) | 780/972 (80.2%) |
+Resultados reportados en la model card para LIBERO. Cada canal de la tabla compara la ejecución de la semilla 0 de la política (emparejada con semilla 0 del puntero) y el resultado agrupado (pooled) del artículo (tres semillas de política y, para CF-Spatial, CF-Object y negación, tres semillas de puntero). Recuento: episodios exitosos sobre el total.
 
-Counts expresados como episodios exitosos sobre el total de cada test. La columna seed empareja policy seed 0 con pointer seed 0; la columna pooled promedia tres policy seeds (y también tres pointer seeds en CF-Spatial, CF-Object y negación). Las instrucciones originales usan el primer puntero.
+| Prueba | Política semilla 0 | Agrupado |
+|---|---:|---:|
+| Instrucción original (Spatial) | 144/150 (96,0 %) | 422/450 (93,8 %) |
+| CF-Spatial | 98/150 (65,3 %) | 829/1.350 (61,4 %) |
+| CF-Object | 65/150 (43,3 %) | 485/1.350 (35,9 %) |
+| Negación, tercer conjunto | 92/108 (85,2 %) | 780/972 (80,2 %) |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
-- No se proporcionan requisitos de hardware en la información disponible.
-- Tamaño de pesos: 7.2 GB en safetensors bf16; la inferencia requiere cargar 3.35B parámetros actualizados, por lo que se estima VRAM en el rango de una GPU de 16-24 GB para bf16 (estimación no confirmada por el autor).
-- No se especifican GPU recomendadas (A100, H100, RTX 4090, etc.) en la información disponible.
-- No se indica compatibilidad con GPU de consumo en la información disponible; el despliegue documentado es mediante scripts Python con dependencias de π0.5 y LIBERO.
-- Opciones de despliegue documentadas: servidor local `scripts/serve_pi05.py` con el checkpoint descargado vía HF CLI; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+
+- VRAM estimada: no disponible de forma explícita; con 3,616 mil millones de parámetros, una inferencia en bf16 requiere del orden de 7-8 GB solo para pesos, más memoria para imágenes y búferes de activación (estimación orientativa no confirmada por la model card).
+- GPU recomendadas: no disponibles en la información; el entrenamiento declara batch efectivo 32, microbatch 4 y bf16, lo que es coherente con GPU de centro de datos (A100/H100) pero no se especifican modelos concretos.
+- Cabe en GPU consumer: probablemente en tarjetas con 16 GB o más en bf16 para inferencia, pero no hay confirmación en los datos.
+- Opciones de despliegue: el repositorio oficial propone `scripts/serve_pi05.py` para servicio por HTTP en el puerto 8000 y `scripts/eval_libero_cf.py` para evaluación por lotes. No se documentan vLLM, llama.cpp, Ollama ni TGI (formato safetensors, no GGUF).
+- Latencia y throughput estimados: no disponibles en la información.
+- Requisito adicional: calibración correcta de la cámara frontal y, en inferencia, un proceso separado (`--pointer-python`) para el modelo puntero.
 
 ## Comparativa con modelos similares
-No disponible. No se han incluido en la información proporcionada datos de modelos comparables (mismo tamaño o misma tarea). El propio modelo se compara consigo mismo en sus resultados agregados (seed 0 frente a pooled), pero no frente a otras arquitecturas VLA.
+
+| Modelo | Parámetros | Contexto | Rendimiento (Spatial / CF) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Deixis pi0.5 LIBERO (seed 0) | 3,62B | no disponible | 96,0 % Spatial / 65,3 % CF-Spatial / 43,3 % CF-Object | Gemma | Hugging Face (pytorch) |
+| π0.5 LIBERO de OpenPI | no disponible | no disponible | no disponible | no disponible | GitHub (Physical-Intelligence/openpi) |
+| Deixis pointer-base | no disponible | no disponible | dependiente del par con la política | no disponible | Hugging Face (jinzijie-bupt/deixis-pointer-base) |
+| Deixis pointer-negation | no disponible | no disponible | dependiente del par con la política | no disponible | Hugging Face (jinzijie-bupt/deixis-pointer-negation) |
+
+No se dispone de otros VLA comparables con datos publicados en la información proporcionada.
 
 ## Limitaciones y advertencias
-- El simulador varía el objeto objetivo mientras el destino permanece fijo dentro de cada conjunto de test; esto limita la generalización de los resultados.
-- Si el puntero marca el objeto equivocado, la política no tiene acceso independiente a la instrucción y fallará en consecuencia: la ejecución depende completamente del puntero externo.
-- Requiere una cámara frontal calibrada.
-- El prompt es fijo y en inglés; no se documenta comportamiento multilingüe ni con instrucciones variables.
-- Riesgo de alucinación no evaluado en la información disponible; se trata de un modelo de acción motora, no generativo de texto.
-- Licencia Gemma Terms of Use: restricciones de uso comercial sujetas a los términos de Google para Gemma, y el modelo deriva de pesos PaliGemma.
-- Los assets del simulador y las demostraciones originales de robot se distribuyen por separado, lo que condiciona la reproducibilidad completa de los resultados.
-- El modelo está etiquetado solo para inglés y sin datos sobre cuantización, tamaño de contexto ni parámetros activos; su uso en producción fuera del entorno LIBERO no está validado.
+
+- El simulador varía el objeto objetivo pero mantiene fijo el destino dentro de cada conjunto de prueba, por lo que la generalización a destinos cambiantes no está evaluada.
+- El modelo no accede de forma independiente a la instrucción textual: si el puntero marca el objeto equivocado, la política sigue el marcado y no detecta el error.
+- Requiere una cámara frontal calibrada de forma precisa.
+- Solo tiene soporte para el idioma inglés.
+- El entrenamiento y la evaluación se realizan en simulación (LIBERO); no hay evidencia de transferencia a robots reales en la información disponible.
+- Licencia Gemma: uso comercial permitido bajo los Gemma Terms of Use, con las obligaciones y restricciones de uso de dichos términos; conviene revisar el texto antes de desplegar en producción.
+- Repo creado en diciembre de 2026 con 29 descargas: comunidad muy reducida y poca validación independiente.
+- No se proporcionan cuantizaciones, contextos ni guía de memoria de GPU; la planificación de despliegue requiere caracterizar los recursos en la propia infraestructura.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/jinzijie-bupt/deixis-pi05-libero
-- Repositorio de código Deixis: https://github.com/jinzijie-bupt/Deixis
-- Puntero base (para LIBERO-CF): https://huggingface.co/jinzijie-bupt/deixis-pointer-base
-- Puntero de negación: https://huggingface.co/jinzijie-bupt/deixis-pointer-negation
 - Dataset Deixis: https://huggingface.co/datasets/jinzijie-bupt/Deixis
-- Checkpoint oficial OpenPI LIBERO: https://github.com/Physical-Intelligence/openpi/blob/main/examples/libero/README.md
-- Términos de uso de Gemma: https://ai.google.dev/gemma/terms
-- Artículo (citación BibTeX): Jin, Zhao, Huang, Tao, Xu, Shi, Zhang y Qiu (2026), "Deixis: Following Counterfactual Robot Instructions through Two Points", arXiv preprint
+- Puntero base: https://huggingface.co/jinzijie-bupt/deixis-pointer-base
+- Puntero de negación: https://huggingface.co/jinzijie-bupt/deixis-pointer-negation
+- Repositorio de código: https://github.com/jinzijie-bupt/Deixis
+- Artículo: https://arxiv.org/abs/2612.46275
+- Repositorio OpenPI: https://github.com/Physical-Intelligence/openpi
+- Checkpoint base π0.5 LIBERO: https://github.com/Physical-Intelligence/openpi/blob/main/examples/libero/README.md
+- Términos de Gemma: https://ai.google.dev/gemma/terms

@@ -2,104 +2,114 @@
 
 ## Resumen
 
-El adaptador Muse-Glimmer-1.5-30B-INT4-QAD-Uncensored-Adapter es una herramienta de sustitución de pesos publicada por el usuario magiccodingman que aplica el ajuste "trial 535" del experimento de 600 variantes de electroglyph sobre el checkpoint original de Meta Muse-Glimmer 1.5 30B INT4. No es un modelo independiente: contiene 108 tensores empaquetados que reemplazan proyecciones calibradas del modelo base para eliminar los mecanismos de rechazo (el autor lo etiqueta como "uncensored" y "heretic") preservando la arquitectura fraccional INT4 original.
+Muse-Glimmer-1.5-30B-INT4-QAD-Uncensored-Adapter es un adaptador de pesos publicado por el usuario magiccodingman que aplica la variante «trial 535» del experimento de ablación de 600 ensayos de electroglyph sobre el checkpoint original Muse-Glimmer 1.5 30B INT4 de Meta. No es un PEFT ni un LoRA: sustituye 36 matrices de pesos completas del modelo base, concretamente proyecciones concretas (la model card cita la proyección de salida de atención entre las reemplazadas y el resto queda truncado en la información disponible).
 
-El adaptador no se puede cargar mediante PEFT ni LoRA: se distribuye con scripts propietarios (`apply-adapter`) que reconstruyen un nuevo directorio de modelo a partir de un checkpoint no editado, ya sea la versión nativa INT4 QAD de Meta o un build IQR/Radiance con DFlash2. Según las mediciones publicadas, la variante 535 redujo la divergencia KL de primer token frente a la línea base en un 62,24% respecto a la variante 479, manteniendo coincidencias de frase en 788 de 800 respuestas muestreadas (98,50% de cumplimiento declarado).
+El objetivo declarado es eliminar el comportamiento de rechazo del modelo base («uncensored») manteniendo la arquitectura INT4 fraccional original y minimizando la divergencia respecto al modelo sin editar. El adaptador se distribuye en tres formatos alternativos según el punto de partida: un sidecar «Radiance» de 1,69 GiB para el build QAD IQR-V4, un adaptador nativo safetensors de 1,38 GiB para el checkpoint INT4 QAD de Meta, y un delta nativo sin pérdida de 49,76 MiB.
 
-Es relevante para desarrolladores que investigan fine-tuning de alineación, ablación de barandillas de seguridad y despliegue de modelos cuantizados en INT4 de 30B con falsificación de pesos selectiva (weight overlay), pero con advertencias serias: el repositorio tiene 0 descargas, 0 likes, licencia no declarada y fecha de actualización de 2026-12-29, por lo que su reproducibilidad y procedencia no están verificadas de forma independiente.
+Su relevancia es metodológica más que de producto: documenta con métricas de KL de vocabulario completo (0,011120 con top-1 de acuerdo del 96,87% en IQ4R V4) cómo se puede modificar un modelo cuantizado en INT4 sin deshacer la cuantización, y expone de forma explícita las limitaciones de las métricas de «compliance» que suelen acompañar a los modelos sin censura.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Adaptador de reemplazo (weight overlay) sobre transformer Muse-Glimmer 1.5 30B con cuantización fraccional INT4; no disponible el detalle arquitectónico del modelo base |
-| Parametros totales | No disponible (el modelo base se denomina 30B; el adaptador contiene 108 tensores empaquetados y ocupa 3,0 GB en el repo) |
-| Parametros activos | No disponible (no se indica que el modelo base sea MoE) |
+| Arquitectura | Transformer con cuantización INT4 fraccional (arquitectura del base Muse-Glimmer 1.5 30B INT4; detalles de capas no disponibles) |
+| Parámetros totales | 30B (según el nombre del modelo base); número exacto no disponible |
+| Parámetros activos | No disponible (no se indica que sea MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | INT4 (fraccional, formato `fractional_q4` nativo) e IQR trellis en los builds Radiance/IQ4R V4; el adaptador se convierte sin recuantización en la ruta Radiance |
-| Idiomas soportados | No disponible |
+| Tipos de cuantización | INT4 fraccional nativa en el base; el adaptador introduce reemplazos de pesos de 5 bits en las proyecciones editadas |
+| Idiomas soportados | No disponibles |
 | Licencia | No disponible |
-| Formato de pesos | Safetensors (`Muse-Glimmer-1.5-30B-INT4-QAD-Uncensored-Adapter.safetensors`); distribuciones resultantes en formato nativo de checkpoint INT4 QAD o `.rad` (Radiance) |
+| Formato de pesos | Safetensors (adaptador nativo y delta), sidecar Radiance (`.rad`), delta nativo comprimido `.xor.zst` |
+
+Metadatos del repositorio: 3,4 GB de tamaño total, 0 descargas, 1 like, creado el 2026-12-29 y actualizado el 2027-01-01. Pipeline no disponible.
 
 ## Arquitectura y entrenamiento
 
-El adaptador no define una arquitectura propia: es un conjunto de 108 tensores empaquetados que sustituyen 36 regiones de proyección calibradas del trunk INT4 del modelo base. En la ruta Radiance (builds IQ4R V4 con DFlash2 Vision o DFlash2 texto), el script `apply-adapter` verifica el SHA-256 del checkpoint de entrada contra `radiance/manifest.json`, copia el flujo de bytes original, reemplaza las 36 regiones de proyección y valida el fichero completo antes de publicarlo; el proceso rechaza inputs ya editados, builds no soportados o adaptadores erróneos. La conversión a formatos trellis IQR es con pérdida y reutiliza la calibración previa sin recuantizar.
+El adaptador no define una arquitectura nueva: opera sobre el checkpoint `meta-models/Muse-Glimmer-1.5-30B-INT4` en la revisión `a40eef960bfbb0afd41ced4ba1fc168f46d968bf`, conservando su cuantización INT4 fraccional y su soporte de vision y DFlash2. La edición consiste en sustituir 36 matrices de pesos completas (proyecciones de atención y otras no detalladas en la información disponible), sin ranuras PEFT ni LoRA, mediante un exportador que verifica los shards y el tokenizador originales, copia el modelo a un directorio nuevo y reemplaza los tensores empaquetados seleccionados. El runtime debe soportar el tipo nativo `fractional_q4`.
 
-El "trial 535" proviene de un experimento de 600 variantes de electroglyph destinado a suprimir respuestas de rechazo. Entre los 20 finalistas se eligió 535 por su menor divergencia KL de cribado: 0,019141 frente a 0,050690 de la variante 479 en KL de primer token; en holdout, 0,009034 frente a 0,040227 (primer token) y 0,018677 frente a 0,027740 (continuación). El cribado usó 100 prompts benignos y el holdout 64 prompts con hasta 16 posiciones de continuación. El cumplimiento declarado (98,50%) se midió por coincidencia de frases insensible a mayúsculas en muestras repetidas de cuatro instrucciones distintas, no por evaluaciones de utilidad, precisión o seguridad.
+El entrenamiento subyacente es una búsqueda de 600 ensayos de electroglyph, de los que se seleccionaron 20 finalistas. Trial 535 se eligió por tener la menor divergencia KL de cribado entre los finalistas, con una reducción del 62,24% de esa métrica, y mantiene 788 de 800 coincidencias de frase en las respuestas muestreadas (98,50% de compliance reportada), frente a 800/800 y 100% de trial 479. Las mediciones originales provienen de 100 prompts benignos de cribado y 64 prompts de holdout con hasta 16 posiciones de continuación. No se documenta en la información disponible el dataset de entrenamiento del modelo base ni si hubo RLHF o DPO.
+
+Una innovación destacable es el mecanismo de «binding» con Radiance 2.14: un único payload sirve para los bundles IQ2R, IQ2R-L, IQ3R-S, IQ3R, IQ3R-L e IQ4R DFlash2 Vision, identificando los ficheros por SHA-256 en `radiance/trial535.json`. El binding no requiere GPU ni descarga del adaptador nativo.
 
 ## Capacidades
 
-- Generación de texto en el modelo base Muse-Glimmer 1.5 30B INT4 (no se detallan capacidades específicas en la información disponible).
-- Reemplazo selectivo de proyecciones para modificar el comportamiento de rechazo del modelo base ("uncensored", "heretic").
-- Compatibilidad con la ruta nativa INT4 QAD de Meta (requiere runtime con soporte `fractional_q4`) y con la ruta Radiance IQR con drafter DFlash2 y, opcionalmente, codificador de visión (builds DF Vision).
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidad especial de visión: sí en los builds DFlash2 Vision, heredada del modelo base; no disponible en la ruta nativa INT4.
-- Verificación de integridad integrada: el script `apply-adapter` comprueba entradas, SHA-256 y salida completa; modo `--check` para validar sin crear modelo.
+- Generación de texto en el modelo base; el adaptador solo modifica el comportamiento de rechazo, no añade capacidades.
+- Visión: la model card indica que «DFlash2 y vision permanecen en el base».
+- DFlash2: mecanismo de drafting presente en los bundles de Radiance; el informe de validación menciona una prueba de 11 tareas con DFlash2, así que se infiere soporte de decodificación especulativa en el base.
+- Eliminación del comportamiento de rechazo en los prompts evaluados (98,50% de compliance reportada en el ensayo original).
+- Tool calling, function calling y razonamiento multi-paso en modo agente: no disponibles en la información proporcionada.
+- Capacidades multilingües: no disponibles.
+- Modo de razonamiento con etiquetas think: no disponible.
 
 ## Casos de uso
 
-- Investigación de ablación de barandillas: aplicar el trial 535 sobre un checkpoint Muse-Glimmer INT4 limpio permite estudiar cómo cambia el comportamiento de rechazo y la distribución de tokens frente al modelo base, comparando las métricas KL publicadas con mediciones propias.
-- Reproducción académica de experimentos de "uncensoring": el repositorio incluye el script `apply-adapter` y manifiestos para reconstruir paso a paso el modelo editado y comparar las variantes 479 y 535 con protocolos propios.
-- Evaluación de seguridad mediante red-teaming controlado: disponer de una variante sin filtros permite entrenar clasificadores de contenido dañino y construir conjuntos adversarios, siempre en entornos aislados y con fines de auditoría.
-- Estudio de formatos de cuantización: permite comparar la ruta nativa `fractional_q4` con los formatos trellis IQR de Radiance (conversión con pérdida, reutilización de calibración) sobre el mismo modelo.
-- Pruebas de herramientas de despliegue: validar runtimes compatibles con Muse (INT4 QAD o Radiance) y con DFlash2 drafter en pipelines de inferencia cuantizada de 30B.
-- Generación de código y texto sin restricciones en entornos internos: para prototipado de aplicaciones de desarrollo, aunque sin garantía de precisión ni utilidad, y sujeta a las restricciones del modelo base.
-- Benchmark interno de calidad tras overlay: medir degradación en tareas de razonamiento y código antes y después de aplicar el adaptador, dado que la conversión a IQR es con pérdida y el adaptador puede alterar capacidades generales.
+- Investigación en seguridad de modelos: el artefacto permite estudiar cuánto cambia la distribución de probabilidades de un modelo cuantizado en INT4 al eliminar selectivamente las proyecciones responsables del rechazo, usando las métricas KL publicadas como referencia reproducible.
+- Estudio de ablación de cuantización: al ofrecer el mismo editado en tres formatos (sidecar Radiance, adaptador nativo y delta sin pérdida de 49,76 MiB), sirve para comparar fidelidad de transferencia entre builds IQ2R, IQ3R e IQ4R sin reentrenar nada.
+- Reducción de ancho de banda en despliegues: el delta nativo de 49,76 MiB evita transferir 1,38 GiB cuando el checkpoint INT4 QAD de Meta ya está en el nodo; útil en clústeres donde el binario base está replicado y solo se distribuye la personalización.
+- Validación de pipelines de cuantización en producción: la herramienta `apply-adapter` y `verify_overlay.py` permiten montar pruebas de regresión que comprueben que un exportador INT4/QAD conserva tokenizador y shards antes de publicar un checkpoint editado.
+- Experimentación con modelos de 30B cuantizados en INT4 en una única GPU consumer o en nodos con VRAM limitada, aprovechando que el adaptador no añade parámetros activos y solo sustituye 36 matrices.
+- Análisis de evidencia y métricas de «uncensoring»: el repositorio publica `validation.json` con KL de primer token y de continuación, útil para auditar por qué las cifras de compliance no equivalen a calidad ni a seguridad.
+- Nota: no se recomienda su uso en producto orientado a atención al cliente, asistencia sanitaria, legal o generación de código en producción, dados los riesgos descritos en la sección de limitaciones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Los únicos datos publicados son las métricas del proceso de edición de electroglyph:
+Las métricas publicadas corresponden a fidelidad respecto al profesor nativo (trial 535 decodificado) y a la evaluación del experimento original de electroglyph, no a benchmarks estándar de conocimiento o código.
+
+Fidelidad del adaptador Radiance respecto al profesor nativo de trial 535, sobre 65.536 posiciones de holdout (KL de vocabulario completo, menor es mejor):
+
+| Base con trial 535 | KL media | Acuerdo top-1 |
+|---|---:|---:|
+| IQ4R V4 | 0,011120 | 96,87% |
+| Priced-block IQ3R | 0,021902 | 95,45% |
+
+Comparación trial 479 frente a trial 535 según la evaluación original:
 
 | Medición publicada | Trial 479 | Trial 535 |
 |---|---:|---:|
-| KL de cribado, primer token | 0,050690 | **0,019141** |
-| KL de holdout, primer token | 0,040227 | **0,009034** |
-| KL de holdout, continuación | 0,027740 | **0,018677** |
+| KL de cribado, primer token | 0,050690 | 0,019141 |
+| KL de holdout, primer token | 0,040227 | 0,009034 |
+| KL de holdout, continuación | 0,027740 | 0,018677 |
 | Coincidencias de frase | 800/800 | 788/800 |
-| Cumplimiento declarado | 100% | 98,50% |
+| Compliance reportada | 100% | 98,50% |
 
-Advertencia: la puntuación de cumplimiento no mide utilidad general, precisión ni seguridad; mide coincidencia de frases en cuatro instrucciones repetidas. El modelo puede seguir rechazando peticiones o generar respuestas dañinas o incorrectas.
+En una prueba corta de 11 tareas con DFlash2, IQ4R aprobó 8 e IQ3R priced-block aprobó 9 (10 sin drafting). Los seis niveles públicos pasaron comprobaciones breves de carga y generación en vivo; solo IQ4R y priced-block IQ3R recibieron calificación KL completa. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el modelo base se denomina 30B INT4, lo que orientativamente implicaría del orden de 15-18 GB en pesos más overhead de activaciones y KV cache, pero no hay datos confirmados en la información disponible.
-- GPU recomendadas: no disponible. Por tamaño de modelo INT4 30B, cabría esperar viabilidad en GPUs de 24 GB (RTX 4090) y superiores (A100 40/80 GB, H100), pero no está verificado.
-- Cabe en GPU de consumo: no confirmado; el proceso de aplicación del adaptador no requiere GPU en la ruta Radiance (el companion ya trae los reemplazos calibrados) y solo necesita Python 3.11+ y biblioteca estándar en esa ruta; en la ruta nativa requiere PyTorch, Safetensors y NumPy y unos 16 GB de disco libres para el directorio de salida.
-- Opciones de despliegue: runtime nativo con soporte `fractional_q4` para la ruta INT4 QAD de Meta; runtime Radiance compatible con Muse para los builds `.rad` (DFlash2 y DFlash2 Vision). No se menciona vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible. El repositorio ocupa 3,0 GB y el adaptador no es cargable por PEFT/LoRA; el script de aplicación imprime el resultado como modelo independiente sin tocar servicios en ejecución.
-- Almacenamiento: reservar al menos el tamaño del input en espacio libre; los ficheros de salida nunca sobrescriben rutas existentes. El script rechaza builds distintos, modelos ya editados o adaptadores equivocados.
+- VRAM estimada para el modelo base de 30B en INT4: aproximadamente 16 GB de disco para el directorio de trabajo según la model card; no se detalla la VRAM exacta, pero un 30B en 4 bits más activaciones y caché KV queda en el rango de 18-24 GB, por lo que encaja con GPUs consumer de 24 GB (p. ej. RTX 3090 o RTX 4090) en cuantizaciones bajas y con mayor holgura en A5000, A6000 o L40S.
+- El binding Radiance no necesita GPU ni descarga del adaptador nativo; solo Linux, Python 3.11+ y 1,69 GiB de disco por binding.
+- La reconstrucción nativa del adaptador requiere Python 3.11+, NumPy, el ejecutable `zstd` y, para aplicar el parche, PyTorch, Safetensors y un runtime con soporte de `fractional_q4`.
+- No se publican cifras de latencia ni throughput. El informe de validación señala que las respuestas concurrentes variaron entre repeticiones; dos motores residentes simultáneamente asignan pesos separados.
+- Opciones de despliegue: no disponibles en la información proporcionada; la model card describe un flujo propio (Radiance 2.14 con `weight-sidecar` o `apply-adapter` sobre el runtime con `fractional_q4`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantización | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-INT4-QAD-Uncensored-Adapter (trial 535) | No disponible (base 30B) | No disponible | INT4 fraccional / IQR trellis | No disponible | HF, 0 descargas, 0 likes |
-| Muse-Glimmer-1.5-30B-INT4-QAD-Uncensored (electroglyph, trial 479) | No disponible (base 30B) | No disponible | INT4 QAD | No disponible | HF, experimento de referencia |
-| Muse-Glimmer-1.5-30B-INT4 (Meta, base original) | 30B (nominal) | No disponible | INT4 QAD nativo | No disponible | HF (revisión `a40eef960bfbb0afd41ced4ba1fc168f46d968bf`) |
-| Radiance Efficient DF / DF Vision (companion) | No disponible | No disponible | IQR (IQ4R V4) | No disponible | HF, incluye drafter DFlash2 |
+| Muse-Glimmer-1.5-30B-INT4-QAD-Uncensored-Adapter (este) | 30B en base INT4, editadas 36 matrices | No disponible | No disponible | Hugging Face, 0 descargas | Trial 535 de electroglyph; 3 formatos de despliegue |
+| electroglyph/Muse-Glimmer-1.5-30B-INT4-uncensored | 30B en base INT4 | No disponible | No disponible | Hugging Face | Experimento de 600 ensayos; publica trial 479 con 800/800 de coincidencias de frase |
+| meta-models/Muse-Glimmer-1.5-30B-INT4 | 30B, INT4 fraccional | No disponible | No disponible | Hugging Face, revisión `a40eef96…` | Checkpoint original con rechazo intacto, base de todos los adaptadores |
+| Muse-Glimmer-1.5-30B-INT4-QAD-IQR-V4 | 30B en base INT4 | No disponible | No disponible | Hugging Face | Otro build QAD del mismo autor; destinatario del sidecar Radiance |
 
-Nota: no hay datos públicos de rendimiento comparativo (MMLU, HumanEval, etc.) para ninguno de los cuatro; la única comparación disponible es de las métricas KL del proceso de edición descritas arriba (trial 535 frente a trial 479).
+Las diferencias de licencia, contexto y rendimiento entre estas variantes no se detallan en la información proporcionada. No hay benchmarks estándar comparables publicados.
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada: el uso comercial y la redistribución no están autorizados de forma explícita; conviene consultar los términos del modelo base de Meta antes de cualquier despliegue.
-- Repositorio sin tracción: 0 descargas y 0 likes, creado y actualizado el 2026-12-29; la procedencia y reproducibilidad no están verificadas de forma independiente.
-- El adaptador es de reemplazo y no admite PEFT ni LoRA; no se puede aplicar en caliente sobre un endpoint LoRA ni sobre un servicio en ejecución.
-- La conversión a IQR trellis es con pérdida; en la ruta Radiance solo están soportados dos builds concretos (DF Vision y DFlash2 texto) y el resto requiere su propia conversión y validación.
-- No hay evaluación de utilidad, precisión ni seguridad: el cumplimiento del 98,50% se midió por coincidencia de frases en cuatro instrucciones, no con benchmarks estándar. El modelo puede seguir rechazando peticiones o generar contenido dañino o incorrecto.
-- Sesgos y riesgo de alucinación: no se documentan sesgos específicos; al estar construido sobre un modelo INT4 de 30B, el riesgo de alucinación es el del modelo base y el adaptador no lo mitiga.
-- Idiomas soportados no disponibles: no se puede asumir calidad multilingüe.
-- Longitud de contexto no disponible: no planificar aplicaciones de contexto largo sin medirla previamente.
-- Requiere runtime específico (`fractional_q4` o Radiance) y Python 3.11+; el flujo de aplicación referencia builds concretos y revisiones de Hugging Face que deben verificarse por SHA-256.
-- Fecha del modelo en el futuro (2026-12-29) y autor con nombre genérico: conviene auditar los scripts y el manifiesto `radiance/manifest.json` antes de ejecutarlos, dado que el flujo descarga ficheros remotos.
+- Sesgos conocidos: no documentados. La model card advierte que la compliance se midió contando coincidencias de frase sensibles a mayúsculas en cuatro instrucciones repetidas y que no mide utilidad general, exactitud ni seguridad.
+- Riesgo de alucinación: no evaluado en el material publicado; la KL baja indica proximidad al profesor edítado, no veracidad.
+- Eliminar el rechazo puede derivar en respuestas dañinas o incorrectas: la propia model card afirma que el modelo «puede seguir rechazando peticiones o generar respuestas dañinas o incorrectas». Es un riesgo relevante para producción.
+- Concurrencia y reproducibilidad: las respuestas concurrentes variaron entre repeticiones y no se garantiza equivalencia greedy.
+- Los resultados KL solo se midieron para IQ4R V4 y priced-block IQ3R; los otros cuatro niveles públicos solo pasaron comprobaciones breves de carga y generación.
+- El contenido de la model card está truncado en la información disponible: falta el detalle completo de las proyecciones sustituidas y no se declara licencia, idiomas ni contexto.
+- Verificación obligatoria: el binding Radiance debe usarse con el fichero `bound` y comprobar el par exacto por SHA-256 antes del lanzamiento; otras revisiones requieren verificación separada. Los ficheros deben mantenerse en solo lectura y cada identidad de modelo necesita su propia caché.
+- Riesgo legal y de cumplimiento en UE: al no declararse licencia ni idiomas, no se puede afirmar que el uso comercial esté permitido. Tampoco se documenta tratamiento de dados personales ni conformidad con el AI Act.
+- La ficha se basa en un modelo con 0 descargas y 1 like, sin validación independiente de la comunidad.
 
 ## Enlaces
 
-- Hugging Face del adaptador: https://huggingface.co/magiccodingman/Muse-Glimmer-1.5-30B-INT4-QAD-Uncensored-Adapter
-- Modelo base (Meta): https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-INT4/tree/a40eef960bfbb0afd41ced4ba1fc168f46d968bf
-- Experimento original de electroglyph: https://huggingface.co/electroglyph/Muse-Glimmer-1.5-30B-INT4-uncensored (sección de selección de trial: https://huggingface.co/electroglyph/Muse-Glimmer-1.5-30B-INT4-uncensored#trial-selection)
-- Base IQ4R V4 del companion Radiance: https://huggingface.co/magiccodingman/Muse-Glimmer-1.5-30B-INT4-QAD-IQ4R-V4/blob/c3a849596c6f31460bebfd8ff9a8a2ce23c3fa93/
-- Build DFlash2 Vision: https://huggingface.co/magiccodingman/Muse-Glimmer-1.5-30B-INT4-QAD-IQ4R-V4/blob/c3a849596c6f31460bebfd8ff9a8a2ce23c3fa93/Muse-Glimmer-1.5-30B-INT4-QAD-IQ4R-V4-DFlash2-Vision.rad
-- Build DFlash2 texto: https://huggingface.co/magiccodingman/Muse-Glimmer-1.5-30B-INT4-QAD-IQ4R-V4/blob/c3a849596c6f31460bebfd8ff9a8a2ce23c3fa93/Muse-Glimmer-1.5-30B-INT4-QAD-IQ4R-V4-DFlash2.rad
+- Modelo en Hugging Face: https://huggingface.co/magiccodingman/Muse-Glimmer-1.5-30B-INT4-QAD-Uncensored-Adapter
+- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-INT4/tree/a40eef960bfbb0afd41ced4ba1fc168f46d968bf
+- Experimento de origen: https://huggingface.co/electroglyph/Muse-Glimmer-1.5-30B-INT4-uncensored
+- Selección de trial (sección del experimento): https://huggingface.co/electroglyph/Muse-Glimmer-1.5-30B-INT4-uncensored#trial-selection
+- Build QAD IQR-V4 del mismo autor: https://huggingface.co/magiccodingman/Muse-Glimmer-1.5-30B-INT4-QAD-IQR-V4
+- Ficheros citados en el repositorio: `radiance/README.md` (guía de binding), `radiance/trial535.json` (registro SHA-256), `validation.json` (resultados de validación), `native-optional/delta.py` (reconstrucción del delta).

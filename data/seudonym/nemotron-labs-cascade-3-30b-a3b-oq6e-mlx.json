@@ -1,0 +1,100 @@
+{
+  "schema": 2,
+  "id": "seudonym/Nemotron-Labs-Cascade-3-30B-A3B-oQ6e-MLX",
+  "slug": "seudonym-nemotron-labs-cascade-3-30b-a3b-oq6e-mlx",
+  "author": "seudonym",
+  "url": "https://huggingface.co/seudonym/Nemotron-Labs-Cascade-3-30B-A3B-oQ6e-MLX",
+  "created_at": "2027-01-01T02:39:50.000Z",
+  "updated_at": "2027-01-01T05:27:38.000Z",
+  "license": "openmdw-1.1",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "mlx",
+  "languages": [],
+  "tags": [
+    "mlx",
+    "safetensors",
+    "nemotron_h",
+    "mlx-lm",
+    "omlx",
+    "oq",
+    "oq6e",
+    "6-bit",
+    "mixed-precision",
+    "quantized",
+    "nvidia",
+    "nemotron",
+    "nemotron-labs-cascade-3",
+    "cascade-3",
+    "mamba-2",
+    "mixture-of-experts",
+    "reasoning",
+    "agentic-coding",
+    "tool-use",
+    "apple-silicon",
+    "apple-m5",
+    "text-generation",
+    "conversational",
+    "custom_code",
+    "base_model:nvidia/Nemotron-Labs-Cascade-3-30B-A3B",
+    "base_model:quantized:nvidia/Nemotron-Labs-Cascade-3-30B-A3B",
+    "license:other",
+    "model-index",
+    "eval-results",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 31577940288,
+  "parameters_human": "31.58B",
+  "storage_bytes": 26233339997,
+  "storage_human": "26.2 GB",
+  "context_length": null,
+  "base_model": "nvidia/Nemotron-Labs-Cascade-3-30B-A3B",
+  "formats": [
+    "mlx",
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Mathematical Reasoning",
+      "dataset": "AIME 2026 (MathArena, 30 problems)",
+      "metric": "Pass@1 (%, 64K cap)",
+      "value": 90
+    },
+    {
+      "task": "Mathematical Reasoning",
+      "dataset": "MATH-500 (500 problems)",
+      "metric": "Pass@1 (%, 64K cap)",
+      "value": 98
+    },
+    {
+      "task": "Code Generation",
+      "dataset": "LiveCodeBench v6 (test6.jsonl, 175 problems)",
+      "metric": "Pass@1 (%, 64K cap)",
+      "value": 70.86
+    },
+    {
+      "task": "Code Generation",
+      "dataset": "HumanEval+ (EvalPlus v0.1.10, 164 problems)",
+      "metric": "HumanEval Pass@1 (%, 16K cap)",
+      "value": 96.95
+    },
+    {
+      "task": "Code Generation",
+      "dataset": "HumanEval+ (EvalPlus v0.1.10, 164 problems)",
+      "metric": "HumanEval+ Pass@1 (%, 16K cap)",
+      "value": 90.24
+    }
+  ],
+  "sources": []
+}

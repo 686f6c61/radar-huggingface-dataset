@@ -1,81 +1,89 @@
 # aloobun/Embedding-multilingual-small
 
 ## Resumen
-`aloobun/Embedding-multilingual-small` es un modelo de embeddings de frases (sentence-similarity) basado en arquitectura BERT, publicado por el usuario aloobun en Hugging Face. Su proposito es generar representaciones vectoriales densas para tareas de similitud semantica, recuperacion de informacion y busqueda semantica, con soporte para diez idiomas, principalmente del subcontinente indio (hindi, malayo, marati, guyarati, bengali, tamil, canares, nepalés, urdu) ademas de ingles.
 
-El modelo tiene 47.788.416 parametros (aproximadamente 48 millones) y se distribuye en formato safetensors con un tamano de repositorio de 0,5 GB, lo que lo situa en la categoria de modelos pequenos y ligeros. Segun la propia model card, se trata de un experimento de destilacion de modelos diminutos con fines exploratorios, no de un modelo de produccion consolidado.
+`aloobun/Embedding-multilingual-small` es un modelo de embeddings de frases (sentence similarity) publicado por el usuario aloobun en Hugging Face, pensado como un experimento de destilación de modelos "tiny". Se distribuye en formato sentence-transformers sobre una base de arquitectura BERT y cuenta con 47.788.416 parámetros totales en sus pesos, con un repositorio de 0,5 GB. Resuelve la tarea de generar representaciones vectoriales normalizadas para búsqueda semántica y similitud de frases en un conjunto de idiomas de Asia meridional (hindi, inglés, malayalam, maratí, guyaratí, bengalí, tamil, canarés, nepalí y urdo).
 
-Su relevancia actual radica en la escasez de modelos de embeddings compactos que cubran de forma conjunta idiomas indios y ingles con licencia permisiva (MIT) y compatibilidad con `sentence-transformers` y Text Embeddings Inference (TEI). El modelo utiliza prefijos explicitos `query: ` y `passage: ` para tareas de recuperacion asimetrica.
+El modelo se entrenó sobre el dataset `ai4bharat/sangraha`, está asociado a MTEB y exige el prefijo `query: ` o `passage: ` en las entradas, lo que lo orienta a arquitecturas de recuperación asimétrica (consulta frente a pasaje). Su relevancia actual reside en ser una alternativa ligera y multilingüe para pipelines de RAG y búsqueda semántica sobre idiomas indios, con un tamaño reducido que permite desplegarlo en CPU y GPU de consumo. La información pública sobre benchmarks, cuantización y proceso de entrenamiento es escasa: se trata de una publicación experimental con 81 descargas y sin métricas divulgadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BERT (transformer encoder) |
-| Parametros totales | 47.788.416 |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | BERT (encoder transformer), empaquetado como sentence-transformers |
+| Parametros totales | 47.788.416 (según metadatos del Hub) |
+| Parametros activos | no disponible (no es un modelo MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos safetensors; compatible con cuantizacion via TEI/ONNX no confirmada) |
-| Idiomas soportados | hi, en, ml, mr, gu, bn, ta, kn, ne, ur |
-| Licencia | MIT |
-| Formato de pesos | safetensors |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con text-embeddings-inference) |
+| Idiomas soportados | hi (hindi), en (inglés), ml (malayalam), mr (maratí), gu (guyaratí), bn (bengalí), ta (tamil), kn (canarés), ne (nepalí), ur (urdo) |
+| Licencia | openmdw-1.1 |
+| Formato de pesos | safetensors (repositorio de 0,5 GB) |
 
 ## Arquitectura y entrenamiento
-El modelo emplea una arquitectura BERT de tipo encoder, disenada para producir embeddings de frases mediante pooling (el tipo exacto de pooling no se especifica en la informacion disponible). Con 47,8 millones de parametros, corresponde a un modelo compacto tipo MiniLM o BERT-small destilado.
 
-El entrenamiento se realizo sobre el dataset `ai4bharat/sangraha`, un corpus multilingue de gran escala orientado a idiomas indios. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si se aplicaron tecnicas de RLHF, DPO o contrastive learning especificas. La model card indica que es un experimento de destilacion de modelos diminutos y no detalla la metodologia de destilacion. El modelo esta etiquetado con `mteb`, lo que sugiere evaluacion o entrenamiento orientado a tareas de Multilingual Text Embedding Benchmark.
+El modelo es un encoder BERT de 47,7 millones de parámetros cargado mediante la librería sentence-transformers. La model card indica que se trata de un experimento de destilación de modelos diminutos, orientado a producir embeddings de calidad aceptable con un coste computacional muy bajo. El uso previsto es similitud de frases y recuperación de información, con prefijos obligatorios `query:` y `passage:` en las entradas, lo que implica un entrenamiento orientado a tareas de recuperación asimétrica.
+
+El dataset declarado en los metadatos es `ai4bharat/sangraha`, un corpus multilingüe de idiomas indios. No se han divulgado en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset, si hubo ajuste con RLHF o DPO, ni detalles de la estrategia de destilación (modelo profesor, pérdida de destilación, temperatura, etc.). Tampoco se especifica si se aplicó pooling medio, CLS o atención, ni la dimensión final del embedding generado.
 
 ## Capacidades
-- Generacion de embeddings de frases para similitud semantica y recuperacion de informacion.
-- Soporte de recuperacion asimetrica mediante prefijos `query: ` y `passage: `.
-- Soporte multilingue en diez idiomas: hindi, ingles, malayo, marati, guyarati, bengali, tamil, canares, nepalés y urdu.
-- Normalizacion de embeddings (`normalize_embeddings=True`) para similitud coseno.
-- Integracion con `sentence-transformers` y con Text Embeddings Inference (TEI).
-- Compatibilidad con endpoints de Hugging Face (`endpoints_compatible`).
-- No dispone de capacidades de generacion de texto, razonamiento, codigo, vision, tool calling ni agentes, al ser un modelo puramente de embeddings.
+
+- Generación de embeddings de frases para similitud semántica y búsqueda (sentence-similarity).
+- Recuperación asimétrica mediante prefijos `query: ` y `passage: `, adecuada para pipelines RAG.
+- Multilingüismo en 10 idiomas: hindi, inglés, malayalam, maratí, guyaratí, bengalí, tamil, canarés, nepalí y urdo.
+- Normalización de embeddings (`normalize_embeddings=True`), lo que permite usar similitud coseno directamente.
+- Compatible con `text-embeddings-inference` y con endpoints de Hugging Face (etiqueta `endpoints_compatible`).
+- No dispone de capacidades de generación de texto, tool calling, agentes, visión ni audio: es exclusivamente un encoder de embeddings.
 
 ## Casos de uso
-- Busqueda semantica multilingue en aplicaciones para el subcontinente indio: el modelo permite indexar documentos en hindi, bengali, tamil, etc., y consultar en ingles o en otro idioma indio, gracias a que comparte espacio vectorial entre los diez idiomas soportados.
-- Sistemas de preguntas y respuestas con recuperacion (RAG) en contextos multilingues: usando los prefijos `query: ` y `passage: `, se puede recuperar el pasaje relevante de una base documental en hindi o urdu a partir de una consulta en ingles.
-- Deduplicacion y agrupacion de documentos: los embeddings normalizados permiten detectar near-duplicates en corpus multilingues mediante similitud coseno.
-- Clasificacion de textos por similitud a prototipos: util para enrutamiento de tickets o moderacion de contenido en varios idiomas indios sin entrenar un clasificador especifico.
-- Recomendacion de contenido: comparar embeddings de articulos o productos para sugerir items relacionados en catalogos multilingues.
-- Filtrado de datos de entrenamiento: el modelo puede usarse para puntuar y filtrar pares de frases en pipelines de curacion de datasets multilingues, dado su bajo coste computacional (48M parametros).
-- Busqueda en bases de conocimiento internas: despliegue ligero en CPU o GPU consumer para indexar y consultar documentacion tecnica en varios idiomas.
+
+- Búsqueda semántica multilingüe en aplicaciones para usuarios de idiomas indios: se indexan documentos y consultas con prefijos `passage:` y `query: ` respectivamente, y se recuperan los pasajes más cercanos por similitud coseno en los 10 idiomas soportados.
+- RAG ligero en producción con presupuesto reducido: con 47,7 millones de parámetros y 0,5 GB de pesos, el modelo puede ejecutarse en CPU o GPU de consumo para vectorizar miles de documentos por minuto, sirviendo como primer salto de recuperación antes de un reranker.
+- Clasificación y clustering de incidencias de soporte: agrupar tickets y mensajes de clientes en hindi, tamil, bengalí, urdo y demás idiomas mediante embeddings y un clasificador ligero posterior, evitando modelos multilingües grandes.
+- Deduplicación de corpus de entrenamiento: calcular similitud entre frases de un dataset multilingüe para eliminar duplicados o pares casi idénticos antes de entrenar otros modelos.
+- Sistemas de recomendación de contenido: representar artículos, noticias o publicaciones en varios idiomas y recomendar ítems similares a partir del vector del ítem consultado.
+- Detección de consultas equivalentes en un buscador multiidioma: mapear consultas escritas en distintos idiomas al mismo espacio vectorial para reutilizar resultados ya cacheados por intención.
+- Evaluación automatizada de respuestas de traducción o paráfrasis: comparar la similitud entre una respuesta generada y una referencia mediante embeddings normalizados.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible. El modelo esta etiquetado con `mteb`, pero la model card no incluye tablas de resultados (MMLU, MTEB, etc.) ni comparaciones numericas.
+
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+El tag `mteb` aparece en el modelo, lo que sugiere que se ha evaluado o está preparado para evaluarse con la suite MTEB, pero no se han divulgado puntuaciones concretas en la model card ni en los metadatos del Hub.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: aproximadamente 0,2-0,5 GB en FP32 (48M parametros x 4 bytes ≈ 191 MB) y menos de 0,3 GB en FP16/BF16; el repositorio ocupa 0,5 GB en disco.
-- GPU recomendadas: cualquier GPU consumer es suficiente; no requiere A100 ni H100. Funciona en CPU con latencia aceptable para lotes pequenos.
-- Cabe en cualquier GPU consumer (RTX 3060, RTX 4090, GTX 1660, etc.) e incluso en CPU.
-- Opciones de despliegue: `sentence-transformers`, Text Embeddings Inference (TEI), Hugging Face Inference Endpoints (`endpoints_compatible`), y potencialmente ONNX/llama.cpp no confirmado.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+
+- VRAM estimada para inferencia: en fp32, alrededor de 190-200 MB solo para los pesos; en fp16/bf16, unos 95-100 MB; en int8, unos 50 MB. Con overhead de activaciones y batching, estimaciones prácticas de 0,5-1 GB para lotes pequeños.
+- GPU recomendadas: cualquier GPU moderna con al menos 2 GB de VRAM (T4, L4, RTX 3060 en adelante); también cabe sobradamente en A100, H100 y RTX 4090, donde el cuello de botella será el ancho de banda de entrada y el tamaño de lote.
+- GPU de consumo: sí, cabe en cualquier GPU de consumo reciente con 4 GB o más, y también puede ejecutarse en CPU.
+- Opciones de despliegue: sentence-transformers (librería nativa), text-embeddings-inference, endpoints de Hugging Face, ONNX/OpenVINO para CPU y servidores de inferencia que soporten safetensors. No se menciona compatibilidad con GGUF, vLLM ni Ollama.
+- Latencia y throughput estimados: no disponibles de forma oficial. Por tamaño (47,7 M de parámetros), en CPU moderna debería procesar decenas a cientos de frases por segundo con lotes y secuencias cortas, y en GPU de consumo miles de frases por segundo, pero estas cifras son estimaciones no verificadas y dependen de la longitud de las secuencias, que no está especificada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| aloobun/Embedding-multilingual-small | 47,8M | no disponible | 10 (indios + en) | MIT | Hugging Face |
-| paraphrase-multilingual-MiniLM-L12-v2 | ~118M | 128 tokens (tipico) | 50+ | Apache 2.0 | Hugging Face |
-| multilingual-e5-small | ~118M | 512 tokens | 100+ | MIT | Hugging Face |
-| LaBSE | ~471M | 512 tokens | 109 | Apache 2.0 | Hugging Face |
+| aloobun/Embedding-multilingual-small | 47,7 M | no disponible | 10 (indios + inglés) | openmdw-1.1 | Hugging Face, 81 descargas, 0 likes |
+| Alternativas de embeddings multilingües pequeñas (p. ej. familia MiniLM multilingüe) | no disponible en la informacion proporcionada | no disponible | no disponible | no disponible | no disponible |
+| Alternativas de embeddings orientadas a idiomas indios | no disponible en la informacion proporcionada | no disponible | no disponible | no disponible | no disponible |
 
-Los datos de los modelos comparativos son de conocimiento general y no provienen de la informacion proporcionada; se incluyen solo como referencia orientativa. El modelo de aloobun es mas pequeno (47,8M frente a 118M de MiniLM/E5-small) pero cubre un conjunto mas reducido de idiomas y no publica resultados de MTEB que permitan comparar calidad.
+No se dispone en la información proporcionada de datos verificados sobre modelos comparables concretos (parámetros, contexto, rendimiento MTEB y licencia) para construir una comparativa rigurosa. Las filas anteriores se dejan como referencia estructural y no deben interpretarse como especificaciones confirmadas.
 
 ## Limitaciones y advertencias
-- Modelo experimental: la model card lo describe explicitamente como un experimento de destilacion de modelos diminutos, sin garantias de calidad en produccion.
-- Sin benchmarks publicados: no hay evidencia numerica de rendimiento en MTEB ni en tareas especificas, lo que impide validar su calidad frente a alternativas consolidadas.
-- Cobertura linguistica limitada: solo diez idiomas, centrados en el subcontinente indio y el ingles; no cubre espanol ni la mayoria de idiomas europeos.
-- Longitud de contexto no especificada: se desconoce el limite de tokens por entrada, lo que afecta al diseno de pipelines de recuperacion.
-- Riesgo de alucinacion no aplicable directamente (es un modelo de embeddings, no generativo), pero si existe riesgo de recuperaciones erroneas por embeddings de baja calidad.
-- Licencia MIT: permisiva para uso comercial, pero al ser un experimento sin evaluacion publica, conviene validar en el caso de uso concreto antes de desplegar.
-- Descargas y likes muy bajos (34 descargas, 0 likes) en el momento de la consulta: poca validacion comunitaria.
-- Metodologia de entrenamiento no documentada: no se detalla el dataset de pares, la funcion de perdida ni si se aplico destilacion supervisada.
+
+- Modelo experimental: el autor lo describe explícitamente como un experimento y solicita feedback sobre fallos, sin compromiso de mantenimiento ni garantías de calidad.
+- Sin benchmarks publicados: no hay métricas MTEB ni de recuperación que permitan estimar su rendimiento frente a alternativas; la única señal es el número de descargas (81) y los likes (0), muy bajos.
+- Longitud de contexto no especificada: se desconoce la ventana máxima del encoder y, por tanto, el límite de longitud de los pasajes que se pueden vectorizar sin truncado.
+- Dimensión del embedding no disponible: hay que consultarla en la práctica antes de diseñar índices vectoriales, ya que metadatos como la dimensión no figuran en la información proporcionada.
+- Requiere prefijos `query: ` y `passage: `: usar el modelo sin estos prefijos degradará la calidad de la recuperación asimétrica.
+- Riesgo de sesgo y cobertura desigual: el entrenamiento se declara sobre `ai4bharat/sangraha`, con 10 idiomas de Asia meridional e inglés; no hay evidencia de cobertura para idiomas europeos ni de evaluación de sesgos por idioma o dominio.
+- Riesgo de alucinación: no aplica en el sentido de generación de texto (el modelo no genera), pero sí existe el riesgo de recuperar pasajes semánticamente cercanos pero incorrectos en pipelines RAG, agravado por la ausencia de métricas.
+- Licencia openmdw-1.1: es una licencia de pesos abiertos; antes de un uso comercial en producción conviene revisar sus términos concretos, ya que no es una licencia permisiva tipo MIT o Apache 2.0 y puede imponer obligaciones adicionales.
+- Sin compatibilidad documentada con GGUF, Ollama ni vLLM: la información disponible solo cita sentence-transformers y text-embeddings-inference como vías de despliegue.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/aloobun/Embedding-multilingual-small
-- Dataset de entrenamiento: https://huggingface.co/datasets/ai4bharat/sangraha
-- Libreria sentence-transformers: https://www.sbert.net/
+- Dataset citado: https://huggingface.co/datasets/ai4bharat/sangraha
+- Librería sentence-transformers: https://www.sbert.net/
+- Suite MTEB: https://github.com/embeddings-benchmark/mteb
 - Text Embeddings Inference: https://github.com/huggingface/text-embeddings-inference

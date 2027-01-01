@@ -24,7 +24,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 39,
+  "downloads_30d": 57,
   "trending_score": 0,
   "parameters": 450046176,
   "parameters_human": "450.0M",
@@ -41,8 +41,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "SFAgen/openarm_insertbattery_lerobot_real_smolvla_10_v03",
+  "renamed_at": "2027-01-01T09:38:43.369Z",
   "benchmarks": [],
   "sources": []
 }

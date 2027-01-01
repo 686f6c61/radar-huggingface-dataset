@@ -2,121 +2,129 @@
 
 ## Resumen
 
-`wrapcode` es una herramienta de código abierto, publicada por el usuario RDS777 en Hugging Face bajo licencia MIT, orientada al reto Vesuvius (virtual unwrapping de papiros de Herculano). No es un modelo de lenguaje ni una red neuronal entrenada: es un método basado en el análisis de patrones de fibras verticales del papiro para decidir si dos fragmentos de un rollo, separados por una laguna de entre 5 y 22 mm, pertenecen a la misma vuelta (winding) del rollo.
+`wrapcode` es una herramienta de código abierto (licencia MIT) publicada por el usuario RDS777 en Hugging Face, etiquetada dentro del ámbito del Vesuvius Challenge y del desenrollado virtual de papiros de Herculano. No es un modelo generativo de lenguaje, sino un método de emparejamiento geométrico: responde a la pregunta de si dos fragmentos de un rollo de papiro situados uno encima del otro, con una separación de entre 5 y 22 mm, pertenecen a la misma vuelta del espiral. La respuesta se obtiene comparando patrones de fibras verticales cerca del reverso de la hoja, sin entrenamiento y ejecutándose en CPU.
 
-El problema que aborda es la reconstrucción del orden de vueltas en rollos carbonizados y físicamente destruidos, donde el tramo de papiro que falta entre dos mitades no se puede observar. `wrapcode` responde a partir del propio papiro, con un margen de puntuación entre candidatos, y exporta el enlace como una colección de puntos VC3D (`same_windings.json`) en el formato que lee el ajuste espiral como restricción de misma vuelta. Funciona en CPU y no requiere entrenamiento.
+El resultado se expresa como una puntuación con margen entre las dos mejores candidatas (un margen de ordenación, no una probabilidad) y se exporta como una colección de puntos en formato VC3D (`same_windings.json`), que el ajuste en espiral lee como restricción de misma vuelta. La relevancia actual radica en que el desenrollado virtual de rollos carbonizados depende críticamente de reconstruir la continuidad de las vueltas cuando falta material entre fragmentos, y este método ofrece una alternativa ligera y sin entrenamiento frente a aproximaciones basadas en seguimiento de la hoja en el escaneo.
 
-Su relevancia actual radica en que ofrece una alternativa rápida a `fiberjoin` para generar restricciones de vue lta en la reconstrucción de PHercParis4, con resultados medidos y controles de estabilidad publicados, aunque el propio autor advierte de que no se ha ejecutado ningún ajuste espiral con estos enlaces.
+El alcance es deliberadamente limitado y el propio autor lo documenta: los buenos resultados se sostienen solo en las vueltas w028 a w052 de PHercParis4, mientras que en las vueltas exteriores w059 a w076 los márgenes no transfieren y muchas respuestas confiadas son erróneas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (metodo basado en analisis de patrones de fibras; no es una red neuronal ni un transformer) |
+| Arquitectura | No es un modelo neuronal; método algorítmico de comparación de patrones de fibras verticales del papiro (sin entrenamiento, ejecución en CPU) |
 | Parametros totales | No disponible (no aplica: no hay pesos entrenados) |
 | Parametros activos | No disponible (no aplica) |
 | Longitud de contexto | No disponible (no aplica) |
 | Tipos de cuantizacion | No disponible (no aplica) |
 | Idiomas soportados | No disponible (no aplica) |
 | Licencia | MIT |
-| Formato de pesos | No disponible (no hay pesos; entradas y salidas en JSON, CSV y colecciones de puntos VC3D) |
+| Formato de pesos | No hay pesos; salida en JSON (`same_windings.json`, colección de puntos VC3D) |
 
 ## Arquitectura y entrenamiento
 
-`wrapcode` no es un modelo entrenado. Es un algoritmo determinista que compara patrones de fibras verticales cerca del reverso de la hoja de papiro. La diferencia entre las dos puntuaciones más altas se interpreta como un margen de ranking, no como una probabilidad. El método se ejecuta en CPU y, según la model card, no requiere entrenamiento.
+`wrapcode` no emplea una red neuronal ni requiere entrenamiento. El procedimiento compara los patrones de fibras verticales situados cerca del reverso de la hoja entre dos fragmentos de papiro separados por un hueco de 5 a 22 mm, con 6 a 8 vueltas candidatas al mismo ángulo en cada posición evaluada. El papiro presente en el hueco se oculta a ambos métodos comparados, de modo que la decisión se toma solo con la información disponible en los extremos.
 
-Los datos de referencia son las superficies aplanadas de PHercParis4 (volumen OME-Zarr y malla tifxyz con tamaño de vóxel en micrómetros). El autor indica que la regla, los ajustes y los márgenes se fijaron antes de calcular las puntuaciones, y que el papiro situado en la laguna se oculta a ambos métodos durante la evaluación. La model card menciona dependencias de ejecución (`numpy`, `scipy`, `torch`, `numcodecs`, `tifffile`, `imagecodecs`) y un script de prueba (`test_wrapcode.py`), pero no describe ninguna fase de entrenamiento ni de ajuste de parámetros.
+La salida se organiza como una puntuación por candidata y un margen entre las dos puntuaciones más altas; el autor insiste en que ese margen es una medida de ordenación y no una probabilidad calibrada. El método se evaluó sobre PHercParis4 con márgenes congelados y reglas fijadas antes de calcular las puntuaciones, en 25 vueltas (w028 a w052), 36 zonas y 111 posiciones por hueco. Se incluyeron controles de estabilidad: eliminación de la vuelta verdadera de la lista de candidatas, sustitución de códigos por ruido manteniendo las máscaras reales y desplazamiento aleatorio de la superficie en profundidad (20 y 40 µm).
 
 ## Capacidades
 
-- Emparejamiento de fragmentos de papiro separados por lagunas de 5 a 22 mm para determinar si están en la misma vuelta del rollo.
-- Exportación de enlaces confiables como colección de puntos VC3D (`same_windings.json`), formato que lee el ajuste espiral como restricción de misma vuelta.
-- Informe de margen de puntuación entre candidatos y de queries marcadas como inciertas o rechazadas.
-- Evaluación de al menos cuatro candidatos por consulta, con desplazamiento lateral máximo estimado de entre 0,97 y 1,72 mm según la laguna.
-- Conversión de coordenadas de escaneo de 2,4 µm a vóxeles de ajuste de 9,6 µm mediante `--point-factor 0.25`.
-- Ejecución en CPU sin GPU ni entrenamiento.
-- No dispone de generación de texto, razonamiento, código, visión, tool calling, agentes, capacidades multilingües ni modo de pensamiento, por no ser un modelo de lenguaje.
+- Emparejamiento de fragmentos de papiro entre huecos de 5, 12 y 22 mm para determinar si comparten vuelta del espiral.
+- Asignación de una puntuación por vuelta candidata y cálculo del margen entre las dos mejores.
+- Exportación del enlace como colección de puntos VC3D (`same_windings.json`) consumible por el ajuste en espiral como restricción de misma vuelta.
+- Ejecución en CPU sin entrenamiento ni GPU.
+- Evaluación con controles de estabilidad documentados (vuelta verdadera eliminada, códigos sustituidos por ruido, desplazamiento de superficie en profundidad).
+- No dispone de generación de texto, razonamiento, código, matemáticas, visión general, tool calling, capacidades de agente ni multilingüismo: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Generación de restricciones de misma vuelta para el ajuste espiral de PHercParis4: el programa procesa consultas de fragmentos superiores e inferiores, devuelve la vuelta candidata más probable y escribe un fichero de puntos VC3D que el ajuste espiral consume como restricción.
-- Reconstrucción de rollos carbonizados de Herculano en el marco del Vesuvius Challenge: permite proponer continuidades de hoja en zonas donde el papiro está ausente, sin depender de un modelo entrenado que haya que reentrenar por escaneo.
-- Verificación cruzada de resultados de `fiberjoin`: el autor publica comparativas con la misma cantidad de respuestas por método; `wrapcode` sirve como segundo método para contrastar enlaces dudosos antes de incorporarlos a un ajuste.
-- Auditoría de enlaces mediante controles: con los ficheros de `results/` se pueden reproducir los controles (eliminación de la vuelta verdadera, sustitución de códigos por ruido, perturbación de profundidad) para comprobar la estabilidad de un enlace concreto.
-- Filtrado de candidatos en pipelines de reconstrucción: la consulta exige al menos cuatro candidatos medibles y solo exporta enlaces si ambas piezas tienen puntos de malla válidos, lo que reduce la incorporación de restricciones ruidosas.
-- Estudio metodológico comparativo: la especificación de márgenes fijos y la ocultación del papiro en la laguna permiten evaluar de forma reproducible el rendimiento de métodos basados en fibras frente a métodos que siguen la hoja en el escaneo.
+- Restricción de misma vuelta en el ajuste en espiral de rollos de Herculano: el archivo `same_windings.json` se introduce directamente en el pipeline de reconstrucción para fijar que dos fragmentos separados por un hueco pertenecen a la misma vuelta, lo que reduce la ambigüedad del ajuste.
+- Reconstrucción de rollos con zonas perdidas: cuando entre dos fragmentos faltan entre 5 y 22 mm de papiro, el método propone el enlace usando solo las fibras visibles en los extremos, sin depender del material ausente.
+- Verificación cruzada de resultados de `fiberjoin`: en los huecos de 5 y 12 mm con la rejilla por defecto de 192 µm, `wrapcode` superó a `fiberjoin` completo (5 mm: 14 aciertos frente a 8; 12 mm: 30 frente a 13), por lo que sirve como segunda opinión en esas condiciones.
+- Filtrado de candidatas en la fase de exploración: al devolver una puntuación y un margen, permite priorizar qué enlaces revisar manualmente y cuáles descartar antes de ejecutar métodos más costosos como el seguimiento completo de la hoja en el escaneo.
+- Procesado por lotes en entornos sin GPU: al ejecutarse en CPU y no requerir entrenamiento, es viable en máquinas modestas para barrer muchas posiciones y huecos de un rollo.
+- Evaluación metodológica de márgenes: los controles publicados (ruido, eliminación de la vuelta verdadera, desplazamiento en profundidad) sirven como plantilla para validar otros métodos de enlace de vueltas antes de usarlos en producción.
 
 ## Benchmarks y rendimiento
 
-Resultados en PHercParis4 (25 vueltas, w028 a w052; 36 zonas; 111 lugares por laguna), con márgenes fijos y el mismo número de respuestas propias más confiables por método:
+Resultados en PHercParis4, vueltas w028 a w052, 36 zonas, 111 posiciones por hueco, márgenes fijados de antemano. Cada método se puntúa sobre el mismo número de sus propias respuestas más confiadas.
 
-| Laguna | Respuestas de wrapcode | Aciertos | `fiberjoin` 0.7.0 solo fibras, mismas respuestas | Diferencia, intervalo del 95 % |
+| Hueco | Respuestas de `wrapcode` | Aciertos | `fiberjoin` 0.7.0 (solo fibras), mismo número de respuestas | Diferencia, intervalo del 95 % |
 |---|---|---|---|---|
 | 2 mm | 63 de 111 | 60 | 61 | -9 a +3 puntos, sin diferencia demostrada |
 | 5 mm | 53 de 111 | 52 | 39 | +11 a +40 puntos |
 | 12 mm | 39 de 111 | 39 | 25 | +19 a +59 puntos |
 | 22 mm | 19 de 111 | 19 | 10 | +32 a +77 puntos |
 
-Comparación contra `fiberjoin` completo (fibras más seguimiento de la hoja en el escaneo):
+Frente a `fiberjoin` completo (fibras más seguimiento de la hoja en el escaneo):
 
-| Laguna y rejilla | Lugares | Respuestas comparadas | Aciertos de wrapcode | Aciertos de `fiberjoin` completo |
+| Hueco | Posiciones | Respuestas comparadas | Aciertos de `wrapcode` | Aciertos de `fiberjoin` completo |
 |---|---|---|---|---|
-| 2 mm, rejilla de 192 µm | 36 | 18 | 16 | 18 |
-| 2 mm, rejilla de 48 µm | 33 | 16 | 14 | 16 |
-| 5 mm, rejilla de 192 µm (ajuste por defecto) | 29 | 15 | 14 | 8 |
-| 5 mm, rejilla de 48 µm | 26 | 13 | 12 | 11 |
-| 12 mm, rejilla de 192 µm (ajuste por defecto) | 83 | 30 | 30 | 13 |
-| 12 mm, rejilla de 48 µm | 47 | 18 | 18 | 14 |
+| 2 mm, rejilla 192 µm | 36 | 18 | 16 | 18 |
+| 2 mm, rejilla 48 µm | 33 | 16 | 14 | 16 |
+| 5 mm, rejilla 192 µm (ajuste por defecto) | 29 | 15 | 14 | 8 |
+| 5 mm, rejilla 48 µm | 26 | 13 | 12 | 11 |
+| 12 mm, rejilla 192 µm (ajuste por defecto) | 83 | 30 | 30 | 13 |
+| 12 mm, rejilla 48 µm | 47 | 18 | 18 | 14 |
 
-Controles de estabilidad (mismos 111 lugares, márgenes sin cambios):
+Con la rejilla fina de 48 µm la diferencia no queda establecida en ninguno de los dos huecos (12 mm: 0 a +58 puntos). La ejecución de 12 mm a 48 µm agotó su límite de tiempo tras 55 de las 111 posiciones. En 12 mm, `fiberjoin` completo no pudo seguir la hoja en 28 de 111 posiciones (192 µm) y 8 de 55 (48 µm), que quedan fuera de la comparación. No se probó `fiberjoin` completo a 22 mm.
+
+Vuelta exterior (w059 a w076, 36 zonas, 132 posiciones por hueco, 127 a 22 mm), mismos márgenes:
+
+| Hueco | Respuestas confiadas | Aciertos | Fallos | Mejor puntuación = vuelta verdadera (todas las posiciones) | Igual, en w028 a w052 |
+|---|---|---|---|---|---|
+| 2 mm | 22 | 12 | 10 | 44 de 132 | 83 de 111 |
+| 5 mm | 17 | 10 | 7 | 30 de 132 | 81 de 111 |
+| 12 mm | 4 | 2 | 2 | 18 de 132 | 68 de 111 |
+| 22 mm | 0 | 0 | 0 | 17 de 127 | 58 de 111 |
+
+Controles de estabilidad (mismas 111 posiciones, márgenes sin cambios):
 
 | Control | 2 mm | 5 mm | 12 mm | 22 mm |
 |---|---|---|---|---|
 | Vuelta verdadera eliminada de la lista: respuestas confiadas, todas erróneas | 11 de 111 | 4 de 111 | 0 de 111 | 0 de 111 |
 | Códigos sustituidos por ruido, máscaras reales conservadas | azar | azar | azar | azar |
-| Superficie desplazada en profundidad de forma aleatoria, 20 µm: aciertos entre las confiadas | 56 de 58 | 51 de 54 | 38 de 38 | 20 de 20 |
-| Superficie desplazada en profundidad de forma aleatoria, 40 µm: aciertos entre las confiadas | 55 de 56 | 47 de 51 | 32 de 33 | 15 de 15 |
+| Superficie desplazada en profundidad al azar, 20 µm: aciertos entre confiadas | 56 de 58 | 51 de 54 | 38 de 38 | 20 de 20 |
+| Superficie desplazada en profundidad al azar, 40 µm: aciertos entre confiadas | 55 de 56 | 47 de 51 | 32 de 33 | 15 de 15 |
 
-Observaciones incluidas en la model card: en el conjunto de 444 consultas (`paris4_all.json`), todas las elecciones y márgenes coinciden con el banco de pruebas (mayor diferencia de margen: 0,00005). De los 174 enlaces confiados del fichero `paris4_same_windings.json`, cuatro son erróneos y se conservan para poder reproducir el fichero. A 12 y 22 mm se informa del mejor de dos ajustes de solo fibras con el mismo número de respuestas; los intervalos remuestrean zonas completas y no se ajustaron por la elección de ajuste. A 12 mm, `fiberjoin` completo no pudo seguir la hoja en 28 de 111 lugares (192 µm) y en 8 de 55 (48 µm), que quedan fuera de la comparación; tampoco se probó a 22 mm.
+Cuatro respuestas confiadas fueron erróneas en el benchmark original, tres de ellas a 2 mm.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica. El método se ejecuta en CPU y no utiliza pesos entrenados.
-- GPU recomendadas: ninguna requerida; el autor indica ejecución en CPU.
-- GPU de consumo: no aplica.
-- Librerías y dependencias: `numpy`, `scipy`, `torch`, `numcodecs`, `tifffile`, `imagecodecs`.
-- Despliegue: script de línea de comandos (`python wrapcode.py example.json --out result --point-factor 0.25`) y batería de pruebas (`python test_wrapcode.py`).
-- Consumo de recursos y tiempos: no disponibles de forma agregada. Se menciona un límite de tiempo alcanzado en la ejecución de 12 mm con rejilla de 48 µm tras 55 de 111 lugares, y que `fiberjoin` completo es lento, pero no se publican cifras concretas de latencia, throughput ni memoria.
-- Almacenamiento: no disponible. Los ejemplos leen superficies directamente del bucket público de PHercParis4.
+- Inferencia en CPU; el autor indica explícitamente que el método corre en CPU y no requiere entrenamiento.
+- No se especifica VRAM ni GPU recomendada porque no hay modelo de pesos que cargar; no se requiere A100, H100 ni RTX 4090.
+- Cabe en cualquier máquina convencional, incluidos portátiles sin GPU dedicada.
+- No hay indicaciones de despliegue con vLLM, llama.cpp, Ollama o TGI: no aplica a este tipo de herramienta. La integración se realiza mediante los archivos JSON de salida y las guías/scripts del repositorio.
+- Latencia y throughput no disponibles de forma numérica. El único dato relacionado es que `fiberjoin` completo es lento y que una ejecución de 12 mm con rejilla de 48 µm agotó su límite de tiempo tras 55 de 111 posiciones; no se reportan tiempos absolutos de `wrapcode`.
 
 ## Comparativa con modelos similares
 
-| Herramienta | Enfoque | Mismo conjunto de prueba | Licencia | Coste de ejecución |
-|---|---|---|---|---|
-| `wrapcode` | Patrones de fibras verticales cerca del reverso de la hoja | PHercParis4, 111 lugares por laguna | MIT | CPU, sin entrenamiento |
-| `fiberjoin` 0.7.0 (solo fibras) | Fibras verticales | Mismo conjunto, mismas respuestas comparadas | No disponible | No disponible |
-| `fiberjoin` completo | Fibras más seguimiento de la hoja en el escaneo | Mismo conjunto; sin probar a 22 mm; fallos de seguimiento a 2 y 12 mm | No disponible | Descrito como lento |
+| Criterio | `wrapcode` | `fiberjoin` 0.7.0 (solo fibras) | `fiberjoin` completo (fibras + seguimiento de hoja) |
+|---|---|---|---|
+| Tipo | Comparación de patrones de fibras, sin entrenamiento, CPU | Método basado en fibras | Fibras más seguimiento de la hoja en el escaneo, lento |
+| Hueco de 2 mm | 60 de 63 | 61 con el mismo número de respuestas | 18 de 18 (192 µm), 16 de 16 (48 µm) |
+| Hueco de 5 mm | 52 de 53 | 39 | 8 de 15 (192 µm), 11 de 13 (48 µm) |
+| Hueco de 12 mm | 39 de 39 | 25 | 13 de 30 (192 µm), 14 de 18 (48 µm) |
+| Hueco de 22 mm | 19 de 19 | 10 | No probado |
+| Rejilla fina 48 µm | Diferencia no establecida frente a `fiberjoin` completo | Mejor configuración entre dos a 12 y 22 mm | Diferencia no establecida |
+| Salida | Puntuación, margen y `same_windings.json` | Enlaces entre fragmentos | Enlaces entre fragmentos |
+| Licencia | MIT | No disponible | No disponible |
 
-A 5 mm y 12 mm con rejilla de 192 µm, `wrapcode` supera a `fiberjoin` completo en aciertos (14 frente a 8 y 30 frente a 13, respectivamente). Con rejilla de 48 µm la diferencia no está establecida (a 12 mm, intervalo de 0 a +58 puntos), y a 2 mm `fiberjoin` completo acierta más (18 frente a 16 en 192 µm; 16 frente a 14 en 48 µm). El autor declara explícitamente que no afirma superar a `fiberjoin` completo en general. No se dispone de comparación con otros métodos del Vesuvius Challenge.
+No se dispone de información sobre otros métodos comparables en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- No se ha ejecutado ningún ajuste espiral con estos enlaces: se respeta el formato y el fichero se exporta, pero la ganancia en el ajuste no está medida.
-- En el test de Paris 4, la pieza inferior correcta procede de la misma página publicada que la pieza superior, de modo que los enlaces correctos repiten relaciones ya codificadas en los datos de entrada.
-- El margen de puntuación es un margen de ranking, no una probabilidad calibrada.
-- Cuatro respuestas confiadas resultaron erróneas en el banco de pruebas original: tres a 2 mm y una a 5 mm. Debe verificarse un enlace antes de usarlo como restricción.
-- A 12 mm, ninguna de las dos perturbaciones de profundidad produjo una respuesta confiada correcta en las vueltas w046 a w052; a 40 µm, la respuesta confiada para z19-w048 seleccionó w047.
-- El fichero `paris4_same_windings.json` contiene 174 enlaces confiados, con cuatro erróneos conservados a propósito para reproducibilidad; el autor advierte de que no debe introducirse directamente en un ajuste.
-- Limitación de entrada: se exige un mínimo de cuatro candidatos medibles y candidatos situados a un ángulo similar alrededor del rollo; el desplazamiento lateral máximo varía entre aproximadamente 0,97 y 1,72 mm según la laguna.
-- Cobertura de evaluación desigual: a 2 mm el número de respuestas confiables (63 de 111) y de aciertos (60) es alto, pero entre las más confiables se concentran los tres errores a esa laguna; a 22 mm solo hay 19 respuestas confiables de 111.
-- Resultados solo disponibles para PHercParis4; no se documenta generalización a otros rollos del Vesuvius Challenge.
-- En cuanto a licencia, el código se publica con MIT, que permite uso comercial con atribución; no se detalla la licencia de los datos de PHercParis4 ni la de las herramientas comparadas.
-- Restricción de uso del fichero de resultados: los intervalos de comparación remuestrean zonas y no se ajustaron por la elección de ajuste, por lo que deben leerse como diferencias de precisión entre métodos y no como tasa de error absoluta de `wrapcode`.
+- Las vueltas exteriores (w059 a w076) no son fiables con los márgenes congelados: 12 aciertos y 10 fallos a 2 mm, 10 y 7 a 5 mm, 2 y 2 a 12 mm, ninguno a 22 mm. El autor no sabe si se debe a que el patrón de fibras es más débil o a que las mallas de referencia son menos seguras.
+- Los buenos resultados documentados se limitan a las vueltas w028 a w052 de PHercParis4; fuera de ese rango no debe confiarse en el margen sin una prueba previa.
+- El margen es una diferencia de ordenación entre puntuaciones, no una probabilidad calibrada; una respuesta "confiada" puede ser errónea (se contabilizaron cuatro respuestas confiadas erróneas en el benchmark original, tres a 2 mm).
+- Frente a `fiberjoin` completo con la rejilla fina de 48 µm no se demuestra superioridad en ningún hueco; a 2 mm el método es ligeramente inferior (16 de 18 y 14 de 16 en `wrapcode` frente a 18 de 18 y 16 de 16).
+- El experimento de voto entre vueltas vecinas para estimar un desplazamiento común no se confirmó en w059 a w076 (añadió 2 aciertos de 259, intervalo del 95 % de 0 a +2,4 puntos) y no se incluye en el paquete.
+- A 12 mm con rejilla de 48 µm la ejecución no terminó por límite de tiempo; los resultados de esa configuración son parciales.
+- El método depende de máscaras y mallas de referencia de calidad; no se ha separado la contribución del patrón de fibras de la incertidumbre de la referencia.
+- Uso comercial: la licencia MIT lo permite sin restricciones documentadas, pero el repositorio tiene 0 descargas y 1 like, lo que indica ausencia de validación externa por parte de terceros.
+- No se declaran idiomas, sesgos demográficos ni riesgos de alucinación porque no es un modelo de lenguaje; cualquier uso fuera del emparejamiento de vueltas en papiros de Herculano carece de respaldo experimental.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/RDS777/wrapcode
-- Ficheros de resultados del autor en el repositorio: `results/` (`paris4_comparison.csv`, `paris4_answers.json`, `paris4_same_windings.json`, `paris4_links.csv`)
-- Fichero de consultas de referencia: `paris4_all.json`
-- Ejemplo de uso en la model card: `example.json`, `wrapcode.py`, `test_wrapcode.py`
-- Otros enlaces (paper, blog, repositorio de código, demo): no disponibles en la información proporcionada.
+- Repositorio en Hugging Face: https://huggingface.co/RDS777/wrapcode
+- No se proporcionan en la información disponible otros enlaces a papers, blogs, repositorios de código ni demostraciones.

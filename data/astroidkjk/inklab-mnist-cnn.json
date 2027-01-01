@@ -1,0 +1,59 @@
+{
+  "schema": 2,
+  "id": "astroidkjk/inklab-mnist-cnn",
+  "slug": "astroidkjk-inklab-mnist-cnn",
+  "author": "astroidkjk",
+  "url": "https://huggingface.co/astroidkjk/inklab-mnist-cnn",
+  "created_at": "2027-01-01T08:13:32.000Z",
+  "updated_at": "2027-01-01T08:13:32.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "image-classification",
+  "library": "pytorch",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "mnist",
+    "computer-vision",
+    "education",
+    "trained-from-scratch",
+    "image-classification",
+    "en",
+    "dataset:ylecun/mnist",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 224714,
+  "parameters_human": "224714",
+  "storage_bytes": 899680,
+  "storage_human": "899680 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Image Classification",
+      "dataset": "MNIST official test set",
+      "metric": "Accuracy",
+      "value": 0.9889000058174133
+    }
+  ],
+  "sources": []
+}

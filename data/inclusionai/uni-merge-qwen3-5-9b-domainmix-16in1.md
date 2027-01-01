@@ -1,124 +1,129 @@
 # inclusionAI/Uni-Merge-Qwen3.5-9B-DomainMix-16in1
 
 ## Resumen
-Uni-Merge-Qwen3.5-9B-DomainMix-16in1 es un modelo multimodal de 9B parámetros desarrollado por inclusionAI (organización fundada por Ant Group) que fusiona 16 especialistas open source derivados de Qwen/Qwen3.5-9B en un único checkpoint en bfloat16. La fusión se realiza mediante la metodología CalibFlow (λ_gen=1.0, 2-Pass), sin reentrenamiento y sin sobrecoste de inferencia respecto al modelo base. El resultado cubre simultáneamente dominios generales y verticales: razonamiento, matemáticas, código, traducción multilingüe, OCR, agentes GUI, razonamiento espacial, medicina y comercio electrónico.
+Uni-Merge-Qwen3.5-9B-DomainMix-16in1 es un modelo multimodal (image-text-to-text) de 9B parámetros desarrollado por inclusionAI, creado fusionando 16 especialistas de código abierto (10 generales y 6 verticales) derivados del checkpoint base Qwen/Qwen3.5-9B. La fusión se realiza mediante la técnica CalibFlow ($\lambda_{gen}=1.0$, 2-Pass), sin reentrenamiento ni sobrecarga adicional en inferencia, produciendo un único modelo en `bfloat16`.
 
-El problema que resuelve es la fragmentación de especialistas: en lugar de desplegar 16 checkpoints distintos de 9B (con su coste de almacenamiento y selección de experto en producción), se obtiene un solo modelo de 9B que integra las capacidades de todos ellos. Según la model card, las ganancias sobre el modelo base son notables: MATH-500 pasa de 51,2 a 81,0 (+29,8), GSM8K de 69,8 a 95,4 (+25,6), MMLU de 67,2 a 84,6 (+17,4) y LiveCodeBench de 26,9 a 38,3 (+11,4).
+El objetivo es consolidar en un solo modelo capacidades de razonamiento matemático, generación de código, OCR, agentes GUI, razonamiento espacial, dominio sanitario, comercio electrónico, traducción multilingüe e IA encarnada, sin necesidad de mantener 16 despliegues separados. Las mejoras declaradas frente al modelo base incluyen MATH-500 (51.2 → 81.0), GSM8K (69.8 → 95.4), MMLU (67.2 → 84.6) y LiveCodeBench (26.9 → 38.3).
 
-Es relevante ahora por su licencia Apache 2.0, la disponibilidad de pesos BF16 y GGUF oficiales (Q8_0, Q4_K_M y mmproj-F16) con matriz imatrix, y su pipeline image-text-to-text, lo que permite desplegarlo tanto en vLLM o transformers como en llama.cpp, Ollama y LM Studio en GPUs de consumo.
+El modelo está publicado bajo licencia Apache 2.0, con pesos en safetensors (BF16) y compilaciones oficiales GGUF (`Q8_0`, `Q4_K_M` y `mmproj-F16.gguf`) listas para `llama.cpp`, Ollama y LM Studio. Su relevancia actual radica en demostrar que la fusión de especialistas multimodales puede superar al modelo base en múltiples dominios sin coste adicional de inferencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo derivado de Qwen3.5-9B; arquitectura no detallada en la informacion proporcionada) |
-| Parametros totales | 9B (segun el nombre del modelo; recuento de parametros sin verificar) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (se mencionan evaluaciones "16K Thinking" en benchmarks, sin especificar la ventana maxima) |
-| Tipos de cuantizacion | BF16 (raiz), GGUF con imatrix: Q8_0, Q4_K_M, mmproj-F16 |
-| Idiomas soportados | en, zh y multilingue (FLORES-200 evaluado) |
+| Arquitectura | No disponible (derivada de Qwen/Qwen3.5-9B; tag `qwen3_5`) |
+| Parametros totales | 9B (según nomenclatura del modelo; recuento no verificado) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible (se menciona evaluación "16K Thinking" en benchmarks, no la ventana máxima oficial) |
+| Tipos de cuantizacion | BF16 (pesos raíz), GGUF `Q8_0`, GGUF `Q4_K_M`, `mmproj-F16.gguf` |
+| Idiomas soportados | Inglés (en), chino (zh), multilingüe |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors, GGUF |
 
 ## Arquitectura y entrenamiento
-El modelo es el resultado de una fusión de modelos (model merging) de 16 especialistas todos ellos afinados desde el mismo checkpoint base, Qwen/Qwen3.5-9B. La técnica empleada se denomina CalibFlow, con λ_gen=1.0 y 2-Pass, descrita en el paper arXiv:2612.38977. La model card indica explícitamente que la fusión se hace sin reentrenamiento y sin incurrir en sobrecoste de inferencia: el modelo resultante es un único checkpoint bfloat16 con el mismo coste computacional que el base.
+El modelo no se entrena desde cero: es el resultado de una fusión de modelos (model merging) sobre el checkpoint Qwen/Qwen3.5-9B. Se combinan 16 especialistas, todos ellos fine-tunes del mismo checkpoint base, lo que garantiza compatibilidad de pesos para la fusión. La técnica empleada es CalibFlow en configuración de 2 pases y $\lambda_{gen}=1.0$, descrita en el paper arXiv:2612.38977 y soportada por el kit de herramientas Uni-merge publicado por inclusionAI.
 
-Los 16 especialistas se reparten en 10 de carácter general (Ornith-1.5-9B para código y razonamiento, Qwen3.8-9B-Distill para matemáticas, Qwen3.5-9B-GRPO-ifeval para seguimiento de instrucciones, Qwythos-9B-v2 para razonamiento general, OmniCoder-9B para código, entre otros) y 6 verticales (Sico-GUI-9B y UI-Mate-9B para agentes GUI, VISTA-9B para razonamiento espacial, HuatuoGPT-3-9B y MedChain-R1-9B para medicina, WeMM-Ecom-9B para comercio electrónico, Index-Translate-9B para traducción y AfriqueQwen3.5-9B para multilingüismo africano). La model card no detalla el número de tokens de entrenamiento ni si hubo RLHF o DPO en el proceso de fusión, aunque varios de los especialistas de origen (por ejemplo, el GRPO-ifeval) proceden de entrenamiento con refuerzo.
+Los 16 especialistas cubren tanto la modalidad de texto (LLM) como la multimodal (MLLM), e incluyen modelos especializados en código y razonamiento (Ornith-1.5-9B), matemáticas y razonamiento (Qwen3.8-9B-Distill), seguimiento de instrucciones (GRPO-ifeval-v0-think-step200), razonamiento general (Qwythos-9B-v2), código (OmniCoder-9B), agentes GUI (Sico-GUI-9B, UI-Mate-9B), OCR (ZoomGain-9B), comercio electrónico (WeMM-Ecom-9B), traducción (Index-Translate-9B), dominio sanitario (HuatuoGPT-3-9B, MedChain-R1-9B), lenguas africanas (AfriqueQwen3.5-9B-50Langs), IA encarnada (RynnBrain1.1-9B) y otros (VISTA-9B, clairic-flash). No se documentan datos de entrenamiento adicionales ni composición del dataset durante la fusión, ya que no hay reentrenamiento implicado. Los detalles concretos de calibración de CalibFlow no se detallan en la información disponible.
 
 ## Capacidades
-- Generación de texto y razonamiento general en inglés y chino, con evaluación en BBH, MMLU y C-Eval.
-- Resolución de problemas matemáticos (MATH-500, GSM8K) y código (LiveCodeBench, HumanEval+).
-- Razonamiento multimodal con entrada de imagen y texto (pipeline image-text-to-text).
-- OCR y comprensión de documentos (olmOCR-Bench evaluado).
-- Interacción con interfaces gráficas: ScreenSpot-Pro y tareas de agente GUI.
-- Razonamiento espacial (EmbSpatial) y tareas de percepción de alta resolución (HR-Bench-4K, ZoomBench).
-- Dominio médico y sanitario (PathVQA), comercio electrónico en chino (Chinese-EcomQA) y toma de decisiones financieras (Jev-Decisions).
-- Traducción multilingüe evaluada en FLORES-200 y cobertura de lenguas africanas (AfriMMLU).
-- Seguimiento de instrucciones (IFEval) y modo de razonamiento extendido, con ajustes de etiquetas think.
-- No se detalla soporte explícito de tool calling ni de function calling en la información proporcionada.
+- Generación de texto y razonamiento general, con mejoras declaradas en MMLU (84.63) y BBH (53.78).
+- Matemáticas: GSM8K (95.38) y MATH-500 (81.0), evaluadas en modo de "16K thinking" (etiquetas think).
+- Generación de código: LiveCodeBench (38.29) y HumanEval+ empleado como benchmark de evaluación.
+- Visión y multimodalidad: evaluación en MMStar (70.53), MMMU (60.33) y MMBench-EN (90.60).
+- OCR y comprensión de documentos: olmOCR-Bench (50.40) y HR-Bench-4K (78.63).
+- Agentes GUI e interacción con interfaces: ScreenSpot-Pro (46.87).
+- Razonamiento espacial y perceptual: ZoomBench (51.66), EmbSpatial (81.60).
+- Dominio sanitario: capacidades derivadas de HuatuoGPT-3-9B y MedChain-R1-9B (PathVQA 37.30).
+- Comercio electrónico: evaluación en Chinese-EcomQA (77.46).
+- Traducción multilingüe: FLORES-200 (62.13) y AfriMMLU (50.00).
+- Soporte de etiquetas think para modos de razonamiento prolongado.
+- Capacidades multilingües en inglés, chino y otros idiomas (tag `multilingual`).
+- No se documenta explícitamente soporte de tool calling, function calling ni modos de audio en la información proporcionada.
 
 ## Casos de uso
-- Automatización de atención al cliente multilingüe: el modelo combina capacidad conversacional en inglés y chino con resultados sólidos en MMLU (84,6) y GSM8K (95,4), por lo que puede gestionar consultas con cálculos sencillos y respuestas en distintos idiomas sin cambiar de checkpoint.
-- Agentes que operan interfaces gráficas: gracias a las mejoras en ScreenSpot-Pro (+5,12) y la fusión de Sico-GUI-9B y UI-Mate-9B, el modelo es adecuado para agentes RPA que localizan y pulsan elementos de pantalla a partir de capturas.
-- Extracción y comprensión de documentos escaneados: con olmOCR-Bench y HR-Bench-4K evaluados, se puede usar en pipelines de digitalización documental que requieren leer texto de imágenes de alta resolución.
-- Asistente de programación integrado en CI/CD: las mejoras en LiveCodeBench (+11,43) y la presencia de OmniCoder-9B y Ornith-1.5-9B permiten generar y revisar código en un modelo único de 9B para entornos con recursos contenidos.
-- Soporte sanitario con análisis de imágenes clínicas: la combinación de PathVQA, HuatuoGPT-3-9B y MedChain-R1-9B permite prototipar asistentes de triaje o búsqueda de literatura médica acompañados de visualización de patologías.
-- Analítica de comercio electrónico en chino: Chinese-EcomQA (+2,89) y WeMM-Ecom-9B permiten clasificar productos, responder preguntas sobre fichas de producto y generar descripciones a partir de imágenes.
-- Traducción y localización: FLORES-200 y AfriqueQwen3.5 aportan capacidades multilingües, útil para localización de contenidos a lenguas con poca cobertura en otros modelos.
-- Despliegue en estaciones de trabajo: al ofrecerse GGUF Q4_K_M y Q8_0 con imatrix y mmproj-F16, se puede usar en local con llama.cpp, Ollama o LM Studio para experimentación sin GPU de datacenter.
+- Razonamiento matemático asistido: el modelo puede resolver problemas de tipo competición (GSM8K y MATH-500) con un salto de +25 a +30 puntos frente al base, útil para evaluar cadenas de razonamiento en modo think.
+- Generación de código en pipelines de desarrollo: LiveCodeBench de 38.29 permite usar el modelo como asistente de código en entornos con requisitos de privacidad, ejecutándolo localmente vía GGUF.
+- Automatización de tareas GUI: con ScreenSpot-Pro (46.87) y las capacidades heredadas de Sico-GUI y UI-Mate, puede usarse para agentes que localicen y accionen elementos en interfaces.
+- Procesamiento OCR y de documentos largos: olmOCR-Bench y HR-Bench-4K soportan extracción de texto y comprensión de documentos con imágenes, adecuado para digitalización de archivos.
+- Atención sanitaria asistida: la fusión de HuatuoGPT-3 y MedChain-R1 habilita preguntas médicas y análisis de imágenes clínicas (PathVQA), siempre con supervisión humana por las limitaciones de seguridad.
+- Traducción multilingüe: FLORES-200 de 62.13 y cobertura de 50 lenguas africanas (vía AffriqueQwen) permiten traducción multilingüe en planes de despliegue con requisitos de idiomas menos comunes.
+- Comercio electrónico: capacidades de WeMM-Ecom permiten descripción de productos y clasificación multimodal en catálogos (Chinese-EcomQA 77.46).
+- Razonamiento espacial para robótica o sistemas encarnados: EmbSpatial (81.60) y ZoomBench (51.66) resultan útiles en entornos de percepción de espacio.
 
 ## Benchmarks y rendimiento
 
-| Categoria | Benchmark | Base | UniMerge | Delta |
-|---|---|---:|---:|---:|
-| General | MMStar | 67,53 | 70,53 | +3,00 |
-| General | MMMU | 57,78 | 60,33 | +2,55 |
-| General | BBH | 52,44 | 53,78 | +1,34 |
-| General | MMBench-EN | 89,90 | 90,60 | +0,70 |
-| General | C-Eval | 77,27 | 77,86 | +0,59 |
-| General | Media Common-8 (5 benchmarks) | 68,98 | 70,62 | +1,64 |
-| LLM general | GSM8K | 69,75 | 95,38 | +25,63 |
-| LLM general | MMLU | 67,23 | 84,63 | +17,40 |
-| LLM vertical | AfriMMLU | 41,80 | 50,00 | +8,20 |
-| LLM vertical | FLORES-200 | 60,55 | 62,13 | +1,58 |
-| MLLM general | Jev-Decisions | 55,40 | 66,50 | +11,10 |
-| MLLM general | HR-Bench-4K | 72,62 | 78,63 | +6,01 |
-| MLLM general | ScreenSpot-Pro | 41,75 | 46,87 | +5,12 |
-| MLLM general | ZoomBench | 48,70 | 51,66 | +2,96 |
-| MLLM general | olmOCR-Bench | 49,62 | 50,40 | +0,78 |
-| MLLM vertical | EmbSpatial | 70,40 | 81,60 | +11,20 |
-| MLLM vertical | Chinese-EcomQA | 74,57 | 77,46 | +2,89 |
-| MLLM vertical | PathVQA | 36,90 | 37,30 | +0,40 |
-| Razonamiento 16K | MATH-500 | 51,20 | 81,00 | +29,80 |
-| Razonamiento 16K | LiveCodeBench | 26,86 | 38,29 | +11,43 |
-| Media especialistas (14 benchmarks) | Media | 54,81 | 64,42 | +9,61 |
+### Benchmarks generales (Common-8)
 
-Los datos proceden de la model card del autor. No se han publicado resultados adicionales sobre benchmarks comparativos frente a modelos de terceros en la información disponible.
+| Benchmark | Base | UniMerge | Δ vs Base |
+| :--- | ---: | ---: | ---: |
+| MMStar | 67.53 | 70.53 | +3.00 |
+| MMMU | 57.78 | 60.33 | +2.55 |
+| BBH | 52.44 | 53.78 | +1.34 |
+| MMBench-EN | 89.90 | 90.60 | +0.70 |
+| C-Eval | 77.27 | 77.86 | +0.59 |
+| Promedio mejorado Common-8 (5 benchmarks) | 68.98 | 70.62 | +1.64 |
+
+### Benchmarks de especialista
+
+| Categoría | Benchmark | Base | UniMerge | Δ vs Base |
+| :--- | :--- | ---: | ---: | ---: |
+| LLM General | GSM8K | 69.75 | 95.38 | +25.63 |
+|  | MMLU | 67.23 | 84.63 | +17.40 |
+| LLM Vertical | AfriMMLU | 41.80 | 50.00 | +8.20 |
+|  | FLORES-200 | 60.55 | 62.13 | +1.58 |
+| MLLM General | Jev-Decisions | 55.40 | 66.50 | +11.10 |
+|  | HR-Bench-4K | 72.62 | 78.63 | +6.01 |
+|  | ScreenSpot-Pro | 41.75 | 46.87 | +5.12 |
+|  | ZoomBench | 48.70 | 51.66 | +2.96 |
+|  | olmOCR-Bench | 49.62 | 50.40 | +0.78 |
+| MLLM Vertical | EmbSpatial | 70.40 | 81.60 | +11.20 |
+|  | Chinese-EcomQA | 74.57 | 77.46 | +2.89 |
+|  | PathVQA | 36.90 | 37.30 | +0.40 |
+| 16K Thinking | MATH-500 | 51.20 | 81.00 | +29.80 |
+|  | LiveCodeBench | 26.86 | 38.29 | +11.43 |
+| Promedio mejorado especialista (14 benchmarks) |  | 54.81 | 64.42 | +9.61 |
 
 ## Requisitos de hardware
-- El repositorio ocupa 36,6 GB, lo que corresponde a pesos BF16 de 9B más los ficheros GGUF auxiliares. La VRAM real de inferencia depende de la cuantización elegida.
-- Con cuantización GGUF Q4_K_M (no se especifica el tamaño exacto del fichero en la información proporcionada), el modelo cabe previsiblemente en GPUs de consumo con 8-12 GB de VRAM; con Q8_0 se aproxima a los 9-10 GB.
-- En BF16 completo se estiman alrededor de 18-20 GB de VRAM, lo que requiere una GPU de 24 GB o superior (RTX 4090, A6000, L40S, A100, H100).
-- Para multimodalidad es necesario cargar también el fichero mmproj-F16.gguf, lo que añade unos cientos de MB adicionales de VRAM.
-- Opciones de despliegue: vLLM, TGI y transformers para servidor; llama.cpp, Ollama y LM Studio para local (los GGUF incluyen imatrix y mmproj-F16, lo que indica soporte previsto en esos entornos).
-- Latencia y throughput estimados: no disponibles.
-- La model card no especifica requisitos concretos de GPU ni cifras de rendimiento; las recomendaciones anteriores son estimaciones basadas en el tamaño del modelo y de los ficheros publicados.
+- VRAM estimada para inferencia: el modelo tiene 9B parámetros; en BF16 se requieren aproximadamente 18-20 GB de VRAM (más margen para activaciones y KV cache). En GGUF Q8_0, ~10 GB; en Q4_K_M, ~6-7 GB. El `mmproj-F16.gguf` añade el consumo del proyector multimodal. No se han publicado cifras oficiales.
+- GPU recomendadas para BF16: A100 40GB, H100, RTX 6000 Ada, o cualquier GPU con ≥24 GB (RTX 4090/3090).
+- GPU consumer: con cuantización Q4_K_M es posible ejecutar en GPUs de 8GB (RTX 3070/4060 Ti) e incluso en Apple Silicon con 16 GB de memoria unificada. En Q8_0 necesita 12-16 GB.
+- Opciones de despliegue: `transformers` (pipeline `image-text-to-text`), `llama.cpp`, Ollama y LM Studio (GGUF oficiales), vLLM y TGI no documentados pero compatibles con safetensors si Qwen3.5 lo está.
+- Latencia y throughput: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Uni-Merge-Qwen3.5-9B-DomainMix-16in1 | 9B | no disponible | Apache 2.0 | Fusión de 16 especialistas; BF16 + GGUF imatrix |
-| Qwen/Qwen3.5-9B (base) | 9B | no disponible | Apache 2.0 | Modelo base del que derivan los 16 especialistas |
-| Uni-Merge-Qwen3.5-9B-General-10in1 | 9B | no disponible | Apache 2.0 | Variante con solo los especialistas generales |
-| Ornith-1.5-9B | 9B | no disponible | no disponible | Especialista en código y razonamiento integrado en la fusión |
-| OmniCoder-9B | 9B | no disponible | no disponible | Especialista en código integrado en la fusión |
+| Modelo | Parámetros | Contexto | Licencia | Foco | Diferencias frente a UniMerge |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| Qwen/Qwen3.5-9B (base) | 9B | no disponible | Apache 2.0 | Multimodal general | Base sin fine-tuning de dominio; UniMerge lo supera en los 14 benchmarks de especialista (+9.61 de media) |
+| inclusionAI/Uni-Merge-Qwen3.5-9B-General-10in1 | 9B | no disponible | Apache 2.0 | 10 especialistas generales | Variante sin los 6 verticales; DomainMix incluye además sanitario, e-commerce, traducción y espacial |
+| inclusionAI/Uni-Merge-Qwen3.5-4B-DomainMix-16in1 | 4B | no disponible | Apache 2.0 | 16 especialistas | Versión más ligera; requiere menos VRAM pero con menor rendimiento esperado |
+| inclusionAI/Uni-Merge-Qwen3.5-2B-DomainMix-16in1 | 2B | no disponible | Apache 2.0 | 16 especialistas | Alternativa ultra-compacta para GPUs de gama baja |
+| inclusionAI/Uni-Merge-Qwen3.5-0.8B-DomainMix-16in1 | 0.8B | no disponible | Apache 2.0 | 16 especialistas | Opción para entornos limitados o edge |
 
-No se tienen datos de benchmarks comparativos con modelos externos al conjunto de especialistas en la información disponible.
+No se han publicado comparativas numéricas contra otros modelos de fusión o externos en la información disponible.
 
 ## Limitaciones y advertencias
-- La model card no detalla sesgos conocidos ni limitaciones lingüísticas específicas. Los idiomas documentados son inglés y chino, con multilingüismo evaluado en FLORES-200 y lenguas africanas; el soporte de calidad en otros idiomas no está verificado.
-- Al ser una fusión de pesos, el modelo no ha sido entrenado de forma conjunta: el comportamiento en tareas que combinen varios dominios puede fluctuar y las garantías de coherencia entre capacidades son menores que en un modelo entrenado de forma nativa para todas ellas.
-- Riesgo de alucinación no evaluado en la información disponible. Las puntuaciones de PathVQA (37,30) y olmOCR-Bench (50,40) sugieren margen de mejora en dominios médicos y OCR, por lo que conviene validar estos usos con revisión humana.
-- La licencia Apache 2.0 permite uso comercial, pero varios especialistas integrados desconocen su licencia exacta en esta ficha, ya que solo se proporciona la del modelo resultante.
-- El tamaño del repositorio (36,6 GB) incluye múltiples formatos; conviene descargar solo los ficheros necesarios para evitar consumo innecesario de disco.
-- La longitud máxima de contexto no se especifica; los benchmarks de razonamiento se hicieron a 16K, y no hay garantía de comportamiento correcto por encima de esa ventana.
-- El recuento de parámetros proviene del nombre del modelo y no está verificado según la información del repositorio.
+- Riesgo de alucinación inherente a modelos de 9B; no se han publicado análisis específicos de tasa de alucinación.
+- Sesgos: el dominio sanitario (PathVQA 37.30) es bajo; no debe usarse sin supervisión para diagnóstico clínico.
+- Rendimiento limitado en tareas especializadas muy concretas: PathVQA y olmOCR-Bench tienen márgenes pequeños frente al base (Δ +0.40 y +0.78), lo que sugiere que la fusión no mejora sustancialmente esas áreas.
+- Idiomas: el soporte declarado se centra en inglés, chino y multilingüe (incluyendo 50 lenguas africanas); no se detalla cobertura de castellano ni de otras lenguas europeas.
+- Longitud de contexto oficial no disponible: la evaluación en "16K Thinking" no equivale a la ventana máxima del modelo.
+- El recuento de parámetros y tamaño de pesos no ha sido verificado por el revisor; no inferir VRAM exacta del tamaño del repo (36.6 GB incluye múltiples cuantizaciones).
+- Licencia Apache 2.0 permite uso comercial, pero al ser una fusión de 16 modelos derivados, conviene verificar la licencia de cada base_model (todos Apache 2.0 o compatible según los tags, pero no se detalla).
+- No se documentan garantías de paridad de comportamiento con los modelos originales en dominios específicos.
+- El modelo puede requerir configuración específica para activar el modo de razonamiento (etiquetas think); no se detalla en la información disponible el procedimiento exacto.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/inclusionAI/Uni-Merge-Qwen3.5-9B-DomainMix-16in1
-- GGUF: https://huggingface.co/inclusionAI/Uni-Merge-Qwen3.5-9B-DomainMix-16in1/tree/main/gguf
-- Collection: https://huggingface.co/collections/inclusionAI/uni-merge
-- Project Page: https://www.inclusion-ai.org/Uni-merge/
-- GitHub Toolkit: https://github.com/inclusionAI/Uni-merge
-- Paper (arXiv): https://arxiv.org/abs/2612.38977
-- PDF: https://arxiv.org/pdf/2612.38977
-- Base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Variante 4B: https://huggingface.co/inclusionAI/Uni-Merge-Qwen3.5-4B-DomainMix-16in1
-- Variante 2B: https://huggingface.co/inclusionAI/Uni-Merge-Qwen3.5-2B-DomainMix-16in1
-- Variante 0.8B: https://huggingface.co/inclusionAI/Uni-Merge-Qwen3.5-0.8B-DomainMix-16in1
-- Variante General-10in1: https://huggingface.co/inclusionAI/Uni-Merge-Qwen3.5-9B-General-10in1
-- Organización inclusionAI: https://huggingface.co/inclusionAI
-- Web de inclusionAI: https://www.inclusion-ai.org/
-- GitHub de inclusionAI: https://github.com/inclusionAI
-- Contacto: mailto:yanhong.sjtu@gmail.com
+- [Hugging Face: inclusionAI/Uni-Merge-Qwen3.5-9B-DomainMix-16in1](https://huggingface.co/inclusionAI/Uni-Merge-Qwen3.5-9B-DomainMix-16in1)
+- [Carpeta GGUF](https://huggingface.co/inclusionAI/Uni-Merge-Qwen3.5-9B-DomainMix-16in1/tree/main/gguf)
+- [Página del proyecto Uni-merge](https://www.inclusion-ai.org/Uni-merge/)
+- [Kit de herramientas GitHub](https://github.com/inclusionAI/Uni-merge)
+- [Paper arXiv:2612.38977](https://arxiv.org/abs/2612.38977)
+- [PDF del paper](https://arxiv.org/pdf/2612.38977)
+- [Colección Uni-Merge en Hugging Face](https://huggingface.co/collections/inclusionAI/uni-merge)
+- [Modelo base Qwen3.5-9B](https://huggingface.co/Qwen/Qwen3.5-9B)
+- [Variante 4B](https://huggingface.co/inclusionAI/Uni-Merge-Qwen3.5-4B-DomainMix-16in1)
+- [Variante 2B](https://huggingface.co/inclusionAI/Uni-Merge-Qwen3.5-2B-DomainMix-16in1)
+- [Variante 0.8B](https://huggingface.co/inclusionAI/Uni-Merge-Qwen3.5-0.8B-DomainMix-16in1)
+- [Variante General-10in1](https://huggingface.co/inclusionAI/Uni-Merge-Qwen3.5-9B-General-10in1)
+- Contacto: yelan.lj@antgroup.com, yanhong.sjtu@gmail.com

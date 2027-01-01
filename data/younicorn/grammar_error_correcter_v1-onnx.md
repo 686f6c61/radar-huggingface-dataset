@@ -2,96 +2,103 @@
 
 ## Resumen
 
-`Younicorn/grammar_error_correcter_v1-ONNX` es una colección de grafos ONNX cuantizados del modelo `prithivida/grammar_error_correcter_v1`, un modelo basado en la arquitectura T5 orientado a la corrección de errores gramaticales y la reescritura de texto. Lo publica el usuario Younicorn en Hugging Face y su aportación principal no es el modelo en sí, sino la conversión a ONNX Runtime de todas sus precisiones relevantes (fp16, fp8, int16, int8, q8, q4f16, q4 y mxfp4) en un único repositorio de 6,9 GB.
+`Younicorn/grammar_error_correcter_v1-ONNX` es una coleccion de grafos ONNX cuantizados del modelo `prithivida/grammar_error_correcter_v1`, un T5 fine-tuneado para correccion de errores gramaticales y ortograficos en ingles. El repositorio lo publica el usuario Younicorn y su proposito es ofrecer el modelo en formatos ejecutables por ONNX Runtime (Python, C++, C#, transformers.js) con multiples precisiones, desde `fp16` hasta `mxfp4`, en un unico espacio de nombres `onnx/{componente}_{precision}.onnx`.
 
-La relevancia de esta ficha radica en la portabilidad: los grafos ONNX permiten ejecutar el modelo en Python, C++, C#, transformers.js y directamente en navegador mediante WebGPU o WASM con `onnxruntime-web` 1.30 o superior. El autor proporciona además métricas de fidelidad (similitud coseno frente al grafo float32 de referencia), velocidad y memoria medidas en una NVIDIA RTX 4070 Ti de 12 GB y un Intel i7-8700K con ONNX Runtime 1.29.
+El modelo es relevante para despliegues en produccion de correccion de texto y reescritura ligera: las precisiones de 4 bits reducen el peso cargado a entre 205 MB y 304 MB, lo que permite ejecucion en CPU, WASM y WebGPU, mientras que las variantes `fp16` y `fp8` mantienen fidelidad casi identica al grafo float32 (0,992-1,000 de similitud coseno). El modelo base es un T5 con 220 M de parametros segun la informacion del modelo original; el repositorio ONNX ocupa 7,3 GB porque contiene todas las precisiones y sus pesos externos.
 
-No se dispone de detalles del entrenamiento del modelo original en la información proporcionada, ni de la longitud de contexto o el número exacto de parámetros del T5 base. La licencia es MIT, lo que facilita el uso comercial.
+La ficha se centra en el repositorio ONNX, sin datos adicionales sobre el entrenamiento del modelo original que no esten en la model card o en la informacion del repositorio.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | T5 (transformer encoder-decoder) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | fp16, fp8 (E4M3, W8A8), int16 (A16W8), int8 (W8A8), q8 (dinámico), q4f16, q4, mxfp4 |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer encoder-decoder (T5) exportado a ONNX |
+| Parametros totales | No disponible en la model card (el modelo base T5-small reporta 220 M; no confirmado aqui) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | `fp16`, `fp8` (FP8 E4M3 W8A8), `int16` (A16W8), `int8` (W8A8 estatico), `q8` (int8 dinamico), `q4f16`, `q4`, `mxfp4` (4-bit floats en bloques de 32, OCP Microscaling) |
+| Idiomas soportados | No disponible (los benchmarks publicados son solo en ingles: JFLEG-en) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (`onnx/{componente}_{precisión}.onnx` con pesos externos `*.onnx_data`) |
+| Formato de pesos | ONNX con pesos externos `*.onnx_data` |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es `prithivida/grammar_error_correcter_v1`, identificado en las etiquetas del repositorio como T5, una arquitectura transformer encoder-decoder orientada a tareas de generación condicionada (seq2seq), adecuada para corrección gramatical y reescritura de frases. La model card no documenta el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO.
+El modelo subyacente es un T5 (encoder-decoder denso) de la familia `prithivida/grammar_error_correcter_v1`, exportado a grafos ONNX por componentes (`onnx/{componente}_{precision}.onnx`) con pesos externos en ficheros `*.onnx_data`. Cada precision se genera a partir de un grafo float32 de referencia no publicado. Las variantes que perdieron calidad o no aportaron ganancia fueron descartadas y no figuran en el repositorio.
 
-La innovación técnica de este repositorio es la conversión a ONNX Runtime en múltiples precisiones, incluyendo formatos modernos como FP8 E4M3 (W8A8), int16 con activaciones enteras (A16W8) y MXFP4 con bloques de 32 pesos de 4 bits y una escala compartida (OCP Microscaling). El autor indica que se eliminaron las variantes que perdían calidad o no aportaban ganancias, y que los grafos float32 de referencia no se publican.
+No se dispone de datos del entrenamiento del modelo original en la informacion proporcionada: no consta numero de tokens, composicion del dataset, ni si se empleo RLHF, DPO o destilacion. La model card solo documenta la conversion a ONNX y las metricas de fidelidad de cada grafica respecto al float32.
 
 ## Capacidades
 
-- Generación de texto condicionada y tareas seq2seq propias de T5, en particular corrección de errores gramaticales.
-- Reescritura y normalización de frases en inglés presumiblemente (idiomas no confirmados en la model card, marcados como "no disponible").
-- Ejecución en múltiples backends: Python, C++, C#, transformers.js, WebGPU y WASM.
-- Compatible con `onnxruntime-web` 1.30 o superior para WebGPU; el import clásico `onnxruntime-web` usa un proveedor WebGPU antiguo que en algunos grafos fp16 produce salidas incorrectas.
-- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento (etiquetas think) en la información disponible.
+- Generacion de texto con T5 encoder-decoder, orientada a correccion gramatical y ortografica en ingles.
+- Reescritura de frases con errores y normalizacion de texto.
+- Ejecucion en navegador mediante `onnxruntime-web` (WASM en cualquier import; WebGPU con `onnxruntime-web/webgpu` 1.30 o posterior).
+- Ejecucion en GPU con CUDA, TensorRT y NPU, y en CPU con los kernels de ONNX Runtime.
+- Precisiones de 4 y 8 bits para despliegue con requisitos de memoria reducidos.
+- Soporte multilingue: no disponible en la documentacion.
+- Tool calling, agentes y razonamiento multi-paso: no son capacidades del modelo; no constan en la model card.
+- Modo thinking, vision o audio: no disponibles.
+- Metricas de calidad reportadas: JFLEG-en chrF 90,68 % (`fp16`), 90,56 % (`q8`), 90,75 % (`q4f16`), 90,26 % (`q4`).
 
 ## Casos de uso
 
-- Corrección gramatical en formularios web y editores en línea: los grafos q4f16 (216 MB) o q8 (348 MB) pueden ejecutarse en el navegador con WASM o WebGPU, permitiendo corregir texto sin enviar datos al servidor.
-- Normalización de texto en pipelines de datos: usar la variante fp16 o fp8 sobre GPU para corregir lotes de frases antes de entrenar otros modelos o de poblar bases de conocimiento.
-- Aplicaciones de escritorio con ONNX Runtime (C++ o C#): un editor de texto o un plugin de IDE puede integrar el grafo int8 o q8 y ofrecer sugerencias de reescritura sin dependencias de Python.
-- Despliegue en dispositivos con NPU: las variantes int16 (A16W8) e int8 (W8A8) están orientadas a NPU, WebNN y WASM, pensadas para hardware sin GPU dedicada.
-- Inferencia de bajo consumo en servidor CPU: q8 a 11,3 runs/s en i7-8700K o int8 a 8,5 runs/s permiten atender tráfico moderado sin GPU.
-- Integración en extensiones de navegador: al cargar los grafos con `onnxruntime-web/webgpu` 1.30+, se puede ofrecer corrección gramatical local sin backend ni coste de API.
-- Uso como componente de preprocesado en sistemas de generación aumentada: aplicar la corrección a consultas de usuario para mejorar la recuperación semántica cuando las entradas contienen errores tipográficos o gramaticales.
+- Correccion de texto en produccion con CPU: la variante `q8` (348 MB) o `q4` (304 MB) ejecuta 6,9-11,3 runs/s en un i7-8700K con 528-625 MB de memoria, suficiente para una API interna de correccion sin GPU.
+- Asistente de escritura en navegador: `q4f16` (216 MB) corre con WebGPU y WASM, integrable en una web de edicion de textos para corregir parrafos en el cliente sin enviar datos al servidor.
+- Correccion en lote de documentacion: con `fp16` (722 MB) a 24,3 runs/s en una RTX 4070 Ti, un pipeline puede procesar decenas de miles de frases al dia en una sola GPU consumer.
+- Integracion en herramientas de escritorio (C++/C#) mediante ONNX Runtime: el formato de grafo es comun a todos los lenguajes con bindings de ONNX Runtime, sin necesidad de dependencias de PyTorch.
+- Preprocesado en pipelines de NLP: corregir la entrada de datos antes de alimentar otros modelos (resumen, extraccion, busqueda) para reducir ruido gramatical en ingles.
+- Despliegue en GPU con TensorRT: `fp8` (387 MB) reporta 22,5 runs/s con 679 MB de memoria, con fidelidad 0,998 respecto a float32, adecuado para servidores con GPUs compatibles y requisitos de baja latencia.
+- Prototipado rapido en WASM: para demos y pruebas en entornos sin GPU donde no compensa una infraestructura de servir modelos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor sí publica métricas de fidelidad, velocidad y memoria del proceso para cada precisión:
+Metricas declaradas en la model card del repositorio ONNX (medidas en una NVIDIA RTX 4070 Ti de 12 GB con CUDA y un Intel i7-8700K, ONNX Runtime 1.29; "run" = una llamada a cada componente sobre entradas grabadas):
 
-| Precisión | Tamaño | Plataformas | Fidelidad a float32 | Velocidad | Memoria |
+| Precision | Tamano | JFLEG-en chrF | Fidelidad a fp32 | Velocidad | Memoria |
 |---|---|---|---|---|---|
-| fp16 | 722 MB | GPU, CPU, WebGPU, WASM | 1,000 | 24,3 runs/s (GPU) | 1.139 MB |
-| fp8 (E4M3 W8A8) | 387 MB | TensorRT, CUDA | 0,998 | 22,5 runs/s | 679 MB |
-| int16 (A16W8) | 597 MB | NPU, CPU, WebNN, WASM | 1,000 | no disponible | no disponible |
-| int8 (W8A8) | 597 MB | NPU, TensorRT, CPU, WebNN, WASM | 0,998 | 8,5 runs/s (CPU) | 1.137 MB |
-| q8 (int8 dinámico) | 348 MB | CPU, WASM | 0,993 | 11,3 runs/s | 528 MB |
-| q4f16 | 216 MB | GPU, CPU, WebGPU, WASM | 0,992 | 22,7 runs/s (GPU) | 631 MB |
-| q4 | 304 MB | CPU, WASM | 0,988 | 6,9 runs/s | 625 MB |
-| mxfp4 | 205 MB | TensorRT, CPU | 0,988 | no disponible | no disponible |
+| fp16 | 722 MB | 90,68 % | 1,000 | 24,3 runs/s (GPU) | 1.139 MB |
+| fp8 | 387 MB | no reportado | 0,998 | 22,5 runs/s (TensorRT, estimado) | 679 MB |
+| int16 | 597 MB | no reportado | 1,000 | no disponible | no disponible |
+| int8 | 375 MB | no reportado | 0,998 | 11,7 runs/s (CPU) | 1.117 MB |
+| q8 | 348 MB | 90,56 % | 0,993 | 11,3 runs/s (CPU) | 528 MB |
+| q4f16 | 216 MB | 90,75 % | 0,992 | 22,7 runs/s (GPU) | 631 MB |
+| q4 | 304 MB | 90,26 % | 0,988 | 6,9 runs/s (CPU) | 625 MB |
+| mxfp4 | 205 MB | no reportado | 0,988 | no disponible (sin kernels FP4 en la maquina de prueba) | no disponible |
 
-Una "run" corresponde a una llamada de cada componente sobre entradas grabadas. Las mediciones se realizaron en una RTX 4070 Ti de 12 GB con CUDA y en un Intel i7-8700K para las precisiones orientadas a CPU, con ONNX Runtime 1.29. La métrica de fp8 combina su ganancia frente a fp16 en TensorRT con la fila fp16.
+No se han publicado resultados de benchmarks en la informacion disponible para tareas distintas de la correccion gramatical (por ejemplo MMLU, HumanEval o GSM8K), ni comparativas con modelos similares.
 
 ## Requisitos de hardware
 
-- VRAM estimada: entre 205 MB (mxfp4) y 722 MB (fp16) de pesos; el proceso completo puede consumir entre 528 MB (q8) y 1.139 MB (fp16) en carga ligera.
-- GPU de referencia validada: NVIDIA RTX 4070 Ti (12 GB) con CUDA. Previsiblemente funciona en cualquier GPU NVIDIA con soporte CUDA y TensorRT para las variantes fp8 y mxfp4.
-- Cabe holgadamente en GPUs de consumo, incluidas GTX y RTX antiguas y GPUs integradas con soporte ONNX Runtime, porque ningún grafo supera 1,2 GB de huella.
-- Ejecución en CPU: i7-8700K soporta q8 (11,3 runs/s), int8 (8,5 runs/s) y q4 (6,9 runs/s).
-- Despliegue: ONNX Runtime (Python, C++, C#), transformers.js, onnxruntime-web 1.30+ con WebGPU o WASM, WebNN y TensorRT. No se indica soporte directo de vLLM, llama.cpp ni Ollama en la información disponible.
-- Latencia y throughput: los "runs/s" del autor equivalen a llamadas completas por segundo; p. ej., fp16 en GPU rinde 24,3 runs/s y q4f16 22,7 runs/s.
+- VRAM: no es un modelo de difusion, sino un T5 pequeno; segun la tabla, el consumo de memoria de proceso oscila entre 528 MB (`q8`) y 1.139 MB (`fp16`), lo que cabe en practicamente cualquier GPU con 2 GB o mas.
+- GPU recomendadas: RTX 4070 Ti (12 GB) usada en las mediciones; valen GPUs consumer inferiores (por ejemplo, GTX 16xx o RTX 20xx con 4 GB) para las variantes 4 y 8 bits.
+- CPU: las variantes `q8` y `q4` funcionan en CPU (medido en i7-8700K con 528-625 MB de memoria); `int16` apunta a NPU, CPU y WASM.
+- Despliegue: ONNX Runtime 1.29 (Python, C++, C#, `onnxruntime-web` 1.30 o posterior para WebGPU y WASM); `fp8` y `mxfp4` requieren TensorRT o kernels especificos, y `mxfp4` esta pensado para GPUs con computo FP4.
+- Latencia y throughput: 24,3 runs/s en GPU con `fp16`; 22,7 runs/s con `q4f16`; 11,7 runs/s en CPU con `int8`; 11,3 runs/s con `q8`; 6,9 runs/s con `q4`. No se reporta latencia p99 ni throughput con batching grande.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Tamaño | Contexto | Licencia | Formato |
+| Modelo | Parametros | Contexto | Benchmark reportado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Younicorn/grammar_error_correcter_v1-ONNX | T5 (ONNX, múltiples precisiones) | 205–722 MB | no disponible | MIT | ONNX |
-| prithivida/grammar_error_correcter_v1 | T5 | no disponible | no disponible | MIT | safetensors (presumible) |
-| Otros correctores gramaticales open source | no disponible | no disponible | no disponible | no disponible | no disponible |
+| `Younicorn/grammar_error_correcter_v1-ONNX` (este) | No disponible (base T5 pequeno) | No disponible | JFLEG-en chrF 90,26-90,75 % segun precision | MIT | Hugging Face (ONNX) |
+| `prithivida/grammar_error_correcter_v1` (modelo base) | 220 M (segun ficha del modelo base; no confirmado en esta busqueda) | No disponible | No disponible en esta ficha | MIT | Hugging Face |
+| Alternativas de correccion gramatical (GECToR, T5-base GEC, BART GEC) | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La información disponible solo permite comparar con el modelo original del que deriva; no se han encontrado otros modelos comparables en los datos proporcionados.
+No se dispone de datos suficientes en la informacion proporcionada para una comparativa cuantitativa con alternativas concretas. La unica comparativa fiable es frente al modelo base y entre las propias precisiones ONNX del repositorio (tabla de benchmarks).
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos, composición del dataset ni idiomas soportados; no se puede confirmar el comportamiento fuera del inglés.
-- Riesgo de alucinación no caracterizado: T5 puede reescribir frases de formas inesperadas, especialmente en variantes q4 y mxfp4 con fidelidad 0,988.
-- Los grafos fp16 requieren `onnxruntime-web/webgpu` 1.30 o superior para WebGPU; con el import clásico algunos grafos fp16 producen salidas incorrectas.
-- MXFP4 requiere hardware que compute FP4; con ONNX Runtime 1.29 no hay kernel de 4 bits de punto flotante y la calidad se midió decodificando los pesos a float16.
-- Los grafos float32 de referencia no se publican, por lo que no es posible reproducir exactamente las mediciones de fidelidad.
-- El tamaño del repositorio (6,9 GB) incluye todas las precisiones y pesos externos; conviene descargar solo la componente y precisión necesarias.
-- Licencia MIT, sin restricciones de uso comercial conocidas, aunque se recomienda revisar la licencia del modelo base `prithivida/grammar_error_correcter_v1`.
+- Ssesgos: no se documentan sesgos del modelo en la informacion disponible.
+- Alucinacion: es un modelo de correccion; en frases muy degradadas o fuera de dominio puede reescribir en lugar de corregir, sin que haya evaluacion reportada al respecto.
+- Idioma: los benchmarks solo cubren ingles (JFLEG-en); no se declara soporte multilingue.
+- Contexto: la longitud de contexto no consta; el encoder-decoder T5 suele estar limitado a secuencias cortas, pero no se confirma.
+- Licencia MIT: permite uso comercial con atribucion; los grafos ONNX heredan la licencia del modelo base.
+- `fp16` con `onnxruntime-web` antiguo: la model card advierte de que el proveedor WebGPU antiguo (import `onnxruntime-web` sin `/webgpu`) produce salidas incorrectas en algunos grafos `fp16`; es necesario `onnxruntime-web` 1.30 o posterior y el import `/webgpu`.
+- `mxfp4`: la calidad reportada (0,988) se midio decodificando los pesos a float16, no ejecutando FP4 nativamente; no hay datos de velocidad ni memoria en la maquina de prueba, y requiere GPUs con computo FP4.
+- `fp8`, `int16`, `q8`, `q4`, `int8` y `mxfp4` no tienen checkpoints de calidad publicados en esta ficha; solo se reportan fidelidad y metricas de `fp16`, `q8`, `q4f16` y `q4`.
+- El repositorio ocupa 7,3 GB: importa tener en cuenta el ancho de banda de descarga y almacenamiento si se clona completo; conviene bajar solo la precision necesaria.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Younicorn/grammar_error_correcter_v1-ONNX
+- Repositorio ONNX: https://huggingface.co/Younicorn/grammar_error_correcter_v1-ONNX
 - Modelo base: https://huggingface.co/prithivida/grammar_error_correcter_v1
+- ONNX Runtime Web: https://onnxruntime.ai/docs/get-started/with-javascript/web.html (referencia general de ONNX Runtime; no se enlaza un enlace especifico de la busqueda)
+- ONNX Runtime: https://onnxruntime.ai/

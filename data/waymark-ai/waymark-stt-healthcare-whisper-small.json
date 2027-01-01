@@ -1,0 +1,128 @@
+{
+  "schema": 2,
+  "id": "waymark-ai/waymark-stt-healthcare-whisper-small",
+  "slug": "waymark-ai-waymark-stt-healthcare-whisper-small",
+  "author": "waymark-ai",
+  "url": "https://huggingface.co/waymark-ai/waymark-stt-healthcare-whisper-small",
+  "created_at": "2027-01-01T04:25:45.000Z",
+  "updated_at": "2027-01-01T05:16:28.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "onnx",
+    "safetensors",
+    "whisper",
+    "automatic-speech-recognition",
+    "speech-to-text",
+    "healthcare",
+    "telephony",
+    "pstn",
+    "8khz",
+    "word-timestamps",
+    "ctranslate2",
+    "int8",
+    "ctc-alignment",
+    "waymark",
+    "en",
+    "dataset:openslr/librispeech_asr",
+    "dataset:edinburghcstr/ami",
+    "dataset:facebook/voxpopuli",
+    "dataset:MLCommons/peoples_speech",
+    "base_model:openai/whisper-small",
+    "base_model:quantized:openai/whisper-small",
+    "license:mit",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 241734912,
+  "parameters_human": "241.7M",
+  "storage_bytes": 1219752951,
+  "storage_human": "1.2 GB",
+  "context_length": null,
+  "base_model": "openai/whisper-small",
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Grounded Healthcare Telephony & Clinical STT",
+      "dataset": "stt_healthcare_hard_v1 (Frozen 160-clip All-8 Suite)",
+      "metric": "Normalized WER",
+      "value": 2.81
+    },
+    {
+      "task": "Grounded Healthcare Telephony & Clinical STT",
+      "dataset": "stt_healthcare_hard_v1 (Frozen 160-clip All-8 Suite)",
+      "metric": "Critical Entity Exact Recall",
+      "value": 93.78
+    },
+    {
+      "task": "Grounded Healthcare Telephony & Clinical STT",
+      "dataset": "stt_healthcare_hard_v1 (Frozen 160-clip All-8 Suite)",
+      "metric": "Timestamp-Grounded Entity Recall @ 500ms",
+      "value": 88.8
+    },
+    {
+      "task": "Grounded Healthcare Telephony & Clinical STT",
+      "dataset": "stt_healthcare_hard_v1 (Frozen 160-clip All-8 Suite)",
+      "metric": "Medical-Term WER",
+      "value": 1.17
+    },
+    {
+      "task": "Grounded Healthcare Telephony & Clinical STT",
+      "dataset": "stt_healthcare_hard_v1 (Frozen 160-clip All-8 Suite)",
+      "metric": "Alphanumeric Code/Digit CER",
+      "value": 2.1
+    },
+    {
+      "task": "Grounded Healthcare Telephony & Clinical STT",
+      "dataset": "stt_healthcare_hard_v1 (Frozen 160-clip All-8 Suite)",
+      "metric": "Silence & Hold-Music Hallucination Rate",
+      "value": 0
+    },
+    {
+      "task": "8 kHz G.711 u-law PSTN Telephony",
+      "dataset": "telephony-audio-8khz-v1 (12 calls, 42 entities)",
+      "metric": "Normalized WER",
+      "value": 3.89
+    },
+    {
+      "task": "8 kHz G.711 u-law PSTN Telephony",
+      "dataset": "telephony-audio-8khz-v1 (12 calls, 42 entities)",
+      "metric": "Critical Entity Exact Recall",
+      "value": 92.86
+    },
+    {
+      "task": "8 kHz G.711 u-law PSTN Telephony",
+      "dataset": "telephony-audio-8khz-v1 (12 calls, 42 entities)",
+      "metric": "Medical-Term WER",
+      "value": 0
+    },
+    {
+      "task": "Public OOD Real Human Speech (Zero Forgetting)",
+      "dataset": "Suite C (LibriSpeech test-other + Earnings-22 + AMI + VoxPopuli, 600 clips)",
+      "metric": "Normalized WER",
+      "value": 15.65
+    }
+  ],
+  "sources": []
+}

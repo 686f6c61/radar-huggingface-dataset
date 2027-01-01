@@ -5,7 +5,7 @@
   "author": "gpuslayer",
   "url": "https://huggingface.co/gpuslayer/GDX-Leader-Qwen3-30B-A3B",
   "created_at": "2026-12-31T10:08:02.000Z",
-  "updated_at": "2026-12-31T10:19:43.000Z",
+  "updated_at": "2027-01-01T00:01:50.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -33,8 +33,8 @@
   "trending_score": 0,
   "parameters": 145267968,
   "parameters_human": "145.3M",
-  "storage_bytes": 687384960,
-  "storage_human": "687 MB",
+  "storage_bytes": 706357974,
+  "storage_human": "706 MB",
   "context_length": 40960,
   "base_model": "AngelSlim/Qwen3-a3B_eagle3, Qwen/Qwen3-30B-A3B",
   "formats": [
@@ -47,8 +47,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "gpuslayer/GDX-Qwen3-30B-A3B",
+  "renamed_at": "2027-01-01T10:14:20.155Z",
   "benchmarks": [],
   "sources": []
 }

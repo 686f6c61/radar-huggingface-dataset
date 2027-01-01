@@ -1,79 +1,93 @@
 # Yash-Codezz/LaptiQ
 
 ## Resumen
-LaptiQ es un modelo de regresion tabular basado en XGBoost, desarrollado por Yash-Codezz, que estima el precio de un portatil en el mercado indio (en rupias, Rs) a partir de sus especificaciones tecnicas. El modelo se publica como un pipeline de scikit-learn serializado (joblib) que incluye las etapas de preprocesamiento e ingenieria de caracteristicas, de modo que el usuario introduce las especificaciones y obtiene una prediccion de precio.
 
-No se trata de un modelo de lenguaje ni de una red neuronal profunda: es un regresor de arboles potenciados sobre datos tabulares, entrenado con aproximadamente 7.600 anuncios de portatiles del mercado indio. Su relevancia es practica y acotada: sirve para tareas de tasacion automatica, analisis de precios o filtrado en catalogos, y su valor radica en que el pipeline completo esta empaquetado y es directamente reproducible.
+LaptiQ es un modelo de regresión tabular basado en XGBoost que estima el precio de un portátil en rupias indias (Rs) a partir de sus especificaciones de hardware. Lo desarrolla el usuario de Hugging Face Yash-Codezz y se publica bajo licencia MIT. No es un modelo de lenguaje: no genera texto ni procesa lenguaje natural, sino que predice un valor numérico continuo a partir de variables tabulares estructuradas (procesador, RAM, almacenamiento, pantalla, etc.).
 
-La model card reporta un R² de 86,26% y un MAPE de 14,59%. El repositorio ocupa 0,0 GB, no tiene descargas registradas y cuenta con 11 likes en el momento de la consulta.
+El paquete incluye en el mismo repositorio la ingeniería de características y el preprocesado, empaquetados junto con el estimador entrenado, de modo que la inferencia se realiza cargando un fichero `Lapti_Q.pkl` con `joblib`. El modelo se entrenó con aproximadamente 7 600 anuncios de portátiles del mercado indio y reporta un R² de 86,26 % y un MAPE de 14,59 %.
 
-## Especificaciones tecnicas
+Su relevancia es acotada pero práctica: sirve como referencia reproducible de un pipeline de regresión tabular completo con XGBoost, con demo pública en Streamlit y código en GitHub, útil para tasación orientativa de equipos y para comparar precios de catálogo frente a mercado.
+
+## Especificaciones técnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | XGBoost (gradient boosted decision trees) dentro de un pipeline de scikit-learn |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo tabular, sin ventana de contexto) |
-| Tipos de cuantizacion | no disponible (no aplica; los arboles no se cuantizan como pesos neuronales) |
-| Idiomas soportados | Ingles (`en`); la salida es un valor numerico en rupias |
+| Arquitectura | XGBoost (árboles de decisión con boosting por gradiente), pipeline de scikit-learn con ingeniería de características |
+| Parametros totales | no disponible (modelo de árboles; no se publica recuento de parámetros ni número de árboles/profundidad) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible (modelo tabular; no aplica ventana de contexto) |
+| Tipos de cuantizacion | no disponible (no aplica; los modelos de árboles no se cuantizan como los transformers) |
+| Idiomas soportados | en (inglés; las variables de entrada son nombres de especificaciones y categorías en inglés) |
 | Licencia | MIT |
-| Formato de pesos | Pipeline serializado en `.pkl` (joblib); requiere el fichero `feature_engineering.py` del repositorio para cargar |
+| Formato de pesos | Pickle de Python (`Lapti_Q.pkl`) cargado con `joblib`, más el módulo `feature_engineering.py` necesario para la carga |
 
 ## Arquitectura y entrenamiento
-El modelo es un regresor tabular XGBoost cuyo preprocesamiento e ingenieria de caracteristicas estan encapsulados en un pipeline de scikit-learn serializado con joblib. Segun la documentacion del autor, el entrenamiento se realizo con aproximadamente 7.600 anuncios de portatiles del mercado indio, y el objetivo es predecir el precio en rupias a partir de las especificaciones del equipo.
 
-No se detallan en la informacion disponible el numero de arboles, la profundidad maxima, el learning rate, la funcion de perdida ni el esquema de validacion empleado. Tampoco se documenta la composicion exacta del dataset ni si hubo tecnicas de regularizacion o ajuste de hiperparametros. El fichero `feature_engineering.py` forma parte del repositorio y se requiere en tiempo de carga, lo que confirma que parte del tratamiento de caracteristicas esta implementado en codigo Python y no solo en el objeto serializado.
+El modelo es un regresor XGBoost integrado en un pipeline de scikit-learn que incorpora las etapas de ingeniería de características y preprocesado. La entrada son atributos tabulares de un portátil y la salida es un único valor continuo: el precio estimado en rupias indias. La librería declarada en la model card es `sklearn`, con la etiqueta `xgboost` y el pipeline `tabular-regression`.
+
+El entrenamiento se realizó sobre aproximadamente 7 600 listados de portátiles del mercado indio. No se detallan en la información disponible el número de árboles, la profundidad máxima, la tasa de aprendizaje, el esquema de validación ni el reparto train/test, ni si hubo búsqueda de hiperparámetros. Tampoco se especifica el tratamiento de valores atípicos o faltantes más allá de indicar que el preprocesado está incluido en el pipeline. La importación requiere descargar `feature_engineering.py` y añadirlo al `sys.path` antes de cargar el `.pkl`, lo que implica que el objeto serializado depende de ese módulo para deserializarse correctamente.
 
 ## Capacidades
-- Regresion tabular sobre especificaciones de portatiles para estimar un precio en rupias indias (Rs).
-- Incluye ingenieria de caracteristicas y preprocesamiento dentro del pipeline de scikit-learn.
-- Carga mediante joblib desde Hugging Face Hub, requiriendo descargar tanto `Lapti_Q.pkl` como `feature_engineering.py`.
-- No soporta generacion de texto, razonamiento, codigo, matematicas, vision, audio ni capacidades multilingues.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- Uso principal en inferencia por lotes o expuesto mediante interfaz (el autor publica una demo en Streamlit).
+
+- Regresión tabular: predice un precio numérico continuo (en rupias) a partir de las especificaciones de un portátil.
+- Ingeniería de características integrada: el pipeline transforma las variables de entrada antes de la predicción, sin que el usuario tenga que replicar el preprocesado.
+- Uso sobre el mercado indio: el rango de precios y las categorías reflejan listados de la India.
+- Entrada en inglés: las variables categóricas y los nombres de especificaciones están en inglés.
+- Sin generación de texto, sin razonamiento, sin soporte de tool calling, sin capacidad de agentes y sin capacidades multimodales.
+- No dispone de modo de razonamiento ni de etiquetas think.
 
 ## Casos de uso
-- Tasacion automatica en e-commerce: dada la ficha de especificaciones de un portatil (procesador, RAM, almacenamiento, pantalla), el modelo devuelve un precio de referencia en rupias que puede compararse con el precio publicado para detectar anomalias o sobreprecios.
-- Deteccion de anuncios fuera de mercado: integrado en un sistema de revision de listados de segunda mano en el mercado indio, permite marcar anuncios cuyo precio se desvia significativamente de la prediccion.
-- Analisis de precios de la competencia: procesar catalogos de portatiles de distintos minoristas y generar series de precios normalizadas por especificaciones para estudio de mercado.
-- Puntuacion en tiempo real via API o Streamlit: el pipeline es ligero y no requiere GPU, por lo que puede servir predicciones en aplicaciones web con latencia muy baja mediante joblib o una API Python.
-- Simulador de configuraciones: permitir al usuario modificar especificaciones (por ejemplo, subir de 8 a 16 GB de RAM) y observar el impacto estimado en el precio.
-- Enriquecimiento de datasets de producto: completar campos de precio faltantes en conjuntos de datos tabulares de catalogos, trabajando en procesos batch con pandas.
-- Filtrado previo en pipelines de recomendacion: descartar configuraciones fuera de presupuesto antes de aplicar modelos de ranking mas costosos.
+
+- Tasación orientativa de portátiles de segunda mano: dado el hardware de un equipo, el modelo devuelve un precio de referencia en rupias que puede usarse como punto de partida antes de una revisión manual.
+- Comparación de precios de catálogo: introducir las especificaciones de un modelo a la venta y comparar el precio de la tienda con la estimación del modelo para detectar sobrecoste o chollos.
+- Filtrado en marketplaces: priorizar anuncios cuyo precio se desvía significativamente de la predicción para revisión humana, usando R² de 86,26 % y MAPE de 14,59 % como referencia de error esperado.
+- Valoración de inventario: estimar el valor agregado de un lote de equipos a partir de una tabla de especificaciones, procesable en lote con pandas.
+- Análisis de sensibilidad de especificaciones: variar una característica (por ejemplo, RAM o almacenamiento) manteniendo el resto y observar el impacto estimado en el precio.
+- Demo interactiva: la aplicación pública en Streamlit permite a usuarios no técnicos obtener una estimación introduciendo las especificaciones en un formulario.
+- Integración en un pipeline de datos: al ser un objeto de scikit-learn compatible con `joblib`, puede incrustarse en un ETL o en un servicio interno que reciba registros tabulares.
 
 ## Benchmarks y rendimiento
-Datos de evaluacion publicados por el autor en la model card (conjunto de evaluacion no detallado):
+
+Los únicos datos publicados en la información disponible son las métricas de evaluación reportadas en la model card, sin comparación con otros modelos.
 
 | Metrica | Valor |
 |---|---|
-| R² | 86,26% |
-| MAPE | 14,59% |
+| R² Score | 86,26 % |
+| MAPE | 14,59 % |
 
-No se han publicado resultados de benchmarks comparativos frente a otros modelos tabulares en la informacion disponible.
+No se indica el conjunto de evaluación empleado (tamaño ni si es un split reservado o validación cruzada), por lo que las cifras deben interpretarse como declaradas por el autor. No se han publicado resultados de benchmarks adicionales ni comparativas en la información disponible.
 
 ## Requisitos de hardware
-- GPU: no necesaria. XGBoost sobre datos tabulares con ~7.600 registros se ejecuta en CPU de forma eficiente.
-- VRAM estimada: no disponible; la inferencia en CPU es la via estandar (el repositorio ocupa 0,0 GB).
-- GPU recomendadas: ninguna en particular; no aplica a este tipo de modelo.
-- Cabe en cualquier maquina consumer, incluso sin GPU discreta.
-- Opciones de despliegue: carga directa con `joblib.load` en Python, servicio via Streamlit (el autor publica una demo en https://laptiq.streamlit.app), API propia con FastAPI o Flask, o integracion en procesos batch con pandas. No aplica vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+
+- El modelo es un conjunto de árboles XGBoost serializado en un fichero pequeño: el repositorio ocupa 0,0 GB según Hugging Face, por lo que la inferencia cabe holgadamente en memoria RAM convencional.
+- No requiere GPU: la inferencia de XGBoost en CPU es suficiente y, con volúmenes pequeños o moderados, de baja latencia.
+- Cabe en cualquier portátil actual, en instancias cloud de gama básica y en contenedores con poca memoria; no aplica el concepto de VRAM mínima de los modelos neuronales.
+- Despliegue: carga directa con `joblib` en Python; también puede servirse mediante la demo de Streamlit incluida o exponerse con un microservicio propio (por ejemplo, FastAPI). No aplica vLLM, llama.cpp, Ollama ni TGI, que son para modelos de lenguaje.
+- Latencia y throughput: no se han publicado mediciones. Por la naturaleza del modelo, la latencia por predicción individual es del orden de milisegundos en CPU.
 
 ## Comparativa con modelos similares
-No se dispone de modelos comparables publicados en la informacion disponible. Como alternativa generica del mismo tipo de tarea (regresion tabular), podrian citarse modelos de la libreria XGBoost o scikit-learn entrenados sobre datos propios (por ejemplo, `HistGradientBoostingRegressor` o `RandomForestRegressor`), pero no hay datos para establecer una comparativa cuantitativa de parametros, contexto y rendimiento con LaptiQ.
+
+No se dispone de información sobre modelos comparables publicados en la misma categoría (regresores tabulares de precios de portátiles para el mercado indio). Como referencia estructural, el modelo puede compararse con otros regresores tabulares de boosting por gradiente, pero no hay datos de rendimiento de LaptiQ frente a ellos en la información proporcionada.
+
+| Modelo | Tipo | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| LaptiQ | XGBoost en pipeline de scikit-learn | no aplica (tabular) | R² 86,26 %, MAPE 14,59 % (declarados) | MIT | Hugging Face, GitHub y demo en Streamlit |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-- El propio autor advierte de que los precios reflejan los datos de entrenamiento y pueden diferir del mercado actual; el modelo no captura la inflacion ni cambios de precio posteriores al entrenamiento.
-- Dominio muy restringido: solo predice precios de portatiles en el mercado indio, en rupias; introducir especificaciones fuera de ese contexto o de otras regiones produce predicciones poco fiables.
-- El dataset es pequeno (~7.600 registros), lo que limita la cobertura de configuraciones poco frecuentes y aumenta el riesgo de error en categorias raras.
-- MAPE del 14,59% implica un error medio apreciable; no conviene usar la prediccion como precio exacto, solo como referencia.
-- Dependencia de un fichero de codigo (`feature_engineering.py`) ademas del `.pkl`; cambios en ese fichero pueden romper la carga del pipeline. No se documenta versionado ni fijado de versiones de dependencias.
-- Licencia MIT: permite uso comercial y modificaciones manteniendo el aviso de copyright.
-- Sin documentacion de sesgos, metodologia de evaluacion ni particion train/test; no se puede verificar la ausencia de fuga de datos en el pipeline.
-- No apto para tareas fuera de regresion tabular: no genera texto, no razona y no procesa imagenes ni audio.
+
+- Alcance geográfico: el modelo está entrenado con listados del mercado indio y devuelve precios en rupias; no es fiable para otros mercados sin reentrenamiento.
+- Deriva temporal: la propia model card advierte de que los precios reflejan los datos de entrenamiento y pueden diferir del mercado actual. El modelo no incorpora inflación ni evolución de precios.
+- Tamaño de muestra limitado: unos 7 600 registros, sin detalle del split de evaluación; el R² de 86,26 % y el MAPE de 14,59 % son cifras declaradas por el autor y no verificadas de forma independiente.
+- Riesgo de extrapolación: en configuraciones de hardware poco representadas en el conjunto de entrenamiento (gamas altas o componentes poco frecuentes), la predicción puede degradarse de forma notable.
+- Dependencia de código externo: la carga del modelo exige descargar y añadir `feature_engineering.py` al `sys.path`; si ese módulo cambia o no está disponible, la deserialización del `.pkl` puede fallar.
+- Idiomas: las variables de entrada están en inglés y orientadas a nomenclatura de especificaciones; no hay soporte multilingüe.
+- Uso comercial: la licencia MIT permite uso comercial, modificación y redistribución con atribución y sin garantía. No obstante, las predicciones deben tratarse como estimaciones orientativas y no como tasaciones vinculantes.
+- Sin información sobre sesgos: no se documenta el sesgo de la muestra (marcas, rangos de precio o tipos de equipo sobrerrepresentados), lo que limita la evaluación de equidad del modelo.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/Yash-Codezz/LaptiQ
-- Demo en vivo: https://laptiq.streamlit.app
+
+- Hugging Face: https://huggingface.co/Yash-Codezz/LaptiQ
+- Demo en Streamlit: https://laptiq.streamlit.app
 - Repositorio GitHub: https://github.com/Yash-Codezz/Lapti_Q
+- Imagen de arquitectura (model card): https://cdn-uploads.huggingface.co/production/uploads/6afe97fede6ff7e4791dd944/qIxzDSy5ya7PcZQm3gLIz.png

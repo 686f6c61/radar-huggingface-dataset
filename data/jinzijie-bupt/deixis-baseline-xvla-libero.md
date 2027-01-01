@@ -2,98 +2,89 @@
 
 ## Resumen
 
-Deixis baseline X-VLA para LIBERO es un checkpoint de politica visio-lenguaje-accion (VLA) de 0,88 mil millones de parametros, publicado por jinzijie-bupt y ajustado a partir de 2toINF/X-VLA-Libero. Su funcion es servir como linea base de comparacion "por instruccion" en el conjunto de benchmarks de manipulacion robotica LIBERO: recibe dos imagenes RGB (frontal y de muneca) y el estado del robot, y devuelve una secuencia de comandos de efector final y acciones de pinza.
+Deixis baseline X-VLA para LIBERO es un modelo de vision-language-action (VLA) desarrollado por jinzijie-bupt, pensado como línea base de comparación en el benchmark de robótica LIBERO. Se trata de un ajuste fino completo del checkpoint 2toINF/X-VLA-Libero que recibe la instrucción de la tarea de forma literal, sin mecanismos de desambiguación por puntero (deixis), y predice comandos de efector final y acciones de pinza en el marco absoluto. El modelo resuelve el problema de ejecutar instrucciones robóticas a partir de observaciones visuales (imágenes RGB frontales y de muñeca) y el estado del robot, sirviendo como referencia experimental para medir la contribución de técnicas de seguimiento de instrucciones contrafactuales.
 
-El modelo es relevante porque fija el punto de referencia de la Tabla 1 del trabajo Deixis, que estudia hasta que punto una politica VLA sigue instrucciones contrafactuales en lugar de repetir el movimiento aprendido. Este baseline consume la instruccion literalmente, sin puntero ni preprocesado dependiente de puntos, de modo que la diferencia de rendimiento frente al metodo propuesto se puede atribuir a la capacidad de seguir instrucciones.
-
-Se distribuye en formato PyTorch con pesos safetensors, licencia Apache-2.0 y un unico idioma declarado (ingles). El repositorio ocupa 3,5 GB y la model card documenta resultados completos sobre cuatro conjuntos de evaluacion de LIBERO con una semilla de politica.
+Con 879,7 millones de parámetros y un repositorio de 3,5 GB, es un modelo de escala ~0,9B adecuado para investigación en manipulación robótica mediante simulación. Su relevancia actual radica en que forma parte del estudio Deixis (arXiv:2612.46275), que evalúa cómo los modelos VLA responden a instrucciones contrafactuales donde el objeto objetivo cambia pero el destino permanece fijo. La model card reporta resultados detallados en LIBERO-Spatial, LIBERO-Object y conjuntos contrafactuales, lo que lo convierte en una referencia útil para investigadores que necesitan un punto de partida reproducible (semilla 0) con licencia Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VLA (vision-language-action) X-VLA, basada en transformer, con backbone vision-lenguaje y cabecera de prediccion de acciones; requiere custom_code |
-| Parametros totales | 879.738.545 (aproximadamente 0,88B) |
-| Parametros activos | no disponible (no es un modelo MoE) |
+| Arquitectura | Vision-language-action (X-VLA), transformer multimodal con backbone vision-language y cabeza de predicción de acciones; requiere `trust_remote_code` (`custom_code`) |
+| Parametros totales | 879.738.545 (~0,9B) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repositorio solo publica pesos en bf16/fp32 de PyTorch) |
-| Idiomas soportados | ingles (en) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan cuantizaciones GGUF ni int8/int4) |
+| Idiomas soportados | inglés (instrucciones) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors en repositorio PyTorch (libreria pytorch); tamano del repo 3,5 GB |
+| Formato de pesos | safetensors (biblioteca pytorch) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura X-VLA de 2toINF/X-VLA-Libero: un backbone vision-lenguaje que codifica las imagenes RGB frontal y de muneca junto con la instruccion de la tarea y el estado del robot, y una cabecera que emite acciones en el marco absoluto. La salida es un chunk de comandos de efector final y apertura/cierre de pinza que se ejecuta con el controlador del benchmark LIBERO. La entrada requiere mantener ambas imagenes intactas y pasar la instruccion del episodio tal cual, sin preprocesado dependiente de puntos.
+El modelo es un VLA de la familia X-VLA que toma como entrada dos imágenes RGB (cámara frontal y de muñeca) más el estado del robot, junto con la instrucción textual de la tarea, y produce una secuencia de comandos de efector final y acciones de pinza en el marco absoluto. La salida se ejecuta por chunks mediante el controlador del benchmark LIBERO. El checkpoint parte de 2toINF/X-VLA-Libero y se somete a ajuste fino completo actualizando 0,9B parámetros durante 3.000 pasos con AdamW (β = (0,9, 0,95)), clipping de gradiente a 1,0 y tamaño de batch efectivo 32.
 
-El ajuste fino es completo sobre los 0,9B parametros durante 3.000 pasos, con AdamW (beta = 0,9 y 0,95), recorte de gradiente a 1,0 y tamano de batch efectivo de 32 (dos acumulaciones de 16). Tras 300 pasos de calentamiento, la tasa de aprendizaje decae de 1e-4 al 10% de ese valor con esquema coseno; el backbone vision-lenguaje usa 0,1 veces la tasa pico. El calculo se hace en bf16 con pesos maestros en fp32. Los datos de entrenamiento son LIBERO-Spatial, LIBERO-Object, un subconjunto de LIBERO-90 y escenas relacionales de cuenco de LIBERO-90, con pesos de muestreo de 0,32, 0,24, 0,15 y 0,12 respectivamente. No se menciona RLHF ni DPO.
+El entrenamiento utiliza LIBERO-Spatial, LIBERO-Object, un subconjunto de LIBERO-90 y escenas relacionales de cuenco de LIBERO-90, con pesos de muestreo de 0,32, 0,24, 0,15 y 0,12 respectivamente. Se aplica un calentamiento de 300 pasos y un decaimiento coseno del learning rate desde 1e-4 hasta el 10% de ese valor; el backbone vision-language usa 0,1 veces la tasa pico. El cálculo se realiza en bf16 con pesos maestros en fp32. La innovación principal del trabajo Deixis es el estudio de instrucciones contrafactuales con dos puntos (objeto y destino); este checkpoint es la línea base sin puntero que procesa la instrucción tal cual.
 
 ## Capacidades
 
-- Generacion de acciones robotica: predice secuencias de comandos de efector final y acciones de pinza en el marco absoluto a partir de imagenes y estado.
-- Seguimiento de instrucciones de tarea en lenguaje natural, consumidas literalmente (sin puntero ni referencias espaciales explicitas).
-- Procesamiento multimodal de dos vistas RGB simultaneas (camara frontal y de muneca).
-- Ejecucion por chunks: la salida es un bloque de acciones que se ejecuta con el controlador del benchmark.
-- Integracion con el pipeline de evaluacion de LIBERO mediante la interfaz X-VLA.
-- Capacidad multilingue: no disponible; solo se declara ingles.
-- Tool calling, modo thinking, vision generalista y audio: no disponibles o no documentados.
+- Generación de acciones robóticas a partir de instrucciones en lenguaje natural y observaciones RGB (cámara frontal y de muñeca).
+- Predicción de comandos de efector final y acciones de pinza en el marco absoluto, ejecutables por el controlador de LIBERO.
+- Seguimiento de instrucciones de manipulación en entornos simulados LIBERO (Spatial, Object, subconjunto de LIBERO-90 y escenas relacionales).
+- Procesamiento conjunto de estado del robot e imágenes, sin preprocesamiento dependiente de punteros.
+- Capacidad de ejecución por chunks de acciones.
+- No se documentan capacidades de tool calling, agentes multi-paso, visión general, audio o modo de razonamiento explícito; el modelo está especializado en control robótico.
 
 ## Casos de uso
 
-- Evaluacion comparativa de politicas VLA en LIBERO: sirve como referencia "por instruccion" frente a metodos que usan punteros o referencias espaciales, ejecutando `scripts/eval_libero_cf.py` con el checkpoint y comparando tasas de exito por conjunto.
-- Analisis de sensibilidad a instrucciones contrafactuales: al no usar puntero, permite medir cuanto cambia la trayectoria cuando se reescribe la instruccion, aislando el efecto del lenguaje frente al de la percepcion.
-- Reproduccion de resultados de la Tabla 1 del trabajo Deixis con la semilla 0, usando los mismos conjuntos de evaluacion y el controlador del benchmark.
-- Punto de partida para nuevos ajustes finos en tareas de manipulacion: el checkpoint esta entrenado sobre LIBERO-Spatial, LIBERO-Object y LIBERO-90, por lo que es una inicializacion razonable para tareas de pick-and-place en simulacion.
-- Estudio de robustez ante negacion: los resultados del propio autor muestran 0,0% en el conjunto de negacion, lo que lo convierte en un caso de analisis de fallos de seguimiento de instrucciones.
-- Validacion de infraestructura de evaluacion: sirve para comprobar que el entorno X-VLA y LIBERO, las rutas de assets y el formato de jobs estan correctamente configurados antes de evaluar variantes mas costosas.
-- Referencia en articulos y replicaciones: al ser Apache-2.0 y con pesos publicos, se puede citar y redistribuir como baseline en publicaciones sobre VLA.
+- Evaluación reproducible de líneas base en robótica simulada: sirve como referencia semilla 0 en experimentos LIBERO para comparar políticas VLA frente a variantes con desambiguación de instrucciones.
+- Investigación en seguimiento de instrucciones contrafactuales: permite medir la degradación de la política cuando cambia el objeto objetivo manteniendo el destino, tal como reporta el paper Deixis.
+- Desarrollo de pipelines de evaluación automatizada en LIBERO: el checkpoint se integra con `scripts/eval_libero_cf.py` para lanzar trabajos de evaluación masiva sobre conjuntos de tareas y registrar tasas de éxito.
+- Estudio de generalización en manipulación: el ajuste sobre LIBERO-Spatial, LIBERO-Object y subconjuntos de LIBERO-90 permite analizar transferencia entre dominios de tareas.
+- Base para ajuste fino posterior: al ser Apache-2.0 y estar en safetensors con pytorch, puede reentrenarse sobre datos propios de manipulación manteniendo la interfaz X-VLA.
+- Análisis de fallos en políticas VLA: la tabla de resultados (por ejemplo, 0% en CF-Object y negación) facilita estudiar modos de fallo cuando la instrucción cambia sin cambiar la trayectoria motora aprendida.
+- Docencia e investigación en robótica: como modelo de ~0,9B con licencia permisiva, es adecuado para prácticas de evaluación en simulación sin costes de licencia.
 
 ## Benchmarks y rendimiento
 
-Resultados de LIBERO documentados en la model card (episodios exitosos sobre el total; la columna "Pooled" agrega las tres semillas de politica del articulo, la columna de semilla 0 es la de este checkpoint):
-
-| Test | Policy seed 0 | Pooled |
-|---|---:|---:|
-| Spatial original | 145/150 (96,7%) | 433/450 (96,2%) |
+| Test | Policy seed 0 | Pooled (3 semillas) |
+| --- | ---: | ---: |
+| Original spatial | 145/150 (96,7%) | 433/450 (96,2%) |
 | CF-Spatial | 12/150 (8,0%) | 32/450 (7,1%) |
 | CF-Object | 0/150 (0,0%) | 0/450 (0,0%) |
-| Negacion, tercer conjunto | 0/108 (0,0%) | 1/324 (0,3%) |
+| Negation, tercer conjunto | 0/108 (0,0%) | 1/324 (0,3%) |
 
-No se han publicado resultados de MMLU, HumanEval ni GSM8K, que no aplican a una politica robotica. No hay datos de comparacion con otros modelos en la informacion disponible.
+Los recuentos corresponden a episodios exitosos sobre el total de episodios de cada test; el paper agrega tres semillas de política en la columna "Pooled".
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita. Con 879,7 millones de parametros, en bf16 los pesos ocupan aproximadamente 1,8 GB, por lo que en la practica cabria en GPU de consumo; la cifra oficial no esta documentada.
-- GPU recomendadas: no disponibles en la informacion proporcionada.
-- GPU de consumo: previsiblemente compatible con tarjetas de 8 GB o mas por el tamano de pesos, aunque no hay confirmacion del autor.
-- Opciones de despliegue: el autor documenta el flujo con el CLI de Hugging Face (`hf download`) y el script de evaluacion `scripts/eval_libero_cf.py` con la interfaz X-VLA; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: alrededor de 2-3 GB en bf16 para pesos de ~0,9B, más memoria para activaciones y el entorno de simulación LIBERO; no se documenta un valor oficial.
+- GPU recomendadas: no disponibles en la información proporcionada; por tamaño, una GPU con ≥8 GB de VRAM debería ser suficiente para la política, pero la simulación LIBERO puede requerir recursos adicionales.
+- Cabe en GPU de consumo: previsiblemente sí por tamaño de pesos (p. ej., RTX 3090/4090), aunque no está confirmado en la documentación.
+- Opciones de despliegue: interfaz X-VLA con dependencias de LIBERO del repositorio https://github.com/jinzijie-bupt/Deixis; carga con `pytorch` y `trust_remote_code`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (son orientadas a LLM de texto).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Resultados LIBERO | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento reportado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| deixis-baseline-xvla-libero (este) | 879,7M | no disponible | 96,7% Spatial original; 8,0% CF-Spatial; 0,0% CF-Object; 0,0% negacion (semilla 0) | Apache-2.0 | Hub de Hugging Face, 0 descargas, 0 likes |
-| 2toINF/X-VLA-Libero (base) | no disponible en esta informacion | no disponible | no disponible | no disponible | Hugging Face |
-| Metodo Deixis completo (propuesto en el articulo) | no disponible | no disponible | solo agregados pooled de la Tabla 1; no disponibles en esta informacion | no disponible | no disponible |
-
-Solo se dispone de datos comparativos del propio baseline frente a la version pooled del articulo; no hay cifras de un modelo alternativo completo en la informacion proporcionada.
+| jinzijie-bupt/deixis-baseline-xvla-libero | 0,9B | no disponible | 96,7% LIBERO-Spatial (seed 0); 8,0% CF-Spatial; 0% CF-Object | Apache-2.0 | Hugging Face |
+| 2toINF/X-VLA-Libero (modelo base) | no disponible | no disponible | no disponible en esta ficha | no disponible | Hugging Face |
+| Otras políticas LIBERO | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El simulador varia el objeto objetivo mientras el destino permanece fijo dentro de cada conjunto de prueba; cambiar solo la instruccion a menudo deja inalterado el movimiento aprendido.
-- Rendimiento muy bajo en instrucciones contrafactuales: 8,0% en CF-Spatial, 0,0% en CF-Object y 0,0% en el conjunto de negacion con semilla 0.
-- Riesgo de alucinacion de acciones: al ser una politica robotica, el fallo se manifiesta como movimientos incorrectos o incompletos, no como texto; en un robot real hay que validar limites de seguridad.
-- Solo admite instrucciones e interfaz en ingles.
-- Requiere `custom_code` y las dependencias de X-VLA y LIBERO; no es un modelo desplegable con librerias estandar sin ese codigo.
-- La longitud de contexto no esta documentada, lo que impide dimensionar episodios con instrucciones largas.
-- Uso comercial permitido por Apache-2.0, pero los assets del simulador y las demostraciones roboticas originales se distribuyen por separado y pueden tener condiciones distintas.
-- Resultados medidos en simulacion LIBERO; no hay evidencia de transferencia a robot fisico.
-- Repositorio con 0 descargas y 0 likes en la fecha de creacion; sin senales de uso comunitario.
+- El simulador varía el objeto objetivo mientras el destino permanece fijo en cada conjunto de test; cambiar solo la instrucción a menudo no altera la trayectoria motora aprendida (bajo rendimiento en CF-Spatial, CF-Object y negación).
+- Riesgo de alucinación no evaluado en el sentido de texto; el riesgo principal es ejecutar la acción motora aprendida aunque la instrucción haya cambiado.
+- Soporte idiomático limitado a inglés en las instrucciones.
+- No hay información sobre sesgos, longitud de contexto ni cuantizaciones; no asumir comportamiento fuera de LIBERO.
+- Requiere `custom_code` y `trust_remote_code`: revisar el código antes de cargar en entornos de producción.
+- Los activos del simulador y las demostraciones originales del robot se distribuyen por separado; la evaluación completa no se puede reproducir solo con el checkpoint.
+- Licencia Apache-2.0 permite uso comercial, pero el modelo está orientado a investigación en simulación; validar en entornos reales antes de cualquier despliegue.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/jinzijie-bupt/deixis-baseline-xvla-libero
 - Modelo base: https://huggingface.co/2toINF/X-VLA-Libero
+- Repositorio de código Deixis: https://github.com/jinzijie-bupt/Deixis
 - Dataset Deixis: https://huggingface.co/datasets/jinzijie-bupt/Deixis
-- Repositorio de codigo Deixis: https://github.com/jinzijie-bupt/Deixis
-- Cita: Jin et al., "Deixis: Following Counterfactual Robot Instructions through Two Points", arXiv preprint, 2026.
+- Paper: https://arxiv.org/abs/2612.46275

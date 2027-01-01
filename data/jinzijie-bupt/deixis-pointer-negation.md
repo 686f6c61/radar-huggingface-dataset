@@ -2,100 +2,99 @@
 
 ## Resumen
 
-Deixis Pointer Negation es un ajuste fino completo del modelo Qwen3-VL-4B-Instruct desarrollado por jinzijie-bupt, orientado a la interpretación de instrucciones robóticas con negaciones y la localización visual de objetos mediante puntos de imagen. El modelo recibe una instrucción en lenguaje natural y una imagen RGB frontal, y devuelve un par de coordenadas normalizadas (x, y) en una rejilla de 0 a 1000 que indica el punto de agarre o de colocación. Su tarea concreta es resolver la ambigüedad en escenas con varios objetos cuando una instrucción excluye explícitamente uno de ellos (por ejemplo, "coger el cuenco que no es el negro").
+Deixis Pointer Negation es un modelo de vision-lenguaje especializado en grounding visual mediante punteros, desarrollado por jinzijie-bupt sobre Qwen3-VL-4B-Instruct mediante fine-tuning completo. Su tarea concreta es resolver instrucciones de robotica que implican negacion (por ejemplo, "selecciona el cuenco que no es negro") devolviendo un par de coordenadas (x, y) en una rejilla normalizada 0-1000 que indica el punto de agarre (pick) o de colocacion (place).
 
-Aunque tiene 4.437.815.808 parámetros y una ventana de contexto no especificada en la información disponible, su relevancia radica en que es un "pointer" de coordenadas que se desacopla de la política robótica: un modelo separado (LIBERO) traduce esos puntos en acciones de robot. En la tercera prueba de negación de LIBERO, el puntero acertó el primer punto en el 100,0% de 324 episodios con la semilla 0 de la política X-VLA, frente a un promedio del 92,6% entre tres semillas del puntero.
+El modelo cuenta con 4.437.815.808 parametros, un repositorio de 8,9 GB en formato safetensors y licencia Apache 2.0. Se utiliza como modulo de percepcion: la politica robotica subyacente (LIBERO policy, X-VLA o π0.5) recibe los puntos generados y produce las acciones motrices. En la tercera bateria de pruebas de negacion de LIBERO alcanzo un 100,0% de aciertos en el primer pick sobre 324 episodios con X-VLA (semilla 0), y una media del 92,6% sobre tres semillas de puntero.
 
-La ficha documenta los datos reales de la model card, incluyendo los límites declarados por el autor: con tres cuencos puede quedar ambigüedad, el rendimiento varía con la formulación y los experimentos se realizaron en escenas simuladas de pick-and-place.
+Es relevante ahora porque demuestra que un modelo de 4,4B de parametros, afinado con datos sinteticos balanceados, puede resolver instrucciones contrafactuales de negacion en escenarios simulados de manipulacion robotica, un caso especialmente propenso a errores por la ambiguedad del lenguaje.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (Qwen3-VL, ajuste fino completo) |
-| Parámetros totales | 4.437.815.808 |
-| Parámetros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer vision-lenguaje (Qwen3-VL-4B-Instruct) |
+| Parametros totales | 4.437.815.808 (4,44 mil millones) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible |
-| Idiomas soportados | Inglés (en) |
+| Tipos de cuantizacion | No disponible (pesos en safetensors) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 8,9 GB) |
+| Formato de pesos | Safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-VL-4B-Instruct, un transformer multimodal de 4,4 mil millones de parámetros que procesa imagen y texto en una misma secuencia. El ajuste es completo: todos los parámetros se actualizan durante 3.000 pasos con AdamW (β = 0,9 y β = 0,95), batch size 32, computación en bf16 y pesos maestros en fp32. La tasa de aprendizaje usa calentamiento de 100 pasos hasta 1e-5 y decaimiento coseno hasta cero; el codificador visual emplea 0,2 veces esa tasa.
+El modelo hereda la arquitectura multimodal Qwen3-VL en su variante Instruct de 4B de parametros, con componentes de vision y de lenguaje acoplados para tareas image-text-to-text. Sobre esa base se realizo un fine-tuning completo de todos los 4,4B parametros durante 3.000 pasos con AdamW (β = 0,9 y 0,95), batch size de 32, computo en bf16 con pesos maestros en fp32. El learning rate calienta durante 100 pasos hasta 1e-5 y luego sigue un schedule coseno hasta cero; el encoder de vision utiliza 0,2 veces esa tasa.
 
-El conjunto de entrenamiento suma 100.081 consultas etiquetadas con pesos de muestreo del 82% de datos base, 12% de picks negados, 4% de contrastes positivos sobre las mismas imágenes y 2% de consultas de colocación. El entrenador reformula ejemplos de los grupos añadidos con probabilidad 0,7. Las etiquetas de LIBERO usan centroides de máscaras del simulador, desplazados a la máscara si fuese necesario. La inferencia usa decodificación greedy con un límite de 24 tokens nuevos por rol.
+Los datos de entrenamiento proceden del dataset Deixis y suman 100.081 consultas etiquetadas. La ponderacion de muestreo es 82% datos base, 12% picks negados, 4% contrastes positivos sobre las mismas imagenes y 2% consultas de place. Los ejemplos de los grupos anadidos fueron reformulados con probabilidad 0,7. Las etiquetas de LIBERO usan centroides de mascara del simulador, desplazados sobre la mascara cuando era necesario. No se documenta el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal sobre imágenes.
-- Localización visual de puntos: devuelve un par entero (x, y) en coordenadas normalizadas 0–1000.
-- Interpretación de instrucciones con negación: selecciona entre objetos cuando una instrucción excluye uno de ellos.
-- Distinción entre tareas de pick (punto de agarre) y place (punto de colocación).
-- Interfaz conversacional mediante mensajes de tipo usuario con imagen (512 × 512) y texto.
-- Capacidad multilingüe limitada al inglés según los metadatos.
-- Sin soporte documentado de tool calling, agentes, audio ni visión de vídeo.
+- Grounding visual para instrucciones de seleccion ("pick") y de colocacion ("place") de objetos en imagenes RGB.
+- Razonamiento sobre negacion en instrucciones (p. ej. "elige el objeto que no es negro") devolviendo coordenadas del objetivo.
+- Salida estructurada: un par de enteros (x, y) en rejilla normalizada 0-1000, con x creciendo hacia la derecha e y hacia abajo.
+- Interpretacion de imagenes de simulador (instruye rotar 180 grados las imagenes crudas de LIBERO antes de la inferencia).
+- Trabajo sobre una unica imagen de entrada y una consulta de texto en un mensaje de usuario.
+- Soporte para pipelines image-text-to-text con transformers y endpoints compatibles.
+- No se reportan capacidades de tool calling, agentes multi-paso, audio ni modo "thinking".
 
 ## Casos de uso
 
-- Selección de objetos en escenas con ambigüedad: ante la instrucción "coger el cuenco que no es el negro", el modelo devuelve el punto del objeto correcto, utilizando la negación para desempatar entre dos objetos.
-- Integración con políticas robóticas existentes: el puntero produce el punto de agarre o colocación que una política LIBERO (X-VLA o π0.5) convierte en acciones de actuación, manteniendo desacopladas la percepción y el control.
-- Evaluación de robustez a negaciones: el modelo sirve como banco de pruebas para medir cómo varía la precisión de un puntero según la formulación de instrucciones excluyentes.
-- Generación de etiquetas de puntos en datos de demostración: dado un frame frontal y una instrucción, se obtienen coordenadas de pick/place para supervisar o auditar datasets de robótica.
-- Interpretación de instrucciones con contraste positivo: al entrenarse con un 4% de contrastes positivos en las mismas imágenes, puede distinguir entre "coger el cuenco negro" y "coger el cuenco que no es negro".
-- Detección temprana de fallos mediante overlay: el script `scripts/point.py` genera una imagen con los puntos superpuestos, permitiendo inspección humana antes de enviar coordenadas a la política.
-- Investigación en grounding visual con negación: el modelo y su dataset Deixis sirven como referencia para estudiar cómo los modelos de visión-lenguaje resuelven exclusiones lingüísticas.
+- Manipulacion robotica en simulacion LIBERO: el modelo genera los puntos de pick y place que una politica (X-VLA, π0.5) convierte en acciones de brazo articulado, eliminando la necesidad de un modulo especifico de deteccion.
+- Tareas de negacion en entornos industriales: ante instrucciones como "coge la pieza que no es la de color rojo", el modelo selecciona el objetivo correcto en la imagen, escogiendolo entre dos candidatos plausibles.
+- Preentrenamiento de politicas de manipuracion: los puntos generados pueden usarse como etiquetas de supercision para entrenar politicas de imitacion en escenarios simulados.
+- Prototipado rapido de demostraciones interactivas mediante el script `scripts/point.py` sobre imagenes del usuario, con overlay para inspeccion visual.
+- Validacion de datasets de robotica: comprobar consistencia de centroides de mascara en ejemplos de LIBERO o de conjuntos propios que sigan el mismo formato.
+- Investigacion en razonamiento contrafactual: como banco de pruebas de modelos vision-lenguaje para evaluar sensibilidad a la negacion y a variaciones de fraseo.
+- Generacion de recompensas o puntos de anclaje en pipelines de refuerzo visual, utilizando las coordenadas 0-1000 como objetivo para un modulo de control.
 
 ## Benchmarks y rendimiento
 
-| Prueba | Ambos seeds 0 | Pooled |
+Solo se presentan resultados del tercer conjunto de pruebas de negacion de LIBERO (episodios y aciertos del primer pick).
+
+| Test | Ambos (seed 0) | Pooled |
 |---|---:|---:|
 | X-VLA | 102/108 (94,4%) | 808/972 (83,1%) |
 | π0.5 | 92/108 (85,2%) | 780/972 (80,2%) |
 
-- En la tercera prueba de negación de LIBERO, con la semilla 0 del puntero y la semilla 0 de la política X-VLA, el primer pick acertó en el 100,0% de 324 episodios.
-- El promedio sobre tres semillas del puntero fue del 92,6%.
-- Con la semilla 0 del puntero y agrupando las tres semillas de política: 91,7% para X-VLA y 86,1% para π0.5 (324 episodios cada una).
-- Cada fracción cuenta episodios con éxito, salvo cuando la fila especifica un acierto de punto.
-
-No se han publicado otros resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+- Con puntero seed 0 y pooling de las tres semillas de politica: 91,7% para X-VLA y 86,1% para π0.5 (324 episodios cada uno).
+- En 324 episodios de X-VLA, acierto del primer pick: 100,0% con la semilla 0 de puntero; media de 92,6% sobre tres semillas de puntero.
+- No se han publicado resultados de benchmarks MMLU, HumanEval, GSM8K ni equivalentes en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: aproximadamente 8,9 GB de pesos más overhead del procesador y activaciones; no se dispone de cifra oficial.
-- GPU recomendadas: no disponible; por tamaño conviene una GPU con al menos 16 GB de VRAM.
-- ¿Cabe en consumer GPU? Sí en tarjetas de 16 GB o más (por ejemplo, RTX 4080/4090 en bf16); no confirmado por el autor.
-- Opciones de despliegue: inferencia mediante Transformers y CUDA según el repositorio oficial de Deixis; no se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
-- El procesador recibe una imagen de 512 × 512, lo que reduce el coste del codificador visual frente a resoluciones mayores.
+- VRAM estimada para inferencia en bf16: alrededor de 9-10 GB (4,44B parametros a ~2 bytes por parametro mas activaciones de vision). Con cuantizacion INT8 o INT4 no se documenta soporte, pero el script oficial usa transformers y CUDA.
+- GPU recomendadas: NVIDIA A100 (40/80 GB), H100, o cualquier GPU consumer con al menos 12-16 GB (RTX 3090, RTX 4090) para inferencia en bf16.
+- Cabe en consumer GPU: si, en gamas de 12 GB o superiores en bf16; con cuantizacion a 8 bits podria caber en tarjetas de 8 GB, aunque no esta documentado el proceso.
+- Opciones de despliegue: transformers con el script oficial `scripts/point.py` (decodificacion greedy, limite de 24 tokens nuevos por rol), endpoints compatibles (etiqueta `endpoints_compatible`), y en general el ecosistema transformers.
+- Latencia y throughput estimados: no disponibles en la documentacion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Deixis Pointer Negation (este) | 4,44 B | No disponible | 100,0% semilla 0 / 92,6% media (negación LIBERO) | Apache 2.0 | Hugging Face |
-| Qwen3-VL-4B-Instruct (base) | 4 B | No disponible | No disponible | Apache 2.0 | Hugging Face |
-| Alternativas de grounding robótico comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
+No se dispone de datos de benchmarks de modelos comparables en la informacion proporcionada, por lo que la comparativa se centra en caracteristicas estructurales.
 
-No se dispone de datos de modelos directamente comparables en la información proporcionada; el único punto de comparación documentado es el modelo base, del que se parte mediante ajuste fino completo.
+| Modelo | Parametros | Contexto | Licence | Especializacion |
+|---|---|---|---|---|
+| Deixis Pointer Negation | 4,44B | No disponible | Apache 2.0 | Grounding visual con negacion (robotica) |
+| Qwen3-VL-4B-Instruct (base) | ~4B | No disponible | Apache 2.0 | Vision-lenguaje general |
+| X-VLA | No disponible | No disponible | No disponible | Politica robotica LIBERO |
+| π0.5 | No disponible | No disponible | No disponible | Politica robotica para manipulacion |
 
 ## Limitaciones y advertencias
 
-- Excluir un objeto permite identificar el otro cuando hay dos; con tres cuencos la instrucción puede dejar el objeto pretendido ambiguo.
-- El rendimiento varía con la formulación exacta de la instrucción.
-- Los experimentos se realizaron en escenas simuladas de pick-and-place; no hay validación documentada en entornos reales.
-- El par de puntos no describe un ángulo de agarre ni una secuencia de movimiento.
-- El idioma de entrenamiento declarado es únicamente inglés.
-- Los metadatos no especifican longitud de contexto ni esquemas de cuantización.
-- Riesgo de alucinación de coordenadas fuera de rango o sobre objetos no presentes: no se documenta una evaluación de este extremo.
-- Antes de usar los puntos en una política conviene inspeccionar el overlay generado por el script, según el propio autor.
-- Licencia Apache 2.0: permite uso comercial con atribución y sin restricciones adicionales documentadas.
+- La negacion funciona bien con dos cuencos; con tres cuencos el objeto objetivo puede quedar ambiguo.
+- El rendimiento varia con el fraseo de la instruccion.
+- Las evaluaciones son solo en escenas simuladas de pick-and-place; no hay resultados en robotica real.
+- La salida es un par de puntos (x, y); no describe angulo de agarre ni secuencia de movimiento.
+- Los puntos deben revisarse con un overlay antes de usarlos con una politica; errores de coordenadas se traducen directamente en fallos motrices.
+- El modelo se entrena unicamente en ingles.
+- La longitud de contexto no esta documentada; el diseno espera una imagen y una instruccion corta.
+- Los assets del simulador y las demostraciones originales del robot se distribuyen por separado.
+- Aunque la licencia es Apache 2.0, se recomienda revisar los terminos del modelo base Qwen3-VL por condiciones de uso y atribucion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/jinzijie-bupt/deixis-pointer-negation
-- Repositorio de código Deixis: https://github.com/jinzijie-bupt/Deixis
+- Modelo base: https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct
+- Repositorio de codigo: https://github.com/jinzijie-bupt/Deixis
 - Dataset Deixis: https://huggingface.co/datasets/jinzijie-bupt/Deixis
-- Modelo base Qwen3-VL-4B-Instruct: https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct
-- Cita (arXiv preprint): Jin et al., "Deixis: Following Counterfactual Robot Instructions through Two Points", 2026 (sin enlace en la información disponible)
+- Paper: https://arxiv.org/abs/2612.46275

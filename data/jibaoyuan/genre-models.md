@@ -2,89 +2,86 @@
 
 ## Resumen
 
-GenRe-Models es un repositorio de 46 checkpoints preentrenados de modelos de puntuación (scorers) de calidad de agarre 6-DoF, desarrollado por jibaoyuan y vinculado al artículo arXiv:2612.38039. El paquete se distribuye como pesos de PyTorch para robots y se orienta específicamente a la reordenación (reranking) de candidatos de agarre generados por otros métodos: en lugar de generar nuevos agarres, el modelo evalúa y prioriza los que ya produce un generador como GraspNet.
+GenRe-Models es un paquete de 46 checkpoints preentrenados de evaluadores de calidad de agarre (grasp quality scorers) en 6 grados de libertad (6-DoF), distribuidos por el autor jibaoyuan en Hugging Face. No es un modelo generativo de lenguaje, sino una coleccion de redes neuronales de vision 3D orientadas a robotica: dada una nube de puntos y una propuesta de agarre, predicen su calidad para permitir el reranking de candidatos. Se organizan en dos protocolos: 36 checkpoints `generalist` (18 arquitecturas distintas evaluadas con camaras RealSense y Kinect) y 10 checkpoints `zeroshot` (5 evaluadores en ambas camaras).
 
-El repositorio separa 36 checkpoints `generalist` (18 scorers neuronales por cada cámara, RealSense y Kinect) y 10 checkpoints `zeroshot` (5 scorers por cámara). Los tamaños de checkpoint son muy dispares, desde 478 KiB (`gtg2`) hasta 154,43 MiB (`graspgen`), con un total de 598,74 MiB. La relevancia ahora tiene que ver con que integrar un reranker ligero sobre el output de un generador de agarres permite subir la tasa de éxito en recogida sin cambiar la política de generación.
+El repo ocupa 0,7 GB y cada checkpoint individual es muy ligero (desde 478 KiB hasta 154 MiB), lo que permite integrarlos en pipelines de manipulacion robotica en tiempo real. La relevancia actual radica en que agrupa en un unico lugar implementaciones entrenadas sobre GraspNet-1Billion con un protocolo comun, facilitando la comparacion entre evaluadores como GE-HGN, GPD, PointNetGPD, GraspGen, SE(3)-DiF o L2G. El modelo esta asociado al paper arXiv:2612.38039 y a una demo de robot en video.
 
-Los modelos están ligados a linajes conocidos del campo como GE-HGN, GraspNet-1Billion, PointNetGPD, GPD, Giga, GRARé, L2G, NeuGraspNet, RegNet, SE(3)-DiF, MSCQ-OpNet y EdgeGrasp. La metadata del repo indica 0 descargas, indicando publicación reciente (22-26 de diciembre de 2026) y por tanto baja adopción todavía.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Scorers neuronales de agarre 6-DoF (familia heterogénea: 18 arquitecturas distintas, entre ellas GE-HGN, PointNet-based, regresores y modelos de difusión de pose); no es un transformer de lenguaje |
-| Parámetros totales | no disponible (rango aproximado según tamaño de checkpoint: desde 478 KiB hasta 154,43 MiB) |
-| Parámetros activos | no aplica |
-| Longitud de contexto | no aplica (modelo robótico, no de lenguaje) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | en (etiqueta de metadata; el modelo consume nubes de puntos 3D, no texto) |
-| Licencia | MITNC-1.0 (LicenseRef-MITNC-1.0, "other") |
-| Formato de pesos | `.pt` (checkpoints PyTorch; el repo advierte que `pointnetgpd_kinect_generalist.pt` usa `final_bn_recal.pt`, BatchNorm-recalibrado) |
+| Arquitectura | Redes neuronales de vision 3D para scoring de agarres (incluye GE-HGN, PointNetGPD, SE(3)-DiF, entre otras; 18 variantes) |
+| Parametros totales | No disponible (tamanos de checkpoint entre 478 KiB y 154,44 MiB) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de vision 3D, no de lenguaje) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (metadatos; el modelo no procesa lenguaje) |
+| Licencia | MITNC-1.0 (LicenseRef-MITNC-1.0; licencia "other" con nombre personalizado) |
+| Formato de pesos | Checkpoints PyTorch (`.pt`) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no expone una arquitectura monolítica: agrupa 18 scorers de reranking de agarres 6-DoF, cada uno con su diseño (GE-HGN, PointNetGPD, GPD, Giga, GRARé, L2G, NeuGraspNet, RegNet, SE(3)-DiF, MSCQ-OpNet, EdgeGrasp, Generalizing Grasp, GraspGen, GTG2, gpnet…). El número de "state keys" por checkpoint varía entre 30 (GPD) y 341 (GraspGen), lo que confirma la heterogeneidad arquitectónica. Todos operan sobre nubes de puntos 3D y, presumiblemente, producen un score escalar por candidato de agarre (6-DoF pose).
+El paquete reune 18 arquitecturas de scoring de agarre entrenadas durante 80 epocas sobre el dataset GraspNet-1Billion, con dos variantes de camara (RealSense y Kinect) por arquitectura en el protocolo generalist. Cada checkpoint almacena entre 30 y 341 claves de estado (`state keys`), lo que refleja la diversidad de disenos: desde modelos ligeros como GTG2 (80 claves, 478 KiB) hasta GraspGen (341 claves, 154 MiB). La arquitectura GE-HGN aparece explicitamente en las etiquetas del repo; el resto de variantes se identifican por nombre (edge_grasp, generalizing_grasp, giga, gpd, gpnet, grare, graspgen, gtg2, l2g, mscq_opnet, neugraspnet, pointnetgpd, regnet, se3_dif).
 
-El entrenamiento se realizó, según la propia tabla de checkpoints, con 80 épocas (`_80ep`) sobre el conjunto GraspNet-1Billion. No se documentan en la información disponible el número de tokens (no aplica), composición exacta del dataset, uso de RLHF/DPO (no procede) ni innovaciones de decodificación especulativa. La única innovación técnica destacable documentada es el recalibrado de BatchNorm en `pointnetgpd_kinect_generalist.pt` (fichero `final_bn_recal.pt`).
+No se detalla en la informacion disponible la composicion exacta del dataset de entrenamiento, el numero de tokens o muestras, ni si se emplearon tecnicas de RLHF o DPO (no aplicables a un modelo de vision). Se menciona una excepcion relevante: el checkpoint `pointnetgpd_kinect_generalist.pt` utiliza pesos recalibrados con BatchNorm (`final_bn_recal.pt`), mientras que los otros 45 provienen de `final.pt`. El protocolo `zeroshot` cubre 5 evaluadores por camara, orientados a evaluacion sin ajuste previo.
 
 ## Capacidades
 
-- Puntuación de calidad de agarres 6-DoF sobre nubes de puntos 3D: dado un conjunto de poses candidatas, produce un score por agarre para reranking.
-- Reranking de candidatos de agarre generados por métodos externos (GraspNet, etc.).
-- Protocolos diferenciados: `generalist` (entrenado para generalizar entre objetos) y `zeroshot` (evaluación sin fine-tuning sobre objetos no vistos).
-- Soporte dual de cámara: checkpoints específicos para RealSense y Kinect, con pipeline de captura compatible con ambas.
-- Salida compatible con pipelines robóticos (formato de poses 6-DoF en marco de cámara).
-- No dispone de generación de texto, razonamiento simbólico, tool calling, soporte multi-turno ni capacidades multilingües.
-- No hay modo thinking, ni visión 2D general, ni audio.
+- Evaluacion de calidad de agarres 6-DoF sobre nubes de puntos RGB-D.
+- Reranking de propuestas de agarre generadas por otros metodos (grasp reranking).
+- Inferencia con camaras RealSense y Kinect (checkpoints especificos por sensor).
+- Protocolo generalist (18 evaluadores) y protocolo zeroshot (5 evaluadores).
+- Integracion en pipelines de robotica mediante la CLI `genre` (`fetch`, `--dry-run`).
+- Carga directa en PyTorch mediante `state_dict`.
+- No soporta generacion de texto, tool calling, agentes ni capacidades multilingues.
 
 ## Casos de uso
 
-- Bin picking en líneas de ensamblaje: cargar el checkpoint `gehgn` (2,11 MiB) o `gpnet` (19,70 MiB) sobre la salida de un generador GraspNet para reordenar candidatos por probabilidad de éxito y ejecutar solo el top-1.
-- Recogida en almacén con RealSense: usar `graspgen_realsense_generalist.pt` (154,43 MiB) para reranking de alta fidelidad en objetos desconocidos capturados a 0,3–0,8 m.
-- Integración con brazos Kinect legacy: el repo ofrece checkpoints `_kinect_` equivalentes para reutilizar instalaciones existentes sin recambiar el sensor.
-- Evaluación zero-shot en nuevos datasets robóticos: usar los 5 checkpoints `zeroshot` para medir la generalización de distintos rerankers sin reentrenar.
-- Benchmarking comparativo de scorers: los 18 backbones distintos permiten evaluar cuál funciona mejor sobre la distribución específica de objetos del cliente.
-- Investigación en reranking de agarres: los checkpoints pequeños (`gtg2`, 478 KiB; `grare`, 1,61 MiB) permiten experimentos rápidos en CPU sin GPU dedicada, adecuados para prototipar en un portátil.
+- Reranking de agarres en manipulacion robotica: dado un conjunto de candidatos generados por un sampler, los scorers de GenRe puntuan cada agarre y se seleccionan los mejores, mejorando la tasa de exito en recogida de objetos.
+- Seleccion de dedo/pose en pinzas paralelas: usar `pointnetgpd` o `gpd` para evaluar agarres sobre objetos vistos por RealSense en tareas de pick-and-place.
+- Benchmarking reproducible de evaluadores de agarre: los 46 checkpoints permiten comparar 18 arquitecturas bajo el mismo protocolo sobre GraspNet-1Billion sin reentrenar.
+- Despliegue embebido en robot movil: checkpoints de menos de 20 MiB (salvo GraspGen) caben en GPU consumer o incluso CPU, aptos para robots con computo limitado.
+- Transferencia entre sensores: disponer de pares RealSense/Kinect permite adaptar un pipeline a la camara disponible sin cambiar la arquitectura.
+- Investigacion en zero-shot grasping: los 10 checkpoints zeroshot sirven para evaluar generalizacion a objetos no vistos sin fine-tuning.
+- Prototipado rapido con CLI: `genre fetch --models gehgn --camera both` descarga pesos en segundos para pruebas locales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
-
-La model card referencia el artículo `arxiv:2612.38039`, pero no incluye una tabla de métricas (tasa de éxito, precisión de ranking, etc.) ni comparativas numéricas con otros métodos.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita. Por tamaños, los checkpoints por debajo de 20 MiB (`gtg2`, `grare`, `gehgn`, `giga`, `mscq_opnet`, `neugraspnet`, `regnet`, `se3_dif`, `l2g`, `edge_grasp`, `gpd`, `gpnet`) caben con holgura en cualquier GPU consumer (por debajo de 1 GB en FP32). El mayor, `graspgen` (154 MiB en disco), seguirá por debajo de ~1 GB en GPU.
-- GPU recomendadas: no hay requisito mínimo indicado. Los checkpoints pequeños pueden ejecutarse en CPU; para pipelines en tiempo real se sugiere GPU (RTX 3060/4090 o superiores).
-- Cabe en GPU consumer: sí, todos los checkpoints.
-- Opciones de despliegue: PyTorch nativo (la model card usa un CLI propio `genre fetch`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no son modelos de lenguaje).
-- Latencia y throughput: no disponible.
+- VRAM estimada: no disponible de forma explicita; por tamano de checkpoint, la mayoria (< 20 MiB) requieren muy poca memoria (inferior a 1 GB en FP32 incluyendo activaciones), y GraspGen (154 MiB) podria necesitar 1-2 GB.
+- GPU recomendadas: no especificadas. Por tamano, cualquier GPU consumer reciente (RTX 3060 o superior) es suficiente; A100/H100 no son necesarias.
+- Cabe en GPU consumer: si, practicamente todos los checkpoints.
+- Opciones de despliegue: PyTorch nativo y la CLI `genre`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Licencia | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| GenRe-Models (este) | Reranker de agarre 6-DoF (46 ckpts) | No disponible (0,5–154 MiB por ckpt) | no aplica | MITNC-1.0 | 18 backbones distintos, dual cámara RealSense/Kinect |
-| PointNetGPD | Generador/scorer de agarre | No disponible | no aplica | no disponible | Uno de los backbones integrados en el repo |
-| GraspNet-1Billion | Generador de agarre 6-DoF | No disponible | no aplica | no disponible | Dataset de entrenamiento citado; su modelo se distingue del reranker |
-| GPD (Grasp Pose Detection) | Generador de agarre 6-DoF | No disponible | no aplica | no disponible | Integrado como backbone (`gpd`) |
+| GenRe-Models (este) | No disponible (checkpoints 478 KiB-154 MiB) | No aplica | No disponible | MITNC-1.0 | Hugging Face |
+| GE-HGN | No disponible | No aplica | No disponible | No disponible | Incluido en GenRe |
+| GraspGen | No disponible | No aplica | No disponible | No disponible | Incluido en GenRe |
+| PointNetGPD | No disponible | No aplica | No disponible | No disponible | Incluido en GenRe |
 
-La comparativa no es estrictamente de igual a igual: GenRe-Models es un conjunto de rerankers, mientras que los comparables son generadores. La información disponible no incluye tablas de rendimiento que permitan comparaciones cuantitativas.
+No se dispone de datos comparativos publicados de rendimiento frente a alternativas externas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo robótico, no de lenguaje: no admite prompts en lenguaje natural ni tool calling convencional.
-- Aviso de licencia: la licencia es MITNC-1.0 (`LicenseRef-MITNC-1.0`), no es MIT estándar; revisar el fichero `LICENSE` antes de uso comercial.
-- El checkpoint `pointnetgpd_kinect_generalist.pt` proviene de un fichero distinto (`final_bn_recal.pt`) con BatchNorm recalibrado; comportamiento puede diferir del resto.
-- Los demás checkpoints provienen de `final.pt`; no hay garantía de paridad entre backbones.
-- La tabla de checkpoints no documenta métricas de precisión ni intervalos de confianza por backbone.
-- Dependencia de librería PyTorch y presumiblemente de un CLI propio (`genre`); no se detalla en la metadata.
-- Idiomas: etiquetado `en`, pero no hay componente lingüístico real; la etiqueta es de conveniencia.
-- Riesgo de sobreajuste a GraspNet-1Billion: todos los checkpoints se entrenaron durante 80 épocas sobre ese dataset, lo que puede limitar la transferencia a otras distribuciones de objetos.
+- Licencia MITNC-1.0 personalizada: revisar el archivo `LICENSE` antes de uso comercial; no es una licencia estandar conocida.
+- Sesgos: dependencia de la distribucion de GraspNet-1Billion; el rendimiento puede degradarse en objetos o sensores fuera de dominio.
+- Riesgo de alucinacion: no aplica en sentido linguistico, pero los scorers pueden sobrestimar agarres inviables fisicamente.
+- Limitaciones de idioma: el modelo no procesa lenguaje; el campo `language: en` es solo metadato.
+- Caveat de produccion: `pointnetgpd_kinect_generalist.pt` usa pesos recalibrados con BatchNorm distintos del resto; verificar consistencia en pipelines mixtos.
+- No se documentan requisitos minimos de hardware ni latencias medidas.
+- El repo tiene 0 descargas y 0 likes en el momento de la consulta (2027-01-01), por lo que la validacion comunitaria es nula.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/jibaoyuan/GenRe-Models
-- Vídeo de la charla (YouTube): https://youtu.be/QcWJ5ZNSZ2c
-- Demo robótica (MP4): https://huggingface.co/jibaoyuan/GenRe-Models/resolve/main/media/GenRe-Demo.mp4
-- Artículo: arXiv:2612.38039
+- Hugging Face: https://huggingface.co/jibaoyuan/GenRe-Models
+- Paper (arXiv): https://arxiv.org/abs/2612.38039
+- Video de la charla (YouTube, 11:49): https://youtu.be/QcWJ5ZNSZ2c
+- Demo de robot (MP4, 3:19): https://huggingface.co/jibaoyuan/GenRe-Models/resolve/main/media/GenRe-Demo.mp4
+- Licencia: https://huggingface.co/jibaoyuan/GenRe-Models/blob/main/LICENSE

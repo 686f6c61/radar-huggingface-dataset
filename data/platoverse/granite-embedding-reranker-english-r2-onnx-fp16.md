@@ -1,102 +1,94 @@
 # Platoverse/granite-embedding-reranker-english-r2-onnx-fp16
 
 ## Resumen
+`Platoverse/granite-embedding-reranker-english-r2-onnx-fp16` es una exportación a ONNX Runtime FP16 del cross-encoder `ibm-granite/granite-embedding-reranker-english-r2` de IBM, un reranker de pasajes en inglés basado en ModernBERT con 149,6 millones de parámetros. El modelo recibe un par `(query, pasaje)` y devuelve una puntuación escalar de relevancia, lo que permite reordenar de forma fina el top-20 de candidatos obtenido por búsqueda densa o léxica en pipelines RAG y motores de búsqueda documental.
 
-Platoverse/granite-embedding-reranker-english-r2-onnx-fp16 es una exportación ONNX Runtime del reranker cross-encoder ibm-granite/granite-embedding-reranker-english-r2 de IBM, preparada por el proyecto Platoverse para su uso en Platonic Search. El modelo original es un cross-encoder basado en arquitectura ModernBERT que puntúa pares consulta-pasaje para reordenar resultados de búsqueda; esta versión lo empaqueta en formato ONNX con pesos FP16 e INT8 en el vocabulario, pensado para ejecución en navegador mediante WebGPU y en CPU.
+El paquete combina dos grafos pequeños con un único fichero de pesos externo compartido (`model.onnx_data`, 267,36 MiB con lineales en FP16 y embeddings de tokens cuantizados en INT8 por bloques), de modo que puede ejecutarse en WebGPU o en CPU sin PyTorch, `transformers` ni código remoto. La ventana de contexto de esta exportación es de hasta 512 tokens por par `(query, pasaje)`, menor que los 8.192 tokens del modelo original.
 
-El bundle se compone de dos stubs de grafo pequeños que comparten un único fichero de pesos externo de 280.347.648 bytes, con un total de 280.513.206 bytes (267,52 MiB) en tres ficheros. Un stub está optimizado para WebGPU (516 nodos, opset 23 con MultiHeadAttention de com.microsoft) y el otro para CPU (464 nodos, opset 23 puro con atención fusionada). Ambos aplican una poda de la capa 21 sobre el token [CLS].
+Es relevante por su combinación de licencia Apache-2.0 en pesos y entrenamiento sin el conjunto MS-MARCO (no comercial), lo que lo hace apto para uso comercial y para despliegues totalmente offline en un portátil, una GPU pequeña o una CPU, con un tamaño de descarga operativa de 271 MiB.
 
-La relevancia de esta ficha es práctica: permite desplegar un reranker de calidad en entornos sin GPU dedicada o directamente en el cliente, con paridad numérica verificada frente a la referencia PyTorch y aceleraciones de entre 1,25x y 3,21x respecto a una exportación ONNX de fichero único anterior.
-
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cross-encoder transformer (ModernBERT, según tags del autor) |
-| Parametros totales | no disponible (pesos compartidos de 280.347.648 bytes en FP16/INT8) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (evaluado con pares de 27 a 512 tokens) |
-| Tipos de cuantizacion | FP16 en lineales del transformer; INT8 block-16 en tok_embeddings; FP32 en normas, cabeza y sesgo del clasificador |
-| Idiomas soportados | inglés (el nombre del modelo base indica english; no se detalla lista adicional) |
+| Arquitectura | ModernBERT cross-encoder (`ModernBertForSequenceClassification`), atención global alterna (cada tercer nivel) con ventana deslizante local de 128 tokens y pruning de `[CLS]` en el nivel 21 |
+| Parametros totales | 149,6 M |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Hasta 512 tokens combinados por par `(query, pasaje)` en esta exportación ONNX (el modelo PyTorch original soporta hasta 8.192 tokens) |
+| Tipos de cuantizacion | FP16 en lineales del transformer; INT8 afín con bloques de 16 en embeddings de tokens; RoPE precalculada `[1, 512, 32]` |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (model_adapter.onnx, model_processor.onnx y model.onnx_data externo) |
+| Formato de pesos | ONNX (`model_adapter.onnx` para WebGPU/GPU, `model_processor.onnx` para CPU y `model.onnx_data` compartido) |
 
 ## Arquitectura y entrenamiento
+El modelo base es un cross-encoder ModernBERT de 149,6 millones de parámetros que procesa conjuntamente la consulta y cada pasaje candidato, lo que permite atención directa entre tokens de la query y del documento y produce una puntuación escalar de relevancia por par. La salida es por defecto una probabilidad sigmoide en `(0, 1)`, o el logit crudo `float32` con `activation="logits"`. La exportación mantiene los tensores de RoPE precalculados a 512 posiciones, lo que explica la diferencia de ventana frente al modelo original.
 
-El modelo base es un cross-encoder de IBM de la familia Granite Embedding, con arquitectura ModernBERT según las etiquetas del autor. La tarea es text-ranking: recibe un par consulta-pasaje y produce una puntuación de relevancia mediante una cabeza de clasificación. Esta exportación no reentrena el modelo, sino que transforma los grafos para dos entornos de ejecución: un stub para WebGPU con 516 nodos, opset 23 y operadores MultiHeadAttention y RotaryEmbedding de com.microsoft, y un stub para CPU con 464 nodos en opset 23 puro, atención fusionada y Gelu fusionado. Ambos stubs podan la capa 21 para extraer el token [CLS] y comparten los mismos pesos externos.
+Los pesos son los de IBM (`ibm-granite/granite-embedding-reranker-english-r2`, revisión `d09d3d69`), entrenados según la model card sin el dataset MS-MARCO (no comercial) y con corpus abiertos y datos propios con permisos de IBM. La exportación dual-stub, el cargador de fichero único y la suite de verificación son de Platoverse, bajo la misma licencia. Los detalles de entrenamiento adicionales (número de tokens, composición exacta del dataset y si hubo RLHF o DPO) no están disponibles en la información proporcionada.
 
-No se dispone de información sobre el dataset de entrenamiento original, el número de tokens, ni si hubo RLHF o DPO; esa información pertenece a la model card del modelo base de IBM y no se incluye en la información proporcionada. La innovación técnica destacable de esta exportación es la separación en dos stubs con pesos compartidos, la ausencia total de operadores MatMulNBits y DequantizeLinear en los grafos, y la verificación de paridad numérica frente a la referencia FP16+INT8 y frente a PyTorch FP32.
+La verificación reportada en la model card muestra que el stub de CPU concuerda con la referencia PyTorch cuantizada del bundle con `max |Δlogit| ≤ 2,15e-6` (`Spearman = 1,000000`) y con PyTorch FP32 sin cuantizar con `max |Δsigmoid| = 3,14e-4` (`Spearman = 0,999986–1,000000`, sin NaN) sobre 96 pares académicos de 27 a 512 tokens. En ONNX Runtime 1.32.0 (Windows, RTX 2060 con WebGPU Direct3D 12 frente a CPU Intel Core i7-9750H) ambos stubs concuerdan con `Spearman = 1,000000` (`max |Δsigmoid| = 7,95e-4`) en 24 pares cortos y con `max |Δsigmoid| = 4,33e-4` en 9 pares largos de hasta 512 tokens.
 
 ## Capacidades
-
-- Puntuación de relevancia de pares consulta-pasaje (reranking) para pipelines de búsqueda y recuperación de información.
-- Ejecución en navegador mediante ONNX Runtime Web con WebGPU: el stub de GPU despacha 505 de 518 nodos en WebGPU.
-- Ejecución en CPU con el stub model_processor.onnx, pensado para entornos sin acelerador gráfico.
-- Inferencia por lotes con tamaños M de 1, 4, 16 y 32 verificados sin NaN.
-- Invariancia de lote en CPU: diferencia máxima de 2,38e-7 entre M=1 y M=32.
-- No se documentan capacidades de generación de texto, tool calling, agentes, visión ni audio; es un modelo exclusivamente de ranking.
-- Capacidad multilingüe: no disponible; el modelo base está etiquetado como english.
+- Reranking de pasajes en inglés: puntuación escalar por par `(query, pasaje)`, por defecto en forma de sigmoide en `(0, 1)` o como logit crudo `float32`.
+- Segunda etapa de recuperación (second-stage retrieval) sobre shortlists generadas por búsqueda densa o léxica.
+- Procesamiento de secuencias de hasta 512 tokens combinando consulta y pasaje.
+- Ejecución offline sin PyTorch, `transformers`, CUDA ni servidores de modelo, con ONNX Runtime en CPU o en WebGPU.
+- Compatibilidad con Text Embeddings Inference y con `endpoints_compatible` según las etiquetas del repositorio.
+- No dispone de generación de texto, tool calling, razonamiento multi-paso, visión, audio ni modo de pensamiento; es exclusivamente un cross-encoder de ranking.
 
 ## Casos de uso
-
-- Reordenación de resultados en buscadores web: tras una recuperación inicial por embeddings, el cross-encoder puntúa cada par consulta-documento y reordena el top-k; su ejecución en WebGPU permite hacerlo en el cliente sin enviar consultas al servidor.
-- Búsqueda semántica en aplicaciones de escritorio o extensiones de navegador: el bundle de 267,52 MiB y la compatibilidad con ONNX Runtime Web lo hacen viable para desplegar el reranking íntegramente en el navegador del usuario.
-- Sistemas de preguntas y respuestas sobre documentación técnica: el modelo puntúa pasajes candidatos recuperados por un retriever y selecciona los más relevantes para el contexto del generador.
-- Filtrado de resultados en catálogos internos: en entornos con CPU únicamente, el stub model_processor.onnx ofrece latencias de 9,52 s para lotes de 16 pares en un i7-9750H, adecuado para reordenaciones por lotes no interactivas.
-- Evaluación de calidad de recuperación en pipelines de CI: el modelo puede actuar como juez de relevancia en tests automatizados de sistemas RAG, aprovechando la paridad numérica verificada frente a PyTorch.
-- Búsqueda federada o con requisitos de privacidad: al ejecutarse localmente, evita enviar consultas y documentos a servicios externos, lo que encaja en despliegues con datos sensibles.
-- Prototipado rápido de motores de búsqueda en el navegador: la integración con Platonic Search y el formato ONNX permiten montar un demo funcional sin infraestructura de GPU.
+- RAG sobre documentación interna: el modelo reordena el top-20 recuperado por un encoder denso antes de inyectar los pasajes al LLM, mejorando la precisión del contexto seleccionado sin salir de la máquina.
+- Búsqueda documental en portátil o estación sin GPU dedicada: al ejecutarse en CPU con ONNX Runtime y un peso de 271 MiB, permite reordenar resultados en equipos de investigadores con hardware modesto.
+- Procesamiento de manuscritos no publicados, notas clínicas o bibliotecas de laboratorio: el pipeline offline evita enviar datos a APIs externas y elimina cuotas por consulta.
+- Integración en entornos web de cliente mediante WebGPU: el stub `model_adapter.onnx` permite reordenar localmente en el navegador o en aplicaciones de escritorio Electron sobre Direct3D 12 sin servidor.
+- Relectura iterativa de candidatos: la latencia baja en GPU pequeña permite reformular la pregunta y volver a puntuar los mismos 20 candidatos tantas veces como requiera el flujo.
+- Función de reranking en servicios de Text Embeddings Inference: el formato ONNX y las etiquetas de compatibilidad permiten servirlo junto a un encoder denso en el mismo endpoint.
+- Evaluación académica de recuperación en inglés: útil para experimentos de BEIR o MIRACL con presupuesto computacional reducido y sin dependencias de PyTorch.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks completos en la información disponible. La model card menciona puntuaciones de BEIR y MIRACL en inglés publicadas por IBM para el modelo base, pero no incluye los valores numéricos en el texto extraído.
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, etc.) en la información disponible, ya que se trata de un modelo de ranking. Los datos de rendimiento publicados son de paridad y velocidad:
+Los únicos datos medidos en la exportación son de latencia y fidelidad numérica:
 
-| Metrica | Resultado |
+| Métrica | Valor |
 |---|---|
-| Paridad model_processor.onnx (CPU) vs. referencia FP16+INT8 | <= 1,19e-6, Spearman = 1,000000 |
-| Paridad model_processor.onnx (CPU) vs. PyTorch FP32 | <= 1,28e-3, Spearman = 0,999986–1,000000, diferencia máxima sigmoide 3,14e-4 |
-| Paridad model_adapter.onnx (WebGPU, RTX 2060) | Spearman = 0,99913–1,000000, 0 NaN |
-| Invariancia de lote CPU (M=1 vs. M=32) | <= 2,38e-7 |
-| Latencia WebGPU RTX 2060, M=1 | 89,3 ms |
-| Latencia WebGPU RTX 2060, M=16 | 1.342,7 ms |
-| Latencia WebGPU RTX 2060, M=32 | 3.196,2 ms |
-| Latencia CPU i7-9750H, M=16 | 9,52 s (frente a 30,53 s de la exportación anterior) |
-| Aceleración vs. model_fp16.onnx anterior | 1,25x–2,14x en WebGPU; 1,33x–3,21x en CPU |
+| Latencia en RTX 2060 mobile con WebGPU Direct3D 12 (6 GiB), 16 pares de 128 tokens | 268 ms |
+| Latencia en la misma GPU, 16 pares de 256 tokens | 671 ms |
+| Latencia en la misma GPU, 16 pares de 511 tokens | 1,56 s |
+| `max |Δlogit|` frente a PyTorch cuantizado (CPU, ONNX Runtime 1.23.2) | ≤ 2,15e-6 (Spearman 1,000000) |
+| `max |Δsigmoid|` frente a PyTorch FP32 sin cuantizar | 3,14e-4 (Spearman 0,999986–1,000000) |
+| Diferencia de logit por pruning de `[CLS]` en el nivel 21 | 3,58e-7 |
 
 ## Requisitos de hardware
-
-- VRAM estimada: el payload de pesos es de 280.347.648 bytes (unos 267 MiB); en FP16 con pesos compartidos, la huella en GPU ronda los 280 MB más las activaciones del lote.
-- GPU verificada: NVIDIA RTX 2060 con WebGPU 0.6.0 y ONNX Runtime 1.32.0, con 505 de 518 nodos despachados en WebGPU.
-- Cabe en GPUs de consumo: cualquier GPU con soporte WebGPU y al menos unos 512 MB de memoria libre debería poder alojar los pesos; no se han publicado pruebas en otras GPUs.
-- CPU: verificado en Intel i7-9750H con el stub model_processor.onnx.
-- Opciones de despliegue: ONNX Runtime 1.32.0 con WebGPU 0.6.0 para el stub de GPU; ONNX Runtime en CPU para el stub de procesador. No se documentan despliegues con vLLM, llama.cpp, Ollama ni TGI, que no aplican a un cross-encoder.
-- Latencia y throughput: 89,3 ms por par en RTX 2060 WebGPU con M=1; 9,52 s para 16 pares en i7-9750H.
+- VRAM estimada: no disponible de forma explícita; el peso externo ocupa 267,36 MiB (FP16 en lineales, INT8 en embeddings), por lo que la huella de memoria es muy inferior a 1 GiB incluso con overhead de activaciones.
+- GPU recomendadas: cualquier GPU compatible con WebGPU; se ha verificado en una RTX 2060 mobile con Direct3D 12 (6 GiB). Compatibilidad con Linux Vulkan y macOS Metal pendiente de pruebas de hardware según la model card.
+- Cabe en GPU de consumo: sí, con amplio margen; en una RTX 2060 mobile puntúa 16 pares de 511 tokens en 1,56 s.
+- Opciones de despliegue: ONNX Runtime 1.32.0 en CPU (Python 3.11+, `arm64` en macOS); `onnxruntime-ep-webgpu` 0.6.0 para WebGPU en Windows; Text Embeddings Inference según las etiquetas del repositorio; también hay un harness Rust offline en CPU.
+- Latencia y throughput medidos: 268 ms para 16 pares de 128 tokens en RTX 2060 mobile con WebGPU Direct3D 12 (aproximadamente 60 pares por segundo en ese tamaño de secuencia); 671 ms para 16 pares de 256 tokens; 1,56 s para 16 pares de 511 tokens. No hay cifras publicadas de throughput en CPU ni en servidores con GPUs de datacenter.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Formato / disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Platoverse/granite-embedding-reranker-english-r2-onnx-fp16 | no disponible (payload de 267,52 MiB) | no disponible | ONNX (FP16/INT8) | Apache-2.0 | Hugging Face |
-| ibm-granite/granite-embedding-reranker-english-r2 | no disponible | no disponible | safetensors (PyTorch) | Apache-2.0 | Hugging Face |
-| Exportación previa model_fp16.onnx (mencionada en la model card) | no disponible | no disponible | ONNX de fichero único (299,88 MB) | Apache-2.0 | no disponible como repositorio separado |
+| Platoverse/granite-embedding-reranker-english-r2-onnx-fp16 | 149,6 M | 512 tokens por par | Apache-2.0 | ONNX FP16/INT8, ejecución CPU y WebGPU | Objeto de esta ficha; entrenado sin MS-MARCO según la model card |
+| ibm-granite/granite-embedding-reranker-english-r2 | 149,6 M | Hasta 8.192 tokens | Apache-2.0 | PyTorch (`transformers`) | Modelo base; contextos largos que esta exportación ONNX no cubre |
+| bge-reranker-large | 560 M | No disponible en la información proporcionada | No disponible en la información proporcionada | PyTorch, ONNX, GGUF | Citado en la model card como cross-encoder de mayor tamaño que el modelo granite; requiere más memoria |
 
-No se dispone de datos de benchmarks de calidad para comparar rendimiento entre estas variantes; la comparación disponible se limita a velocidad y paridad numérica, donde esta exportación supera a la anterior en 1,25x–3,21x.
+No se dispone de puntuaciones comparativas de BEIR o MIRACL en la información proporcionada para establecer una clasificación numérica entre estos modelos.
 
 ## Limitaciones y advertencias
-
-- Modelo exclusivamente de ranking: no genera texto, no soporta tool calling ni razonamiento multi-paso.
-- Idioma: el modelo base está etiquetado como english; no se garantiza calidad en castellano ni en otros idiomas.
-- Longitud de contexto: no documentada; las pruebas se hicieron con pares de 27 a 512 tokens, por lo que no hay evidencia más allá de ese rango.
-- Riesgo de alucinación no aplica en sentido generativo, pero sí puede producir puntuaciones de relevancia erróneas en dominios alejados del entrenamiento original.
-- Sesgos: no se documentan análisis de sesgo en la información disponible.
-- La licencia Apache-2.0 permite uso comercial, pero se debe mantener la atribución a IBM y a la versión original.
-- La paridad verificada se limita a 96 pares académicos y a los entornos probados (RTX 2060 WebGPU, i7-9750H CPU); no hay garantías en otras configuraciones.
-- El autor reporta 0 descargas y 0 likes, por lo que el soporte comunitario es mínimo.
-- Dependencia de versiones concretas: ONNX Runtime 1.32.0 y WebGPU 0.6.0; otras versiones pueden alterar el rendimiento o la paridad.
+- Solo inglés: la model card y las etiquetas del repositorio indican `en`; el rendimiento en otros idiomas no está evaluado.
+- Contexto reducido en esta exportación: la ventana de 512 tokens por par es significativamente menor que los 8.192 tokens del modelo PyTorch original; los pasajes largos deben truncarse o dividirse.
+- Entrenado sin MS-MARCO, lo que puede suponer diferencias de comportamiento respecto a rerankers entrenados con ese corpus en dominios web generales.
+- Sesgos: no se documentan sesgos específicos en la información proporcionada; al ser entrenado con datos abiertos y corpus de IBM, pueden aparecer sesgos presentes en esas fuentes.
+- Riesgo de alucinación no aplicable como generador de texto, pero la puntuación de relevancia puede asignar valores altos a pasajes no relevantes en consultas ambiguas o con vocabulario fuera de dominio.
+- Licencia Apache-2.0 permisiva para uso comercial, pero conviene verificar la procedencia de los datos de entrenamiento del modelo base si el despliegue tiene requisitos de auditoría.
+- Pruebas de hardware incompletas: la model card indica que macOS Metal y Linux Vulkan están pendientes de verificación, por lo que esos backends no tienen garantía de paridad numérica.
+- La arquitectura exige ONNX Runtime 1.32.0 (y `arm64` en macOS); versiones anteriores solo están verificadas parcialmente.
 
 ## Enlaces
-
 - Repositorio Hugging Face: https://huggingface.co/Platoverse/granite-embedding-reranker-english-r2-onnx-fp16
-- Modelo base: https://huggingface.co/ibm-granite/granite-embedding-reranker-english-r2
-- Proyecto Platonic Search: https://github.com/Platoverse/Platonic-Search
-- Commit del modelo base referenciado: d09d3d6971b689bf9c23839e45a470874d46e13a
+- Modelo base en Hugging Face: https://huggingface.co/ibm-granite/granite-embedding-reranker-english-r2
+- Paper de referencia (arXiv:2508.21085): https://arxiv.org/abs/2508.21085
+- Encoder denso mencionado en la model card: https://huggingface.co/Platoverse/pplx-embed-v2-context-0.6b-onnx-int8
+- Figura de comparación en SVG: assets/granite_r2_onnx_card_figure.svg (ruta relativa dentro del repositorio)
+- Documentación de verificación: VERIFICATION.md (ruta relativa dentro del repositorio)

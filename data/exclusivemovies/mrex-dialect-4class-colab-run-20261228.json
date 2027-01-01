@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "ExclusiveMovies/mrex-dialect-4class-colab-run-20261228",
+  "slug": "exclusivemovies-mrex-dialect-4class-colab-run-20261228",
+  "author": "ExclusiveMovies",
+  "url": "https://huggingface.co/ExclusiveMovies/mrex-dialect-4class-colab-run-20261228",
+  "created_at": "2026-12-28T07:59:53.000Z",
+  "updated_at": "2026-12-31T03:19:26.000Z",
+  "license": "proprietary-exclusive-movies-ltd",
+  "license_family": "non-commercial",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "region:us",
+    "license:other"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1745470267,
+  "storage_human": "1.7 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

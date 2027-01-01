@@ -1,94 +1,87 @@
 # Xall-AI/XaLLbi-NaM-73B-GGUF
 
 ## Resumen
-XaLLbi-NaM-73B-GGUF es un modelo de lenguaje de tipo Mixture of Architectures (MoA/MoE) desarrollado por Xall-AI y publicado en cuantizacion GGUF para llama.cpp y Motores compatibles. Erige como el modelo insignia de la casa, con 72.896.219.008 parametros totales, 384 expertos MoE enrutados por bloque a lo largo de 41 bloques (incluido el bloque final de Multi-Token Prediction, `blk.40`), y un contexto nativo de 1.048.576 tokens (1M). La model card referencia tambien el nombre Thread 1-73B-GGUF de Aperfold, lo que sugiere un linaje o co-desarrollo entre ambos proyectos.
+XaLLbi-NaM-73B-GGUF es un modelo de texto derivado de Qwen4-35B-A3B, publicado por Xall-AI (operación asociada a la denominación Aperfold) en formato GGUF para llama.cpp. Se trata de una arquitectura MoE híbrida —Gated DeltaNet, Qwen Sparse Attention, four-stream hyper-connections y n-gram embeddings— con 72.896.219.008 parámetros almacenados, cifra que incluye la tabla n-gram, el módulo de predicción multi-token (MTP) y los 384 slots de expertos en 40 bloques principales más el bloque MTP, frente a los 256 slots del modelo base.
 
-El modelo esta orientado a programacion de sistemas (Rust, Go, Python, C/C++, TypeScript), ciberseguridad autorizada y auditoria defensiva (OWASP WSTG, MITRE ATT&CK, CWE/CVE), y recuperacion de informacion en contextos muy largos. Su pipeline es `text-generation` y su biblioteca nativa es GGUF, con soporte explicitamente listado para llama.cpp, imatrix y endpoints compatibles.
+El problema que aborda es la ejecución local de un MoE de gran tamaño con pesos mixtos (incluidos expertos routed en Q2_K), mediante un runtime parcheado de llama.cpp que implementa routing pairwise y, opcionalmente, skipping programado del trabajo feed-forward de los expertos. Es relevante ahora porque el GGUF declara un límite superior de contexto de 1.048.576 tokens y porque la propuesta introduce capacidades de ahorro de cómputo en inferencia, si bien el propio autor reconoce que no hay evidencia pública que acredite especialización independiente de los slots añadidos ni ganancia de calidad frente a un baseline de 256 slots.
 
-Es relevante ahora porque propone un modelo de aproximadamente 73B parametros ejecutable en GPUs de consumo mediante enrutamiento MoE y un motor de ejecucion optimizado (`llama-server` empaquetado), ademas de reclamar un rendimiento alto en HumanEval (98,17% Base, 92,68% HumanEval+ 80x Strict) y recuperacion del 100% en una prueba de 1M contexto (Datos declarados por el autor, no verificados).
+La distribución se apoya en Apache 2.0 para los pesos y en una verificación por atestación GH para el manifiesto del lanzador; el modelo se orienta a generación de texto y conversación en entornos con RAM de sistema y VRAM NVIDIA.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Architectures (MoA) con Mixture of Experts (MoE); 41 bloques con 384 expertos enrutados por bloque e incluye Multi-Token Prediction nativo en `blk.40` |
-| Parametros totales | 72.896.219.008 (~72,9B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 1.048.576 tokens (1M) nativo |
-| Tipos de cuantizacion | GGUF (cuantizacion especifica no detallada; la guia de ejecucion menciona KV cache `q4_0` para clave y valor) |
-| Idiomas soportados | en, ru, de, es, fr, zh, ja, ko |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (`thread-1-73b.gguf`), con imatrix; tamano de repo 73,8 GB |
+| Arquitectura | MoE híbrido derivado de Qwen4-35B-A3B: Gated DeltaNet, Qwen Sparse Attention, four-stream hyper-connections, n-gram embeddings y multi-token prediction (MTP) |
+| Parametros totales | 72.896.219.008 parámetros almacenados (incluye tabla n-gram, MTP y slots expandidos) |
+| Parametros activos | No disponible (la model card indica que la cifra no mide parámetros activos por token) |
+| Longitud de contexto | 1.048.576 tokens como límite superior del GGUF; perfil recomendado de arranque: 8.192 tokens |
+| Tipos de cuantizacion | GGUF con precisión mixta, incluidos expertos routed en Q2_K; cuantización con pérdida |
+| Idiomas soportados | Metadatos Hub: en, ru, de, es, fr, zh, ja, ko. Model card: en, ru |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (ejecución con build personalizado de llama.cpp) |
 
 ## Arquitectura y entrenamiento
-La arquitectura se describe como Mixture of Architectures (MoA) que combina componentes MoE. Posee 384 expertos enrutados por bloque distribuidos en 41 bloques y un bloque final (`blk.40`) dedicado a Multi-Token Prediction nativo, tecnica que el autor aprovecha para decodificacion especulativa (se observa en la guia de ejecucion `--spec-type draft-mtp`). La model card tambien menciona una "DeltaNet" en la metrica de recall de contexto largo, lo que apunta a componentes de attention con estado o hibridos, aunque la documentacion disponible no desglosa la mezcla exacta de sub-sistemas (la model card habla de "seven components of the MoA architecture" cuyo detalle no esta disponible en su totalidad).
+El backbone procede de Qwen4-35B-A3B: Gated DeltaNet, Qwen Sparse Attention, four-stream hyper-connections, n-gram embeddings y MTP, según la configuración del modelo base. Sobre esa base, la derivación expande los 256 slots routed a 384 en cada uno de los 40 bloques principales y en el bloque MTP: las 128 matrices adicionales de experto por proyección provienen de pesos del padre seleccionados y requantizados, y el router reordena las filas originales y asigna a cada fila nueva una copia escalada de un offset compartido dentro de su bloque. No se describe un entrenamiento independiente de los slots añadidos; la evidencia pública no establece su especialización autónoma ni una mejora frente a un baseline de 256 slots.
 
-No se dispone en la informacion proporcionada de datos concretos sobre el numero de tokens de entrenamiento, composicion del dataset ni si se emplearon tecnicas de RLHF, DPO o similar. El autor menciona el dataset `Aperfold/MoA-Reasoning-Bench` (7 ejes adversariales) como referencia para la evaluacion de contexto largo. En la ejecucion se recomienda `--load-mode mmap`, cache MoE configurable (`--moe-cache-mib 4096`), y un stride de profundidad configurable (`THREAD_STRIDE`, por defecto 2, con opcion 0 para recorrer las 40 capas completas).
+El build aplica adaptadores a capas compartidas y publica pesos en GGUF con precisión mixta (Q2_K en expertos routed). En tiempo de ejecución, un parche propio de llama.cpp implementa routing pairwise y skipping programado opcional del trabajo feed-forward routed (controlado por `THREAD_STRIDE`, con 0 equivalente a ejecución completa y 2 para skipping programado). La cuantización es lossy y no se documentan volúmenes de tokens de entrenamiento, composición del dataset ni fases de RLHF/DPO.
 
 ## Capacidades
-- Generacion de texto conversacional en ocho idiomas (ingles, ruso, aleman, espanol, frances, chino, japones y coreano).
-- Sintesis de codigo: la model card reivindica un rendimiento alto en tareas de programacion (Rust, Go, Python, C/C++, TypeScript).
-- Ciberseguridad autorizada y auditoria defensiva, referenciando OWASP WSTG, MITRE ATT&CK y CWE/CVE.
-- Manejo de contexto muy largo nativo de 1M tokens, con recuperacion tipo "needle in a haystack" (declarada al 100% en el benchmark del autor).
-- Modo razonamiento: la guia de ejecucion incluye `--reasoning-format auto`, lo que indica soporte de modo de razonamiento (etiquetas think).
-- Decodificacion especulativa via Multi-Token Prediction (`--spec-type draft-mtp`).
-- Compatibilidad con endpoints tipo servidor `llama-server` y flujo de inferencia local en llama.cpp.
-- Soporte de plantilla de chat (chat template) con formato propio; la model card indica actualizaciones de nombre/descripcion de plantilla.
-- No se documenta de forma explicita tool calling / function calling ni agentes multi-paso en la informacion disponible; no afirmar su soporte.
+- Generación de texto conversacional en formato de chat con plantilla propia; soporta los modificadores `enable_thinking=false` y `reasoning_effort=none` para desactivar el modo de razonamiento.
+- Modo de razonamiento configurable mediante plantilla y presets de presupuesto (algunos presets dependen del cliente y del servidor; una etiqueta como "Ultra" no selecciona un modo independiente).
+- Routing pairwise y skipping programado de trabajo routed feed-forward como palanca de eficiencia en inferencia.
+- Predicción multi-token (MTP) heredada del backbone.
+- Capacidad multilingüe declarada en metadatos (en, ru, de, es, fr, zh, ja, ko), aunque la model card solo declara explícitamente en y ru.
+- Soporte de funcionamiento mediante endpoint compatible con OpenAI en `http://127.0.0.1:11435/v1` con alias `thread-1`.
+- No se declaran capacidades de visión, audio, tool calling ni agentes en la información disponible.
 
 ## Casos de uso
-- Auditoria de seguridad defensiva: el modelo esta orientado a mapear hallazgos frente a OWASP WSTG, MITRE ATT&CK y CWE/CVE, por lo que puede usarse para clasificar vulnerabilidades y sugerir controles en revisiones de codigo y analisis de dependencias.
-- Programacion de sistemas en local: con 72,9B parametros y enrutamiento MoE, puede emplearse como asistente de codigo Rust/Go/C/C++/Python/TypeScript en portatiles con GPU de 8 GB y 32 GB de RAM, segun las cifras del autor.
-- Analisis de repositorios completos: el contexto nativo de 1.048.576 tokens permite cargar repositorios enteros, ficheros de lock, logs extensos o documentacion de varios miles de linea para tareas de resumen y QA sin trocear.
-- Investigacion y depuracion en contextos largos: recuperacion de detalles concretos en documentos extensos (contratos, transcripciones, expedientes) con recuperacion tipo needle-in-a-haystack, util en compliance y verificacion documental.
-- Asistente conversacional multilingue: soporte de ocho idiomas (incluyendo espanol y frances) en un unico binario GGUF desplegable con llama-server, adecuado para atencion al cliente interno o herramientas de soporte.
-- Generacion de pruebas y refactorizacion: con foco en lenguajes de sistemas y rendimiento en HumanEval, adecuado para sugerir tests (unitarios y fuzz basicos) y llevar a cabo refactorizaciones controladas en pipelines locales de CI.
-- Evaluacion de agentes de seguridad (red team autorizado): puede servir como generador de hipotesis y planes de auditoria sobre `MITRE ATT&CK` referenciando TTPs, siempre en un entorno autorizado.
+- Generación de texto conversacional local: el modelo se sirve con `llama-server` y plantilla de chat propia, apto para aplicaciones de asistente en inglés y ruso con selección de contexto por `THREAD_CTX`.
+- Evaluación de ahorro de cómputo en MoE: comparar `THREAD_STRIDE=0` (ejecución completa) frente a `THREAD_STRIDE=2` manteniendo fijas caché, contexto y prompts permite medir el impacto del skipping programado en respuestas y latencia.
+- Investigación sobre expansión de slots de expertos: sirve para estudiar el efecto de pasar de 256 a 384 slots routed con requantización de pesos parentales y reordenación del router.
+- Procesado de documentos largos con ventana de 1.048.576 tokens declarada: útil para pruebas de recuperación en documentos extensos, aunque la precisión de retrieval y el encaje en GPU no están verificados.
+- Despliegue en infraestructura con RAM de sistema y VRAM combinadas: el perfil de Linux x86-64 con CUDA 12 y caché de expertos configurable (`THREAD_CACHE_MIB`) encaja en servidores con GPU NVIDIA y memoria del sistema amplia.
+- Reproducción verificada de artefactos: el flujo con descarga por revisión fijada, verificación de atestación GH y comprobación `sha256sum` permite auditar peso y lanzador antes de ejecutar, adecuado para entornos con requisitos de trazabilidad.
+- Integración mediante API compatible con OpenAI: el endpoint `http://127.0.0.1:11435/v1` permite conectar el modelo a clientes existentes con el alias `thread-1`.
 
 ## Benchmarks y rendimiento
-Resultados declarados por el autor (model-index y model card; no verificados por terceros):
-
-| Suite | Tareas | Pass@1 |
-|---|---:|---:|
-| HumanEval (EvalPlus HumanEval, 164/164) | 161 / 164 | 98,17% |
-| HumanEval+ (80x Strict) | 152 / 164 | 92,68% |
-| Recuperacion en contexto largo nativo 1M (Aperfold MoA 7-Axis Adversarial Benchmark, metrica "DeltaNet Long-Context Recall") | no disponible | 100,0% |
-
-Notas: la model card indica que ambas suites de HumanEval usan las mismas 164 tareas y que HumanEval+ anade pruebas adicionales por solucion. Todas las metricas figuran con `verified: false` en el model-index, por lo que deben tomarse como resultados reclamados por el autor.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card retira expresamente las cifras anteriores de HumanEval (provenían de una ejecución interna de NaM v2 sin hash de modelo registrado) y aclara que el dataset heredado de 28 tareas (`Aperfold/MoA-Reasoning-Bench`) es una evaluación distinta que no sustenta una puntuación de release, una tasa de recall de ventana completa ni garantías de throughput. También señala que una ablación justa requiere prompts, precisión, muestreo, runtime, presupuestos de tokens y veredictos por tarea idénticos para Qwen4 y para ambos recuentos de expertos.
 
 ## Requisitos de hardware
-- VRAM estimada: no disponible de forma explicita; el tamaño del repo GGUF es 73,8 GB, luego el modelo completo no entra en GPU de consumo sin offload a RAM o cuantizacion adicional.
-- Configuracion reportada por el autor: portatil con RTX 3070 Ti Laptop (8 GB VRAM) y 32 GB DDR5, sin swap, con 75,49 tok/s a contexto 1M (69,40 tok/s con todas las 40 capas activas, stride=0) usando `llama-server` empaquetado. Esto implica offload parcial de las capas de expertos MoE a CPU (`-ot 'blk\.[0-3]?[0-9]\.ffn_.*_exps\..*=CPU'`).
-- GPUs recomendadas: no se publica lista oficial; por tamano (~73B) se requiere GPU profesional con al menos ~80 GB (A100 80GB, H100) para ejecucion totalmente en GPU, o combinacion de GPU de consumo con RAM del sistema para offload.
-- Cabe en GPU de consumo: con offload mixto, si (configuracion 8 GB VRAM + 32 GB RAM reportada por el autor) aunque a costa de throughput.
-- Opciones de despliegue: llama.cpp (recomendado), `llama-server` (build empaquetado en el repo), backend compatible con endpoints, `run-thread.sh` y runtime portatil `tavi-engine-linux-x64-cuda12.tar.gz`. vLLM, Ollama y TGI no se mencionan en la informacion disponible.
-- Latencia / throughput: 75,49 tok/s a 1M contexto en RTX 3070 Ti Laptop + 32 GB DDR5; sin mediciones adicionales disponibles.
+- VRAM estimada: no disponible de forma concreta; el perfil de ejecución declara uso conjunto de RAM de sistema y VRAM, con caché de expertos ajustable mediante `THREAD_CACHE_MIB`.
+- Tamaño del repositorio: 98,1 GB; la descarga son cuatro ficheros de la release fijada (pesos GGUF, `llama-server`, `run-thread.sh`, `RUNTIME.sha256`).
+- GPU recomendadas: no disponibles; el autor solo indica runtime Linux x86-64 con driver NVIDIA compatible y bibliotecas CUDA 12.
+- Cabeza en GPU de consumo: no disponible; la model card afirma explícitamente que el encaje en una GPU concreta permanece sin verificar.
+- Opciones de despliegue: build personalizado de llama.cpp incluido en la release (`llama-server` + `run-thread.sh`); los lectores GGUF genéricos pueden no implementar el routing pairwise ni el skipping. Compatible con endpoints en formato OpenAI; no se mencionan vLLM, Ollama ni TGI.
+- Latencia y throughput: no disponibles; no se ofrece ninguna garantía de rendimiento.
 
 ## Comparativa con modelos similares
-No se han proporcionado listados comparativos ni resultados frente a otros modelos en la informacion disponible; por tanto, la comparativa se limita a datos del propio modelo.
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---:|---:|---|---|
-| XaLLbi-NaM-73B-GGUF (Xall-AI / Thread 1 de Aperfold) | 72,9B totales (MoE) | 1.048.576 | Apache 2.0 | GGUF en Hugging Face |
-| Modelos MoE de ~70B de la misma categoria (referencia externa) | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| XaLLbi-NaM-73B-GGUF | 72.896.219.008 almacenados, MoE con 384 slots routed | 1.048.576 (límite del GGUF) | Sin benchmarks de release; HumanEval heredado retirado | Apache 2.0 | 2.051 descargas, 1 like en el Hub |
+| Qwen/Qwen4-35B-A3B (base) | No disponible en la información; MoE con 256 slots routed | No disponible | No disponible | No disponible | Modelo base referenciado |
+| Aperfold/Thread-1-73B-GGUF | Mismo build, revisión fijada 83ba8477 | 1.048.576 | Sin benchmarks de release | Apache 2.0 | Release con atestación GH |
 
 ## Limitaciones y advertencias
-- Los resultados de HumanEval, HumanEval+ y contexto 1M estan marcados como `verified: false` en el model-index; son datos declarados por el autor y no verificados externamente.
-- No se documenta el numero de parametros activos, la composicion del dataset ni el proceso de post-entrenamiento (RLHF/DPO); sin ese dato, la interpretacion de rendimiento y sesgos es limitada.
-- Modelo de ~73B en 8 bits o mayor: ejecucion en GPU de consumo exige offload a RAM y cuantizacion adicional; en produccion, el throughput dependera mucho de la memoria y del stride de profundidad configurado (`THREAD_STRIDE`).
-- No se documenta de forma explicita el soporte de tool calling / function calling ni de agentes multi-paso; conviene verificar en produccion antes de integrarlo en pipelines que dependan de estas capacidades.
-- Riesgo de alucinacion: como todo LLM generativo de esta escala, puede presentar errores factuales o de codigo; en ciberseguridad debe validarse cualquier salida sobre CVE/CWE antes de aplicar recomendaciones.
-- Sesgos: no se documentan evaluaciones de sesgo en la informacion proporcionada.
-- Restricciones de licencia: Apache 2.0 permite uso comercial siempre que se respeten las condiciones (aviso de copyright, licencia, cambios documentados); no se indican restricciones adicionales de uso.
-- La model card indica que la ultima actualizacion solo cambia nombre, descripcion y chat template, manteniendo los tensores identicos byte a byte; para reproducibilidad, verificar el hash SHA-256 incluido en el repositorio.
-- La documentacion mezcla los nombres Xall-AI/XaLLbi-NaM-73B-GGUF y Aperfold/Thread-1-73B-GGUF; confirmar la procedencia antes de citarlo en productos.
+- Sesgos conocidos: no disponibles; no se documentan análisis de sesgo.
+- Riesgo de alucinación: propio de un modelo de texto sin evaluación publicada de fiabilidad; no hay métricas de verdad factual.
+- Contexto: el límite de 1.048.576 tokens es un ajuste del GGUF; la precisión de recuperación a esa longitud y la velocidad no están verificadas. El perfil recomendado arranca en 8.192 tokens.
+- Idiomas: los metadatos listan ocho idiomas, pero la model card solo declara en y ru; no hay evaluación del resto.
+- Calidad: no existe evidencia pública de especialización de los 128 slots nuevos ni de mejora sobre un baseline de 256 slots; la cuantización Q2_K en expertos routed es con pérdida.
+- Runtime: los lectores GGUF genéricos pueden no soportar el routing pairwise ni el skipping; hacerlo puede alterar los resultados. El skipping (`THREAD_STRIDE=2`) cambia el trabajo realizado y puede afectar a las respuestas.
+- Reproducibilidad: la atestación GH identifica el workflow que aprobó la lista de checksums, pero no el historial de construcción del ejecutable ni certifica que sea seguro; recomienda revisar script y código fuente antes de ejecutarlo.
+- Licencia: los pesos son Apache 2.0; el runtime llama.cpp se distribuye bajo aviso MIT aparte (`LICENSE-llama.cpp`).
+- Documentación: la model card reconoce que descripciones anteriores sobrestimaron la autoría de Aperfold y retira afirmaciones de rendimiento no ligadas al fichero de release; el archivo de evaluación heredado no puede establecer resultados para este GGUF.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/Xall-AI/XaLLbi-NaM-73B-GGUF
-- Model card relacionada (Aperfold/Thread-1-73B-GGUF): https://huggingface.co/Aperfold/Thread-1-73B-GGUF
-- Dataset de benchmark: https://huggingface.co/datasets/Aperfold/MoA-Reasoning-Bench
-- Space / Arena: https://huggingface.co/spaces/Aperfold/Thread-1-Arena
-- Ecosistema Tavi: https://aperfold.vercel.app/#ecosystem
-- Configuracion local: https://aperfold.vercel.app/#models
-- Script de arranque: https://aperfold.vercel.app/downloads/run-thread.sh
-- Runtime portatil: https://huggingface.co/Aperfold/Thread-1-73B-GGUF/resolve/main/tavi-engine-linux-x64-cuda12.tar.gz
+- Modelo en Hugging Face: https://huggingface.co/Xall-AI/XaLLbi-NaM-73B-GGUF
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Configuración del base: https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/c93e56b88723044caa5fb44d752795e41f7a0cc8/config.json
+- Release alternativa (Aperfold/Thread-1-73B-GGUF): https://huggingface.co/Aperfold/Thread-1-73B-GGUF
+- Arena: https://huggingface.co/spaces/Aperfold/Thread-1-Arena
+- Dataset heredado de evaluación: https://huggingface.co/datasets/Aperfold/MoA-Reasoning-Bench
+- Workflow de firma del manifiesto: https://github.com/mibuchik/tavi-api/actions/runs/52723242534
+- Atestación del runtime: https://github.com/mibuchik/tavi-api/tree/8ebeb60b136724cb143d7d61eed9386e45679787/runtime
+- Aviso de atribución referido en la model card: ./NOTICE.md
+- Checksums del release: ./SHA256SUMS.txt y ./RUNTIME.sha256
+- Registros de evaluación archivados: ./evaluations/nam-v2-2026-12-15/README.md

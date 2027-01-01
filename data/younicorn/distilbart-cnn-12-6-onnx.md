@@ -2,100 +2,100 @@
 
 ## Resumen
 
-`Younicorn/distilbart-cnn-12-6-ONNX` es una conversion a formato ONNX del modelo `sshleifer/distilbart-cnn-12-6`, un modelo de resumen abstractivo en ingles derivado de BART-large mediante destilacion (arquitectura encoder-decoder de tipo transformer). El repositorio publica grafos ONNX en varias precisiones (`fp16`, `fp8`, `int16` y `q4f16`) junto con sus pesos externos, de modo que cualquier runtime de ONNX Runtime (Python, C++, C#, transformers.js) puede cargarlos directamente sin depender de PyTorch.
+`Younicorn/distilbart-cnn-12-6-ONNX` es una colección de grafos ONNX del modelo de sumarización `sshleifer/distilbart-cnn-12-6`, un BART destilado (12 capas en el codificador, 6 en el decodificador) entrenado para resumir noticias en inglés. Lo publica el usuario Younicorn con el objetivo de ofrecer todas las precisiones en un único repositorio (`onnx/{component}_{precision}.onnx`), de forma que cualquier programa basado en ONNX Runtime (Python, C++, C#, transformers.js) pueda cargarlas directamente.
 
-Su relevancia practica esta en la portabilidad y el despliegue ligero: la variante `q4f16` ocupa 382 MB y la `fp16` 817 MB, lo que permite ejecutar resumen en GPU de consumo, CPU, WebGPU y WASM, con una fidelidad respecto al grafo float32 de referencia de 0,994 en `fp8` y 0,998 en `int16`. El modelo base esta bajo licencia Apache 2.0 y esta orientado exclusivamente al idioma ingles.
+El repositorio incluye cuatro precisiones: `fp16`, `fp8`, `int16` y `q4f16`, con tamaños de 817 MB a 382 MB. La model card reporta métricas de fidelidad (similitud coseno respecto al grafo float32 de referencia) y velocidad medida sobre una RTX 4070 Ti y un i7-8700K. La precisión `q4f16` mantiene un ROUGE-L de 32,08 % en CNN/DailyMail con 382 MB de tamaño, mientras que `fp16` obtiene 32,04 %.
 
-El repositorio tiene un tamano total de 5,7 GB porque agrupa todas las precisiones en un unico lugar; el autor indica que las variantes que perdian calidad o no aportaban nada fueron eliminadas y que los grafos float32 de referencia no se publican.
+Es relevante para despliegues en navegador (WebGPU/WASM con onnxruntime-web 1.30 o superior) y en entornos Rust o CPU/NPU, donde no se quiere depender de PyTorch. La licencia es Apache 2.0, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (BART destilado, distilbart-cnn-12-6) |
+| Arquitectura | BART destilado (transformer encoder-decoder) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | fp16, fp8 (E4M3, W8A8), int16 (A16W8), q4f16 (pesos 4 bits, computo float16) |
-| Idiomas soportados | ingles (en) |
+| Tipos de cuantizacion | fp16, fp8 (E4M3, W8A8), int16 (A16W8), q4f16 (pesos 4 bits, computo fp16) |
+| Idiomas soportados | inglés (etiqueta `language: ["en"]` en la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX con pesos externos (`*.onnx_data`) |
-| Modelo base | sshleifer/distilbart-cnn-12-6 |
-| Pipeline | summarization (text2text-generation) |
-| Libreria | onnx |
+| Formato de pesos | ONNX (con pesos externos `*.onnx_data`) |
+
+Tamaños por precisión (según la model card):
+
+| Precisión | Tamaño | Ejecuta en | ROUGE-L CNN/DailyMail | Fidelidad vs float32 | Velocidad | Memoria |
+|---|---|---|---|---|---|---|
+| `fp16` | 817 MB | GPU, CPU, WebGPU, WASM | 32,04 % | 1,000 | 2,2 artículos/s (GPU) | 1.061 MB |
+| `fp8` | 615 MB | TensorRT, CUDA | no disponible | 0,994 | 2,2 artículos/s (ganancia respecto a fp16 en TensorRT) | 869 MB |
+| `int16` | 615 MB | NPU, CPU, WebNN, WASM | no disponible | 0,998 | no disponible | no disponible |
+| `q4f16` | 382 MB | GPU, CPU, WebGPU, WASM | 32,08 % | 0,977 | 2,6 artículos/s (GPU) | 841 MB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una destilacion de BART-large (distilbart-cnn-12-6) con arquitectura transformer encoder-decoder, pensada para generacion de texto condicionada y, en particular, para resumen abstractivo. La ficha del autor no detalla el numero de parametros, la composicion del dataset de destilacion ni el proceso de entrenamiento (no se indica RLHF, DPO ni datos de preentrenamiento); esos datos corresponden al modelo base `sshleifer/distilbart-cnn-12-6` y no se reproducen aqui.
+El modelo base es `sshleifer/distilbart-cnn-12-6`, una destilación de BART con 12 capas de codificador y 6 de decodificador, especializada en sumarización de noticias del corpus CNN/DailyMail. No se dispone en la información proporcionada del número exacto de parámetros ni de la longitud máxima de contexto del modelo base.
 
-La innovacion tecnica del repositorio es la publicacion de grafos ONNX en cuatro precisiones en un mismo lugar, con pesos externos al lado de cada grafo. El autor mide la fidelidad como similitud coseno de las salidas frente al grafo float32 sobre entradas reales: 0,994 para `fp8` y 0,998 para `int16`. Las precisiones `fp16` y `q4f16` se evaluan con ROUGE-L sobre cnn-dailymail (32,04 % y 32,08 % respectivamente). Para navegador, el autor advierte que WebGPU requiere `onnxruntime-web` 1.30 o superior importando `onnxruntime-web/webgpu`; con el import plano de `onnxruntime-web` algunos grafos `fp16` dan salidas incorrectas.
+El repositorio no entrena el modelo: exporta los grafos a ONNX en distintas precisiones y elimina las variantes que perdían calidad o no aportaban ganancia. Los grafos float32 son la referencia utilizada para construir el resto y no se publican. La fidelidad frente a float32 se mide como similitud coseno de las salidas sobre entradas reales (1,0 = idéntico).
 
 ## Capacidades
 
-- Generacion de texto y resumen abstractivo en ingles (pipeline `summarization`).
-- Salida de resumenes condicionada a un texto de entrada largo (text2text-generation).
-- Ejecucion en multiples backends: Python, C++, C#, transformers.js, WebGPU y WASM via ONNX Runtime.
-- Soporte de cuantizacion a 4 y 8 bits para despliegue en entornos con memoria limitada.
-- Capacidades multilingues: no disponibles; solo ingles.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Modo thinking, vision o audio: no disponible.
+- Sumarización de texto en inglés (pipeline `summarization`).
+- Ejecución en runtime ONNX (Python, C++, C#, Rust, transformers.js).
+- Ejecución en navegador mediante WebGPU o WASM con `onnxruntime-web` 1.30 o superior.
+- Ejecución en CPU, NPU y WebNN según la precisión (`int16`) o en GPU con CUDA/TensorRT (`fp8`, `q4f16`, `fp16`).
+- No se documentan capacidades de tool calling, agentes, visión, audio ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Resumen de articulos de noticias en un servicio web: el modelo base esta ajustado sobre cnn-dailymail y la variante `fp16` procesa 2,2 articulos/s en una RTX 4070 Ti, adecuado para un endpoint de resumen por lotes.
-- Resumen en el navegador sin backend: la variante `q4f16` (382 MB) puede ejecutarse con `onnxruntime-web` y WebGPU, permitiendo resumir texto en cliente sin enviar datos a un servidor.
-- Resumen en dispositivos de borde o CPU: la variante `int16` (1.077 MB) esta pensada para NPU, CPU, WebNN y WASM, util en entornos sin GPU.
-- Integracion en pipelines C++ o C#: al ser grafos ONNX con pesos externos, se cargan directamente en aplicaciones de escritorio o servicios nativos sin dependencia de PyTorch.
-- Resumen de documentos largos en procesos por lotes: el modelo encoder-decoder acepta entradas de texto y genera resumenes; el throughput medido (2,2 a 2,6 articulos/s en GPU) permite procesar volumenes moderados en una sola GPU de consumo.
-- Prototipado rapido de funcionalidades de resumen: el repo agrupa todas las precisiones, lo que facilita comparar calidad y velocidad (`fp16` frente a `q4f16`) antes de fijar una variante en produccion.
+- Sumarización de noticias en un backend en Rust: cargar el grafo `q4f16` con ONNX Runtime y generar resúmenes de artículos en inglés sin depender de PyTorch, con 382 MB de peso cargado.
+- Sumarización en el navegador sin servidor: usar `onnxruntime-web/webgpu` (1.30+) con el grafo `q4f16` o `fp16` para resumir artículos en una aplicación web del lado del cliente.
+- Pipeline de resumen por lotes en CPU: emplear `int16` (A16W8) en entornos Intel con NPU o WebNN, con fidelidad 0,998 respecto a float32.
+- Servicio de resumen de baja latencia con TensorRT: elegir `fp8` sobre CUDA/TensorRT para reducir memoria a 869 MB manteniendo 2,2 artículos/s.
+- Extracción de resúmenes en un sistema de monitorización de noticias: procesar feeds en inglés a 2,2-2,6 artículos/s en una RTX 4070 Ti y almacenar los resúmenes.
+- Evaluación comparativa de precisión: usar la tabla de fidelidad coseno y ROUGE-L del repositorio para decidir entre `q4f16` (compromiso tamaño/calidad) y `fp16` (referencia de calidad).
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor en la model card (medidos en una NVIDIA RTX 4070 Ti de 12 GB y un Intel i7-8700K con ONNX Runtime 1.29):
+| Modelo / precisión | ROUGE-L CNN/DailyMail | Fidelidad vs float32 | Velocidad | Memoria |
+|---|---|---|---|---|
+| `fp16` | 32,04 % | 1,000 | 2,2 artículos/s (GPU) | 1.061 MB |
+| `fp8` | no disponible | 0,994 | 2,2 artículos/s | 869 MB |
+| `int16` | no disponible | 0,998 | no disponible | no disponible |
+| `q4f16` | 32,08 % | 0,977 | 2,6 artículos/s (GPU) | 841 MB |
 
-| Precision | Tamano | Ejecucion | Calidad | Velocidad | Memoria |
-|---|---|---|---|---|---|
-| fp16 | 817 MB | GPU, CPU, WebGPU, WASM | cnn-dailymail ROUGE-L 32,04 % | 2,2 articulos/s (GPU) | 1.061 MB |
-| fp8 | 615 MB | TensorRT, CUDA | fidelidad a float32: 0,994 | 2,2 articulos/s | 869 MB |
-| int16 | 1.077 MB | NPU, CPU, WebNN, WASM | fidelidad a float32: 0,998 | no disponible | no disponible |
-| q4f16 | 382 MB | GPU, CPU, WebGPU, WASM | cnn-dailymail ROUGE-L 32,08 % | 2,6 articulos/s (GPU) | 841 MB |
-
-Notas del autor: la velocidad y memoria de `fp8` son su ganancia sobre `fp16` en TensorRT aplicada a la fila `fp16`; las celdas vacias no se midieron en las condiciones de esa precision. La memoria es la del proceso en carga ligera; lotes mayores o el pool de memoria por defecto de ONNX Runtime consumen mas.
+Mediciones realizadas según la model card en una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 841 MB para `q4f16`, 869 MB para `fp8` y 1.061 MB para `fp16` en carga ligera (medido en RTX 4070 Ti).
-- GPU recomendadas: cualquier GPU con CUDA para `fp16`/`fp8` (TensorRT para `fp8`); el autor midio en RTX 4070 Ti de 12 GB.
-- GPU de consumo: si, cabe holgadamente en tarjetas de 8 GB o menos; la variante `q4f16` es la mas ligera.
-- CPU: `fp16`, `int16` y `q4f16` pueden ejecutarse en CPU; `int16` esta orientada a NPU, CPU, WebNN y WASM.
-- Navegador: WebGPU y WASM con `onnxruntime-web` 1.30 o superior.
-- Opciones de despliegue: ONNX Runtime (Python, C++, C#, transformers.js), TensorRT para `fp8`.
-- Latencia y throughput: 2,2 articulos/s en GPU para `fp16` y `fp8`; 2,6 articulos/s para `q4f16` (RTX 4070 Ti).
+- VRAM estimada: 841-1.061 MB de memoria de proceso en carga ligera según precisión (`q4f16` 841 MB, `fp8` 869 MB, `fp16` 1.061 MB); lotes mayores o el pool de memoria por defecto de ONNX Runtime incrementan el consumo.
+- GPU recomendadas: la model card reporta mediciones en RTX 4070 Ti; `fp8` requiere TensorRT o CUDA, `q4f16` y `fp16` funcionan en GPU con CUDA y en WebGPU.
+- Cabe en GPU de consumo: sí, con 12 GB de VRAM o menos (se han medido 1.061 MB de proceso para `fp16`).
+- Opciones de despliegue: ONNX Runtime (Python, C++, C#, Rust), transformers.js, onnxruntime-web 1.30+ (WebGPU/WASM), TensorRT para `fp8`.
+- Latencia y throughput: 2,2 artículos/s en GPU para `fp16` y `fp8`; 2,6 artículos/s en GPU para `q4f16`; sin medición de latencia individual.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Calidad | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Younicorn/distilbart-cnn-12-6-ONNX | no disponible | no disponible | ROUGE-L 32,04 % (fp16, cnn-dailymail) | Apache 2.0 | ONNX, 4 precisiones |
-| sshleifer/distilbart-cnn-12-6 | no disponible | no disponible | referencia del anterior | Apache 2.0 | PyTorch/transformers |
-| Otros modelos de resumen en ONNX | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| `Younicorn/distilbart-cnn-12-6-ONNX` | no disponible (destilación 12-6 de BART) | no disponible | Apache 2.0 | ONNX (4 precisiones) |
+| `sshleifer/distilbart-cnn-12-6` | no disponible | no disponible | Apache 2.0 | PyTorch |
+| Otros modelos de sumarización del mismo tamaño | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks de modelos alternativos en la informacion proporcionada, por lo que la comparativa se limita al modelo base del que deriva.
+No se dispone en la información proporcionada de benchmarks comparativos frente a alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no hay capacidades multilingues.
-- Es un modelo de resumen: no esta disenado para tool calling, agentes ni razonamiento multi-paso.
-- Riesgo de alucinacion inherente a los modelos generativos de resumen abstractivo; no se han publicado evaluaciones de factualidad en la informacion disponible.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Longitud de contexto: no disponible; el modelo base tiene un limite de entrada que no se detalla en la ficha.
-- Licencia Apache 2.0: permite uso comercial con atribucion, pero conviene revisar las condiciones del modelo base.
-- En navegador, con el import plano de `onnxruntime-web` algunos grafos `fp16` producen salidas incorrectas; es necesario `onnxruntime-web` 1.30 o superior con `onnxruntime-web/webgpu`.
-- Los grafos float32 de referencia no se publican; la fidelidad de las variantes cuantizadas se mide frente a ellos pero no son reproducibles por el usuario.
-- El repo ocupa 5,7 GB por agrupar todas las precisiones; en produccion conviene descargar solo la variante necesaria.
+- El modelo está entrenado y etiquetado únicamente para inglés (`language: ["en"]`); el rendimiento en otros idiomas no está garantizado.
+- Es un modelo de sumarización de noticias (CNN/DailyMail); puede degradarse en dominios muy distintos (documentos legales, conversaciones, texto técnico).
+- Riesgo de alucinación inherente a los modelos generativos de resumen; no se han publicado evaluaciones de factualidad (p. ej. faithfulness) en la información disponible.
+- La cuantización `q4f16` reduce la fidelidad frente a float32 a 0,977; `fp8` a 0,994 e `int16` a 0,998.
+- En navegador, la model card advierte de que el import `onnxruntime-web` antiguo mantiene un proveedor WebGPU previo en el que algunos grafos `fp16` dan salidas incorrectas; debe usarse `onnxruntime-web/webgpu` 1.30 o superior.
+- Los grafos float32 no se publican; no hay referencia reproducible en el repositorio para recalcular la fidelidad.
+- No se documentan sesgos específicos, pero al derivar de un modelo entrenado con noticias en inglés hereda los sesgos habituales de ese corpus.
+- Uso comercial permitido bajo Apache 2.0, respetando los términos de la licencia del modelo base.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Younicorn/distilbart-cnn-12-6-ONNX
+- Repositorio ONNX: https://huggingface.co/Younicorn/distilbart-cnn-12-6-ONNX
 - Modelo base: https://huggingface.co/sshleifer/distilbart-cnn-12-6
+- ONNX Runtime: https://onnxruntime.ai/
+- onnxruntime-web: https://www.npmjs.com/package/onnxruntime-web

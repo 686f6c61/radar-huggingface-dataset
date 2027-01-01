@@ -2,101 +2,100 @@
 
 ## Resumen
 
-Inkling-2-Mini-PrismShell es un ajuste fino (SFT con LoRA, rango 32) del modelo base thinkingmachines/Inkling-2-Mini, desarrollado por Flintglass Labs y publicado bajo licencia Apache-2.0. El entrenamiento se ha realizado exclusivamente sobre el corpus sintético flintglass/PrismShell-Hard-Corpus, compuesto por pipelines de línea de comandos Bash, AWK y sed verificados por ejecución real con LC_ALL=C en 14 dominios de entrenamiento. El modelo está especializado en generación de comandos de shell y tareas de automatización CLI/DevOps.
+Inkling-2-Mini-PrismShell (Wave 53) es un adaptador PEFT LoRA presentado por el usuario flintglass, derivado del modelo base thinkingmachines/Inkling-2-Mini. Está especializado en generación de scripts Bash robustos para tareas de SRE, DevOps y administración de Linux, con énfasis en pasar verificaciones estáticas de shellcheck y pruebas funcionales adversariales.
 
-El modelo se distribuye en precisión BF16 con pesos en formato safetensors, con una cuantización GGUF publicada en un repositorio separado (flintglass/Inkling-2-Mini-PrismShell-GGUF). El repositorio ocupa 54,9 GB, aunque el tamaño exacto de parámetros no está verificado ni disponible en la información proporcionada. Su relevancia radica en que un modelo pequeño ajustado específicamente supera en la tarea PrismShell-Hard a modelos frontera mucho más grandes evaluados zero-shot, con una tasa de comandos válidos del 98,80% y una reducción del 75,8% en tokens generados respecto al modelo base sin ajustar.
+El adaptador se entrenó sobre el corpus sintético flintglass/PrismShell-Hard-Corpus (3.200 ejemplos de entrenamiento, 300 de validación y 500 de test retenido), con verificación en vivo mediante shellcheck v0.10.0, bash -n y ejecución aislada con bash -euo pipefail. Según la model card, eleva la tasa de scripts que pasan todo el conjunto de comprobaciones (shellcheck sin avisos, pruebas visibles y pruebas ocultas) del 0,40% del base al 57,20%, y reduce la longitud media de salida un 47,8%.
 
-## Especificaciones tecnicas
+El modelo base se describe en la model card como una arquitectura MoE de 26B-A3B, aunque el recuento de parámetros no está verificado. El adaptador se distribuye bajo licencia Apache-2.0, está orientado exclusivamente al inglés y se publica como adapter_model.safetensors para uso con la librería PEFT; existe también una versión GGUF Q4_K_M independiente.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base thinkingmachines/Inkling-2-Mini; detalles internos no disponibles) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 (repositorio principal); GGUF (repositorio flintglass/Inkling-2-Mini-PrismShell-GGUF) |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
+| Arquitectura | Adaptador LoRA (PEFT) sobre modelo base MoE 26B-A3B (según model card del autor; recuento de parámetros sin verificar) |
+| Parámetros totales | No disponible (el adaptador es LoRA; el tamaño del repo es de 1,5 GB y no refleja el tamaño del modelo base) |
+| Parámetros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponibles para el adaptador; existe versión GGUF Q4_K_M publicada por separado |
+| Idiomas soportados | Inglés (en) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (adapter_model.safetensors) + configuración PEFT |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de thinkingmachines/Inkling-2-Mini y se ajusta mediante Tinker LoRA SFT con rango r=32, entrenado exclusivamente sobre flintglass/PrismShell-Hard-Corpus. Este corpus es 100% sintético y contiene pipelines de línea de comandos Bash, AWK y sed verificados por ejecución real con LC_ALL=C en 14 dominios de entrenamiento. La generación del corpus emplea un pipeline oráculo de ejecución Bash de doble modelo (google/gemma-4-26b-a4b-it y openai/gpt-oss-120b, ambos Apache-2.0), con splits estrictamente disjuntos por dominio SRE/DevOps.
+El repositorio contiene un adaptador LoRA PEFT que se carga sobre thinkingmachines/Inkling-2-Mini mediante PeftModel.from_pretrained. El modelo base se identifica como MoE 26B-A3B en la tabla comparativa de la model card, pero el recuento de parámetros figura sin verificar y no se proporcionan detalles sobre la arquitectura interna del adaptador (rango de LoRA, módulos objetivo, hiperparámetros).
 
-El checkpoint seleccionado corresponde a la época 2, elegido estrictamente sobre validation.jsonl (300 tareas, mejor val All-3 Pass@1 de 54,00%). No se dispone de información sobre el número total de tokens de entrenamiento, la composición detallada del dataset ni el uso de RLHF o DPO. La innovación principal es el dominio de especialización: el ajuste convierte a un modelo base que obtiene 0,00% en ejecución correcta en un modelo que alcanza 56,80% en All-3 Exec Pass@1, con una media de 93,1 tokens por respuesta frente a los 384,0 del modelo base sin ajustar.
+El entrenamiento se realizó exclusivamente con el corpus sintético flintglass/PrismShell-Hard-Corpus: 3.200 muestras de entrenamiento, 300 de validación y 500 de hard_test retenido. Cada script se verificó con shellcheck v0.10.0 (-S warning -s bash), bash -n y ejecución en sandbox con bash -euo pipefail, cubriendo casos adversarios como espacios, comillas, globs, nombres de fichero que empiezan por guion, ausencia de salto de línea final, códigos de salida y limpieza con trap. La selección de checkpoint se hizo únicamente sobre validación (best_epoch=1). No se menciona RLHF, DPO ni otro ajuste por preferencias.
 
 ## Capacidades
 
-- Generación de comandos de shell: pipelines de Bash, AWK y sed orientados a tareas de administración de sistemas y DevOps.
-- Generación de texto y conversación (pipeline text-generation, tag conversational).
-- Ejecución verificada de comandos: el modelo produce comandos válidos con una tasa del 98,80% según la evaluación del autor.
-- Razonamiento multi-paso implícito en la construcción de pipelines CLI compuestos.
-- Capacidad multilingüe limitada al inglés (idioma declarado: en).
-- No se dispone de información sobre soporte de tool calling, function calling, modo thinking, visión o audio.
+- Generación de scripts Bash conformes con shellcheck (tasa de cero avisos del 87,6% en hard_test).
+- Manejo robusto de casos límite en shell: espacios, comillas, globs, nombres de fichero con guion inicial, códigos de salida y limpieza con trap.
+- Tareas automatizables de SRE y DevOps en entornos Linux con utilidades coreutils.
+- Ejecución en sandbox con modos estrictos (set -euo pipefail).
+- Salidas más concisas que el modelo base (730,7 tokens de media frente a 1.399,8).
+- Idiomas: inglés.
+- No hay información sobre tool calling, function calling, modo agente, visión, audio, modo de razonamiento ni etiquetas think.
 
 ## Casos de uso
 
-- Automatización de tareas de administración de sistemas: el modelo genera pipelines Bash/AWK/sed para procesar ficheros y logs en entornos SRE/DevOps, un dominio para el que ha sido entrenado específicamente con ejecución verificada.
-- Asistente de terminal integrado en CLI: puede sugerir comandos válidos (98,80% de tasa de validez) para tareas cotidianas de shell, reduciendo la necesidad de documentación manual.
-- Generación de scripts de procesamiento de texto: AWK y sed son el núcleo del corpus de entrenamiento, lo que lo hace adecuado para transformaciones de ficheros en pipelines de datos.
-- Integración en herramientas de DevOps: el modelo puede alimentar asistentes de autocompletado o corrección de comandos en plataformas de infraestructura, gracias a su baja longitud media de respuesta (93,1 tokens).
-- Evaluación y benchmarking de modelos CLI: sirve como referencia de ajuste fino especializado frente a modelos frontera zero-shot en tareas de shell.
-- Generación de comandos en entornos con restricciones de licencia: al ser Apache-2.0, puede desplegarse en productos comerciales sin restricciones de copyleft.
-- Asistente de depuración de pipelines: puede proponer variantes corregidas de comandos fallidos en contextos de procesamiento de texto y ficheros.
+- Generación de scripts de respaldo y rotación en servidores Linux: el modelo produce scripts que pasan shellcheck sin avisos y manejan correctamente nombres con espacios o caracteres especiales, lo que reduce el riesgo de fallos en producción.
+- Automatización de tareas de mantenimiento programadas (cron): útil para escribir scripts con manejo correcto de códigos de salida y limpieza con trap, requisito habitual en tareas que se ejecutan desatendidas.
+- Revisión y corrección de scripts existentes: dado que el modelo está alineado con reglas de shellcheck, puede emplearse como asistente para señalar buenas prácticas y patrones problemáticos en scripts Bash.
+- Pipelines de CI/CD de validación de scripts: puede integrarse en flujos que generen o corrijan scripts y luego los validen con shellcheck y pruebas en sandbox, aprovechando la tasa de cero avisos.
+- Asistencia a equipos de SRE en tareas repetitivas de administración (gestión de ficheros, análisis de directorios, scripting de operaciones locales): el entrenamiento en tareas de shell coreutils encaja con este perfil.
+- Herramienta interna para desarrolladores que necesitan generar scripts Bash rápidos y seguros como borradores antes de revisión humana: la longitud media de salida reducida (730,7 tokens) acelera la revisión.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre PrismShell-Hard (hard_test, n = 500 tareas / 1.500 ejecuciones en sandbox, 4 dominios no vistos), con temperature=0.0, max_tokens=384 y ejecución real de bash (LC_ALL=C) contra ficheros de muestra visibles y 2 fixtures ocultos de casos límite.
+Resultados en hard_test (n=500) reportados en la model card del autor:
 
-| Modelo | All-3 Exec Pass@1 | Sample Exact | Valid Cmd Rate | Avg Tokens |
-|---|---:|---:|---:|---:|
-| flintglass/Inkling-2-Mini-PrismShell (Ep 2) | 56,80% | 63,40% | 98,80% | 93,1 |
-| thinkingmachines/Inkling-2-Mini (base sin ajustar) | 0,00% | 0,00% | 0,00% | 384,0 |
-| Gemma-4-31B-IT | 41,20% | 49,20% | 85,40% | 94,3 |
-| DeepSeek-V3.2 | 40,40% | 51,60% | 93,60% | 73,2 |
-| GPT-OSS-120B | 39,80% | 48,40% | 66,20% | 293,2 |
-| Qwen3.8-27B | 36,20% | 42,80% | 74,60% | 88,4 |
-| Qwen3.6-35B-A3B | 33,00% | 40,00% | 81,40% | 78,9 |
+| Modelo | All-Shell Pass@1 | ShellCheck sin avisos | Visible Pass | Hidden Pass | Tokens medios |
+|---|---:|---:|---:|---:|---:|
+| Inkling-2-Mini-PrismShell (26B-A3B MoE) | 57,20% | 87,6% | 68,2% | 57,2% | 730,7 |
+| Qwen3.6-35B-A3B | 35,20% | 68,0% | 42,2% | 35,2% | 1.405,5 |
+| Gemma-4-31B-IT | 34,40% | 84,2% | 42,4% | 34,4% | 945,6 |
+| GPT-OSS-120B | 33,00% | 80,0% | 39,0% | 33,0% | 2.115,3 |
+| Qwen3.8-27B | 29,60% | 65,4% | 34,6% | 29,6% | 1.404,5 |
+| DeepSeek-V3.2 | 21,40% | 64,6% | 27,4% | 21,4% | 1.362,9 |
+| Inkling-2-Mini (base idéntico) | 0,40% | 3,0% | 0,6% | 0,4% | 1.399,8 |
 
-Nota del autor: los baselines frontera se evaluaron zero-shot sin ajuste fino sobre este corpus. Todos los splits emplean dominios SRE/DevOps estrictamente disjuntos sintetizados por el mismo pipeline oráculo de doble modelo.
+Nota: los benchmarks son de dominio específico (tareas Bash puras y coreutils) y autoreportados por el autor.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (el tamaño de parámetros no está verificado; el repositorio ocupa 54,9 GB en BF16, dato que no debe usarse para inferir el tamaño del modelo).
+- VRAM estimada para inferencia: no disponible para el adaptador; para la versión GGUF Q4_K_M el autor indica un tamaño de 16,28 GB.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: cuantizaciones GGUF disponibles en flintglass/Inkling-2-Mini-PrismShell-GGUF, lo que permite despliegue con llama.cpp u Ollama; no se especifican otras opciones (vLLM, TGI) en la información disponible.
-- Latencia y throughput estimados: no disponible.
+- Cabida en GPU de consumo: no disponible. El tamaño de la versión Q4_K_M (16,28 GB) está en el rango de GPUs con 24 GB de VRAM (como RTX 4090) para el modelo cuantizado completo, pero el autor no aporta mediciones.
+- Opciones de despliegue: PEFT con transformers para el adaptador LoRA; llama.cpp y Ollama para la versión GGUF (flintglass/Inkling-2-Mini-PrismShell-GGUF).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | All-3 Exec Pass@1 | Valid Cmd Rate | Avg Tokens | Licencia | Disponibilidad |
+| Modelo | All-Shell Pass@1 | ShellCheck sin avisos | Tokens medios | Licencia | Disponibilidad |
 |---|---:|---:|---:|---|---|
-| Inkling-2-Mini-PrismShell | 56,80% | 98,80% | 93,1 | Apache-2.0 | Hugging Face (safetensors + GGUF) |
-| Gemma-4-31B-IT | 41,20% | 85,40% | 94,3 | no disponible | Hugging Face (google/gemma-4-31b-it) |
-| DeepSeek-V3.2 | 40,40% | 93,60% | 73,2 | no disponible | Hugging Face (deepseek/deepseek-v3.2) |
-| GPT-OSS-120B | 39,80% | 66,20% | 293,2 | no disponible | Hugging Face (openai/gpt-oss-120b) |
-| Qwen3.8-27B | 36,20% | 74,60% | 88,4 | no disponible | Hugging Face (qwen/qwen3.8-27b) |
-| Qwen3.6-35B-A3B | 33,00% | 81,40% | 78,9 | no disponible | Hugging Face (qwen/qwen3.6-35b-a3b) |
+| Inkling-2-Mini-PrismShell | 57,20% | 87,6% | 730,7 | Apache-2.0 | Adapter PEFT + GGUF |
+| Qwen3.6-35B-A3B | 35,20% | 68,0% | 1.405,5 | No disponible en la ficha | No disponible en la ficha |
+| Gemma-4-31B-IT | 34,40% | 84,2% | 945,6 | No disponible en la ficha | No disponible en la ficha |
+| GPT-OSS-120B | 33,00% | 80,0% | 2.115,3 | No disponible en la ficha | No disponible en la ficha |
+| DeepSeek-V3.2 | 21,40% | 64,6% | 1.362,9 | No disponible en la ficha | No disponible en la ficha |
 
-La comparativa se limita a la tarea PrismShell-Hard; no se dispone de datos de parámetros, contexto ni rendimiento general de estos modelos en la información proporcionada.
+La comparativa se basa exclusivamente en los resultados publicados en la model card del autor; no se dispone de información independiente sobre los modelos de referencia.
 
 ## Limitaciones y advertencias
 
-- Especialización estrecha: el ajuste se ha realizado exclusivamente sobre pipelines Bash, AWK y sed; el rendimiento fuera de ese dominio no está evaluado.
-- Sesgo de distribución sintética: todo el corpus de entrenamiento es sintético y generado por un pipeline oráculo de doble modelo, con dominios SRE/DevOps disjuntos; puede no reflejar la diversidad de entornos reales.
-- Idioma: solo inglés declarado; no hay soporte multilingüe verificado.
-- Riesgo de alucinación: no se han publicado métricas de alucinación fuera de la tarea de ejecución; los comandos pueden ser sintácticamente válidos pero semánticamente incorrectos en entornos no vistos.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el modelo base y los datasets del pipeline oráculo tienen sus propias condiciones que deben verificarse.
-- Datos incompletos: no se dispone de tamaño de parámetros, longitud de contexto ni requisitos de hardware verificados; el tamaño del repositorio (54,9 GB) no debe usarse para inferir el tamaño del modelo.
-- Evaluación del autor: los benchmarks proceden de la model card del propio autor y no han sido replicados de forma independiente.
-- Sin descargas ni likes registrados en el momento de la consulta, lo que indica una validación comunitaria inexistente.
+- Distribución sintética y acotada: los benchmarks cubren solo tareas Bash puras con coreutils; la orquestación SSH multi-host y las herramientas interactivas TTY quedan fuera de la distribución evaluada.
+- Riesgo de alucinación en scripts fuera de ese dominio: podría generar código plausibles pero incorrectos en contextos no representados en el corpus.
+- Sesgos: no se documentan sesgos específicos, pero el corpus sintético puede inducir patrones particulares que no se generalicen.
+- Idioma: solo inglés según la etiqueta de idioma; no se garantiza calidad en otros idiomas.
+- Licencia: Apache-2.0 para el adaptador; no se especifica en la ficha la licencia del modelo base, que debe verificarse antes de su uso comercial.
+- Parámetros: el tamaño de 26B-A3B aparece en la model card sin verificar; el tamaño del repo (1,5 GB) corresponde únicamente al adaptador y no debe usarse para estimar requisitos de inferencia.
+- Valoración de calidad: los benchmarks son autonombreportados por el autor; no hay evaluación externa.
+- No hay información sobre contexto máximo, cuantizaciones admitidas por el adaptador ni requisitos concretos de despliegue.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/flintglass/Inkling-2-Mini-PrismShell
-- Cuantizaciones GGUF: https://huggingface.co/flintglass/Inkling-2-Mini-PrismShell-GGUF
+- Repositorio del adaptador: https://huggingface.co/flintglass/Inkling-2-Mini-PrismShell
+- Versión GGUF: https://huggingface.co/flintglass/Inkling-2-Mini-PrismShell-GGUF
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Dataset de entrenamiento: https://huggingface.co/datasets/flintglass/PrismShell-Hard-Corpus
-- Dataset relacionado: https://huggingface.co/datasets/flintglass/PrismJQ-Hard-Corpus
-- Dataset relacionado: https://huggingface.co/datasets/flintglass/PrismRegex-Hard-Corpus
+- Conjunto de datos: https://huggingface.co/datasets/flintglass/PrismShell-Hard-Corpus

@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "kakanien/hofdichter-GGUF",
+  "slug": "kakanien-hofdichter-gguf",
+  "author": "kakanien",
+  "url": "https://huggingface.co/kakanien/hofdichter-GGUF",
+  "created_at": "2027-01-01T12:33:39.000Z",
+  "updated_at": "2027-01-01T12:39:40.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "de"
+  ],
+  "tags": [
+    "gguf",
+    "kakanien",
+    "historical-german",
+    "ollama",
+    "qwen3",
+    "text-generation",
+    "de",
+    "base_model:kakanien/hofdichter",
+    "base_model:quantized:kakanien/hofdichter",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 14768307200,
+  "parameters_human": "14.77B",
+  "storage_bytes": 24700297920,
+  "storage_human": "24.7 GB",
+  "context_length": 40960,
+  "base_model": "kakanien/hofdichter",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

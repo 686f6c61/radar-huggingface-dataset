@@ -2,100 +2,103 @@
 
 ## Resumen
 
-TinyASR es una colección de modelos de reconocimiento automático del habla (ASR) multilingüe y una biblioteca de inferencia ligera desarrolladas por TelegramMessenger, orientadas a ejecución en dispositivo (móvil, escritorio y navegador mediante WebAssembly). El paquete cubre 75 idiomas y variantes de escritura con packs cuantizados en INT4 de aproximadamente 30-38 MiB comprimidos con gzip y unos 46 MB en RAM, manteniendo los pesos cuantizados en memoria.
+TinyASR es una colección de modelos de reconocimiento automático del habla (ASR) multilingües desarrollada por TelegramMessenger y publicada en el repositorio `TelegramMessenger/TinyASR` de Hugging Face. El proyecto combina una biblioteca de inferencia escrita en Rust con modelos Zipformer/Zapformer cuantizados a INT4, junto con checkpoints en float32 para reentrenamiento y ajuste fino. Su objetivo es ofrecer precisión competitiva en 75 idiomas con un tamaño de descarga muy reducido (aproximadamente 30–38 MiB comprimidos por modelo) y un consumo de memoria en torno a 100 MiB en RAM, lo que permite ejecución en dispositivos móviles, escritorio y navegador mediante WebAssembly.
 
-La relevancia actual del proyecto radica en que ofrece una alternativa de ASR multilingüe con huella de memoria mínima, inferencia en streaming con revisión de segunda pasada sobre contexto completo, puntuación, mayúsculas, marcas de tiempo por palabra, detección de actividad de voz (Silero VAD), detección de fin de turno e identificación de idioma hablado (`tinylid`, 78 idiomas, encoder de Whisper-tiny en 4 bits, ~4 MiB). Todo ello con una biblioteca Rust sin dependencias externas y kernels SIMD para ARM, x86_64 y WebAssembly.
+La propuesta resulta relevante porque traslada un ASR multilingüe de calidad a entornos con recursos limitados, con inferencia en streaming y una segunda pasada de mayor precisión sobre audio completo. El paquete incluye componentes auxiliares: detección de actividad de voz con Silero VAD, identificación del idioma hablado (`tinylid`, 78 idiomas, basada en el encoder de Whisper-tiny en 4 bits, unos 4 MiB) y segmentación de párrafos (`tinypar`, 700 KB). La licencia es Apache 2.0 y el repositorio ocupa 11,4 GB, aunque los modelos de ejecución individuales son mucho más pequeños.
 
-El repositorio de Hugging Face (11,4 GB) incluye tanto los modelos cuantizados de runtime (`*.tzf.gz`, 38 packs de idioma) como checkpoints en float32 en formato safetensors para los 40 modelos, además de scripts de entrenamiento, ajuste fino, promediado de checkpoints y cuantización consciente del entrenamiento (QAT). La arquitectura se basa en Zapformer/Zipformer según las etiquetas del repositorio.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Zapformer / Zipformer (según etiquetas del repositorio) |
-| Parámetros totales | No disponible (el tamaño por modelo es de ~30-38 MiB comprimidos en INT4, ~46 MB en RAM) |
-| Parámetros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | No disponible (ventana de contexto completa para la segunda pasada; sin cifra publicada) |
-| Tipos de cuantización | INT4 (pesos de runtime) y float32 (checkpoints) |
-| Idiomas soportados | 75 idiomas y variantes de escritura (af, am, ar, as, az, ba, be, bg, bn, bs, cs, da, de, el, en, es, et, fa, fi, fr, gu, he, hi, hr, hu, hy, id, is, it, ja, ka, kk, km, kn, ko, ku, ky, lo, lt, lv, mk, ml, mn, mr, ms, my, nb, nl, nn, or, pa, pl, pt, ro, ru, si, sk, sl, sq, sr, sv, ta, te, tg, th, tk, tr, tt, uk, ur, uz, vi, yue, zh) |
-| Licencia | GPL-3.0 |
-| Formato de pesos | Safetensors (float32), `.tzf.gz` (runtime cuantizado INT4), `.tpar.gz`, ONNX (Silero VAD) |
+| Arquitectura | Zipformer / Zapformer (red neuronal para ASR en streaming) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (ventana de audio en streaming; segunda pasada sobre contexto completo) |
+| Tipos de cuantizacion | INT4 (modelos de ejecución `*.tzf.gz`); checkpoints float32 en safetensors |
+| Idiomas soportados | 75 idiomas y variantes de escritura (entre ellos es, en, fr, de, pt, ru, zh, ar, hi, ja, ko, yue) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (float32) y `.tzf.gz` (runtime cuantizado INT4) |
+| Tamano por modelo | ~30–38 MiB comprimido (gzip); ~100 MiB en RAM |
+| Libreria | tinyasr (Rust, con C API y WebAssembly) |
+| Pipeline | automatic-speech-recognition |
+| Componentes auxiliares | `tinylid` (LID, 78 idiomas, ~4 MiB), `tinypar` (segmentación de párrafos, ~700 KB), `silero_vad.onnx.gz` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura indicada en las etiquetas del repositorio es Zapformer/Zipformer, un tipo de red neuronal para ASR en streaming. Los modelos se distribuyen en dos formatos: packs de runtime cuantizados en INT4 (`.tzf.gz`, 38 packs de idioma) y checkpoints en float32 en formato safetensors (40 modelos, incluyendo 30 checkpoints maestros de entrenamiento y 10 checkpoints de runtime desquantizados). El repositorio incluye los tokenizadores SentencePiece recuperados, `config.json`, `tokens.json` y un `checkpoints/manifest.json`.
+Los modelos principales son variantes de Zipformer/Zapformer, una familia de arquitecturas de codificador para reconocimiento del habla orientada a streaming con atención eficiente y bloques con estructura tipo transformer apilada. El repositorio incluye 40 modelos: 30 checkpoints originales de entrenamiento/maestro (`model.safetensors`) y 10 checkpoints de ejecución desquantizados (`model.dequantized.safetensors`), todos ellos en float32 dentro de `checkpoints/float32/`, junto con `config.json`, `tokens.json` y tokenizadores SentencePiece recuperados.
 
-El proceso de entrenamiento documentado en `train/README.md` cubre preparación de datos (cortes de audio, `mix.json`), entrenamiento de tokenizadores, entrenamiento desde cero, ajuste fino de checkpoints float32, promediado de checkpoints, cuantización consciente del entrenamiento (QAT) y exportación a `.tzf.gz`. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. Como innovaciones técnicas destacables, el proyecto incorpora kernels SIMD específicos para ARM (`i8mm`, `dotprod`, NEON), x86_64 (AVX-512 VNNI, AVX-VNNI, AVX2, AVX) y WebAssembly (SIMD128), así como decodificación en streaming con actualización en tiempo real y una segunda pasada de mayor precisión sobre grabaciones completas (`beam=4`).
+El flujo de entrenamiento documentado en `train/` cubre preparación de datos, entrenamiento del tokenizador, entrenamiento desde cero, ajuste fino de checkpoints float32, promediado de checkpoints, entrenamiento consciente de cuantización (QAT) y exportación a `.tzf.gz`. La cuantización a INT4 se aplica sobre los modelos de ejecución, mientras que los checkpoints float32 se conservan para entrenamiento y ajuste. No se detallan en la información disponible el número exacto de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO, ya que el material se centra en la biblioteca y en el procedimiento de entrenamiento más que en la descripción del corpus.
 
 ## Capacidades
 
-- Reconocimiento automático del habla multilingüe en 75 idiomas y variantes de escritura.
-- Streaming en tiempo real con actualización continua de la frase abierta.
-- Segunda pasada de contexto completo para mayor precisión sobre audio ya grabado.
+- Reconocimiento automático del habla en 75 idiomas y variantes de escritura.
+- Inferencia en streaming con actualizaciones en tiempo real de la frase abierta.
+- Segunda pasada de mayor precisión sobre grabaciones completas (modo de contexto completo).
 - Puntuación y capitalización automáticas en la salida.
-- Marcas de tiempo por palabra.
-- Segmentación automática en párrafos para textos largos (>300 caracteres), mediante el componente `tinypar` (~700 KB).
-- Detección de actividad de voz integrada con Silero VAD.
-- Detección de fin de turno (end-of-turn detection).
-- Identificación de idioma hablado con `tinylid` (78 idiomas, 4 bits, ~4 MiB), operando solo sobre el habla detectada por Silero VAD.
-- Ejecución en dispositivo (móvil, escritorio y navegador con WebAssembly) con biblioteca Rust sin dependencias y API C (`include/tinyasr.h`, `include/tinylid.h`).
-- Capacidades de voz (ASR y LID); no se documentan capacidades de visión, generación de texto general ni tool calling.
+- Marcas de tiempo a nivel de palabra.
+- Segmentación automática en párrafos para textos largos (>300 caracteres) mediante `tinypar`.
+- Detección de actividad de voz integrada (Silero VAD) y detección de fin de turno.
+- Identificación del idioma hablado con `tinylid` (78 idiomas), con API C propia (`include/tinylid.h`).
+- Ejecución local sin dependencias externas: biblioteca Rust multihilo con kernels SIMD para ARM (`i8mm`, `dotprod`, NEON), x86_64 (AVX-512 VNNI, AVX-VNNI, AVX2, AVX) y WebAssembly (SIMD128).
+- No se mencionan capacidades de visión, audio generativo ni tool calling; el alcance es exclusivamente ASR y componentes asociados.
 
 ## Casos de uso
 
-- Dictado en vivo en aplicaciones móviles: el modo de streaming con actualización en tiempo real de la frase abierta permite mostrar transcripciones provisionales mientras el usuario habla, con la segunda pasada de contexto completo mejorando la precisión al cerrar cada turno.
-- Subtitulado y transcripción de grabaciones largas: las marcas de tiempo por palabra y la segmentación en párrafos (`tinypar`, >300 caracteres) facilitan la generación de subtítulos sincronizados y documentos estructurados a partir de audio.
-- Integración en aplicaciones de mensajería: `tinylid` identifica el idioma hablado y el VAD filtra silencios, permitiendo transcribir notas de voz en 75 idiomas sin enviar el audio a la nube.
-- Transcripción en navegador con WebAssembly: los kernels SIMD128 y la API C permiten ejecutar ASR en el cliente web sin infraestructura de servidor, útil para aplicaciones de privacidad.
-- Asistentes de voz con detección de fin de turno: la detección de end-of-turn integrada posibilita decidir cuándo el usuario ha terminado de hablar para activar respuestas en un pipeline de diálogo.
-- Ajuste fino para dominios específicos: los checkpoints float32 en safetensors, los scripts de ajuste fino, QAT y exportación a `.tzf.gz` permiten adaptar los modelos a vocabulario o acentos particulares y desplegarlos en dispositivo.
-- Transcripción de contenido audiovisual: la referencia de integración con Telegram-Android incluye captioning de vídeo y audio y dictado en vivo, sirviendo como modelo de integración real.
+- Atención al cliente automatizada: el modelo puede transcribir conversaciones multi-turno en tiempo real gracias al streaming y a la detección de fin de turno, con la segunda pasada disponible para transcribir con mayor precisión las llamadas grabadas.
+- Subtitulado y transcripción de reuniones: la salida con puntuación, capitalización y marcas de tiempo por palabra permite generar subtítulos sincronizados y actas segmentadas en párrafos mediante `tinypar`.
+- Aplicaciones móviles sin conexión: con modelos de ~30–38 MiB y ~100 MiB de RAM, es viable incluir ASR multilingüe en apps nativas que no pueden depender de la nube, con rendimiento de ~39× tiempo real en Samsung Galaxy Z Fold7.
+- Transcripción en navegador: la compilación a WebAssembly con SIMD128 permite dictado y transcripción local en páginas web, con ~60× tiempo real en Chrome sobre Apple M5 Pro con 4 hilos.
+- Procesado por lotes de audio en servidores ligeros: la segunda pasada con `beam=4` ofrece mayor precisión sobre grabaciones completas para pipelines de transcripción de archivos, podcasts o archivos de voz.
+- Detección de idioma en flujos de entrada: `tinylid` permite enrutar audio hacia el paquete de idioma adecuado antes de la transcripción, útil en plataformas multilingües de contenidos de usuario.
+- Integración en sistemas de telefonía y VoIP: la API C (`libtinyasr.a`, cabeceras `tinyasr.h` y `tinylid.h`) facilita incrustar el reconocedor en servicios existentes escritos en C/C++ o Rust.
 
 ## Benchmarks y rendimiento
 
-| Tamaño | Idioma | Corpus | tinyasr (WER / CER) | MLKit (WER / CER) | Apple Speech (WER / CER) | Apple Dict (WER / CER) |
-|---|---|---|---|---|---|---|
-| 31,9 MiB | English | FLEURS | 7,8 / 3,4 | 11,6 / 5,6 | 7,4 / 3,2 | 12,1 / 5,6 |
-| 31,9 MiB | English | Common Voice 17 | 13,5 / 6,6 | 22,3 / 12,9 | 11,7 / 5,8 | 20,4 / 11,7 |
-| 31,9 MiB | Russian | FLEURS | 5,1 / 1,4 | 11,6 / 3,4 | — | — |
+Los datos publicados corresponden a WER/CER sobre FLEURS y Common Voice 17 para una parte de los idiomas. La tabla siguiente recoge la comparación con MLKit, Apple Speech y Apple Dict en inglés y ruso, con el tamaño del modelo indicado.
 
-La tabla proporcionada se trunca en el caso de Russian; el benchmark completo está disponible en https://dkaraush.github.io/tinyasr/benchmark.html. Según la model card, en modo de segunda pasada con contexto completo (`beam=4`) la inferencia alcanza aproximadamente 39× tiempo real en un Samsung Galaxy Z Fold7, 120× tiempo real en Apple Silicon (M5 Pro, 4 hilos) y 60× tiempo real en Chrome (M5 Pro, 4 hilos).
+| Tamano | Idioma | Dataset | tinyasr (WER/CER) | MLKit | Apple Speech | Apple Dict |
+|---|---|---|---|---|---|---|
+| 31,9 MiB | Inglés | FLEURS | 7,8 / 3,4 | 11,6 / 5,6 | 7,4 / 3,2 | 12,1 / 5,6 |
+| 31,9 MiB | Inglés | Common Voice 17 | 13,5 / 6,6 | 22,3 / 12,9 | 11,7 / 5,8 | 20,4 / 11,7 |
+| 31,9 MiB | Ruso | FLEURS | 5,1 / 1,4 | 11,6 / 3,4 | — | 10,8 / — |
+
+Los resultados completos para los 75 idiomas están en el benchmark publicado en `https://dkaraush.github.io/tinyasr/benchmark.html`. La información disponible no incluye números propios de latencia o throughput medidos en microcontroladores ni en GPUs dedicadas; las cifras de rendimiento recogidas corresponden a factores de tiempo real en dispositivos concretos (Galaxy Z Fold7 y Apple M5 Pro).
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: ~46 MB en RAM por modelo cargado con pesos INT4 cuantizados en memoria; los packs de runtime ocupan ~30-38 MiB comprimidos en gzip.
-- GPUs recomendadas: no disponible (el diseño está orientado a CPU en dispositivo, móvil, escritorio y navegador; no se listan GPUs específicas como A100, H100 o RTX 4090).
-- ¿Cabe en GPU de consumo? No hay datos específicos de VRAM para GPU, pero la huella es mínima (~46 MB), por lo que es viable en cualquier GPU o incluso solo en CPU; los benchmarks de velocidad citados corresponden a dispositivos móviles y CPU de Apple Silicon, no a GPU.
-- Opciones de despliegue: biblioteca nativa Rust con API C (`libtinyasr.a`, cabeceras `tinyasr.h` y `tinylid.h`), WebAssembly en navegador (demo web en https://dkaraush.github.io/tinyasr/web/), e integración de ejemplo en Telegram-Android. No se mencionan vLLM, llama.cpp, Ollama ni TGI (son motores para LLM, no aplicables aquí).
-- Latencia y throughput: ~39× tiempo real en Samsung Galaxy Z Fold7, ~120× tiempo real en Apple Silicon M5 Pro (4 hilos) y ~60× tiempo real en Chrome (M5 Pro, 4 hilos), en modo de segunda pasada de contexto completo (`beam=4`).
+- VRAM/RAM: los modelos cuantizados INT4 requieren aproximadamente 100 MiB de RAM en ejecución; los checkpoints float32 ocupan más espacio y no están pensados para inferencia en producción directa.
+- GPU recomendadas: no se especifican GPU concretas. El proyecto prioriza CPU y aceleración SIMD (ARM NEON, `i8mm`, `dotprod`; x86 AVX-512 VNNI, AVX-VNNI, AVX2). Cabe en cualquier GPU de consumo si se porta la inferencia, pero la información disponible no documenta soporte CUDA o ROCm.
+- Ejecución en dispositivos de consumo: sí, el caso de uso declarado es móvil, escritorio y navegador. Rendimiento medido: ~39× tiempo real en Samsung Galaxy Z Fold7, ~120× tiempo real en Apple M5 Pro con 4 hilos (nativo) y ~60× tiempo real en Chrome (WebAssembly, M5 Pro, 4 hilos) en segunda pasada con `beam=4`.
+- Opciones de despliegue: biblioteca Rust con C API (`cargo build --release --features c-api`), WebAssembly, y modelos descargables por separado desde Hugging Face (`hf download`). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: expresados como múltiplos de tiempo real; no se proporcionan cifras absolutas de milisegundos por segundo de audio.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamaño | Idiomas | Licencia | Disponibilidad | Rendimiento (FLEURS EN, WER / CER) |
+| Modelo | Tamano | Idiomas | Licencia | Ejecucion local | Rendimiento (referencia disponible) |
 |---|---|---|---|---|---|
-| tinyasr | ~30-38 MiB (INT4) | 75 | GPL-3.0 | Hugging Face, GitHub, WebAssembly | 7,8 / 3,4 |
-| MLKit | No disponible | No disponible | Propietaria (Google) | SDK Android/iOS | 11,6 / 5,6 |
-| Apple Speech | No disponible | No disponible | Propietaria (Apple) | SDK Apple | 7,4 / 3,2 |
-| Apple Dict | No disponible | No disponible | Propietaria (Apple) | SDK Apple | 12,1 / 5,6 |
+| tinyasr | ~30–38 MiB INT4 (~100 MiB RAM) | 75 | Apache 2.0 | Si, nativo y WebAssembly | WER inglés FLEURS 7,8; ruso FLEURS 5,1 (según idoma) |
+| MLKit | no disponible | no disponible | Propietaria | Si, SDK de Google | Inglés FLEURS 11,6 / 5,6; ruso 11,6 / 3,4 |
+| Apple Speech | no disponible | no disponible | Propietaria | Solo ecosistema Apple | Inglés FLEURS 7,4 / 3,2; ruso no disponible |
+| Apple Dict | no disponible | no disponible | Propietaria | Solo ecosistema Apple | Inglés FLEURS 12,1 / 5,6; ruso 10,8 |
 
-En Common Voice 17 para inglés, tinyasr obtiene 13,5 / 6,6 frente a 22,3 / 12,9 de MLKit, 11,7 / 5,8 de Apple Speech y 20,4 / 11,7 de Apple Dict. Los datos de parámetros y contexto de los modelos comparados no están disponibles en la información proporcionada.
+La comparativa se limita a los sistemas de referencia que aparecen en el benchmark oficial; no se incluyen en la información disponible otros modelos open source de ASR como Whisper o Conformer para comparar directamente.
 
 ## Limitaciones y advertencias
 
-- Licencia GPL-3.0: impone obligaciones de copyleft al distribuir código derivado, lo que puede ser restrictivo para integración en productos propietarios; revisar la compatibilidad antes de uso comercial.
-- No se documentan sesgos específicos del modelo en la información disponible; al ser multilingüe con 75 idiomas, la cobertura y precisión variarán entre idiomas y acentos (los datos de benchmark disponibles solo cubren inglés y ruso de forma parcial).
-- Riesgo de alucinación: no se documenta explícitamente, pero como modelo ASR la salida está restringida al texto reconocido; aplicar criterios de revisión en producción por errores de transcripción (los WER/CER publicados oscilan entre ~5 y ~14 según idioma y corpus).
-- No se especifica la longitud máxima de audio ni la ventana de contexto del modelo; los datos de memoria (~46 MB) corresponden al modelo, no a la configuración de audio máximo procesable.
-- El repositorio de Hugging Face ocupa 11,4 GB por incluir checkpoints float32 y scripts de entrenamiento, aunque los modelos de runtime cuantizados son mucho más pequeños (~30-38 MiB).
-- El pipeline ASR no incluye capacidades de generación de texto general, tool calling ni razonamiento; usarlo solo para transcripción y LID.
-- La información de benchmarks disponible en la model card se trunca para idiomas más allá del inglés y el ruso; consultar el benchmark completo para el resto.
+- No se publican datos sobre sesgos lingüísticos, acento o género; al cubrir 75 idiomas, el rendimiento será desigual entre idiomas y variantes de escritura, como muestran los benchmark parciales.
+- El riesgo de alucinación en ASR se traduce en transcripciones erróneas o inserciones en audio ruidoso; la doble pasada y el VAD ayudan, pero no eliminan este riesgo.
+- La longitud de contexto de audio no está especificada; la segunda pasada opera sobre "contexto completo", pero no se documenta el límite exacto por segmento.
+- Los checkpoints float32 y los modelos cuantizados INT4 no son intercambiables sin reexportación; para ajuste fino debe partirse de `checkpoints/float32/` y seguir el flujo de `train/`.
+- Aunque la licencia Apache 2.0 permite uso comercial, los componentes auxiliares (Silero VAD, `tinypar`, `tinylid`) tienen sus propias condiciones que deben revisarse antes de redistribuir.
+- Para producción en navegador debe verificarse el soporte de WebAssembly SIMD128 y el tamaño del binario resultante; el rendimiento variará de forma significativa según CPU y número de hilos.
+- No se documentan garantías sobre idiomas con escritura no latina ni sobre el parámetro de beam fuera de los valores medidos (`beam=4`).
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/TelegramMessenger/TinyASR
-- Repositorio GitHub (Rust / API C / WebAssembly): https://github.com/dkaraush/tinyasr
-- Demo web en vivo: https://dkaraush.github.io/tinyasr/web/
+- Modelo en Hugging Face: https://huggingface.co/TelegramMessenger/TinyASR
+- Repositorio GitHub (Rust / C API / WebAssembly): https://github.com/dkaraush/tinyasr
+- Demostración web: https://dkaraush.github.io/tinyasr/web/
 - Benchmark completo: https://dkaraush.github.io/tinyasr/benchmark.html
-- Integración de referencia en Telegram-Android: https://github.com/TelegramMessenger/Telegram-Android
-- Documentación de checkpoints: https://huggingface.co/TelegramMessenger/TinyASR/blob/main/checkpoints/README.md
-- Documentación de entrenamiento: https://huggingface.co/TelegramMessenger/TinyASR/blob/main/train/README.md
+- Documentación de integración: https://huggingface.co/TelegramMessenger/TinyASR/blob/main/INTEGRATION.md
+- Checkpoints float32: https://huggingface.co/TelegramMessenger/TinyASR/tree/main/checkpoints
+- Scripts de entrenamiento: https://huggingface.co/TelegramMessenger/TinyASR/tree/main/train

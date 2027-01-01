@@ -1,79 +1,84 @@
 # csukuangfj/sherpa-onnx-tiny-asr-zapformer-kk-int8
 
 ## Resumen
-`sherpa-onnx-tiny-asr-zapformer-kk-int8` es una conversión a ONNX cuantizado en int8 de TinyASR en su variante Zapformer para kazajo (código de idioma `kk`), publicada por `csukuangfj` a partir del checkpoint kazajo-kirguís de `TelegramMessenger/TinyASR`. El problema que resuelve es el reconocimiento automático del habla (ASR) en kazajo con un modelo ligero y empaquetado para inferencia local mediante `sherpa-onnx`, sin necesidad de dependencias de PyTorch.
 
-La exportación genera tres grafos ONNX (`*.int8.onnx`) correspondientes al encoder, el decoder y el joiner, cuantizados dinámicamente con ONNX Runtime, junto con un `tokens.txt` derivado del `tokens.json` original. El repositorio ocupa aproximadamente 0,1 GB, lo que facilita el despliegue en dispositivos con recursos limitados.
+TinyASR Zapformer (kk) en formato ONNX es una exportación cuantizada a int8 del checkpoint kazajo y kirguís del modelo TinyASR de Telegram Messenger, preparada por csukuangfj para su uso con sherpa-onnx. El modelo resuelve el reconocimiento automático del habla (ASR) en kazajo (código ISO `kk`) con un tamaño muy reducido, apto para despliegue en dispositivos con recursos limitados.
 
-Es relevante ahora para desarrolladores que necesitan un ASR de bajo coste para kazajo, un idioma poco cubierto por los modelos comerciales, ejecutable sobre CPU con cuantización int8 y bajo licencia GPL-3.0. No se publican detalles de arquitectura interna, tamaño de parámetros ni longitud de contexto en la información disponible.
+La relevancia de esta ficha radica en que se trata de un artefacto int8 de apenas 0,1 GB, orientado a inferencia en local o en el borde, con licencia Apache 2.0 y exportado mediante ONNX Runtime. La arquitectura Zapformer proviene del modelo base TelegramMessenger/TinyASR, pero los detalles concretos de parámetros, contexto y entrenamiento no figuran en la información proporcionada.
 
-## Especificaciones técnicas
+No hay descargas ni datos de benchmarks publicados en la información disponible; la ficha documenta fielmente lo que consta en la model card y marca como "no disponible" todo lo que no se ha facilitado.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (variante Zapformer de TinyASR, sin detalles en la información disponible) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
+| Arquitectura | Zapformer (base: TelegramMessenger/TinyASR); exportada a ONNX (encoder, decoder y joiner) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | int8 (cuantización dinámica con ONNX Runtime) |
-| Idiomas soportados | kazajo (`kk`); el checkpoint de origen cubre kazajo y kirguís |
-| Licencia | GPL-3.0 |
-| Formato de pesos | ONNX (`*.int8.onnx` para encoder, decoder y joiner) |
+| Tipos de cuantizacion | int8 (cuantizacion dinamica de ONNX Runtime sobre grafos FP32) |
+| Idiomas soportados | kazajo (kk) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | ONNX (`*.int8.onnx`); tokens en `tokens.txt` |
 
 ## Arquitectura y entrenamiento
-El modelo procede de `TelegramMessenger/TinyASR`, un ASR ligero en su variante Zapformer. La tarjeta de modelo no describe en detalle la arquitectura interna; se sabe que el checkpoint original se distribuye con encoder, decoder y joiner, lo que indica un esquema de reconocimiento de tipo CTC/transducer o similar, pero no se confirma en la información proporcionada.
 
-El entrenamiento original corresponde al checkpoint kazajo-kirguís de TinyASR (float32), con digest SHA-256 `6748de2ff5ff57b2bd66dd311b00f47c011f0611f72989808fcb1d1514f58bb3`. La conversión a ONNX se realiza con `scripts/tiny_asr/export_onnx.py` de `sherpa-onnx`, que exporta los tres subgrafos y aplica cuantización dinámica int8 sobre los grafos FP32. No hay información sobre número de tokens de entrenamiento, composición del dataset, RLHF o técnicas de optimización adicionales.
+El modelo deriva del checkpoint kazajo y kirguís de TelegramMessenger/TinyASR, identificado con el hash SHA-256 `6748de2ff5ff57b2bd66dd311b00f47c011f0611f72989808fcb1d1514f58bb3`. La exportación se realiza con el script `scripts/tiny_asr/export_onnx.py` de sherpa-onnx, que convierte los grafos FP32 del encoder, decoder y joiner a ONNX y aplica cuantización dinámica de ONNX Runtime para generar los ficheros int8. El archivo `tokens.json` del modelo original se transforma a `tokens.txt`.
+
+La información proporcionada no detalla el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF o DPO. Tampoco se especifican innovaciones técnicas adicionales más allá de la propia arquitectura Zapformer y del proceso de exportación y cuantización.
 
 ## Capacidades
-- Reconocimiento automático del habla monolingüe en kazajo.
-- Conversión de audio en formato PCM de 16 bits a transcripciones de texto mediante los grafos ONNX.
-- Inferencia ligera orientada a CPU gracias a la cuantización int8.
-- Integración directa con el runtime `sherpa-onnx` (encoder, decoder, joiner + `tokens.txt`).
-- No se documentan capacidades de traducción, diarización, puntuación, streaming incremental, tool calling ni agentes.
+
+- Reconocimiento automático del habla en kazajo (kk).
+- Inferencia mediante ONNX Runtime y sherpa-onnx, con modelos separados de encoder, decoder y joiner.
+- Cuantización int8 para reducir el tamaño del artefacto (repo de 0,1 GB) y facilitar el despliegue.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión, audio de entrada distinto al ASR ni modo de razonamiento.
+- Capacidades multilingües: solo kazajo según el campo `language: kk`.
 
 ## Casos de uso
-- Transcripción local en kazajo para aplicaciones de escritorio y móviles: los grafos ONNX int8 son ejecutables con el runtime `sherpa-onnx` sin PyTorch, lo que permite transcripciones sin conexión en dispositivos de recursos limitados.
-- Subtitulación de contenido en kazajo: el modelo convierte audio PCM de 16 bits (como el referenciado de Google FLEURS) en texto, adecuado para pipelines de subtitulación por lotes.
-- Indexación y búsqueda de audio en archivos en kazajo: la transcripción previa permite construir índices de texto sobre grabaciones existentes.
-- Trabajo de campo e investigación lingüística: grabaciones de corpus en kazajo pueden transcribirse localmente sin enviar audio a servicios en la nube.
-- Integración en herramientas de accesibilidad para hablantes de kazajo, con ASR ejecutándose en el dispositivo.
-- Preprocesado para entrenamiento de modelos de voz o de texto en kazajo: generar transcripciones preliminares de corpus de audio antes de anotaciones manuales.
-- Evaluación comparativa de ASR ligero en CPUs: el formato ONNX int8 facilita mediciones de latencia y carga en hardware modesto.
+
+- Transcripción de audio en kazajo en dispositivos locales: el modelo ONNX int8 de 0,1 GB puede ejecutarse en entornos con poca memoria gracias al formato cuantizado y a la integración con sherpa-onnx.
+- Subtitulado y actas de reuniones en kazajo: se alimentaría audio convertido a PCM de 16 bits y se obtendría la transcripción mediante el pipeline de encoder, decoder y joiner.
+- Integración en aplicaciones móviles o de borde: el tamaño reducido y el formato ONNX facilitan el despliegue sin GPU dedicada.
+- Procesamiento por lotes de archivos de audio en kazajo: el modelo puede combinarse con scripts de sherpa-onnx para transcribir colecciones de grabaciones.
+- Evaluación y prototipado de ASR en kazajo: sirve como base ligera para comparar calidad y latencia frente a otros modelos del mismo idioma.
+- Sistemas de voz a texto en entornos sin conexión: al ser un artefacto local con licencia Apache 2.0, permite su uso en aplicaciones que no pueden enviar audio a la nube.
 
 ## Benchmarks y rendimiento
+
 No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible; al tratarse de una cuantización int8 de un modelo ligero y ejecutable en CPU, el consumo es reducido, pero la tarjeta no publica cifras concretas.
+
+- VRAM estimada: no disponible de forma explícita; el tamaño del repositorio es de 0,1 GB en formato int8, lo que sugiere requisitos muy bajos.
 - GPU recomendadas: no disponible.
-- Cabe en GPU de consumo: no disponible (no se especifica un requisito mínimo de GPU; el formato ONNX int8 está orientado a ejecución en CPU).
-- Opciones de despliegue: `sherpa-onnx` (runtime principal del formato); inference con ONNX Runtime directamente.
-- Latencia y throughput estimados: no disponible.
+- Ejecución en GPU de consumo: no disponible; por el tamaño del artefacto es plausible que funcione en CPU, pero no se confirma en la información.
+- Opciones de despliegue: sherpa-onnx y ONNX Runtime, según la model card.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `sherpa-onnx-tiny-asr-zapformer-kk-int8` | no disponible | no disponible | sin benchmarks | GPL-3.0 | ONNX int8, vía sherpa-onnx |
-| `TelegramMessenger/TinyASR` (checkpoint original `kk-ky`) | no disponible | no disponible | no disponible | no disponible en esta ficha | safetensors float32 |
-| Otros ASR de sherpa-onnx | no disponible | no disponible | no disponible | variable | ONNX |
+No se dispone de datos de rendimiento ni de especificaciones detalladas de modelos comparables en la información proporcionada.
 
-La comparativa con otros modelos ASR ligeros para lenguas turquicas (por ejemplo, wav2vec2 o Whisper basados en kk) no puede elaborarse con datos concretos: no se dispone de parámetros ni resultados de benchmarks en la información proporcionada.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| csukuangfj/sherpa-onnx-tiny-asr-zapformer-kk-int8 | no disponible | no disponible | no disponible | Apache 2.0 | Hugging Face (ONNX) |
+| TelegramMessenger/TinyASR (checkpoint kk-ky) | no disponible | no disponible | no disponible | no disponible en la información | Hugging Face (safetensors FP32) |
+| Otros modelos ASR en kazajo | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-- Licencia GPL-3.0: implica obligaciones de copyleft para obras derivadas distribuidas; revisar implicaciones antes de uso comercial propietario.
-- Sin benchmarks publicados: el rendimiento real en kazajo no está documentado en la tarjeta.
-- Modelo monolingüe en kazajo: no está pensado para otros idiomas.
-- La cuantización dinámica int8 puede introducir pequeñas pérdidas de precisión respecto al checkpoint FP32.
-- Sin información sobre sesgos, tasas de alucinación ni limitaciones de longitud de audio.
-- Requiere audio en formato PCM de 16 bits y conocimiento del `tokens.txt` generado para la decodificación.
-- Fecha de creación muy reciente y sin descargas ni valoraciones: el modelo no ha sido validado por la comunidad.
+
+- Sesgos conocidos: no se documentan en la información proporcionada.
+- Riesgo de alucinación: no se documenta; al ser un modelo ASR, la calidad dependerá de las condiciones acústicas, pero no hay datos al respecto.
+- Limitaciones de contexto o idioma: el modelo está orientado a kazajo (`kk`) y no se documenta soporte para otros idiomas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la model card remite a la licencia del modelo original para más detalles.
+- Caveat para producción: el artefacto es una cuantización int8 derivada de un checkpoint FP32; no se aportan métricas de degradación por cuantización, por lo que conviene validar la precisión en el caso de uso concreto.
+- El modelo original corresponde a un checkpoint kazajo y kirguís, pero esta exportación declara únicamente kazajo; el comportamiento en kirguís no está garantizado.
 
 ## Enlaces
-- Repositorio Hugging Face: https://huggingface.co/csukuangfj/sherpa-onnx-tiny-asr-zapformer-kk-int8
-- Modelo base: https://huggingface.co/TelegramMessenger/TinyASR
-- Checkpoint kazajo-kirguís: https://huggingface.co/TelegramMessenger/TinyASR/tree/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/checkpoints/float32/kk-ky
-- Runtime sherpa-onnx: https://github.com/k2-fsa/sherpa-onnx
+
+- Hugging Face: https://huggingface.co/csukuangfj/sherpa-onnx-tiny-asr-zapformer-kk-int8
+- Modelo base: https://huggingface.co/TelegramMessenger/TinyASR/tree/7a22af6ecb5b28aab96afb92be6b528b079a4d7d
+- Checkpoint kk-ky: https://huggingface.co/TelegramMessenger/TinyASR/blob/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/checkpoints/float32/kk-ky/model.safetensors
+- Sherpa-onnx: https://github.com/k2-fsa/sherpa-onnx
 - Audio de prueba (Google FLEURS, kk_kz): https://huggingface.co/datasets/google/fleurs/resolve/70bb2e84b976b7e960aa89f1c648e09c59f894dd/data/kk_kz/audio/test.tar.gz
-- Licencia CC BY 4.0 de FLEURS: https://creativecommons.org/licenses/by/4.0/

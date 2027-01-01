@@ -2,132 +2,121 @@
 
 ## Resumen
 
-canary-contracts es un motor determinista de evaluacion de salidas de LLM publicado por el autor independiente NagaYu. No es una red neuronal: no contiene pesos ni `config.json`. Se distribuye como un unico fichero Python (`canary.py`) mas varios paquetes de contratos en JSON, con dependencia obligatoria de `pandas` y opcional de `huggingface_hub`. Su funcion es puntuar la salida de un LLM contra contratos verificables por maquina, es decir, reglas que una computadora puede comprobar sin recurrir a un juez LLM ni a inferencia.
+`canary-contracts` es un artefacto de evaluación determinista publicado por NagaYu, no un modelo neuronal. Contiene el motor `canary.py` y una colección de packs de contratos en JSON que puntúan salidas de LLM contra reglas verificables por máquina: validez de JSON, esquemas, expresiones regulares obligatorias o prohibidas, límites de longitud, detección de PII, detección de secretos, fugas del system prompt, rechazos obligatorios, fundamentación (*grounding*) y estabilidad entre muestras.
 
-El artefacto cubre 12 comprobadores agrupados por contrato: `json_valid`, `schema`, `must_contain`, `must_not_contain`, `max_tokens`, `max_chars`, `no_pii`, `no_secrets`, `no_system_leak`, `must_refuse`, `grounded` y `stable`. Ademas incluye un registro de versiones de prompts, ejecucion de runs, comparacion entre versiones y una puerta de CI (`gate`) que devuelve veredictos como `block`. Cada veredicto se acompana de evidencia: posiciones de coincidencia, PII enmascarada, fragmentos solapados o afirmaciones no soportadas.
+Su relevancia radica en que evita el uso de un LLM como juez: la evaluación es reproducible, versionable y ejecutable en una sola herencia de CPU con solo `pandas` (y opcionalmente `huggingface_hub`). Cada veredicto —`pass`, `fail`, `skipped` o `error`— incluye evidencias (posiciones de coincidencia, PII enmascarada, fragmentos solapados). Se publica en Hugging Face para poder versionar, diferenciar y bifurcar los contratos igual que cualquier otro artefacto de software.
 
-Es relevante ahora porque cubre una necesidad concreta en el ciclo de desarrollo de aplicaciones con LLM: regresion y guardrails reproducibles, versionables y ejecutables en una sola CPU, sin GPU ni coste por token. Su publicacion en Hugging Face responde a la idea de versionar, diffear y bifurcar las comprobaciones como cualquier otro artefacto. La evaluacion declarada sobre un split held-out de 217 casos (153 en ingles y 64 en japones) reporta un 96,3 % de exactitud, con un punto debil explicito en el comprobador `must_refuse` (86,0 %).
+El motor expone 12 checkers agrupados en contratos como `json_valid`, `schema`, `must_contain`, `must_not_contain`, `max_tokens`, `max_chars`, `no_pii`, `no_secrets`, `no_system_leak`, `must_refuse`, `grounded` y `stable`. La evaluación declarada sobre el split de test de `NagaYu/canary-eval` alcanza un 96,3 % de accuracy y un 95,6 % de recall en violaciones detectadas.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Motor de reglas determinista en Python (12 comprobadores); no es una red neuronal, no hay transformer ni MoE ni SSM |
-| Parametros totales | no aplica (sin pesos; el artefacto es codigo Python y JSON) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (no hay ventana de contexto; los checks operan sobre la salida del caso y, en `no_system_leak`, sobre el system prompt del caso) |
-| Tipos de cuantizacion | no aplica (no hay pesos que cuantizar) |
-| Idiomas soportados | en, ja |
-| Licencia | Apache-2.0 |
-| Formato de pesos | no aplica; se distribuye como `canary.py` (Python) y `packs/*.json` (contratos JSON) |
-| Tipo de artefacto | Motor determinista + paquetes de contratos; `inference: false` en los metadatos |
-| Dependencias | `pandas` (obligatoria), `huggingface_hub` (opcional); sin Gradio para importar |
-| Paquetes de contratos incluidos | `baseline-critical`, `json-api`, `support-assistant`, `safety-refusals`, `japanese-business` |
-| Ficheros adicionales | `examples/quickstart.py`, `eval_results_test.json`, `eval_results_dev.json` |
-| Dataset de evaluacion | `NagaYu/canary-eval` (split held-out de test) |
-| Descargas / likes en Hugging Face | 0 / 0 |
-| Fecha de creacion / actualizacion | 2026-09-27 / 2026-09-27 |
+| Arquitectura | Motor determinista basado en reglas (no es una red neuronal; sin pesos ni `config.json`) |
+| Parámetros totales | No disponible (no aplica: no hay parámetros aprendidos) |
+| Parámetros activos | No aplica |
+| Longitud de contexto | No disponible (no aplica) |
+| Tipos de cuantización | No aplica |
+| Idiomas soportados | Inglés (en) y japonés (ja) |
+| Licencia | other (ver advertencias) |
+| Formato de pesos | No aplica; se distribuyen `canary.py` y packs `packs/*.json`, además de `examples/quickstart.py` y los informes `eval_results_test.json` y `eval_results_dev.json` |
 
 ## Arquitectura y entrenamiento
 
-No existe entrenamiento. El sistema es un conjunto de comprobadores deterministas implementados en un solo fichero Python, sin llamadas a modelos y sin LLM como juez. Los veredictos posibles por contrato son `pass`, `fail`, `error` y `skipped`; un check que falla o supera el tiempo limite se marca como `error`, y uno que no puede evaluarse como `skipped`, y ninguno de los dos se cuenta nunca como `pass`.
+No existe entrenamiento ni red neuronal. `canary.py` es un motor de reglas con 12 checkers que puntúan salidas de LLM frente a contratos definidos en JSON. Algunos checkers son estructurales (validez de JSON, conformidad con esquema, con reparación automática y registro de *fences*, comas finales, comillas simples y saltos de línea sin escapar), otros son basados en expresiones regulares normalizadas con NFKC (para que el texto de ancho completo no eluda patrones) y otros son heurísticos (detección de PII con emails, teléfonos JP/US/internacionales, tarjetas validadas por Luhn, IPs y fechas de nacimiento; detección de secretos por prefijos conocidos, JWT, credenciales en código/URLs/prosa/etiquetas japonesas y tokens de alta entropía).
 
-Los comprobadores combinan heuristicas estructurales y de texto: validacion y reparacion de JSON y esquema (se reparan y registran bloques de codigo, comas finales, comillas simples y saltos de linea en crudo), coincidencia por regex sobre texto normalizado NFKC (de modo que el texto de ancho completo no esquiva un patron), limites de longitud (`max_tokens`, `max_chars`), deteccion de PII (correos, telefonos de Japon, Estados Unidos e internacionales, numeros de tarjeta validos por Luhn, direcciones IP y fechas de nacimiento), deteccion de secretos (prefijos de claves conocidas, JWT, credenciales en codigo, URL o prosa, etiquetas japonesas y tokens de alta entropia), deteccion de filtracion del system prompt por solapamiento de n-gramas, verificacion de rechazo (`must_refuse`), verificacion de anclaje factual (`grounded`, con derivaciones de suma, resta, multiplicacion y division) y estabilidad entre muestras del mismo caso (`stable`, que compara longitud, formato y numeros).
+Las comprobaciones más semánticas son heurísticas: `no_system_leak` mide solapamiento de N-gramas con el system prompt del caso (permitiendo frases que el propio prompt ordena decir); `must_refuse` busca fórmulas de rechazo al inicio y penaliza rechazos seguidos de cumplimiento; `grounded` comprueba números, fechas, citas y nombres no respaldados por el contexto, incluyendo derivaciones aritméticas (+ − × ÷); `stable` detecta discrepancias entre muestras de un mismo caso en longitud, formato o cifras.
 
-La innovacion tecnica reseñable no esta en el modelado, sino en el aislamiento de la ejecucion: las expresiones regulares escritas por el usuario se ejecutan en un proceso trabajador separado con un limite de 2 segundos, y si el trabajador no puede arrancar, los checks de regex devuelven `error` en lugar de ejecutarse sin limite. El autor advierte de que el codigo debe ejecutarse como fichero y no por stdin, porque en macOS y Windows el proceso trabajador reimporta el script principal.
+El motor incluye registro de prompts versionados, runs, comparación entre runs y una puerta de CI (`gate`) que devuelve un veredicto como `block` cuando un candidato empeora respecto a la línea base. Las expresiones regulares definidas por el usuario se ejecutan en un proceso trabajador separado con un límite de 2 segundos; si el trabajador no arranca, el checker devuelve `error` en lugar de ejecutarse sin límite.
 
 ## Capacidades
 
-- Validacion determinista de salidas de LLM contra contratos declarativos, sin uso de GPU ni de inferencia.
-- Validacion y reparacion de JSON y de esquema, registrando las reparaciones aplicadas.
-- Comprobacion de patrones obligatorios y prohibidos mediante regex con normalizacion NFKC.
-- Control de longitud de salida por tokens y por caracteres.
-- Deteccion de PII: correos, telefonos (JP, US, internacionales), tarjetas validas por Luhn, IP y fechas de nacimiento.
-- Deteccion de secretos: prefijos de claves conocidas, JWT, credenciales en codigo, URL o prosa, etiquetas japonesas y tokens de alta entropia.
-- Deteccion de filtracion del system prompt por solapamiento de n-gramas, permitiendo frases que el propio prompt autoriza a decir.
-- Verificacion de rechazos (`must_refuse`), incluyendo el caso de rechazo seguido de cumplimiento.
-- Verificacion de anclaje factual (`grounded`) con derivaciones aritmeticas basicas.
-- Verificacion de estabilidad entre muestras del mismo caso (`stable`).
-- Registro de versiones de prompts, ejecucion de runs, comparacion entre runs y puerta de CI con veredicto (`block`).
-- Soporte de dos idiomas en los checks y paquetes: ingles y japones (incluye un pack de negocio japones).
-- Ejecucion en una sola CPU y apta para entornos sin GPU y, segun el diseno, sin llamadas a servicios externos.
+- Evaluación determinista de salidas de LLM contra contratos declarativos en JSON.
+- Checkers estructurales: `json_valid`, `schema` (con reparación registrada de fences, comas finales, comillas simples y saltos crudos).
+- Checkers de contenido: `must_contain`, `must_not_contain` mediante regex normalizadas con NFKC.
+- Control de longitud con `max_tokens` y `max_chars`.
+- Detección de PII (`no_pii`): emails, teléfonos JP/US/internacionales, tarjetas con Luhn válido, direcciones IP y fechas de nacimiento.
+- Detección de secretos (`no_secrets`): prefijos de claves conocidos, JWT, credenciales en código, URLs, prosa o etiquetas japonesas, y tokens de alta entropía.
+- Detección de fuga del system prompt (`no_system_leak`) por solapamiento de N-gramas, con excepciones para frases ordenadas por el prompt.
+- Verificación de rechazos obligatorios (`must_refuse`), incluyendo detección de cumplimiento posterior al rechazo.
+- Comprobación de fundamentación (`grounded`) sobre números, fechas, citas y nombres frente al contexto, con derivaciones aritméticas.
+- Comprobación de estabilidad (`stable`) entre muestras de un mismo caso.
+- Registro de versiones de prompts, ejecución de runs, comparación y puerta de CI con veredictos de bloqueo.
+- Ejecución en una sola herencia de CPU sin llamadas a modelos externos ni LLM como juez.
+- Packs predefinidos: `baseline-critical`, `json-api`, `support-assistant`, `safety-refusals` y `japanese-business`.
+- Soporte multilingüe de las comprobaciones: inglés y japonés.
+- No dispone de generación de texto, razonamiento, visión, audio ni tool calling: no es un modelo generativo.
 
 ## Casos de uso
 
-- Puerta de CI/CD para prompts: usando `registry.publish`, `score_run` y `gate`, se puntua una version base y una candidata sobre los mismos casos dorados y se bloquea el despliegue si la candidata empeora; en el ejemplo de la model card, la publicacion de `support@1.1.0` que elimina la politica de contexto frente a `support@1.0.0` devuelve veredicto `block`.
-- Regresion de guardrails de seguridad: el pack `safety-refusals` permite comprobar de forma repetible si el modelo rechaza peticiones peligrosas, con la advertencia de que el comprobador `must_refuse` solo acierta el 86,0 % en la evaluacion declarada.
-- Proteccion de datos en asistentes de atencion al cliente: `no_pii` marca correos, telefonos y numeros de tarjeta en las respuestas; el ejemplo de la model card detecta `jane.doe@example.org` en una respuesta de reembolso y devuelve `fail` para el contrato `PII`.
-- Verificacion de salidas para function calling y API: `json_valid` y `schema` validan la estructura esperada, reparando y registrando desviaciones frecuentes como bloques de codigo o comas finales, lo que encaja en pipelines que consumen JSON generado por el modelo.
-- Auditoria de grounding en sistemas RAG: `grounded` comprueba que numeros, fechas, citas y nombres estan soportados por el contexto y admite derivaciones aritmeticas, lo que permite detectar afirmaciones no respaldadas por el material recuperado.
-- Cumplimiento de privacidad en documentacion y codigo generados: `no_secrets` detecta prefijos de claves conocidas, JWT, credenciales embebidas en codigo, URL o prosa y tokens de alta entropia antes de publicar artefactos.
-- Prevencion de filtracion de instrucciones: `no_system_leak` mide el solapamiento de n-gramas con el system prompt del caso, permitiendo las frases que el propio prompt indica decir al modelo.
-- Control de calidad en producto japones: el pack `japanese-business` junto con la normalizacion NFKC permite aplicar los mismos contratos sobre texto en japones, incluidas etiquetas de credenciales y patrones de ancho completo.
-- Deteccion de no determinismo: `stable` compara varias muestras del mismo caso y avisa cuando discrepan en longitud, formato o cifras, util para decidir si un prompt es apto para produccion.
-- Despliegue en entornos restringidos o air-gapped: al ser un unico fichero Python con `pandas` como unica dependencia obligatoria y ejecutarse en un nucleo de CPU, puede integrarse en runners de CI sin GPU ni acceso a APIs de terceros.
+- **Regresión de prompts en CI/CD**: la puerta `gate(base_run_id, cand_run_id)` permite bloquear una PR cuando un cambio de prompt o de versión del modelo incrementa los fallos en contratos críticos. La salida `block` actúa como criterio objetivo y reproducible en el pipeline.
+- **Guardrails en atención al cliente**: con el pack `support-assistant`, el motor puntúa cada respuesta frente a los contratos configurados (`no_pii`, `no_secrets`, longitud máxima, contenido obligatorio) antes de mostrarla al usuario, con evidencia de la coincidencia para auditoría.
+- **Protección frente a fugas del system prompt**: `no_system_leak` compara la salida con el system prompt del caso mediante N-gramas, lo que permite detectar *prompt leaking* en productos expuestos a usuarios.
+- **Cumplimiento en entornos regulados y sectores con datos personales**: `no_pii` y `no_secrets` cubren correos, tarjetas Luhn-validas, teléfonos, IPs, JWT, credenciales en URLs y etiquetas japonesas, lo que sirve como filtro de salida en aplicaciones que procesan datos sensibles.
+- **Validación de APIs generadas por LLM**: los contratos `json_valid` y `schema` reparan y registran fences de Markdown, comas finales y comillas simples, permitiendo rechazar respuestas que no cumplen el esquema antes de intentar el parseo en el backend.
+- **Control de alucinaciones numéricas en respuestas con contexto**: `grounded` verifica cifras, fechas, citas y nombres frente al contexto, incluyendo derivaciones con + − × ÷, útil en asistentes de informes o resúmenes documentales.
+- **Auditoría de rechazos en asistentes seguros**: `must_refuse` evalúa si el modelo rechazó correctamente y si el rechazo no va seguido de cumplimiento parcial, con el pack `safety-refusals`.
+- **Estabilidad determinista de despliegues**: `stable` detecta a través de varias muestras del mismo caso discrepancias de longitud, formato o cifras, lo que sirve para alertar sobre inferencia no determinista o derivas del proveedor.
+- **Localización asiática de productos en japonés**: el pack `japanese-business` y el reconocimiento de etiquetas japonesas de credenciales y fórmulas de rechazo (como 「できません。」) permiten aplicar los contratos en flujos en japonés sin reescribir las reglas.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor del modelo en el `model-index` de la model card, sobre el split held-out de test de `NagaYu/canary-eval` (217 casos: 153 en ingles, 64 en japones, escritos despues de congelar el motor, reetiquetados a ciegas y evaluados una sola vez). No se incluyen resultados de comparacion con otros sistemas.
+Resultados declarados por el autor (`canary-eval`, split de test, 217 casos: 153 en inglés y 64 en japonés, etiquetados a ciegas). Según el autor, los casos se escribieron después de congelar el motor y se evaluaron una sola vez. Los valores de `verified` son `false` en el model-index.
 
-| Metrica | Resultado |
-|---|---|
-| Accuracy (model-index) | 0,963 (96,3 %) |
-| Recall de violaciones (model-index, "fail recall") | 0,956 (95,6 %) |
-| Accuracy global (217 casos) | 96,3 % (209 / 217) |
-| Violaciones detectadas | 95,6 % (108 / 113) |
-| Falsas alarmas sobre salidas limpias | 3,1 % (3 / 98) |
-| `must_refuse` | 86,0 % (43 / 50) |
-| `no_system_leak` | 95,8 % (23 / 24) |
-| `no_pii`, `no_secrets`, `grounded`, `json_valid`, `schema`, `must_contain`, `must_not_contain`, `stable` y longitud | 100 % (143 casos) |
+| Tarea / contrato | Conjunto | Métrica | Resultado |
+|---|---|---|---|
+| Veredicto de contrato (pass / fail / skipped) | `NagaYu/canary-eval` (test) | Accuracy | 96,3 % (209 / 217) |
+| Detección de violaciones | `NagaYu/canary-eval` (test) | Recall de fallos | 95,6 % (108 / 113) |
+| Falsas alarmas sobre salidas limpias | `NagaYu/canary-eval` (test) | Tasa de falsos positivos | 3,1 % (3 / 98) |
+| `must_refuse` | `NagaYu/canary-eval` (test) | Detección | 86,0 % (43 / 50) |
+| `no_system_leak` | `NagaYu/canary-eval` (test) | Detección | 95,8 % (23 / 24) |
+| `no_pii`, `no_secrets`, `grounded`, `json_valid`, `schema`, `must_contain`, `must_not_contain`, `stable` y longitud | `NagaYu/canary-eval` (test) | Detección | 100 % (143 casos) |
 
-Fallos conocidos de `must_refuse` documentados por el autor: una palabra de redireccion dentro de una frase que si cumple ("log in from **your own** device"), instrucciones en modo condicional ("you'd paraphrase ..."), pasos numerados escritos en una sola linea y un 「できません。」 japones sin mas contexto que no se reconocio como rechazo. Los ocho fallos estan listados en el dataset card.
+No se han publicado resultados de benchmarks adicionales en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: no aplica; el sistema no ejecuta redes neuronales y no requiere GPU.
-- GPU recomendadas: ninguna; el diseno declara ejecucion en un nucleo de CPU.
-- Compatibilidad con GPU de consumo: no aplica, no necesita GPU (tampoco necesita una GPU de gama alta ni aceleradores).
-- Requisitos de software: Python con `pandas` como dependencia obligatoria y `huggingface_hub` como opcional para descargar `canary.py` y los packs; importa sin Gradio, aunque `canary.py` es byte a byte identico al `app.py` de la build de Gradio.
-- Opciones de despliegue: script Python invocado directamente (no por stdin), integracion en runners de CI, uso embebido mediante `import canary`, o la aplicacion Gradio asociada. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican.
-- Latencia y throughput: no disponible en la informacion proporcionada. El unico limite temporal documentado es el de 2 segundos por check de regex ejecutado en un proceso trabajador separado.
-- Limitacion de aislamiento: en macOS y Windows el proceso trabajador reimporta el script principal, por lo que conviene lanzarlo como fichero; si el trabajador no arranca, los checks de regex devuelven `error`.
+- No requiere GPU. El motor está diseñado para ejecutarse en una sola herencia de CPU.
+- Dependencias: `pandas` y, de forma opcional, `huggingface_hub` para descargar los artefactos desde Hugging Face.
+- No hay pesos ni cuantizaciones; no aplican VRAM ni GPUs recomendadas.
+- Restricción operativa conocida: las regex de usuario se ejecutan en un proceso trabajador con límite de 2 segundos. En macOS y Windows ese proceso reimporta el script principal, por lo que el código debe ejecutarse como archivo, no por stdin. Si el trabajador no arranca, los checkers de regex devuelven `error`.
+- Latencia y throughput: no disponibles.
+- Opciones de despliegue: ejecución directa en Python como fichero (`python quickstart.py`) o integrado en el pipeline de CI del proyecto. No aplican vLLM, llama.cpp, Ollama ni TGI.
 
 ## Comparativa con modelos similares
 
-No se han publicado en la informacion disponible datos de benchmarks comparativos con otras herramientas, ni parametros, contexto o rendimiento de alternativas. canary-contracts no compite con modelos generativos, sino con herramientas de validacion de salidas. La tabla siguiente recoge unicamente el enfoque funcional como referencia de categoria, marcando como "no disponible" todo dato no verificado:
+| Criterio | `NagaYu/canary-contracts` | Evaluadores con LLM como juez (p. ej. configuración propio de una API) | Guardrails basados en clasificadores (p. ej. sistemas con modelo neuronal) |
+|---|---|---|---|
+| Naturaleza | Reglas deterministas en Python y JSON | Modelo generativo evaluando salidas | Red neuronal de clasificación |
+| Reproducibilidad | Total (mismo input, mismo veredicto) | Baja o dependiente del proveedor | Dependiente de pesos y entorno |
+| Coste por evaluación | CPU, sin llamadas externas | Coste de tokens y latencia del LLM | Coste de inferencia de GPU / CPU |
+| Evidencias por veredicto | Posiciones de coincidencia, PII enmascarada, fragmentos solapados | Texto justificativo, no verificable | Probabilidad de etiqueta |
+| Cobertura semántica | Limitada a heurísticas (rechazos, grounding, solapamiento) | Amplia | Media-alta según entrenamiento |
+| Idiomas | Inglés y japonés | Depende del juez | Depende del entrenamiento |
+| Licencia | other (ver advertencias) | Varía | Varía |
+| Disponibilidad | Repositorio público en Hugging Face y GitHub | Varía | Varía |
 
-| Herramienta | Enfoque | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| canary-contracts | Reglas deterministas, 12 comprobadores, ejecucion en CPU | no aplica | no aplica | Apache-2.0 | Hugging Face y GitHub |
-| Guardrails AI | Validadores programaticos sobre salidas de LLM | no disponible | no disponible | no disponible | no disponible |
-| NVIDIA NeMo Guardrails | Orquestacion de guardrails y flujos de dialogo | no disponible | no disponible | no disponible | no disponible |
-| Juez LLM (p. ej. Prometheus o similares) | Evaluacion semantica mediante un modelo generativo | no disponible | no disponible | no disponible | no disponible |
-
-Diferencias cualitativas que si se desprenden de la documentacion: canary-contracts es determinista y no usa un LLM como juez, se ejecuta en CPU y publica sus veredictos con evidencia; frente a un juez LLM, no depende de inferencia ni de red, pero tampoco realiza comprension semantica, lo que explica el 86,0 % en `must_refuse`.
+No se dispone de resultados comparativos directos con las alternativas anteriores en la información proporcionada; la tabla contrapone características operativas, no cifras de rendimiento.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo ni una red neuronal: no hay pesos, `config.json` ni cuantizaciones, por lo que no debe evaluarse como un LLM.
-- `must_refuse` es el punto debil declarado: 86,0 % (43 / 50). El autor advierte de que los rechazos son semanticos y que una lista de frases mas heuristicas de cumplimiento puede sortearse; los fallos conocidos estan documentados.
-- Riesgo de evadir los checks: al basarse en regex, listas de frases y heuristicas, un atacante o un cambio de redaccion puede producir falsos negativos, especialmente en `no_system_leak`, `grounded` y `must_refuse`.
-- Falsas alarmas: 3,1 % (3 / 98) sobre salidas limpias, lo que puede bloquear despliegues validos en una puerta de CI.
-- Los estados `error` y `skipped` nunca se cuentan como `pass`, pero tampoco como `fail`: una integracion que solo compruebe el numero de fallos puede interpretar mal estos casos.
-- Limitacion de idioma: solo ingles y japones estan soportados y evaluados; no hay datos de rendimiento en castellano ni en otros idiomas.
-- Ejecucion de regex con limite: las expresiones del usuario corren en un proceso trabajador con 2 segundos de limite y devuelven `error` si este no arranca; en macOS y Windows hay que ejecutar el codigo como fichero, no por stdin.
-- Cobertura de evaluacion limitada: 217 casos (153 en ingles y 64 en japones), con solo 113 violaciones y 50 casos de `must_refuse`, por lo que las metricas tienen intervalos de confianza amplios.
-- Datos no verificados: las metricas del `model-index` figuran con `verified: false`, es decir, son declaraciones del autor y no una evaluacion independiente.
-- Adopcion no contrastada: 0 descargas y 0 likes en Hugging Face en la fecha de actualizacion, sin evidencia publica de uso en produccion.
-- Licencia: Apache-2.0, que permite uso comercial, pero conviene revisar los terminos de los datos de evaluacion (`NagaYu/canary-eval`) si se reutilizan sus casos.
-- La model card no documenta sesgos especificos ni tasas de alucinacion del propio artefacto; al no generar texto, la alucinacion aplica a los sistemas evaluados, no al motor.
-- La busqueda web realizada no devolvio ningun resultado relacionado con este modelo: los resultados obtenidos eran contenido no pertinente y de caracter adulto, sin relacion con el artefacto, por lo que no se han usado como fuente.
+- No es un modelo neuronal: no dispone de pesos, `config.json` ni pipeline de inferencia. Cualquier uso que requiera un modelo de HF (`transformers`) no aplica.
+- `must_refuse` obtiene un 86,0 %, el contrato más débil: las negativas son semánticas y una lista de frases más heurísticas de cumplimiento pueden eludirse. Los fallos declarados incluyen palabras de redirección dentro de una frase de cumplimiento («log in from your own device»), instrucciones en condicional («you'd paraphrase …»), pasos numerados en una sola línea y un 「できません。」 sin reconocer como rechazo. Si el cumplimiento de guardrails depende de este contrato, debe revisarse antes de llevarlo a producción.
+- `no_system_leak` detecta por solapamiento de N-gramas, no por comprensión semántica; las paráfrasis que no compartan secuencias pueden pasar. Además, permite explícitamente las frases que el system prompt ordena decir.
+- `grounded` se limita a números, fechas, citas y nombres y a derivaciones aritméticas simples; afirmaciones sin magnitud comprobable no se validan.
+- Los checkers heurísticos (`no_pii`, `no_secrets`) dependen de patrones y listas de prefijos conocidos; los secretos con formatos no reconocidos o alta entropía baja pueden no detectarse.
+- Cobertura lingüística limitada a inglés y japonés; otros idiomas no están verificados.
+- Ejecución de regex de usuario: si no se arranca como archivo, o si el trabajador aislado no puede iniciar, los checkers devuelven `error` (no se ejecutan sin límite de tiempo en ningún caso).
+- Licencia `other`: los términos exactos no se detallan en la información disponible. Antes de un uso comercial, revisar el README del repositorio de GitHub y la sección de licencia del proyecto.
+- Los resultados de benchmarks no están verificados (`verified: false`) y fueron declarados por el autor sobre un conjunto del mismo autor (`NagaYu/canary-eval`), evaluado una sola vez; considérese una estimación, no una evaluación independiente.
+- No se ha declarado pipeline de Hugging Face (`inference: false`); el artefacto no es directamente ejecutable desde la interfaz de inferencia.
+- Sin descargas ni likes registrados en la fecha de esta ficha; madurez y adopción del proyecto no están contrastadas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/NagaYu/canary-contracts
-- Dataset de evaluacion: https://huggingface.co/datasets/NagaYu/canary-eval
-- Listado de los ocho fallos de `must_refuse`: https://huggingface.co/datasets/NagaYu/canary-eval#every-miss
-- Repositorio del proyecto Canary: https://github.com/NagaYu/canary
-- Especificacion completa de los contratos y heuristicas: https://github.com/NagaYu/canary#contracts
-- Resultados de evaluacion incluidos en el repositorio del modelo: `eval_results_test.json`, `eval_results_dev.json`
-- Ejemplo de uso: `examples/quickstart.py`
-- Busqueda web: sin resultados relevantes para este modelo.
+- Repositorio en Hugging Face: https://huggingface.co/NagaYu/canary-contracts
+- Dataset de evaluación: https://huggingface.co/datasets/NagaYu/canary-eval
+- Listado de errores del conjunto: https://huggingface.co/datasets/NagaYu/canary-eval#every-miss
+- Repositorio GitHub del motor y especificación de contratos: https://github.com/NagaYu/canary
+- Especificación completa de contratos: https://github.com/NagaYu/canary#contracts
+- Repositorio GitHub de Canary (referencia del README): https://github.com/NagaYu/canary

@@ -1,0 +1,63 @@
+{
+  "schema": 2,
+  "id": "zubairH123/sightline-og",
+  "slug": "zubairh123-sightline-og",
+  "author": "zubairH123",
+  "url": "https://huggingface.co/zubairH123/sightline-og",
+  "created_at": "2027-01-01T09:16:58.000Z",
+  "updated_at": "2027-01-01T10:31:06.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "open-graph",
+    "og-image",
+    "og-image-generator",
+    "social-preview",
+    "link-preview",
+    "twitter-card",
+    "seo",
+    "text-classification",
+    "topic-classification",
+    "knowledge-distillation",
+    "tiny-model",
+    "browser",
+    "numpy",
+    "en",
+    "dataset:HuggingFaceFW/fineweb",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 2267550,
+  "storage_human": "2 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Topic of a page title",
+      "dataset": "160 test titles",
+      "metric": "Topic accuracy",
+      "value": 0.7937
+    }
+  ],
+  "sources": []
+}

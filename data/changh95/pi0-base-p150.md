@@ -1,111 +1,115 @@
 # changh95/pi0-base-p150
 
 ## Resumen
+`changh95/pi0-base-p150` es un paquete de inferencia (megakernel persistente y contenedor OCI) para el modelo robótico Vision-Language-Action Pi-0 de Physical Intelligence, portado a la arquitectura Blackhole de Tenstorrent (grid Tensix de 11×10, placa p150 y QuietBox 2 p300c). No es un modelo nuevo: reempaqueta los pesos de `lerobot/pi0_base` en un formato ejecutable con `ttnn`/`tt-metal` sobre silicio Tenstorrent.
 
-pi0-base-p150 es un paquete de megakernel persistente para el modelo de vision-lenguaje-accion (VLA) Pi-0 de Physical Intelligence, portado a hardware Tenstorrent Blackhole (chips p150 y QuietBox 2 p300c con grid Tensix escalable de 11×10). Lo desarrolla el usuario changh95 dentro del proyecto tt-lerobot, y toma los pesos de lerobot/pi0_base, el checkpoint base de Pi-0 publicado por Hugging Face LeRobot.
+La pila divide la inferencia en tres etapas persistentes reutilizadas mediante un trace de Metal por cada bucket de prompt: visión (SigLIP-SO400M de 27 capas), prefijo bidireccional (PaliGemma-2B de 18 capas) y experto de flujo (Gemma-300M de 18 capas). El resultado son latencias cerradas de 24-29 ms por paso de control (aproximadamente 35-41 Hz) en un único chip, suficiente para bucles de control robótico en tiempo real.
 
-El paquete implementa tres etapas persistentes de ttnn.generic_op que se reproducen desde una unica traza Metal por bucket de prompt: vision (SigLIP-SO400M de 27 capas mas proyector multimodal), prefijo (PaliGemma-2B de 18 capas en prefill bidireccional que escribe 18 caches KV en bfp8 en L1 permanente) y el experto Pi-0 (denoiser Gemma-300M de 18 capas con flow-matching). El objetivo es ejecutar inferencia VLA de forma determinista y de baja latencia sobre aceleradores Tenstorrent, sin GPU, con latencias de 24-29 ms por paso de accion.
-
-Es relevante porque demuestra inferencia VLA en produccion sobre silicio no-NVIDIA con paridad numerica frente a FP32 (PCC superior a 0,9995) y tasas de exito verificadas en simulacion cerrada (40% en ALOHA bimanual, 85% en LIBERO-Spatial).
+Su relevancia actual está en que permite ejecutar un VLA multimillonario de parámetros en hardware de bajo consumo energético alternativo a NVIDIA, con demos de bucle cerrado en MuJoCo (ALOHA bimanual y LIBERO-Spatial) y una API HTTP `/predict` lista para integrarse en un stack robótico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VLA compuesta: SigLIP-SO400M (27 capas, vision) + PaliGemma-2B (18 capas, prefill bidireccional) + Gemma-300M (18 capas, denoiser flow-matching) |
-| Parametros totales | no disponible (el modelo base Pi-0 ronda los 3.300 M, pero la ficha no lo declara) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (buckets de prompt compilados de 32, 64, 128 y 224 tokens) |
-| Tipos de cuantizacion | bfp8 para caches KV y etapas de atencion; precision de pesos no detallada |
-| Idiomas soportados | no disponible (modelo de robotica, no de texto general) |
-| Licencia | gemma |
-| Formato de pesos | no disponible (pesos referenciados en lerobot/pi0_base; el repo de este paquete ocupa 0,0 GB) |
+| Arquitectura | VLA compuesto: SigLIP-SO400M (vision, 27 capas) + PaliGemma-2B (prefill bidireccional, 18 capas) + Gemma-300M (denoiser flow-matching, 18 capas) |
+| Parametros totales | No disponible de forma explicita; la model card indica los tamanos parciales (SigLIP-SO400M, PaliGemma-2B, Gemma-300M) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (buckets de prompt compilados: 32, 64, 128 y 224 tokens) |
+| Tipos de cuantizacion | `bfp8` en las etapas de vision y KV caches; precision de referencia comparada FP32 (parity PCC) |
+| Idiomas soportados | No disponible |
+| Licencia | `gemma` (licencia Gemma, heredada del modelo base) |
+| Formato de pesos | Paquete Tenstorrent (`tt-metal`/`ttnn`) con imagen OCI; pesos de `lerobot/pi0_base` |
+| Hardware objetivo | Tenstorrent Blackhole p150 / p300c, grid Tensix 11×10 o 12×10 |
+| Tamano del repo | 1.0 GB |
 
 ## Arquitectura y entrenamiento
+El modelo base Pi-0 (paper arXiv:2410.24164) es un transformer de vision-lenguaje-accion: procesa observaciones de camara (1 a 4 cámaras RGB de 224×224) junto con un prompt de tarea y genera acciones mediante un denoiser de flow-matching (pasos Euler, configurables de 1 a 16, por defecto 10). En este port se separan tres fases en kernels persistentes `ttnn.generic_op`:
 
-El modelo sigue la arquitectura Pi-0: un backbone VLM (PaliGemma-2B, con vision SigLIP-SO400M) que procesa imagenes de camara y prompt de tarea, seguido de un modulo de accion basado en flow-matching con un transformer Gemma-300M que genera acciones continuas mediante integracion de Euler. En este port, las tres etapas se fusionan en un megakernel persistente con traza Metal unica por bucket de prompt, atencion FlashAttn por lotes de dos filas, operacion ROW_MOP con trid de profundidad 4 y caches KV en bfp8 residentes en L1. El numero de pasos de Euler (1 a 16, por defecto 10) se controla en tiempo de ejecucion mediante un buffer de control DRAM de 64 B, sin recaptura de traza.
+- Stage 1 (`VISION`): SigLIP-SO400M de 27 capas más proyector multimodal, con `ROW_MOP`, `trid` de profundidad 4 y FlashAttention por lotes de 2 filas en `bfp8` (5,74 ms).
+- Stage 2 (`PREFIX`): prefill bidireccional de PaliGemma-2B de 18 capas que escribe 18 KV caches en `bfp8` en L1 permanente (12,01 ms).
+- Stage 3 (`PI0_EXPERT`): denoiser Gemma-300M de 18 capas ejecutado en 9,22-10,06 ms para N=10 pasos, con un ancho de banda sostenido de 330-360 GB/s y un búfer de control DRAM de 64 bytes para cambiar `num_steps` entre 1 y 16 sin recapturar el trace.
 
-No se detallan en la informacion disponible los datos de entrenamiento (tokens, composicion del dataset, RLHF/DPO). El paquete es un port de inferencia sobre los pesos de lerobot/pi0_base y sus finetunes (BrunoM42/pi0_aloha_transfer_cube y lerobot/pi0_libero_finetuned_v044), no un reentrenamiento.
+Los parámetros compilados son `worker_grid` (11×10 o 12×10), `num_cameras` (1 a 4), `prompt_buckets` (32/64/128/224) y `action_row_bucket` (32/64). La model card no documenta detalles del entrenamiento del modelo base (número de tokens, composición del dataset, RLHF/DPO); esos datos no están disponibles en la información proporcionada.
 
 ## Capacidades
-
-- Generacion de acciones roboticas continuas a partir de observaciones visuales y un prompt de tarea (politica VLA).
-- Control bimanual (ALOHA, ViperX TransferCube) y manipulacion de un brazo en LIBERO-Spatial.
-- Entrada multimodal: 1 a 4 camaras RGB de 224×224 configuradas en compilacion.
-- Inferencia determinista con paridad numerica frente a FP32 (PCC 0,9995-0,999774).
-- Numero de pasos de denoising ajustable en tiempo de ejecucion (1 a 16 pasos Euler).
-- Servidor HTTP FastAPI con endpoints /health, /info y /predict para integracion en bucles de control.
-- No se documentan capacidades de texto general, tool calling, agentes ni multilingues; el modelo esta especializado en robotica.
+- Generación de acciones robóticas de 7 dimensiones (incluye manipulador bimanual) condicionada por imagen y texto.
+- Percepción visual multimodal mediante SigLIP-SO400M con 1 a 4 cámaras RGB a 224×224.
+- Comprensión de instrucciones en lenguaje natural como prompt de tarea (PaliGemma-2B).
+- Control en bucle cerrado con latencia de 24-29 ms por paso, apto para manipulación en tiempo real.
+- Denoiser de flow-matching configurable en 1 a 16 pasos Euler sin recaptura de trace.
+- Servidor HTTP con endpoints `/health`, `/info` y `/predict`.
+- Ejecución en un único chip Tenstorrent Blackhole (p150 o p300c).
+- Sin soporte documentado de tool calling, capacidades de agente, audio o razonamiento de texto general.
 
 ## Casos de uso
-
-- Control de robot bimanual en simulacion: ejecutar politicas Pi-0 en MuJoCo sobre ALOHA con latencia de 24,38 ms (41 Hz) por paso, adecuado para bucles de control en tiempo real.
-- Evaluacion de manipulacion en LIBERO-Spatial: correr los 10 tasks de benchmark con 28,84 ms de mediana por llamada y 85% de exito, util para comparar politicas antes de pasar a hardware real.
-- Prototipado de robots sobre Tenstorrent: usar el megakernel persistente para desplegar VLA sin GPU NVIDIA, aprovechando el grid Tensix 11×10 y la traza Metal unica.
-- Servicio de inferencia robotica via HTTP: exponer /predict en un FastAPI local para que un planificador o un simulador remoto consulte acciones con un contrato estable.
-- Investigacion de portabilidad de VLA: emplear el paquete como referencia para portar otros checkpoints Pi-0 (finetunes de LeRobot) a tt-metal cambiando solo la ruta de pesos.
-- Validacion numerica de kernels: usar la metrica PCC frente a FP32 (superior a 0,9995) para verificar regresiones en kernels ttnn.generic_op antes de desplegar en robot fisico.
-- Benchmarking de latencia por preset: medir medianas y percentiles p10/p90 (27,03-28,88 ms segun bucket de prompt y pasos) para dimensionar el presupuesto de control.
+- Manipulación bimanual de laboratorio con ALOHA (ViperX): control a 41 Hz con checkpoint `BrunoM42/pi0_aloha_transfer_cube`, adecuado para tareas de transferencia de objetos con dos brazos donde la latencia por debajo de 30 ms es crítica para el bucle de control.
+- Benchmarking de políticas VLA en simulación: despliegue del checkpoint `lerobot/pi0_libero_finetuned_v044` sobre LIBERO-Spatial (85 % de éxito en 17/20 episodios), útil para prototipar antes de pasar a hardware físico.
+- Robot de pick-and-place en línea de montaje: con 2 cámaras y prompt de bucket 64, la mediana es de 27,04 ms, lo que permite integrarlo en un lazo de control a 30 Hz sin riesgo de deriva.
+- Investigación en hardware alternativo: permite validar infraestructura Tenstorrent frente a GPU NVIDIA con el mismo modelo y checkpoint, midiendo paridad numérica (PCC 0,9995-0,999774).
+- Servicio de inferencia robótica en borde: la imagen OCI (arranque en frío y captura de trace en 52,89 s) corre sobre QuietBox 2, apto para despliegues en planta con bajo consumo.
+- Integración en simuladores MuJoCo personalizados: la API HTTP `/predict` permite conectar el modelo a entornos Mujoco o robóticos propios sin recompilar el kernel, cambiando simplemente `HF_MODEL`.
+- Escalado a 4 cámaras: el rango compilado `num_cameras 1..4` cubre configuraciones de robot con múltiples puntos de vista en una sola plataforma.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Modo | Checkpoint | Exito | Latencia en dispositivo | PCC vs FP32 |
+| Benchmark | Modo | Checkpoint | Éxito | Latencia en dispositivo | Paridad PCC vs FP32 |
 |---|---|---|---|---|---|
-| ALOHA Sim (TransferCube bimanual) | Simulacion en bucle cerrado | BrunoM42/pi0_aloha_transfer_cube | 8/20 (40,0%) | 24,38 ms (41,0 Hz) | 0,999774 |
-| LIBERO-Spatial (10 tasks × 2 episodios) | Simulacion en bucle cerrado | lerobot/pi0_libero_finetuned_v044 | 17/20 (85,0%), IC Wilson 95% [64,0%, 94,8%] | 28,84 ms de mediana en 337 llamadas | 0,9995+ |
+| ALOHA Sim (TransferCube bimanual) | Bucle cerrado MuJoCo | `BrunoM42/pi0_aloha_transfer_cube` | 8/20 (40,0 %) | 24,38 ms (41,0 Hz); 23,71 ms en trace replay | 0,999774 |
+| LIBERO-Spatial (10 tareas × 2 episodios) | Bucle cerrado | `lerobot/pi0_libero_finetuned_v044` | 17/20 (85,0 %); CI Wilson 95 % [64,0 %, 94,8 %] | 28,84 ms (mediana sobre 337 llamadas) | ≥ 0,9995 |
 
-Latencia por preset (1 chip Blackhole, 2 camaras, grid tensix 11×10):
+Rendimiento por preset (2 cámaras, grid Tensix, mediana/p10/p90 en ms):
 
 | Preset | Mediana | p10 | p90 |
 |---|---|---|---|
-| c2_l32_s32 | 27,03 ms | 26,99 ms | 27,07 ms |
-| c2_l64_s32 | 27,04 ms | 26,98 ms | 27,12 ms |
-| c2_l128_s32 | 27,36 ms | 27,31 ms | 27,45 ms |
-| c2_l224_s32 | 27,93 ms | 27,85 ms | 27,99 ms |
-| c2_l32_s64 | 27,83 ms | 27,74 ms | 27,94 ms |
-| c2_l64_s64 | 27,91 ms | 27,82 ms | 27,96 ms |
-| c2_l128_s64 | 28,32 ms | 28,19 ms | 28,45 ms |
-| c2_l224_s64 | 28,88 ms | 28,79 ms | 29,04 ms |
+| `c2_l32_s32` | 27,03 | 26,99 | 27,07 |
+| `c2_l64_s32` | 27,04 | 26,98 | 27,12 |
+| `c2_l128_s32` | 27,36 | 27,31 | 27,45 |
+| `c2_l224_s32` | 27,93 | 27,85 | 27,99 |
+| `c2_l32_s64` | 27,83 | 27,74 | 27,94 |
+| `c2_l64_s64` | 27,91 | 27,82 | 27,96 |
+| `c2_l128_s64` | 28,32 | 28,19 | 28,45 |
+| `c2_l224_s64` | 28,88 | 28,79 | 29,04 |
 
-Desglose por etapa: vision 5,74 ms, prefijo 12,01 ms, experto Pi-0 9,22-10,06 ms con N=10 pasos y ancho de banda sostenido de 330-360 GB/s.
+Smoke test en silicio: arranque en frío y captura de Metal trace en 52,89 s; 32,43 ms en dispositivo con RTT HTTP de 100,65 ms.
 
 ## Requisitos de hardware
-
-- Acelerador: 1 chip Tenstorrent Blackhole (p150 o QuietBox 2 p300c), con grid Tensix 11×10 (configurable a 12×10 en modo eth).
-- No se ejecuta en GPU consumer: el paquete depende de tt-metal y ttnn, no de CUDA.
-- VRAM: no disponible; la memoria relevante es L1/DRAM del chip Blackhole, con caches KV en bfp8 en L1 permanente.
-- Despliegue: scripts/tt_env.sh 1chip 0 del repositorio tt-lerobot y servidor FastAPI (code/server/app.py) en el puerto 20000.
-- Latencia: mediana de 27-29 ms por paso de accion segun preset y pasos de Euler (41 Hz en ALOHA, 28,84 ms en LIBERO).
-- Throughput: no disponible mas alla del dato de frecuencia implicita de 41 Hz en el bucle ALOHA.
+- Chip Tenstorrent Blackhole: p150 o QuietBox 2 (p300c), grid Tensix de 11×10 (predeterminado) o 12×10 (`eth`).
+- No se ejecuta en GPU convencional (NVIDIA/AMD): el paquete está ligado a `tt-metal`/`ttnn` y a Blackhole.
+- Memoria: repositorio de pesos de 1,0 GB; requiere `/dev/hugepages-1G` y puede desactivar la caché de memoria fijada de `tt-metal` con `TT_METAL_PINNED_MEMORY_CACHE_LIMIT_BYTES=0`.
+- Despliegue mediante contenedor OCI (`tt-model/pi0-base-p150:639f5e8da114`, digest sha256 `639f5e8da114...`) con `docker run --device /dev/tenstorrent/0 --ipc host`, o mediante el servidor Python/FastAPI de `tt-lerobot` (`uvicorn ... tt_lerobot.megakernel.pi0.server.app:app`).
+- Arranque de servicio vía `tt-model serve changh95/pi0-base-p150` (descarga pesos de Hugging Face Hub a la caché local).
+- Latencia: 27-29 ms por paso con 2 cámaras; 32,43 ms en dispositivos en el smoke test.
+- Throughput en el bucle de control: 41,0 Hz en ALOHA; 330-360 GB/s de ancho de banda sostenido en la etapa denoiser.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / buckets | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| pi0-base-p150 (este paquete) | no disponible (base Pi-0 ~3.300 M) | buckets de 32-224 tokens | ALOHA 40%, LIBERO-Spatial 85%; 24-29 ms en Blackhole | gemma | Hugging Face, repo 0,0 GB, 0 descargas |
-| lerobot/pi0_base | ~3.300 M | no disponible | checkpoint base sin resultados publicados en esta ficha | gemma | Hugging Face LeRobot |
-| BrunoM42/pi0_aloha_transfer_cube | no disponible | no disponible | 8/20 en ALOHA en este port | no disponible | Hugging Face |
-| lerobot/pi0_libero_finetuned_v044 | no disponible | no disponible | 17/20 en LIBERO-Spatial en este port | no disponible | Hugging Face |
+| `changh95/pi0-base-p150` (este) | SigLIP-SO400M + PaliGemma-2B + Gemma-300M | Buckets 32-224 | 85 % LIBERO-Spatial; 40 % ALOHA; 27-29 ms por paso | Gemma | Solo Blackhole p150/p300c |
+| `lerobot/pi0_base` | Misma arquitectura | No disponible | Referencia del port (paridad PCC 0,9995+) | Gemma | GPU/CPU vía PyTorch |
+| Checkpoints específicos `lerobot/pi0_libero_finetuned_v044` y `BrunoM42/pi0_aloha_transfer_cube` | Misma familia | No disponible | Mismos resultados que aquí (son los pesos evaluados) | Gemma | GPU/CPU |
 
-No se dispone de comparativas con otros modelos VLA (por ejemplo OpenVLA o pi0.5) en la informacion proporcionada.
+No están disponibles en la información proporcionada comparativas con otros modelos VLA de la misma categoría (por ejemplo, OpenVLA o pi-0.5) ni cifras oficiales de Pi-0 sobre benchmarks estándar de language/vision fuera del port.
 
 ## Limitaciones y advertencias
-
-- Licencia gemma: existen restricciones y obligaciones de uso comercial que deben revisarse antes de desplegar en producto.
-- El paquete no incluye pesos en el repositorio (tamano 0,0 GB); la inferencia depende de descargar checkpoints desde Hugging Face Hub.
-- Dependencia fuerte de hardware Tenstorrent Blackhole y de las versiones de tt-metal/ttnn; no es portable a GPU sin otro port.
-- La configuracion de camaras, buckets de prompt y grid Tensix es en tiempo de compilacion; cambiarla exige recompilar el megakernel.
-- Los resultados de exito provienen de simulacion (MuJoCo y LIBERO) con muestras pequenas (20 episodios), con intervalos de confianza amplios (IC Wilson 95% [64,0%, 94,8%] en LIBERO).
-- No hay datos de idiomas, sesgos ni comportamiento fuera de distribucion; es un modelo de robotica y no debe usarse como modelo de lenguaje general.
-- El repo tiene 0 descargas y 0 likes, y fue creado en diciembre de 2026; no hay evidencia de adopcion ni mantenimiento continuado.
+- No es un modelo de texto general: las capacidades quedan restringidas a generación de acciones VLA condicionadas por imagen y prompt; no hay soporte documentado para chat, código o razonamiento textual.
+- La licencia es `gemma`, con las restricciones y condiciones de uso comercial de la familia Gemma; revisar el texto antes de desplegar en productos.
+- Depende de infraestructura propietaria (Tenstorrent Blackhole, `tt-metal`, `ttnn`) y del contenedor OCI; no funciona con vLLM, llama.cpp, Ollama ni TGI.
+- El tamaño de prompt está fijado por buckets compilados (32, 64, 128, 224); los prompts más largos o irregulares pueden requerir recompilar o recapturar el trace.
+- Los parámetros `num_cameras` (1-4) y `worker_grid` (11×10 o 12×10) son compilados, lo que exige compilación previa para cambios. Solo `num_steps` (1-16) es dinámico en tiempo de ejecución.
+- Los resultados de éxito (40 % en ALOHA, 85 % en LIBERO) son de simulación MuJoCo en bucle cerrado; el rendimiento en robots físicos y con condiciones de iluminación reales no está documentado.
+- Riesgo de alucinación visual y de errores en la planificación motora inherente a los modelos VLA; no hay datos sobre sesgos específicos ni evaluaciones de seguridad.
+- El paquete tiene 0 descargas y 0 likes en la fecha de la ficha; no hay comunidad de verificación independiente.
+- La paridad numérica frente a FP32 es alta (PCC ≥ 0,9995), pero la cuantización `bfp8` puede degradar tareas con acciones de alta precisión.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/changh95/pi0-base-p150
 - Modelo base: https://huggingface.co/lerobot/pi0_base
-- Paper: https://arxiv.org/abs/2410.24164
-- Repositorio del port: https://github.com/changh95/tt-lerobot
+- Paper Pi-0: https://arxiv.org/abs/2410.24164
+- Repositorio de portabilidad: https://github.com/changh95/tt-lerobot
+- Demo ALOHA Sim: https://huggingface.co/changh95/pi0-base-p150/resolve/main/demo/aloha_sim/pi0_alohatransfercube_v0_showcase.mp4
+- Demo LIBERO-Spatial: https://huggingface.co/changh95/pi0-base-p150/resolve/main/demo/pi0_libero_spatial.mp4
 - Checkpoint ALOHA: https://huggingface.co/BrunoM42/pi0_aloha_transfer_cube
 - Checkpoint LIBERO: https://huggingface.co/lerobot/pi0_libero_finetuned_v044
-- Demo ALOHA: https://huggingface.co/changh95/pi0-base-p150/resolve/main/demo/aloha_sim/pi0_alohatransfercube_v0_showcase.mp4
-- Demo LIBERO: https://huggingface.co/changh95/pi0-base-p150/resolve/main/demo/pi0_libero_spatial.mp4
+- Manifiesto de kernel: https://huggingface.co/changh95/pi0-base-p150/resolve/main/tt_kernel_manifest.json
+- Resultado del smoke test: https://huggingface.co/changh95/pi0-base-p150/resolve/main/smoke_result.json

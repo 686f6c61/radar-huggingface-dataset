@@ -2,83 +2,88 @@
 
 ## Resumen
 
-Neurai/Persian_G2P es un modelo seq2seq basado en la arquitectura mBART de tipo encoder-decoder (clase `AutoModelForSeq2SeqLM` de Transformers) desarrollado por Neurai, cuyo propósito es convertir texto en persa (farsi) escrito, es decir, grafemas, en transcripciones fonéticas, es decir, fonemas. La ortografía persa omite las vocales cortas (a, e, o), depende fuertemente del contexto para el Ezafe (-e / -ye), contiene letras mudas y presenta variantes coloquiales, lo que complica la conversión automática de grafemas a fonemas.
+Neurai/Persian_G2P es un modelo seq2seq especializado en conversión de grafemas a fonemas (G2P) para persa (farsi). Lo desarrolla Neurai (Neura.info), con autoría de Esmaeil Zahedi, y se publica en Hugging Face bajo el identificador `Neurai/Persian_G2P`. Su función es transformar texto ortográfico persa en transcripciones fonéticas utilizables como componente de entrada en sistemas de síntesis de voz (TTS), reconocimiento automático del habla (ASR) y otras tuberías de procesamiento de lenguaje natural en persa.
 
-El modelo actúa como componente de frontend en pipelines de síntesis de voz (TTS), reconocimiento automático de voz (ASR) y procesamiento del lenguaje natural en persa. Con aproximadamente 611 millones de parámetros y pesos en formato safetensors, se distribuye a través de Hugging Face y se usa con la librería transformers.
+El problema que aborda es específico del persa escrito: la ortografía cotidiana omite las vocales cortas (a, e, o), depende del contexto para construcciones gramaticales como el ezafe (-e / -ye) y presenta letras silenciosas (por ejemplo, la vav en «خواهر»), además de diferencias entre pronunciación formal y coloquial. El modelo se presenta como capaz de manejar tanto persa formal como conversacional y de resolver estos casos a partir del contexto de la frase.
 
-Su relevancia actual radica en el vacío de recursos abiertos específicos de G2P persa para TTS, donde la conversión correcta de grafemas a fonemas es un paso crítico para generar habla natural y inteligible. El modelo está entrenado para manejar tanto persa formal como conversacional.
+Técnicamente, el repositorio declara el uso de `AutoModelForSeq2SeqLM` de Transformers con tags de `mbart`, un total de 611.129.542 parámetros en los metadatos del Hub y un tamaño de repositorio de 2,5 GB en formato safetensors. El pipeline declarado en el Hub es `translation` y el único idioma soportado es `fa`. Su relevancia actual radica en que cubre una pieza crítica y poco cubierta del stack de voz en persa, con un modelo neural de tamaño medio que puede desplegarse con la librería estándar de Transformers.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Seq2Seq encoder-decoder basada en mBART (AutoModelForSeq2SeqLM) |
-| Parametros totales | 611.129.542 |
-| Parametros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | no disponible (generación configurada por defecto con max_new_tokens=128) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | persa (fa) |
-| Licencia | no disponible |
+| Arquitectura | Seq2Seq basada en Transformers (`AutoModelForSeq2SeqLM`); los tags del repositorio indican familia mbart |
+| Parametros totales | 611.129.542 (metadatos del Hub) |
+| Parametros activos | No es MoE; no aplica |
+| Longitud de contexto | No disponible; la model card recomienda `max_new_tokens=128` para generacion y trocear parrafos largos por frases |
+| Tipos de cuantizacion | No disponible (el repositorio publica pesos safetensors sin variantes cuantizadas declaradas) |
+| Idiomas soportados | Persa (`fa`), incluyendo registro formal y coloquial segun la model card |
+| Licencia | No disponible en los metadatos del Hub; la model card remite al archivo `LICENSE` del repositorio |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura transformer encoder-decoder (seq2seq) basada en mBART, con un total de 611,1 millones de parámetros. La configuración de inferencia documentada por el autor fija `max_new_tokens=128` y decodificación determinista (`do_sample=False`). La entrada es texto en persa y la salida es una secuencia de fonemas.
+El modelo es un seq2seq de Transformers cargado mediante `AutoModelForSeq2SeqLM`. Los tags del repositorio incluyen `mbart`, lo que apunta a una arquitectura de la familia mBART (encoder-decoder transformer con mecanismo de atención), aunque la model card no detalla la configuración interna (número de capas, dimensión oculta, cabezas de atención ni vocabulario). Con 611 millones de parámetros totales, se sitúa en el rango de los modelos seq2seq de tamaño medio, adecuado para inferencia en GPU de consumo y en CPU con latencia aceptable para textos cortos.
 
-El modelo está diseñado explícitamente para resolver los problemas característicos de la conversión de grafemas a fonemas en persa: la omisión de vocales cortas en la escritura cotidiana, la desambiguación deconstructos gramaticales como el Ezafe (-e / -ye) a partir del contexto, las letras mudas (por ejemplo, la letra vav en «خواهر») y las pronunciaciones coloquiales. En la model card no se detallan los volúmenes de datos de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
+La información disponible no especifica el volumen de datos de entrenamiento, la composición del corpus, ni si se aplicaron técnicas de ajuste como RLHF o DPO, que además no son habituales en una tarea determinista de transcripción como G2P. Tampoco se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal. La decodificación de referencia en los ejemplos de la model card es greedy (`do_sample=False`), lo que es coherente con una tarea de conversión donde se busca una salida estable y reproducible.
 
 ## Capacidades
 
-- Conversión de grafemas a fonemas (G2P) para texto persa en ortografía formal y coloquial.
-- Transcripción fonética de frases y oraciones completas, con desambiguación contextual de homógrafos.
-- Generación seq2seq determinista orientada a transcripción, no a generación libre de texto.
-- Uso como frontend para pipelines de TTS y ASR.
-- Procesamiento de texto conversacional (ejemplos coloquiales en la model card, como «نه بابا چی میگی این عدده نه هزار رو پانصد و بیست و نه هست»).
-- No dispone de soporte documentado de tool calling, agentes, visión, audio ni modo thinking.
+- Conversión de grafemas a fonemas (G2P) para texto persa en escritura ortográfica estándar.
+- Manejo de vocales cortas omitidas en la ortografía persa, infiriéndolas a partir del contexto.
+- Resolución contextual de construcciones gramaticales como el ezafe (-e / -ye).
+- Tratamiento de letras silenciosas y de formas coloquiales frente a formales.
+- Procesamiento de frases completas, no solo palabras aisladas, según los ejemplos de uso.
+- Generación determinista con decodificación greedy, adecuada para integrarse en tuberías de producción.
+- No se declara soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de razonamiento explícito (etiquetas think); el modelo es exclusivamente texto a texto.
+- Capacidad multilingüe limitada al persa (`fa`) según los metadatos del Hub.
 
 ## Casos de uso
 
-- Frontend de TTS en persa: el modelo transforma el texto ortográfico en fonemas antes de alimentar un sintetizador neuronal, resolviendo las vocales cortas omitidas que de otro modo producen pronunciaciones erróneas.
-- Normalización para ASR: en pipelines de reconocimiento de voz se usa para mapear la transcripción a una representación fonética consistente y alinear palabras con el léxico fonético.
-- Sistemas de lectura por voz para accesibilidad: convierte documentos y noticias en persa en transcriptcones fonéticas que un TTS puede leer en voz alta, manejando tanto registro formal como coloquial.
-- Asistente de voz conversacional: integrado en un pipeline de diálogo por voz, aporta la capa de conversión grafema-fonema para las respuestas generadas en persa antes de la síntesis.
-- Enriquecimiento de corpus lingüísticos: transcripción automática de corpus de texto persa a fonemas para investigación en fonética, entrenamiento de modelos acústicos o creación de diccionarios de pronunciación.
-- Evaluación y corrección de pronunciación en herramientas de aprendizaje de idiomas: permite comparar la transcripción esperada de una palabra o frase persa con la producción del usuario.
-- Preprocesado en doblaje y locución automatizada: fragmentación de guiones en oraciones y conversión a fonemas (respetando el límite de 128 tokens de generación) antes de la síntesis.
+- Frontend de TTS en persa: el modelo convierte la frase de entrada en una secuencia de fonemas que se pasa directamente a un sintetizador acústico o a un motor de voz. Es el uso principal declarado y encaja con la tarea de G2P, donde la precisión en vocales cortas y ezafe es determinante para la inteligibilidad.
+- Normalización para ASR: en transcripción de persa, el modelo puede generar transcripciones fonéticas de referencia para alinear o entrenar modelos acústicos y para construir léxicos de pronunciación.
+- Construcción de léxicos de pronunciación: dado un vocabulario de dominio (por ejemplo, un catálogo de productos o nombres propios), se puede ejecutar el modelo por lotes para obtener las transcripciones fonéticas de cada entrada.
+- Aplicaciones de accesibilidad: lectura en voz alta de documentos persas, donde el modelo actúa como intermediario entre el texto y el motor de voz, gestionando tanto texto formal como conversacional.
+- Sistemas de diálogo por voz en persa: integración en asistentes o IVR donde la respuesta textual del sistema debe convertirse rápidamente en fonemas para el sintetizador; el modelo es lo bastante pequeño (611 M de parámetros) para desplegarse junto al resto de la tubería.
+- Investigación en fonética y procesamiento del persa: generación de transcripciones a escala para estudios de pronunciación, evaluación de reglas ortográficas o análisis de variación formal-coloquial.
+- Prototipado con Gradio: la model card incluye un ejemplo completo de interfaz web local, útil para validar la calidad de las transcripciones antes de integrar el modelo en producción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas cuantitativas (por ejemplo, tasa de error de fonema o exactitud en conjuntos de prueba) ni comparaciones con otros sistemas de G2P en persa.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con 611 millones de parámetros en precisión fp32, el modelo ocupa aproximadamente 2,5 GB de pesos; en fp16/bf16, alrededor de 1,3 GB, más la memoria de activaciones y caché de atención.
-- GPU recomendadas: cabe holgadamente en tarjetas consumer como RTX 3060, RTX 4070 o RTX 4090 (inferencia en fp16 o fp32), y en GPUs de centro de datos como A100 o H100 para despliegues por lotes.
-- Cabe en GPU consumer: sí, en cualquier GPU con al menos 4 GB de VRAM en fp32 y menos de 2 GB en fp16; también puede ejecutarse en CPU con latencias mayores.
-- Opciones de despliegue: inferencia directa con transformers y PyTorch (documentada con `AutoModelForSeq2SeqLM`), demo local con Gradio, y despliegue en servidores compatibles con el pipeline de transformers (el tag `endpoints_compatible` indica compatibilidad con Hugging Face Inference Endpoints).
-- Latencia y throughput estimados: no disponibles; el tamaño de secuencia está acotado a 128 tokens generados por llamada, lo que limita el coste por oración.
+- VRAM estimada para inferencia en precisión completa (fp32): alrededor de 2,4 GB solo para pesos, más el overhead de activaciones y del tokenizador; en la práctica, entre 3 y 4 GB.
+- En fp16/bf16: alrededor de 1,2 GB de pesos, con un total estimado de 2 GB o menos para secuencias cortas.
+- GPU recomendadas: cualquier GPU con 4 GB o más de VRAM es suficiente; funcionan tarjetas de consumo como RTX 3060, RTX 4060, RTX 4090, así como A100 o H100 para despliegues por lotes.
+- Cabe en GPU de consumo: sí, en la práctica totalidad de las GPU consumer actuales, e incluso en CPU para cargas moderadas.
+- Opciones de despliegue: la model card documenta `transformers` con `torch` y una interfaz Gradio local. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, y al ser un modelo seq2seq con pesos safetensors, la ruta soportada es Transformers (eventualmente con TGI para seq2seq, aunque no está declarado).
+- Latencia y throughput: no disponible; no se publican mediciones. Con 611 M de parámetros y generaciones limitadas a 128 tokens nuevos, la latencia esperada es baja en GPU, pero no hay cifras oficiales.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Neurai/Persian_G2P | 611,1 M | no disponible (generacion 128 tokens) | G2P persa (seq2seq) | no disponible | Hugging Face (15 descargas) |
-| Modelos G2P basados en reglas / diccionarios | no disponible | no disponible | G2P persa | variable | ampliamente disponibles fuera de Hugging Face |
-| Modelos G2P multilingues basados en seq2seq | no disponible | no disponible | G2P multilingue | no disponible | repositorios academicos |
+| Neurai/Persian_G2P | 611.129.542 | No disponible (generacion limitada a 128 tokens nuevos en los ejemplos) | G2P persa | No disponible | Hugging Face, transformers |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se han encontrado en la informacion disponible modelos comparables publicados con parametros, contexto y licencia verificables; la comparativa anterior es orientativa y no debe interpretarse como un benchmark de rendimiento.
+No se dispone en la información proporcionada de modelos comparables de la misma categoría (G2P para persa) con datos verificables de parámetros, contexto o rendimiento, por lo que no se puede establecer una comparativa cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos específicos en la model card; al estar entrenado únicamente en persa (fa), su uso fuera de ese idioma no está garantizado.
-- Riesgo de alucinación: en palabras homógrafas la pronunciación depende del contexto de la oración; con contexto insuficiente, la desambiguación puede fallar.
-- Limitaciones de contexto: la generación está configurada con `max_new_tokens=128`; para párrafos largos el autor recomienda dividir la entrada en oraciones. La longitud máxima de entrada no está documentada.
-- Vocabulario fuera de dominio: préstamos extranjeros poco frecuentes, jerga técnica y entidades nombradas raras pueden generar aproximaciones fonéticas de respaldo.
-- Licencia: la licencia no está disponible en los metadatos del Hub; el autor remite al archivo LICENSE del repositorio. No debe asumirse uso comercial hasta verificar ese archivo.
-- Producción: el modelo tiene un repositorio con 15 descargas y 0 likes, sin benchmarks ni evaluación publicada; conviene validarlo con un conjunto de prueba propio antes de integrarlo en TTS o ASR en producción.
+- Longitud de secuencia: la configuración de generación de referencia usa `max_new_tokens=128`; para párrafos largos la model card recomienda dividir la entrada en frases antes de la inferencia, lo que puede fragmentar el contexto necesario para resolver homógrafos.
+- Homógrafos: las palabras persas escritas de forma idéntica con distinta pronunciación dependen del contexto de la frase; fuera de ese contexto la transcripción puede ser incorrecta.
+- Términos fuera de vocabulario: préstamos extranjeros poco frecuentes, jerga técnica y entidades nombradas poco comunes pueden producir aproximaciones fonéticas de reserva.
+- Sesgos conocidos: no se documentan sesgos específicos en la información disponible; al estar entrenado solo en persa, no debe esperarse generalización a otros idiomas.
+- Riesgo de alucinación: en una tarea determinista de transcripción el riesgo se manifiesta como pronunciaciones plausibles pero incorrectas en homógrafos y términos raros, no como contenido inventado.
+- Licencia: no disponible en los metadatos del Hub; la model card remite al archivo `LICENSE` del repositorio. Antes de un uso comercial o de redistribución es necesario verificar ese archivo, ya que no se puede asumir permisividad.
+- Advertencia para producción: el repositorio tiene un uso muy bajo (66 descargas y 1 like en el momento de la consulta) y no publica benchmarks ni evaluación independiente; conviene validar la calidad de las transcripciones con un conjunto propio antes de integrarlo en una tubería de TTS o ASR.
+- El pipeline declarado en el Hub es `translation`, lo que puede inducir a error si se busca el modelo por esa categoría; la tarea real es G2P.
 
 ## Enlaces
 
-- Repositorio del modelo en Hugging Face: https://huggingface.co/Neurai/Persian_G2P
-- Perfil del autor Neurai en Hugging Face: https://huggingface.co/Neurai
-- Sitio del autor: https://huggingface.co/Neurai (referencia Neura.info citada en la model card; no se ha podido verificar el enlace externo)
+- Modelo en Hugging Face: https://huggingface.co/Neurai/Persian_G2P
+- Organización Neurai en Hugging Face: https://huggingface.co/Neurai
+- Sitio del desarrollador: https://neura.info
+- Cita recomendada por el autor: Esmaeil Zahedi, «Neura Persian G2P: Neural Grapheme-to-Phoneme Model for Persian», 2025, Hugging Face.

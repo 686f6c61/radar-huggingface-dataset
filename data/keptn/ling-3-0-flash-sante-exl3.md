@@ -2,105 +2,104 @@
 
 ## Resumen
 
-Ling-3.0-flash-Sante KTQ-v1 es una cuantizacion de precision mixta del modelo base inclusionAI/Ling-3.0-flash-Sante, un modelo de lenguaje de arquitectura BailingMoeV3 con 42 capas (35 de atencion lineal KDA y 7 de atencion MLA con KV comprimida), 512 expertos enrutados con top-8 activos y una ventana de contexto nativa de 262.144 tokens. La cuantizacion la publica el usuario keptn bajo el formato propietario KTQ-v1 (Knapsack Trellis Quant) y el runtime Radiance, orientado especificamente a GPUs AMD RDNA 4 (Radeon AI PRO R9700 de 32 GiB) sobre ROCm.
+Ling-3.0-flash-Sante KTQ-v1 es una cuantización de precisión mixta del modelo inclusionAI/Ling-3.0-flash-Sante, publicada por el usuario keptn en Hugging Face. No es un modelo entrenado desde cero, sino una conversión de pesos orientada a inferencia local y en servidor sobre GPUs AMD RDNA 4 (Radeon AI PRO R9700 de 32 GiB), mediante el runtime Radiance y el plugin radiance-ktq. El modelo base emplea la arquitectura BailingMoeV3, con 42 capas (35 de atención lineal KDA y 7 de MLA con KV comprimido), 512 expertos enrutados con top-8 activos y 262.144 tokens de contexto nativo.
 
-El modelo resuelve un problema concreto: ejecutar un MoE de gran tamano con contexto muy largo en hardware AMD consumer y de estacion de trabajo, algo para lo que el ecosistema de cuantizacion mainstream (GGUF, EXL2) tiene soporte limitado en RDNA 4. La cuantizacion usa asignacion Knapsack DP con Hessianas ponderadas por router y splits de bits por capa y proyeccion (K2.75 a K6.0), con un presupuesto medio de 1/8 bits por peso en los expertos enrutados.
+El interés de esta ficha reside en que demuestra una de las primeras cadenas de cuantización funcionales del ecosistema AMD ROCm/RDNA 4 fuera de los entornos CUDA habituales, incorporando decodificación especulativa nativa mediante un borrador MTP de una capa (blk.42). La cuantización se llama KTQ-v1 (Knapsack Trellis Quant) y aplica asignación dinámica por programación de mochila con Hessianos ponderados por router sobre las capas MoE, con objetivos de precisión desde K2,75 hasta K6,0 bits.
 
-Es relevante ahora porque el repo incluye un drafter especulativo MTP nativo de una capa (blk.42) empaquetado en cada contenedor, alcanzando 227,3 t/s de decodificacion combinada en b=1 a 300 W sobre una R9700 (578,0 t/s con concurrencia 8, 66,2% de aceptacion MTP-3). El modelo base esta orientado al dominio clinico y medico, aunque el autor advierte explicitamente de que no es un dispositivo medico ni esta validado clinicamente.
+El modelo está marcado como orientado a dominio clínico por su origen (Sante), pero el autor advierte explícitamente de que no está validado clínicamente ni debe usarse para decisiones médicas. La licencia es MIT, lo que facilita su uso comercial, siempre que se asuman las limitaciones de calidad derivadas de la cuantización.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BailingMoeV3: 42 capas (35 KDA linear-attention + 7 MLA compressed-KV), MoE con 512 expertos enrutados y top-8 activos |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (top-8 de 512 expertos enrutados) |
-| Longitud de contexto | 262.144 tokens nativos |
-| Tipos de cuantizacion | KTQ-v1 (Knapsack Trellis Quant) con precision mixta; presupuestos medios de 3.50, 3.75, 4.50 y 5.00 bpw en expertos enrutados; splits por capa y proyeccion K2.75..K6.0 |
+| Arquitectura | BailingMoeV3 (transformer híbrido con atención lineal KDA + MLA comprimida) |
+| Parametros totales | no disponible (pesos cuantizados entre 2,75 y 6,0 bits por bloque) |
+| Parametros activos | top-8 de 512 expertos enrutados (MoE) |
+| Longitud de contexto | 262.144 tokens (nativo del modelo base) |
+| Tipos de cuantizacion | KTQ-v1 (Knapsack Trellis Quant), con objetivos de bits por capa entre K2,75 y K6,0, mezcla de precisión con Hessianos ponderados por router |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | `.rad` (formato nativo de Radiance), con plugin radiance-ktq (ktq-2.9.0-r0.6.10 o superior) |
-| Tamano del repo | 275,4 GB (incluye todos los ficheros de la escalera de cuantizacion) |
-| Modelo base | inclusionAI/Ling-3.0-flash-Sante |
-| Runtime | Radiance (radiance-ktq), ROCm, AMD RDNA 4 |
-| KV cache | 9,00 KiB/token en BF16 (solo 7 capas MLA) |
+| Formato de pesos | `.rad` (formato nativo de Radiance); repo de 275,4 GB en total, con ficheros individuales desde 54,44 GiB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base BailingMoeV3 combina dos mecanismos de atencion: 35 capas usan KDA (atencion lineal) y solo 7 capas usan MLA con KV cache comprimida, lo que reduce drasticamente el coste de memoria del contexto largo (9,00 KiB/token en BF16 frente a los cientos de KiB tipicos de un transformer denso). Sobre esa columna vertebral se monta un MoE con 512 expertos enrutados y top-8 activos, mas expertos compartidos (denominados K6.0 en la model card). El modelo incorpora ademas un modulo MTP (Multi-Token Prediction) nativo de una capa, empaquetado como `blk.42`, que actua como drafter especulativo.
+El modelo base pertenece a la familia BailingMoeV3: un transformador MoE de 42 capas en el que 35 capas usan atención lineal KDA (Kernel Decoupled Attention) y solo 7 usan MLA con KV comprimido, lo que reduce enormemente el coste de memoria de la caché KV (9,00 KiB por token en BF16). El MoE tiene 512 expertos enrutados con top-8 activos. Ling-3.0-flash-Sante es una variante orientada a dominio clínico del modelo base Ling-3.0-flash, aunque los detalles exactos del conjunto de entrenamiento, número de tokens vistos y composición del dataset no están disponibles en la información publicada.
 
-La cuantizacion KTQ-v1 se construye con asignacion Knapsack DP sobre Hessianas `H_down` ponderadas por router, con splits de bits anclados por capa y proyeccion. Los expertos compartidos y el tronco denso se mantienen en K6.0, mientras que los expertos enrutados bajan hasta K2.75. Se aplica tambien "activation stamping" `a8g128` en las activaciones densas y se fusionan las proyecciones `attn_fg` de KDA. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base.
+La contribución específica de este repositorio es la cuantización. KTQ-v1 es una cuantización trellis de precisión mixta en la que la asignación de bits por capa y proyección se resuelve mediante programación dinámica del tipo knapsack, usando Hessianos de `H_down` ponderados por el router para asignar más bits a los expertos más consultados. Los rangos de precisión efectivos van de K2,75 a K6,0 bits por peso, con los expertos compartidos y el tronco denso fijados a K6,0. El paquete incluye además un drafter especulativo MTP de una capa (blk.42) con 66,2 % de aceptación a 3 tokens, lo que acelera la decodificación 1,87x respecto a MTP-0. No hay indicios de RLHF o DPO adicional aplicado por keptn sobre el modelo base.
 
 ## Capacidades
 
-- Generacion de texto en el dominio medico y clinico, con especializacion declarada en el nombre del modelo (Sante).
-- Razonamiento multi-paso y procesamiento de contexto muy largo (hasta 262.144 tokens nativos).
-- Decodificacion especulativa nativa mediante MTP de una capa, con hasta 3 tokens especulativos y ventana adaptativa.
-- Capacidad de servir con concurrencia alta (`max-num-seqs: 8` en las configuraciones recomendadas).
-- No es multimodal: la model card indica explicitamente que la version 3.0 es solo texto y que debe omitirse `vision-tower-placement`.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible.
+- Generación de texto de dominio general y clínico (heredadas del modelo base Sante).
+- Razonamiento y contexto largo, con ventana nativa de 262.144 tokens.
+- MoE de 512 expertos con top-8, lo que reduce cómputo activo por token.
+- Decodificación especulativa nativa mediante drafter MTP de una capa incluido en el paquete.
+- Atención lineal KDA en 35 de las 42 capas, lo que permite contextos muy largos con caché KV reducida.
+- Soporte de cuantización de precisión mixta (KTQ-v1) con distintos niveles de calidad/VRAM según el fichero.
+- No dispone de capacidad de visión (el modelo base es text-only).
+- Soporte de tool calling y agentes: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Investigacion clinica asistida por LLM: el modelo puede procesar historiales largos y notas clinicas de hasta 262.144 tokens en una sola pasada, lo que permite resumir o extraer informacion de expedientes extensos sin truncar. Adecuado por su contexto nativo y su ajuste al dominio medico, siempre con supervision humana.
-- Evaluacion de cuantizaciones en hardware AMD: el repo proporciona una escalera de cuatro ficheros (m350, m375, m450, m500) con metricas KL frente a BF16, lo que lo convierte en un banco de pruebas reproducible para estudiar el impacto de la precision mixta en tareas clinicas.
-- Despliegue en estaciones de trabajo con 2x Radeon AI PRO R9700: el fichero m350 cabe 100% en VRAM con 291.872 tokens de KV en BF16, permitiendo servir 2,2 sesiones completas de 131k con concurrencia 8 sin offload a host.
-- Generacion aumentada por recuperacion (RAG) sobre corpus medicos: el contexto de 262k permite inyectar decenas de documentos de referencia en un solo prompt, reduciendo la necesidad de pipelines de chunking agresivo.
-- Procesamiento por lotes de documentos largos: con 6.844 t/s de prefill a 2k y 3.868 t/s a 64k en 2x R9700, es viable procesar lotes de informes o articulos cientificos en un servidor pequeno.
-- Desarrollo de asistentes de documentacion clinica: el drafter MTP-3 integrado ofrece 227,3 t/s en b=1, suficiente para interfaces conversacionales interactivas en una unica GPU de 32 GiB.
-- Prototipado de agentes con razonamiento extendido: la combinacion de contexto largo y decodificacion especulativa permite cadenas de razonamiento largas sin penalizacion excesiva de latencia.
+- Servicio de inferencia local de dominio clínico (investigación): desplegar el modelo en un servidor con 2x Radeon AI PRO R9700 (32 GiB cada una) usando el fichero `m350.rad` y exponer una API compatible con WARP/OpenAI para experimentación con corpus médicos en un entorno controlado, con la advertencia de que no es una herramienta clínica.
+- Investigación sobre atención lineal en contextos de hasta 262k tokens: usar los ficheros m450 o m500 como objeto de estudio para medir la degradación de calidad frente a BF16 con la métrica `med_eval_v1` y `eval160` documentada por el autor.
+- Evaluación de cuantización de precisión mixta en MoE: el paquete incluye recetas (m350, m375, m450, m500) que permiten reproducir el ladder de KL entre niveles y validar métodos de asignación tipo knapsack con Hessianos.
+- Generación asistida en pipelines de investigación biomédica: usar el modelo como generador de borradores para resúmenes de literatura o extracción estructurada de información, siempre con revisión humana y sin uso diagnóstico.
+- Referencia de implementación de decodificación especulativa en ROCm: el drafter MTP-3 incluido y las métricas de aceptación (66,2 %) sirven como caso de estudio para ingeniería de motores de inferencia en GPUs AMD.
+- Benchmarking de hardware AMD RDNA 4: los parámetros de configuración publicados (max-num-batched-tokens 2048, kernels libr4d_bailing, etc.) permiten construir comparativas de rendimiento frente a GPUs NVIDIA en tareas de generación de texto con contexto largo.
+- Prototipado de agentes conversacionales multi-turno con contexto muy largo: la caché KV comprimida (9 KiB/token en BF16) permite mantener sesiones de 131k tokens con `max-num-seqs: 8` en 2x 32 GiB, adecuado para chat prolongado con documentos extensos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card proporciona metricas de fidelidad de cuantizacion (KL divergence y Top-1 frente a referencias BF16 de HF) y de rendimiento del runtime:
+El autor publica métricas de fidelidad frente a BF16 (KL divergence y Top-1 match) y de throughput en Radeon AI PRO R9700. No se han publicado resultados de benchmarks estándar tipo MMLU, HumanEval o GSM8K en la información disponible.
 
-| Fichero | Tamano | `med_eval_v1` KL (Top-1) | `eval160` KL (Top-1) | Decodificacion (300 W) |
+| Fichero | Tamano | med_eval_v1 KL (Top-1) | eval160 KL (Top-1) | Decode 300 W |
 |---|---:|---:|---:|---:|
-| m350 | 54,44 GiB | 0,01555 (94,85%) | 0,02653 (94,59%) | 227,3 t/s (TP2) |
-| m375 | 57,96 GiB | 0,01200 (95,60%) | 0,02173 (95,30%) | TP2 (no medido) |
-| m450 | 68,51 GiB | 0,00736 (96,51%) | 0,01421 (96,40%) | TP4 (no medido) |
-| m500 | 75,55 GiB | 0,00666 (96,94%) | 0,01233 (96,88%) | TP4 (no medido) |
+| m350.rad | 54,44 GiB | 0,01555 (94,85 %) | 0,02653 (94,59 %) | 227,3 t/s (TP2) |
+| m375.rad | 57,96 GiB | 0,01200 (95,60 %) | 0,02173 (95,30 %) | no medido |
+| m450.rad | 68,51 GiB | 0,00736 (96,51 %) | 0,01421 (96,40 %) | no medido |
+| m500.rad | 75,55 GiB | 0,00666 (96,94 %) | 0,01233 (96,88 %) | no medido |
 
-Rendimiento adicional declarado en 2x R9700: 6.844 t/s de prefill a 2k, 3.868 t/s a 64k, 578,0 t/s de decodificacion con concurrencia 8, 66,2% de aceptacion MTP-3 y 1,87x de aceleracion frente a MTP-0.
+Métricas adicionales del autor: 578,0 t/s combinado a `c=8` con MTP-3, prefill de 6.844 t/s a 2k y 3.868 t/s a 64k en 2x R9700. La aceptación del drafter MTP-3 es del 66,2 %.
 
 ## Requisitos de hardware
 
-- VRAM: 54,44 GiB (m350), 57,96 GiB (m375), 68,51 GiB (m450) y 75,55 GiB (m500) de pesos exactos en formato `.rad`.
-- GPU recomendadas: AMD Radeon AI PRO R9700 de 32 GiB en configuracion TP2 (m350 y m375) o TP4 (m450 y m500). No hay soporte declarado para NVIDIA en esta publicacion.
-- Cabe en consumer GPU: no en una unica GPU de 24 GB; requiere al menos 2x 32 GB para el fichero mas pequeno, o 4x 24/32 GB para m450.
-- Opciones de despliegue: runtime Radiance con plugin radiance-ktq (ktq-2.9.0-r0.6.10 o superior, que aporta `bailing_ktq`, `ktqi` y `libr4d_bailing`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Memoria de host: 384 MiB para `token_embd` mas pool de 16-24 GiB segun el fichero cuando se usa `expert_tiered` en TP2.
-- Contexto puro en VRAM (TP2, 2x 32 GB): m350 admite 291.872 tokens de KV BF16; m375 admite 65.536 tokens en VRAM pura u 131k+ con `expert_tiered` y `host-pool-mib: 2048`.
-- Latencia y throughput: 227,3 t/s en b=1 y 578,0 t/s con c=8 sobre 2x R9700 (m350). El resto de ficheros no tiene mediciones de decodificacion publicadas.
+- VRAM estimada: 54,44 GiB (m350) hasta 75,55 GiB (m500) por fichero; con tensor parallel TP2 se reparte entre dos tarjetas, con TP4 entre cuatro.
+- GPU recomendadas: AMD Radeon AI PRO R9700 de 32 GiB; también compatibles con TP4 en 4x 24 GiB o 4x 32 GiB según el autor.
+- Configuración mínima documentada: 2x 32 GiB (TP2) para m350 en VRAM pura con 291.872 tokens KV BF16 (2,2 sesiones completas de 131k con `max-num-seqs: 8`); m375 cabe en 2x 32 GiB hasta 65.536 de contexto; para 131k+ con m375 se recomienda `expert_tiered` con 2.048 MiB de host-pool.
+- ¿Cabe en GPU de consumo? No: el fichero más pequeño ocupa 54,44 GiB, por encima de GPUs consumer de 24 GiB. Requiere al menos dos tarjetas profesionales de 32 GiB o su equivalente.
+- Opciones de despliegue: runtime Radiance con plugin radiance-ktq (versión ktq-2.9.0-r0.6.10 o superior) y kernels `libr4d_bailing,libr4d,libavx,ktqi,spechub`. No consta soporte para vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput: 227,3 t/s a b=1 con MTP-3 en TP2 300 W; 578,0 t/s a c=8; prefill de 6.844 t/s a 2k y 3.868 t/s a 64k.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / runtime | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Ling-3.0-flash-Sante KTQ-v1 (este) | MoE 512 expertos top-8 (totales no disponibles) | 262.144 | `.rad` / Radiance (ROCm, RDNA 4) | MIT | Hugging Face, 872 descargas |
-| inclusionAI/Ling-3.0-flash-Sante (BF16) | MoE 512 expertos top-8 | 262.144 | safetensors / transformers | no disponible en la informacion | Hugging Face |
-| Cuantizaciones GGUF o EXL2 del mismo base | no disponible | no disponible | GGUF / EXL2 | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| inclusionAI/Ling-3.0-flash-Sante (BF16 original) | no disponible | 262.144 | MIT (según repo derivado) | Hugging Face |
+| keptn/ling-3.0-flash-sante-exl3 (m350, este repo) | cuantizado KTQ-v1 | 262.144 | MIT | Hugging Face |
+| keptn/ling-3.0-flash-sante-exl3 (m500) | cuantizado KTQ-v1 | 262.144 | MIT | Hugging Face |
 
-No se dispone de datos de rendimiento de terceros para comparar directamente; la unica comparacion cuantitativa disponible es la de los propios ficheros KTQ frente a la referencia BF16 del modelo base.
+No se dispone de datos de modelos alternativos comparables de la misma categoría (cuantizaciones de Ling-3.0-flash-Sante para ROCm) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un dispositivo medico ni esta validado clinicamente. El autor prohibe explicitamente usar las salidas para diagnosticar, tratar, curar, prevenir, triagear, prescribir o guiar decisiones clinicas o de salud.
-- Riesgo de alucinacion: la model card advierte de errores plausibles, citas fabricadas, dosis incorrectas y contraindicaciones omitidas; la cuantizacion anade aproximacion adicional respecto a BF16.
-- Restriccion de hardware: el formato `.rad` y el plugin radiance-ktq solo funcionan en el runtime Radiance sobre ROCm y RDNA 4; no es portable a otros ecosistemas sin reconversion.
-- Requiere al menos 2x 32 GB de VRAM para el fichero mas pequeno; no cabe en GPUs consumer de 24 GB individuales.
-- El modelo base es solo texto; no admite torre de vision.
-- Idiomas soportados no disponibles: no se puede asumir un buen rendimiento fuera del ingles o el chino sin evaluacion previa.
-- Licencia MIT en la cuantizacion, pero la licencia y condiciones del modelo base deben verificarse por separado antes de uso comercial.
-- Estado de investigacion y desarrollo: el autor distribuye el modelo "AS IS", sin garantia de ningun tipo y sin asumir responsabilidad por el uso.
-- El repo pesa 275,4 GB porque incluye los cuatro ficheros de la escalera; la descarga debe seleccionarse por fichero concreto.
+- No es un dispositivo médico ni está validado clínicamente: no usar para diagnóstico, tratamiento, triaje, prescripción ni decisión sanitaria alguna.
+- Riesgo elevado de alucinación: los LLM generan errores plausibles (dosis incorrectas, citas inventadas, contraindicaciones omitidas); la cuantización añade aproximación adicional frente a BF16.
+- Sesgos conocidos: no disponibles en la información proporcionada, aunque hereda los sesgos del modelo base.
+- Idiomas soportados no documentados.
+- Licencia MIT, lo que permite uso comercial, pero el autor exige responsabilidad total del usuario y no ofrece garantía alguna.
+- Dependencia de un runtime propietario-específico (Radiance) y de un plugin (radiance-ktq) fuera de los ecosistemas habituales (vLLM, llama.cpp, Transformers).
+- La cuantización KTQ-v1 introductión aproximaciones medibles (pérdida de 3 a 5 puntos porcentuales de Top-1 match en m350 frente a BF16).
+- El repo tiene 275,4 GB en total por contener varios ficheros; es necesario seleccionar el fichero adecuado al hardware disponible.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/keptn/ling-3.0-flash-sante-exl3
+- Hugging Face: https://huggingface.co/keptn/ling-3.0-flash-sante-exl3
 - Modelo base: https://huggingface.co/inclusionAI/Ling-3.0-flash-Sante
-- Runtime Radiance: https://codeberg.org/StillDeadcode/radiance
-- Plugin radiance-ktq: https://codeberg.org/keptn42/radiance-ktq
+- Radiance (runtime): https://codeberg.org/StillDeadcode/radiance
+- radiance-ktq (plugin): https://codeberg.org/keptn42/radiance-ktq
+- Configuración de ejemplo TP2: https://codeberg.org/keptn42/radiance-ktq/src/branch/main/examples/ling-air-vl-tp2.yaml
 - Releases del plugin: https://codeberg.org/keptn42/radiance-ktq/releases
-- Plantilla de configuracion TP2: https://codeberg.org/keptn42/radiance-ktq/src/branch/main/examples/ling-air-vl-tp2.yaml
+- Fichero m350: https://huggingface.co/keptn/ling-3.0-flash-sante-exl3/blob/main/ling-3.0-flash-sante-ktq-v1-m350.rad
+- Fichero m375: https://huggingface.co/keptn/ling-3.0-flash-sante-exl3/blob/main/ling-3.0-flash-sante-ktq-v1-m375.rad
+- Fichero m450: https://huggingface.co/keptn/ling-3.0-flash-sante-exl3/blob/main/ling-3.0-flash-sante-ktq-v1-m450.rad
+- Fichero m500: https://huggingface.co/keptn/ling-3.0-flash-sante-exl3/blob/main/ling-3.0-flash-sante-ktq-v1-m500.rad

@@ -5,7 +5,7 @@
   "author": "TreyPrograms",
   "url": "https://huggingface.co/TreyPrograms/Oscar-Flash-v1-GGUF",
   "created_at": "2026-12-20T23:07:00.000Z",
-  "updated_at": "2026-12-27T19:29:35.000Z",
+  "updated_at": "2026-12-31T09:27:25.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -23,7 +23,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 3524,
+  "downloads_30d": 3697,
   "trending_score": 0,
   "parameters": 433873984,
   "parameters_human": "433.9M",

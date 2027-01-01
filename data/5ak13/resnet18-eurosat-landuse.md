@@ -1,79 +1,108 @@
 # 5AK13/resnet18-eurosat-landuse
 
 ## Resumen
-`5AK13/resnet18-eurosat-landuse` es un modelo de clasificacion de imagenes publicado en Hugging Face por el usuario 5AK13, con licencia MIT y fecha de creacion 29 de diciembre de 2026. Por el identificador se infiere que se trata de una ResNet-18 ajustada sobre el conjunto de datos EuroSAT, orientado a la clasificacion de usos del suelo en imagenes de satelite Sentinel-2. Las ResNet-18 son arquitecturas convolucionales residuales de 18 capas, con unos 11,7 millones de parametros, ampliamente utilizadas como baseline en tareas de vision por computador.
 
-El modelo tiene actualmente 0 descargas y 0 likes, y su model card no contiene mas informacion que la linea de licencia: no se publican detalles de entrenamiento, hiperparametros, pie de datos, metricas ni ejemplos de uso. Por tanto, esta ficha recoge lo deducible del identificador y de la arquitectura estandar de ResNet-18, marcando como no disponible todo aquello que el autor no documenta.
+`5AK13/resnet18-eurosat-landuse` es un clasificador de imagenes de teledeteccion basado en ResNet-18 preentrenado con ImageNet y ajustado (fine-tuned) sobre el conjunto EuroSAT RGB. Clasifica teselas de satelite Sentinel-2 de 64×64 pixeles en 10 clases de uso del suelo: AnnualCrop, Forest, HerbaceousVegetation, Highway, Industrial, Pasture, PermanentCrop, Residential, River y SeaLake. Lo desarrollan Rifat Faruk Zitu y Shahriar Sakib (Team DualCore) como proyecto del curso BK-IAC Generative AI and Deep Learning (CSE, BUET, Batch 33).
 
-Su relevancia practica es acotada pero real: un clasificador ligero de 10 clases de cobertura terrestre (clase tipica de EuroSAT) puede desplegarse en CPU o GPUs de consumo para triajes rapidos de tiles satelitales, y sirve como referencia reproducible al publicarse con licencia MIT.
+El modelo resuelve una tarea acotada de etiquetado automatico de teselas con devolucion de una puntuacion de confianza, pensada para que personal de planificacion urbana pueda ordenar lotes de imagenes y derivar a revision humana solo los casos con confianza por debajo de 0,6. Con 11.191.242 parametros totales (ResNet-18 completo con cabeza de 10 clases) y una licencia MIT, es un modelo ligero y de uso libre que puede ejecutarse en GPU de consumo o incluso en CPU.
+
+Su relevancia es practica mas que de investigacion: se publica como pieza reproducible de un pipeline de clasificacion de cobertura terrestre sobre EuroSAT, con umbrales de revision explicitos y una evaluacion separada en teselas de practica y teselas finales frescas, lo que facilita evaluar su idoneidad antes de integrarlo en un flujo con intervencion humana.
 
 ## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ResNet-18 (red neuronal convolucional residual), inferida del identificador; no documentada en la model card |
-| Parametros totales | Aproximadamente 11,7 millones para una ResNet-18 estandar con cabeza de 10 clases (estimacion; no confirmado por el autor) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica (modelo de vision; entrada tipica de 224x224 píxeles en ResNet-18 estandar, no confirmada) |
-| Tipos de cuantizacion | No disponible (pesos FP32 por defecto; cuantizacion a INT8/FP16 posible en despliegue de PyTorch, no publicada por el autor) |
-| Idiomas soportados | No aplica (modelo de vision); no disponible |
+| Arquitectura | ResNet-18 (CNN residual, torchvision, pesos IMAGENET1K_V1) |
+| Parametros totales | 11.191.242 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (clasificacion de imagen 64×64, redimensionada a 224×224) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan variantes cuantizadas) |
+| Idiomas soportados | no aplica (modelo de vision, sin entrada de texto) |
 | Licencia | MIT |
-| Formato de pesos | No disponible en la informacion proporcionada (posible `pytorch_model.bin` o `model.safetensors`, no confirmado) |
+| Formato de pesos | safetensors (libreria pytorch) |
 
 ## Arquitectura y entrenamiento
-ResNet-18 es una red convolucional residual con cuatro etapas de bloques basicos (dos bloques por etapa, 8 bloques en total), conexiones residuales de identidad y una cabeza de clasificacion por pooling global y capa totalmente conectada. Con entrada de 224x224, el campo receptivo final cubre toda la imagen y el coste computacional es de unos 1,8 GFLOPs, muy inferior al de modelos como ResNet-50 o ViT-Base.
 
-El entrenamiento no esta documentado. Por el nombre, es razonable suponer un ajuste fino supervisado sobre EuroSAT, un dataset de aproximadamente 27.000 parches de 64x64 píxeles de Sentinel-2 etiquetados en 10 clases (AnnualCrop, Forest, HerbaceousVegetation, Highway, Industrial, Pasture, PermanentCrop, Residential, River y SeaLake). No hay informacion sobre epocas, aumento de datos, semillas, resolucion de entrada efectiva ni si se partio de pesos preentrenados en ImageNet. No se mentionan tecnicas como RLHF, destilacion o decodificacion especulativa, que no aplican a este tipo de modelo.
+El modelo parte de un ResNet-18 de torchvision con pesos preentrenados en ImageNet (`IMAGENET1K_V1`). Se sustituye la capa final por una capa lineal de 10 salidas y se ajusta toda la red de extremo a extremo. Los datos son el conjunto EuroSAT RGB (Helber et al., IEEE JSTARS 2019): 100 teselas aleatorias por clase para entrenamiento (1.000 teselas en total), muestreadas con semilla 2027. El entrenamiento usa 8 epocas, optimizador AdamW con learning rate 1e-4 para el backbone y 1e-3 para la nueva capa, weight decay 1e-4, batch de 32 y aumentos de datos consistentes en flips aleatorios y rotaciones de 90 grados. Las teselas se redimensionan de 64 a 224 pixeles con interpolacion bilineal antialias y se normalizan con media y desviacion tipica de ImageNet.
+
+El reparto se realizo antes del entrenamiento en 1.000 teselas de entrenamiento, 200 de practica (20 por clase) y 300 finales nuevas (30 por clase); las teselas de practica y finales con un casi-duplicado en el conjunto de entrenamiento fueron eliminadas. El modelo se selecciono en las teselas de practica, donde quedo como segundo candidato frente a una alternativa basada en embeddings CLIP con regresion logistica (0,927 en las teselas finales frente a 0,960 de este ResNet-18, aunque la puntuacion del ResNet-18 en las finales se midio a posteriori y no se uso para la seleccion). No se documenta uso de RLHF ni DPO, ni innovaciones como decodificacion especulativa o atencion lineal, por ser un clasificador CNN estandar.
 
 ## Capacidades
-- Clasificacion de imagenes en un numero fijo de clases de cobertura del suelo, presumiblemente las 10 clases de EuroSAT (no confirmado).
-- Inferencia sobre parches individuales de imagen; no se documenta procesamiento multiespectral completo de 13 bandas, solo entrada RGB o reducida.
-- No incluye generacion de texto, razonamiento, codigo ni matematicas.
-- No soporta tool calling, function calling ni uso como agente.
-- No tiene capacidades multilingues en sentido estricto: las etiquetas de clase son identificadores, no texto generado.
-- No dispone de modo de razonamiento ni etiquetas think.
-- Extraccion de caracteristicas potencial: la parte convolucional puede usarse como extractor de embeddings para otras tareas de teledeteccion, algo habitual en ResNet-18 preentrenadas, aunque el autor no lo documenta como capacidad soportada.
+
+- Clasificacion de imagenes de teledeteccion en 10 clases de uso del suelo a partir de teselas RGB Sentinel-2 de 64×64.
+- Devolucion de etiqueta, puntuacion de confianza, segunda etiqueta mas probable (`runner_up`) y flag `needs_review` segun un umbral de confianza de 0,6.
+- Inferencia sobre teselas individuales mediante script `predict_tile.py` y API de Python (`load_model`, `label_tile`).
+- Flujo de triaje: ordenar lotes de teselas y enviar solo las de baja confianza a revision humana.
+- Sin soporte de tool calling, function calling, agentes, razonamiento multi-paso, texto, vision generativa, audio ni modo de pensamiento.
+- Sin capacidades multilingues (no procesa texto).
 
 ## Casos de uso
-- Clasificacion rapida de tiles Sentinel-2 en un pipeline ETL: cargar cada parche, redimensionarlo a la resolucion de entrada y obtener una etiqueta de cobertura. Adecuado porque el bajo coste computacional permite procesar miles de tiles por hora en una sola GPU.
-- Validacion de etiquetas en un catalogo de datos geoespaciales: usar el modelo como filtro para detectar discrepancias entre la etiqueta almacenada y la prediccion antes de publicar un conjunto de datos.
-- Triaje de imagenes en entornos con recursos limitados: al ser una CNN de ~11,7 M de parametros, puede ejecutarse en CPU o en dispositivos edge sin acelerador dedicado.
-- Baseline academico en teledeteccion: comparar arquitecturas mayores contra esta ResNet-18 sobre EuroSAT con una licencia permisiva y pesos reproducibles.
-- Segmentacion indirecta por teselado: clasificar cada tile de una escena mas grande y derivar un mapa de cobertura aproximado por agregacion de etiquetas.
-- Extraccion de embeddings para busqueda de similitud o clustering: usar la salida de la capa penultima como vector de caracteristicas y alimentar un indice vectorial; el autor no lo documenta pero la arquitectura lo permite tecnicamente.
-- Filtro previo a una revision humana en flujos de control de deforestacion o expansion urbana, marcando solo los tiles candidatos a inspeccion detallada.
+
+- Triaje de teselas satelitales en oficinas de planificacion: el modelo etiqueta cada tesela de 64×64 con una de las 10 clases y una confianza; con el umbral 0,6 solo alrededor del 2 % de las teselas finales se derivan a revision humana, segun la model card.
+- Inventario de uso del suelo a escala regional: procesar lotes de teselas Sentinel-2 RGB de Europa y agregar conteos por clase para estudios de cobertura.
+- Control de expansion urbana: identificar teselas Residential e Industrial en series temporales para detectar cambios, validadas manualmente en los casos marcados como `needs_review`.
+- Monitorizacion de masas de agua: la clase SeaLake y River alcanzan recall 1,00 en las 300 teselas finales, lo que permite un filtrado preliminar de teselas acuaticas en pipelines de cartografia.
+- Deteccion de superficies agricolas: las clases AnnualCrop, PermanentCrop y Pasture permiten clasificar teselas agricolas, con revision humana en los casos de confianza baja o clases debiles (AnnualCrop y Forest, 0,90).
+- Prototipado rapido y docencia: el modelo pesa 11,19 M de parametros y usa pesos safetensors con licencia MIT, por lo que es adecuado como linea base reproducible en ejercicios de clasificacion de teledeteccion y para comparar contra otros enfoques (por ejemplo, embeddings CLIP con regresion logistica).
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye accuracy, matriz de confusion ni comparativas con otros modelos.
+
+Resultados publicados en la model card sobre el conjunto EuroSAT RGB (balanced accuracy y recall por clase):
+
+| Conjunto | Balanced accuracy |
+|---|---|
+| 200 teselas de practica | 0,935 |
+| 300 teselas finales frescas | 0,960 |
+
+Recall por clase en las 300 teselas finales:
+
+| Clase | Recall |
+|---|---|
+| AnnualCrop | 0,90 |
+| Forest | 0,90 |
+| HerbaceousVegetation | 0,97 |
+| Highway | 1,00 |
+| Industrial | 1,00 |
+| Pasture | 0,97 |
+| PermanentCrop | 0,93 |
+| Residential | 0,93 |
+| River | 1,00 |
+| SeaLake | 1,00 |
+
+Con el umbral de revision de 0,6, el 2 % de las teselas finales se marcan para revision. Referencia interna del proyecto: un clasificador con embeddings CLIP y regresion logistica obtiene 0,927 en las teselas finales, frente a 0,590 de una linea base de histograma de color. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible, por no tratarse de un modelo de lenguaje.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: alrededor de 50-100 MB para pesos FP32 (11,7 M parametros x 4 bytes) mas memoria de activaciones; con batch grande puede acercarse a 1 GB. Cifras estimadas por arquitectura, no confirmadas.
-- GPU recomendadas: cualquier GPU moderna sirve; A100, H100 o RTX 4090 quedan sobredimensionadas para este modelo. Una T4 o incluso un iGPU pueden gestionar inferencia a una sola imagen.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU desde GTX 1050/GTX 1650 en adelante, y tambien en CPU.
-- Opciones de despliegue: PyTorch (via Transformers o torchvision si el repositorio expone un `AutoModel`), ONNX Runtime, TorchScript y llama.cpp no aplica. vLLM, TGI y Ollama estan orientados a modelos de lenguaje y no son el mecanismo natural para una CNN de clasificacion. El autor no documenta ninguna opcion de despliegue.
-- Latencia y throughput estimados: no disponibles. Para una ResNet-18 a 224x224, unas decenas de imagenes por segundo en GPU de consumo son plausibles, pero no hay mediciones publicadas.
+
+- VRAM estimada para inferencia: muy baja; con 11,19 M de parametros, los pesos en precision completa (FP32) ocupan aproximadamente 45 MB, y en FP16 alrededor de 22 MB. Con activaciones de una imagen 224×224 el consumo es de unos cientos de megas como maximo.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM, incluidas RTX 3060, RTX 4090, T4, A100 y H100; el modelo no necesita GPUs de datacenter.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU de consumo moderna y tambien en CPU (el ResNet-18 es una red pequena y de baja profundidad).
+- Opciones de despliegue: inferencia directa con PyTorch y torchvision (segun la model card, `pip install torch torchvision huggingface_hub safetensors pillow` y el script `predict_tile.py`); exportacion a TorchScript u ONNX posible al ser un ResNet-18 estandar de torchvision; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI porque no es un modelo de lenguaje.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
-| Modelo | Parametros | Contexto/entrada | Rendimiento publicado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| 5AK13/resnet18-eurosat-landuse | ~11,7 M (estimado) | Imagen ~224x224 (no confirmado) | No disponible | MIT | Hugging Face |
-| ResNet-50 (torchvision / ImageNet) | ~25,6 M | Imagen 224x224 | Accuracy ImageNet top-1 ~80% en torchvision | BSD-3-Clause en torchvision | Amplia |
-| ViT-Base/16 (por ejemplo, google/vit-base-patch16-224) | ~86 M | Imagen 224x224 | Accuracy ImageNet top-1 ~84% | Apache 2.0 en versiones de referencia | Hugging Face |
-| Modelos EuroSAT especificos publicados en HF | No disponible | No disponible | No disponible | Variable | No disponible |
 
-No se dispone de modelos EuroSAT comparables verificados en la informacion proporcionada. Las filas de ResNet-50 y ViT-Base se incluyen como referencia general de arquitectura y licencia; no se ha comparado su rendimiento sobre EuroSAT con este modelo.
+| Modelo | Parametros | Contexto / entrada | Rendimiento documentado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| 5AK13/resnet18-eurosat-landuse | 11,19 M | Tesela RGB 64×64 (redimensionada a 224×224) | Balanced accuracy 0,960 en 300 teselas finales | MIT | Hugging Face |
+| CLIP embeddings + regresion logistica (referencia interna del proyecto) | no disponible | Tesela RGB | Balanced accuracy 0,927 en las mismas 300 teselas finales | no disponible | Solo reportado en la model card |
+| Linea base de histograma de color (referencia interna del proyecto) | no disponible | Tesela RGB | Balanced accuracy 0,590 en las mismas 300 teselas finales | no disponible | Solo reportado en la model card |
+
+No se dispone de datos comparativos frente a otros clasificadores publicados de EuroSAT (por ejemplo, ResNet-50, EfficientNet o ViT ajustados a EuroSAT) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-- La model card no contiene informacion de entrenamiento, evaluacion ni uso previsto: cualquier uso en produccion deberia acompañarse de una evaluacion propia sobre el conjunto objetivo.
-- El autor tiene 0 descargas y 0 likes, y el modelo se publico el mismo dia de esta ficha: no hay evidencia de validacion por la comunidad.
-- Clasificacion de un unico tipo de imagen satelital: fuera de distribucion (otras resoluciones, otras regiones, sensores distintos, imagenes aereas o fotografias terrestres) el comportamiento es incierto.
-- Al tratarse presumiblemente de un dataset de 10 clases, no hay clases de rechazo ni confianza calibrada documentada: las predicciones fuera de las clases conocidas se mapearan a la mas cercana.
-- Sesgo geografico: EuroSAT se compone de escenas de paises europeos; la distribucion de coberturas puede no trasladarse a otras regiones.
-- No hay informacion sobre sesgos demograficos ni de otro tipo, ni sobre mitigaciones.
-- La licencia MIT permite uso comercial y modificacion sin restricciones, siempre que se conserve el aviso de copyright y la nota de licencia; no se documentan restricciones adicionales.
-- No se han documentado limitaciones de seguridad ni filtros de contenido, algo poco relevante para un clasificador de imagenes de satelite.
-- Si se integra en un pipeline de decision (por ejemplo, seguimiento ambiental), conviene tratar la salida como señal de triaje humano y no como hecho definitivo.
+
+- Entrenado y probado exclusivamente sobre EuroSAT: teselas Sentinel-2 de ubicaciones europeas y solo bandas RGB. El rendimiento en otras regiones (por ejemplo, Bangladesh), otros sensores, resoluciones o estaciones no esta probado.
+- Conjunto de entrenamiento reducido (100 teselas por clase) y de prueba pequeno (30 teselas por clase): una sola tesela cambia el recall de una clase en 0,033, por lo que las metricas tienen alta varianza.
+- Clases mas debiles en las teselas finales: AnnualCrop (0,90) y Forest (0,90). Las teselas mixtas (por ejemplo, una carretera que atraviesa campos) pueden admitir dos etiquetas validas y una confianza alta no garantiza una etiqueta correcta.
+- Riesgo de alucinacion en el sentido de etiquetas erroneas con confianza alta: la model card advierte explicitamente de que no debe usarse para decisiones sin revision humana.
+- La licencia MIT permite uso comercial sin restricciones declaradas, pero no se documentan condiciones adicionales ni garantias.
+- Modelo de vision sin entrada de texto: no soporta prompts, tool calling ni razonamiento multi-paso.
+- El repositorio tiene 0 descargas en el momento de la consulta y no se documentan datos de cuantizacion ni de latencia en produccion.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/5AK13/resnet18-eurosat-landuse
-- EuroSAT (referencia del dataset, inferida del nombre, no enlazada en la model card): https://arxiv.org/abs/1709.00029
-- ResNet original (referencia de arquitectura, no enlazada en la model card): https://arxiv.org/abs/1512.03385
+
+- Hugging Face: https://huggingface.co/5AK13/resnet18-eurosat-landuse
+- Codigo del proyecto: https://github.com/shahriar62b/landuse-assistant-eurosat
+- EuroSAT: https://github.com/phelber/EuroSAT
+- Articulo EuroSAT (Helber et al., IEEE JSTARS 2019): no disponible como enlace directo en la informacion proporcionada
+- Demo: no disponible

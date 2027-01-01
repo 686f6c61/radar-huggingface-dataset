@@ -2,83 +2,90 @@
 
 ## Resumen
 
-Finch-27B-GGUF es la version cuantizada en formato GGUF del modelo Finch-27B, publicada por el usuario mradermacher como artefacto estatico derivado del original `minnesotanlp/Finch-27B`. El repositorio ofrece multiples niveles de cuantizacion (de x-f16 a Q2_K e IQ4_XS) para facilitar la ejecucion local del modelo con herramientas compatibles con GGUF, como llama.cpp, Ollama o LM Studio.
+Finch-27B-GGUF es la colección de cuantizaciones en formato GGUF de Finch-27B, un modelo de lenguaje de 26.896 millones de parámetros (aproximadamente 27B) desarrollado por el grupo minnesotanlp y cuantizado por mradermacher. El modelo base está orientado a tareas de descubrimiento científico, optimización de código y búsqueda evolutiva, según las etiquetas de la model card: evolution-fine-tuning, evolutionary-search, mutation-operator y mid-training. Se distribuye con licencia Apache 2.0.
 
-El modelo base cuenta con 26.895.998.464 parametros segun los metadatos del Hub, lo que lo situa en la categoria de 27B con pesos en precision completa. El repo cuantizado ocupa 56,9 GB, y la model card no documenta detalles sobre arquitectura, datos de entrenamiento, licencia ni idiomas soportados.
+Esta ficha se centra en la versión GGUF, que permite ejecutar el modelo en hardware de consumo y en entornos con llama.cpp, Ollama y otros motores compatibles con GGUF, algo inviable con los pesos completos de un modelo de 27B. La colección incluye 11 cuantizaciones estáticas (desde Q2_K de 11,2 GB hasta Q8_0 de 28,7 GB) más dos ficheros mmproj (multi-modal supplement), lo que sugiere soporte de entrada multimodal en el modelo base.
 
-Su relevancia practica reside en que permite desplegar un modelo de 27B en hardware de consumo o en servidores con VRAM limitada eligiendo el nivel de cuantizacion adecuado, aunque la ausencia de informacion tecnica en la model card limita la evaluacion rigurosa de sus capacidades y restricciones de uso.
+El repositorio fue creado el 29 de diciembre de 2026 y acumula 839 descargas y 1 like en el momento de redactar esta ficha. No se dispone de datos sobre longitud de contexto, arquitectura interna detallada ni resultados de benchmarks en la información proporcionada.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 26.895.998.464 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | no disponible (modelo transformer según la librería transformers; detalles internos no disponibles) |
+| Parámetros totales | 26.895.998.464 (~26,9B) |
+| Parámetros activos | no disponible (no consta que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (derivado de safetensors via convert_type hf) |
-| Tamano del repositorio | 56,9 GB |
-| Pipeline | no disponible |
-| Etiquetas | gguf, endpoints_compatible, region:us, conversational |
+| Tipos de cuantización | x-f16, Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, mmproj-Q8_0, mmproj-f16 |
+| Idiomas soportados | inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones estáticas) y safetensors en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo base en la model card disponible. Los unicos metadatos tecnicos del repositorio cuantizado indican que se genero con `quantize_version: 2`, `output_tensor_quantised: 1` y `convert_type: hf`, lo que confirma que los pesos provienen de una conversion desde el formato Hugging Face a GGUF.
+No se dispone de la arquitectura interna detallada del modelo base Finch-27B en la información proporcionada. Las etiquetas de la model card indican que fue entrenado con técnicas de evolution-fine-tuning, evolutionary-search y mid-training, con un operador de mutación (mutation-operator) y un conjunto de datos propio llamado minnesotanlp/Finch-Collection. Esto sugiere un enfoque de ajuste fino evolutivo orientado a descubrimiento y optimización de código, aunque no se detallan el número de tokens, la composición del dataset ni el uso de RLHF o DPO.
 
-Tampoco hay datos sobre el corpus de entrenamiento, numero de tokens, tecnicas de alineacion (RLHF, DPO) ni innovaciones tecnicas especificas. El nombre del repositorio original (`minnesotanlp/Finch-27B`) sugiere un desarrollo academico, pero no se dispone de informacion adicional que lo confirme.
+Las cuantizaciones de este repositorio son estáticas (no imatrix/weighted), generadas por mradermacher con convert_type hf y output_tensor_quantised. El tamaño del repositorio completo es de 189,8 GB. La presencia de ficheros mmproj (Q8_0 y f16) indica que el modelo base incluye alguna capacidad multimodal, aunque no se especifica de qué tipo.
 
 ## Capacidades
 
-- Generacion de texto conversacional: la etiqueta `conversational` sugiere ajuste para dialogos, aunque no se detallan capacidades especificas.
-- Compatibilidad con endpoints: la etiqueta `endpoints_compatible` indica que el formato GGUF es compatible con servidores de inferencia estandar.
-- Ejecucion local mediante cuantizacion: la disponibilidad de 12 variantes de cuantizacion permite adaptar el modelo a distintos presupuestos de memoria.
-- Razonamiento, codigo, matematicas, tool calling, uso de agentes, vision o audio: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponibles.
+- Generación de texto conversacional (etiqueta conversational en el Hub).
+- Tareas de descubrimiento científico y búsqueda evolutiva (según etiquetas de la model card).
+- Optimización de código y operadores de mutación para búsqueda evolutiva.
+- Capacidad multimodal indicada por la presencia de ficheros mmproj (tipo concreto no disponible).
+- Soporte de endpoints compatible (etiqueta endpoints_compatible en el Hub).
+- Soporte multilingüe: solo inglés declarado.
+- Tool calling, agentes y modo de razonamiento extendido: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- **Ejecucion local en estacion de trabajo**: usar la variante Q4_K_M o Q5_K_M con llama.cpp o LM Studio para disponer de un modelo de 27B en una unica GPU de 24 GB (RTX 4090) con contexto moderado.
-- **Prototipado de aplicaciones conversacionales**: aprovechar la etiqueta `conversational` y el formato GGUF para desplegar un endpoint local compatible con clientes tipo OpenAI mediante servidores GGUF.
-- **Investigacion academica sobre modelos cuantizados**: comparar las 12 variantes de cuantizacion para medir el impacto de cada nivel de precision en calidad de generacion y latencia.
-- **Fine-tuning o evaluacion en entornos sin acceso a safetensors**: el repo base `minnesotanlp/Finch-27B` permite trabajar con pesos sin cuantizar cuando se necesita maxima precision.
-- **Despliegue en entornos con VRAM limitada**: usar Q2_K o Q3_K_S para equipos con 12-16 GB de VRAM, aceptando mayor perdida de calidad.
-- **Integracion en pipelines de inferencia compatibles con GGUF**: vLLM (con soporte experimental GGUF), llama.cpp server u Ollama pueden cargar las variantes directamente si el modelo es compatible con sus kernels.
+- Optimización automática de código: el modelo puede emplearse en bucles de búsqueda evolutiva donde genera y muta variantes de código para optimizar métricas de rendimiento, dado su entrenamiento con evolutionary-search y mutation-operator.
+- Descubrimiento científico asistido: generación y evaluación de hipótesis o expresiones candidatas en pipelines de descubrimiento, aprovechando el ajuste fino en Finch-Collection.
+- Despliegue en estaciones de trabajo con GPU de consumo: las cuantizaciones Q4_K_M (16,9 GB) y Q4_K_S (15,7 GB) permiten ejecutar un modelo de 27B en GPUs de 24 GB como la RTX 4090, algo imposible con los pesos completos.
+- Prototipado local con Ollama o llama.cpp: la colección GGUF facilita pruebas rápidas de un modelo de 27B en portátiles o equipos con 16-32 GB de RAM/VRAM usando Q2_K a Q5_K.
+- Investigación reproducible en entornos limitados: investigadores sin acceso a clústeres pueden experimentar con el modelo usando Q8_0 (28,7 GB) en una única GPU de 40-48 GB o en CPU con suficiente RAM.
+- Integración en servicios compatibles con endpoints: la etiqueta endpoints_compatible permite servir el modelo a través de infraestructuras de inferencia estándar para aplicaciones conversacionales en inglés.
+- Evaluación comparativa de cuantizaciones: el repositorio ofrece 11 niveles de cuantización para medir el compromiso calidad/tamaño en tareas de código y descubrimiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada (inferencia, sin contar KV cache)**: aproximadamente 27 GB para x-f16; ~14,5 GB para Q8_0; ~11 GB para Q6_K; ~9,5 GB para Q5_K_M; ~8 GB para Q4_K_M; ~7,5 GB para Q4_K_S; ~6,5 GB para Q3_K_M; ~5,5 GB para Q2_K. Los valores son estimaciones basadas en el tamano de parametros (27B) y la profundidad de bits tipica de cada cuantizacion; la model card no las confirma.
-- **GPU recomendadas**: A100 40/80 GB, H100 80 GB o L40S 48 GB para las variantes de mayor precision (x-f16, Q8_0); RTX 4090 24 GB para Q5_K_M o Q4_K_M.
-- **Consumer GPU**: si, las variantes Q4_K_M e inferiores caben en RTX 4090 (24 GB), RTX 3090 (24 GB) y con margen en GPUs de 16 GB con cuantizaciones Q3 o Q2. En GPUs de 12 GB (RTX 3060 12 GB) solo serian viables Q2_K o Q3_K_S con contextos cortos.
-- **Opciones de despliegue**: llama.cpp, Ollama, LM Studio, llama-cpp-python y servidores compatibles con GGUF. vLLM tiene soporte GGUF experimental y puede requerir conversion previa.
-- **Latencia y throughput estimados**: no disponibles. No hay datos publicados en la model card.
+- VRAM estimada para inferencia (según cuantización): Q2_K ~11,2 GB; Q3_K_S ~12,2 GB; Q3_K_M ~13,6 GB; Q3_K_L ~14,9 GB; IQ4_XS ~15,6 GB; Q4_K_S ~15,7 GB; Q4_K_M ~16,9 GB; Q5_K_S ~18,8 GB; Q5_K_M ~19,5 GB; Q6_K ~22,2 GB; Q8_0 ~28,7 GB. Añadir ~1 GB si se usa el mmproj multimodal.
+- GPU recomendadas: RTX 4090 (24 GB) para Q4_K_M/Q5_K_M/Q6_K; A100 40 GB o L40S 48 GB para Q8_0; H100 80 GB para Q8_0 con margen amplio y contexto largo.
+- Cabe en GPU de consumo: sí, desde Q2_K hasta Q6_K en GPUs de 16-24 GB (RTX 4080, 4090, 3090); Q8_0 requiere 32 GB o más.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, KoboldCpp y servidores compatibles con GGUF; el modelo base (safetensors) puede servirse con vLLM o TGI si se dispone de VRAM suficiente.
+- Latencia y throughput estimados: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad GGUF | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Finch-27B-GGUF | 26,9B | no disponible | no disponible | si (12 cuantizaciones) | Derivado de minnesotanlp/Finch-27B |
-| Alternativas de 27B (p. ej. Gemma-2-27B, Qwen2.5-32B) | 27-32B | 8K-128K | disponibilidad publica variable | si | Comparativa no verificable sin datos de rendimiento de Finch |
+| Finch-27B-GGUF (este) | ~26,9B | no disponible | Apache 2.0 | GGUF | Cuantizaciones estáticas, enfoque en descubrimiento y optimización de código |
+| Finch-27B (base) | ~26,9B | no disponible | Apache 2.0 | safetensors | Pesos completos, requiere más VRAM |
+| Otros modelos de ~27B cuantizados | no disponible | no disponible | no disponible | GGUF | No se dispone de datos comparativos en la información proporcionada |
 
-No se dispone de informacion suficiente para establecer una comparativa rigurosa con alternativas concretas, dado que no hay benchmarks ni especificaciones de contexto o licencia publicadas.
+No se dispone de información suficiente sobre modelos comparables de la misma categoría en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- **Ausencia de informacion tecnica**: la model card no documenta arquitectura, contexto, licencia ni idiomas, lo que impide evaluar el modelo para produccion con garantias.
-- **Licencia desconocida**: al no indicarse licencia del modelo base ni del repo GGUF, no se puede confirmar si el uso comercial esta permitido; es imprescindible verificar `minnesotanlp/Finch-27B` antes de desplegar.
-- **Riesgo de alucinacion**: no cuantificado; sin benchmarks ni datos de alineacion no se puede estimar su fiabilidad.
-- **Cuantizacion introducida por terceros**: los pesos GGUF los genera mradermacher, no el autor original; las variantes Q2_K y Q3_K pueden degradar notablemente la calidad.
-- **Sesgos**: desconocidos, al no proporcionarse informacion sobre datos de entrenamiento.
-- **Rendimiento en idiomas distintos del ingles**: no verificable; si el modelo base se entreno predominantemente en ingles, el rendimiento en castellano puede ser inferior.
-- **Contexto maximo**: desconocido; configuraciones por encima del contexto entrenado pueden producir degradacion de calidad.
+- Sesgos conocidos: no disponibles; el modelo está entrenado principalmente en inglés y sobre un dataset específico de descubrimiento, lo que puede limitar su generalidad.
+- Riesgo de alucinación: no evaluado en la información proporcionada; como todo LLM, puede generar contenido plausible pero incorrecto, especialmente en dominios científicos.
+- Limitaciones de contexto o idioma: solo se declara inglés; la longitud de contexto no está especificada, por lo que no debe asumirse una ventana amplia.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base y del dataset Finch-Collection.
+- Las cuantizaciones estáticas (no imatrix) pueden degradar más la calidad en niveles bajos (Q2_K, Q3_K_M) que las versiones ponderadas; se recomienda Q4_K_M o superior para producción.
+- El tamaño del repositorio (189,8 GB) implica descargas y almacenamiento considerables si se quieren todas las cuantizaciones.
+- No hay datos publicados de benchmarks ni de latencia, lo que dificulta la comparación objetiva con alternativas.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Finch-27B-GGUF
+- Hugging Face (GGUF): https://huggingface.co/mradermacher/Finch-27B-GGUF
 - Modelo base: https://huggingface.co/minnesotanlp/Finch-27B
+- Dataset: https://huggingface.co/datasets/minnesotanlp/Finch-Collection
+- Página de resumen de cuantizaciones: https://hf.tst.eu/model#Finch-27B-GGUF
+- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Gráfica de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Solicitudes de cuantización: https://huggingface.co/mradermacher/model_requests

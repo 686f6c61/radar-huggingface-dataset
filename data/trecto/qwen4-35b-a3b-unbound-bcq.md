@@ -2,120 +2,118 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Unbound-BCQ es una cuantización en formato BCQ v3.0 del modelo Qwen4-35B-A3B-Unbound v1.3, un fine-tune sin censura ("uncensored") de Qwen4-35B-A3B desarrollado por nokeepai (nokeep.ai) y empaquetado por el usuario Trecto. Se trata de un modelo de mezcla de expertos (MoE) con capacidad de procesamiento imagen-texto (pipeline `image-text-to-text`), orientado a tareas conversacionales, de razonamiento, código y matemáticas, con soporte multilingüe en ocho idiomas declarados más `multilingual`.
+Qwen4-35B-A3B-Unbound-BCQ es una cuantización en formato BCQ v3.0 del modelo nokeepai/Qwen4-35B-A3B-Unbound v1.3, un ajuste fino sin censura (uncensored) de Qwen4-35B-A3B. Lo publica el usuario Trecto y está pensado específicamente para ejecutarse en GPUs AMD BC-250 mediante el runtime PreonStar (p36), no en llama.cpp ni en vLLM. El resultado es un empaquetado de 47,4 GB que mantiene 11,80 GiB de VRAM residente y alcanza entre 96 y 148 tokens por segundo en decodificación sobre una BC-250.
 
-Su relevancia radica en dos factores: por un lado, es una variante que elimina las capas de seguridad del modelo base, lo que lo hace útil para investigación sobre alineamiento y evaluación de modelos sin censura; por otro, introduce un formato de pesos nativo propietario (BCQ v3.0) diseñado específicamente para ejecutarse en GPUs AMD BC-250 a través del runtime PreonStar (`p36`). Según la model card, el modelo ocupa 11,80 GiB de VRAM residente y alcanza entre 96,5 y 96,8 tokens por segundo en decodificación sin MTP, y entre 146,5 y 148,4 tokens por segundo con decodificación especulativa (MTP).
+El modelo original es un MoE de 35B de parámetros totales con aproximadamente 3B activos por token (metadatos del Hub: 20.480.458.752 parámetros en los pesos publicados). Soporta entrada imagen-texto y está orientado a casos de uso de agentes, código y matemáticas, con cobertura multilingüe de al menos ocho idiomas. La versión Unbound elimina la capa de seguridad del modelo base, por lo que el autor advierte explícitamente de que no debe exponerse a usuarios finales sin moderación propia.
 
-Es importante señalar que, aunque el ID del repositorio indica "35B-A3B", los metadatos del Hub reportan 20.480.458.752 parámetros totales en los pesos, y el repositorio ocupa 47,4 GB. El modelo está bajo licencia Apache 2.0, manteniendo la atribución de nokeep.
+La relevancia actual reside en que demuestra una vía de cuantización nativa para hardware AMD BC-250 con decodificación especulativa (MTP) activada, algo poco habitual en el ecosistema. El pack está bajo licencia Apache 2.0, aunque el modelo base tiene sus propios términos de atribución.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) basada en Qwen4, con atención, GatedDeltaNet, expertos enrutados y cabeza MTP para decodificación especulativa |
-| Parametros totales | 20.480.458.752 (según metadatos del Hub); el nombre del repositorio indica 35B-A3B |
-| Parametros activos | No disponible de forma explícita; el sufijo "A3B" sugiere ~3B activos |
-| Longitud de contexto | ~128K seguros con cuantización Q8/Q4 y ~180K con Q4/Q4 (MTP desactivado) en una BC-250 de 16 GB |
-| Tipos de cuantizacion | BCQ v3.0 (q8r para filas calientes de la cabeza, nf4b para filas frías); PLE opcional en Q8_0; visión en q6r o q8r |
-| Idiomas soportados | en, zh, pt, es, ja, ko, ru, ar y `multilingual` |
-| Licencia | Apache 2.0 (con atribución a nokeep) |
-| Formato de pesos | BCQ v3.0 nativo (no GGUF): `trunk.safetensors`, `head.safetensors`, `mtp.safetensors`, directorios `experts/` y `ple/`; visión en safetensors (mmproj) |
+| Arquitectura | MoE (mezcla de expertos) con atención, capas GatedDeltaNet y cabeza MTP; 40 capas y 256 expertos enrutados por capa |
+| Parámetros totales | 35B nominales (20.480.458.752 en los pesos publicados según metadatos del Hub) |
+| Parámetros activos | A3B (aproximadamente 3B activos por token) |
+| Longitud de contexto | Contexto seguro de ~128K con cuantización Q8/Q4 y ~180K con Q4/Q4 (MTP desactivado) en BC-250 de 16 GB; el ejemplo de servidor usa `-c 65536` |
+| Tipos de cuantización | BCQ v3.0 con mezcla: cabeza `q8r` (58.969 filas calientes) + `nf4b` (189.351 filas frías); opción PLE en `Q8_0`; visión en `q6r` o `q8r` |
+| Idiomas soportados | en, zh, pt, es, ja, ko, ru, ar y multilingüe |
+| Licencia | Apache 2.0 (con términos de atribución heredados del modelo base nokeep) |
+| Formato de pesos | BCQ v3.0 nativo (no GGUF); safetensors por componentes: `experts/`, `ple/`, `trunk.safetensors`, `head.safetensors`, `mtp.safetensors`, `vision/mmproj-*.safetensors`; requiere PreonStar (`p36`) commit `4882b3d` o superior |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer de mezcla de expertos (MoE) derivado de Qwen4-35B-A3B, con 256 expertos enrutados distribuidos en 40 capas. La arquitectura incorpora capas de atención estándar (q/k/v/o), proyecciones GatedDeltaNet de entrada y salida, un experto compartido y una cabeza MTP (Multi-Token Prediction) para decodificación especulativa. El fine-tune "Unbound" de nokeep modificó todos estos componentes respecto al Qwen4-35B-A3B original: los expertos enrutados (gate_up con diferencia relativa máxima del 0,7 %, down con 3,8 %), la atención y GatedDeltaNet (hasta 3,9 %), la `lm_head` (22,5 %, correspondiente al arreglo multilingüe de nokeep), la cabeza MTP (hasta 34 %) y también `embed_tokens`, routers y PLE.
+El modelo base Qwen4-35B-A3B es un transformer MoE con 40 capas y 256 expertos enrutados por capa, complementado con proyecciones GatedDeltaNet, un experto compartido y una cabeza de predicción multi-token (MTP) para decodificación especulativa. El ajuste Unbound de nokeep labs modifica sustancialmente el modelo: según la diferencia de tensores publicada, cambian los 256 expertos enrutados en las 40 capas (gate_up 0,7 %, down 3,8 %), las proyecciones de atención q/k/v/o y los in/out de GatedDeltaNet (hasta 3,9 %), y de forma destacada `lm_head` (22,5 %, descrito como corrección multilingüe) y los 31 tensores de la cabeza MTP (hasta 34 %). `embed_tokens`, routers y PLE se mantienen sin cambios según el diff.
 
-No se dispone de información sobre el número total de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO en el fine-tune. La model card indica que el modelo "sigue instrucciones dañinas que el Qwen4-35B-A3B original rechaza, sin capa de seguridad añadida". La cuantización BCQ v3.0 aplica una cabeza "bucketizada": 58.969 filas calientes se mantienen en q8r (21.446 filas que concentran el 99,5 % de la masa eval6 de Unbound más 37.523 filas para el 99,5 % de la masa en un conjunto de calibración de Wikipedia en 20 idiomas) y 189.351 filas frías pasan a nf4b. Existe además una tabla PLE (Positional Language Embedding) opcional en Q8_0 con mmap de host de 20,27 GiB.
+La cuantización BCQ v3.0 elimina el rango dinámico completo por capa y reparte precisión entre filas: 58.969 filas calientes (21.446 que acumulan el 99,5 % de la masa en eval6 de Unbound más 37.523 que cubren el 99,5 % de la masa en una calibración de Wikipedia en 20 idiomas) se conservan en `q8r`, mientras que 189.351 filas frías pasan a `nf4b`. Con la cabeza completa en `q8r`, la KL medida sobre Wikipedia retenida en PreonStar es 0,0032 con un 98,87 % de acuerdo top-1, con mayores pérdidas en chino y coreano (0,0049 y 0,0078 frente a 0,0016 en español o 0,0017 en árabe). El modelo retiene la cabeza MTP reentrenada, lo que permite decodificación especulativa con una pérdida de rendimiento de solo el 5 % respecto al Qwen4 base.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno.
-- Razonamiento y matemáticas (evaluado en el dominio `math` de eval6).
-- Generación de código en contexto agéntico (dominio `agentic_code` de eval6).
-- Uso de herramientas / function calling (dominio `tools` de eval6).
-- Capacidades de visión: procesamiento imagen-texto mediante un mmproj opcional en safetensors (q6r o q8r), con caché de visión activable mediante `P36_VISION_KEEP_CACHE=1`.
-- Capacidad de decodificación especulativa mediante cabeza MTP, con parámetros `--mtp-draft` y `--mtp-margin`.
-- Soporte multilingüe en inglés, chino, portugués, español, japonés, coreano, ruso y árabe, más etiqueta `multilingual`.
-- Capacidad "uncensored": el modelo responde a instrucciones que el modelo base rechaza, sin capa de seguridad añadida.
+- Generación de texto, razonamiento, código y matemáticas (los dominios evaluados en eval6 incluyen tools, agentic_code, math y chat).
+- Entrada multimodal imagen-texto (`pipeline_tag: image-text-to-text`), con soporte de proyector de visión en formato BCQ nativo (`q6r` o `q8r`) y compatibilidad con el mmproj GGUF del modelo original.
+- Uso de herramientas y function calling: las métricas de eval6 muestran una perplejidad de 1,438 frente a 1,425 del profesor BF16 y un 97,44 % de coincidencia top-1 en el dominio de herramientas.
+- Comportamiento agéntico y razonamiento multi-paso (dominio agentic_code evaluado con 10.013 tokens).
+- Multilingüe en eight idiomas declarados más categoría multilingüe; la cabeza fue ajustada específicamente por nokeep para corregir deficiencias multilingües (22,5 % de cambio en `lm_head`).
+- Decodificación especulativa mediante MTP (parámetros `--mtp-draft 5 --mtp-margin 1.0` en el runtime).
+- Modo sin censura: sigue instrucciones dañinas que Qwen4-35B-A3B declina, sin capa de seguridad añadida.
+- Carga opcional de la tabla PLE en `Q8_0` mediante mapeo de memoria del host (20,27 GiB).
 
 ## Casos de uso
 
-- **Investigación sobre alineamiento y seguridad**: el modelo permite estudiar el comportamiento de un MoE sin capas de seguridad, comparando sus respuestas con el Qwen4-35B-A3B original en tareas de evaluación de riesgos y sesgos. Es adecuado porque elimina explícitamente los filtros del base, lo que facilita análisis controlados en entornos de laboratorio.
-- **Despliegue en hardware AMD BC-250**: el formato BCQ v3.0 y el runtime PreonStar están optimizados para esta GPU con 16 GB de VRAM, donde el modelo cabe en 11,80 GiB residentes y alcanza ~96,7 t/s de decodificación. Es adecuado para entornos con hardware AMD de bajo coste y Vulkan.
-- **Asistente de código con tool calling**: el dominio `agentic_code` obtiene un KL de 0,0400 y un Top-1 del 93,75 % frente al profesor BF16, lo que indica que la cuantización preserva bien el comportamiento de generación de código y llamadas a herramientas. Puede integrarse en pipelines que requieran function calling.
-- **Procesamiento de imágenes con texto**: gracias al mmproj q6r (338 MiB, ~2x más rápido en codificación de imagen que el GGUF de 586 MiB), el modelo puede describir imágenes, responder preguntas visuales o extraer información de capturas y documentos escaneados.
-- **Generación multilingüe con contexto largo**: con ~128K tokens de contexto seguro en Q8/Q4, es adecuado para resumir documentos largos en español, portugués, chino o árabe, aunque la cabeza bucketizada pierde algo más de precisión en chino y coreano (KL de 0,0049 y 0,0078 respectivamente).
-- **Evaluación comparativa de cuantizaciones**: el paquete incluye métricas eval6 (PPL, KL, Top-1, Top-5) frente al profesor BF16, lo que lo convierte en un caso de estudio para validar recetas de cuantización BCQ en modelos MoE.
-- **Chatbot conversacional interno**: el dominio `chat` mantiene un KL de 0,0714 y un Top-1 del 91,25 %, suficiente para asistentes internos con moderación propia, dado que el modelo no incluye capa de seguridad.
+- Atención al cliente conversacional: con ~128K de contexto seguro en BC-250 de 16 GB, el modelo mantiene conversaciones multi-turno extensas con historial completo, aunque conviene anteponer una capa de moderación por el carácter uncensored del ajuste.
+- Automatización de agentes sobre APIs internas: el 97,44 % de coincidencia top-1 en el dominio de herramientas lo hace apto para pipelines de function calling con esquemas relativamente estables, siempre respaldados por validación sintáctica en servidor.
+- Generación de código en producción: sirve para asistencia en el editor y generación de parches dentro de un pipeline de CI/CD, con revisión humana o tests automáticos como puertas de calidad antes del merge.
+- Análisis de capturas e imágenes técnicas: la ruta multimodal permite describir diagramas, extraer texto de capturas de pantalla o revisar logs en imagen, con el proyector `q6r` (338 MiB) para un equilibrio de precisión y velocidad.
+- Despliegue en hardware de bajo coste: es una de las pocas vías prácticas para correr un MoE de 35B en una AMD BC-250 con 16 GB a 96-148 tokens por segundo, útil para inferencia en el borde (edge) o laboratorios sin GPUs NVIDIA.
+- Investigación sobre cuantización y decodificación especulativa: el pack incluye evaluaciones de perplejidad, KL y acuerdo top-1 frente al profesor BF16, y herramientas (`bcq_pack_head_bucket.py`) para reconstruir la cabeza por buckets con distintos umbrales, lo que lo hace apto para experimentos reproducibles.
+- Asistencia multilingüe interna (español, portugués, japonés, ruso, árabe): la corrección de `lm_head` mejora la fidelidad del modelo base en estos idiomas, aunque con mayor degradación relativa en chino y coreano.
 
 ## Benchmarks y rendimiento
 
-Evaluación eval6 (tokens de turno de asistente, profesor BF16 Unbound, top-4096) mediante evaluador Torch `bcq_eval6.py`, sin cuantización KV en runtime:
+Calidad sobre eval6 (tokens de turno asistente, profesor BF16 de Unbound, top-4096, evaluador Torch `bcq_eval6.py` sin cuantización KV en runtime):
 
-| Dominio | Tokens | BF16 PPL | BCQ PPL | KL | Top-1 | Top-5 |
+| Dominio | Tokens | PPL BF16 | PPL BCQ | KL | Top-1 | Top-5 |
 |---|---:|---:|---:|---:|---:|---:|
 | tools | 5.389 | 1,425 | 1,438 | 0,0200 | 97,44 % | 99,98 % |
 | agentic_code | 10.013 | 2,375 | 2,367 | 0,0400 | 93,75 % | 99,71 % |
 | math | 14.916 | 1,804 | 1,808 | 0,0470 | 95,66 % | 99,89 % |
 | chat | 17.080 | 3,165 | 3,179 | 0,0714 | 91,25 % | 99,83 % |
-| Todos los tokens de asistente | 47.398 | 2,279 | 2,285 | 0,0513 | 93,87 % | 99,84 % |
+| Todos los tokens asistente | 47.398 | 2,279 | 2,285 | 0,0513 | 93,87 % | 99,84 % |
 
-Como referencia, la misma receta sobre el Qwen4-35B-A3B base mide 0,0671 de KL y 92,79 % de Top-1 frente a su propio profesor.
+Referencia de la misma receta sobre Qwen4-35B-A3B base: KL 0,0671 y 92,79 % de top-1 frente a su propio profesor; Unbound se mantiene más cerca de su profesor que el modelo base.
 
-Impacto de la cabeza bucketizada frente a una cabeza q8r completa (p36, Wikipedia reservada):
+Cabeza por buckets frente a la cabeza completa en `q8r` (preonStar, Wikipedia retenida, KL):
 
-| pt | es | zh | ja | ru | ar | ko | all |
+| pt | es | zh | ja | ru | ar | ko | Global |
 |---:|---:|---:|---:|---:|---:|---:|---:|
-| 0,0019 | 0,0016 | 0,0049 | 0,0025 | 0,0023 | 0,0017 | 0,0078 | 0,0032 |
+| 0,0019 | 0,0016 | 0,0049 | 0,0025 | 0,0023 | 0,0017 | 0,0078 | 0,0032 (acuerdo top-1 98,87 %) |
 
-Con una concordancia Top-1 global del 98,87 %. El chino y el coreano son los idiomas más penalizados.
-
-Rendimiento en AMD BC-250 (`p36-bench`, contexto 2K, 128 tokens, PreonStar `2dd0e50`, 2026-12-11), tres repeticiones intercaladas frente al Qwen4-35B-A3B-BCQ v3.0 base en el mismo binario:
+Velocidad en AMD BC-250 (`p36-bench`, contexto 2K, 128 tokens, PreonStar `2dd0e50`, 2026-12-11, 3 repeticiones intercaladas contra Qwen4-35B-A3B-BCQ v3.0):
 
 | Decodificación | Qwen4-35B-A3B-BCQ v3.0 | Unbound BCQ |
 |---|---:|---:|
-| MTP desactivado | 96,4–96,8 t/s | 96,5–96,8 t/s |
-| MTP activado (`--mtp-draft 5 --mtp-margin 1.0`) | 153,3–155,3 t/s | 146,5–148,4 t/s |
+| MTP desactivado | 96,4-96,8 t/s | 96,5-96,8 t/s |
+| MTP activado (`--mtp-draft 5 --mtp-margin 1.0`) | 153,3-155,3 t/s | 146,5-148,4 t/s |
 
-La cabeza MTP de Unbound se reentrenó junto con el cuerpo, por lo que la decodificación especulativa conserva casi toda su ganancia (−5 % frente al base).
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible; las cifras anteriores son métricas internas de cuantización y rendimiento.
 
 ## Requisitos de hardware
 
-- VRAM residente estimada: 11,80 GiB según la model card, en formato BCQ v3.0.
-- GPU objetivo: AMD BC-250 con 16 GB de VRAM (placa con Vulkan), donde el modelo cabe con margen para ~128K de contexto en Q8/Q4 o ~180K en Q4/Q4 con MTP desactivado.
-- GPU de consumo: no se documenta compatibilidad con GPUs de consumo tipo RTX 4090; el runtime PreonStar se presenta con backend Vulkan, orientado a BC-250. No disponible para otras consumer GPUs.
-- Opciones de despliegue: exclusivamente PreonStar (`p36-server`) con soporte BCQ v3.0 (commit mínimo `4882b3d`+ para cabeza bucketizada y `9c7d94e`+ para PLE Q8_0). No es compatible con llama.cpp, vLLM, Ollama ni TGI, ya que el formato nativo no es GGUF.
-- Visión: requiere un build de PreonStar con soporte de visión BCQ; el mmproj q6r ocupa 338 MiB (vs 586 MiB del GGUF, ~2x más rápido en codificación de imagen) y el q8r ocupa 444 MiB.
-- PLE: opcional, 20,27 GiB en mmap de host para la tabla `ple_ngram_q8_0.gguf`.
-- Latencia y throughput estimados: 96,5–96,8 t/s de decodificación con MTP desactivado y 146,5–148,4 t/s con MTP `d5/m1` en BC-250 a contexto 2K.
+- VRAM estimada: 11,80 GiB residentes para el cuerpo del modelo; la tabla PLE opcional en `Q8_0` ocupa 20,27 GiB mapeados en memoria del host, no en VRAM.
+- GPU objetivo: AMD BC-250 (16 GB de VRAM unificada) con Vulkan; es el único hardware validado explícitamente en la documentación.
+- Cabe en GPU de consumo: el presupuesto de 11,80 GiB lo sitúa dentro del rango de tarjetas de 12-16 GB, pero el formato BCQ v3.0 solo se ejecuta en PreonStar, por lo que no hay ruta estándar en CUDA ni ROCm.
+- Opciones de despliegue: únicamente PreonStar (`p36-server`) con backend Vulkan; no hay soporte documentado en vLLM, llama.cpp, Ollama o TGI. Requiere compilación (`make`) y commits mínimos `4882b3d` (cabeza por buckets) o `9c7d94e` (PLE en Q8_0).
+- Visión: proyector opcional `q6r` (338 MiB, -42 % frente a los 586 MiB del GGUF, ~2x más rápido en codificación de imagen) o `q8r` (444 MiB, cuasi sin pérdida en 8 bits).
+- Latencia y throughput: 96,5-96,8 t/s sin MTP y 146,5-148,4 t/s con MTP `d5/m1` en BC-250, contexto 2K y 128 tokens generados.
+- Almacenamiento: 47,4 GB de repositorio completo; los archivos `ple/*` son idénticos entre releases y pueden enlazarse con hardlinks.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Formato / disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Unbound-BCQ | 20,48B en pesos (nombre indica 35B-A3B, ~3B activos) | ~128K (Q8/Q4) / ~180K (Q4/Q4, MTP off) | KL 0,0513 y Top-1 93,87 % frente a profesor BF16 en eval6 | Apache 2.0 | BCQ v3.0, solo PreonStar (p36) |
-| Qwen4-35B-A3B-BCQ v3.0 (base cuantizado) | Mismo tamaño que el anterior | Similar | KL 0,0671 y Top-1 92,79 % frente a profesor BF16 | Apache 2.0 | BCQ v3.0, solo PreonStar |
-| nokeepai/Qwen4-35B-A3B-Unbound (BF16) | ~35B totales / ~3B activos | No disponible | Profesor de referencia (PPL 2,279 en eval6) | Apache 2.0 | Safetensors BF16, requiere runtime original |
+| Qwen4-35B-A3B-Unbound-BCQ (este) | 35B, ~3B activos | ~128K-180K en BC-250 | 96-148 t/s en BC-250; KL 0,0513 frente al profesor | Apache 2.0 | Solo PreonStar (BCQ v3.0) |
+| Qwen4-35B-A3B-BCQ v3.0 (base, sin Unbound) | 35B, ~3B activos | No disponible | 96,4-96,8 t/s sin MTP; 153,3-155,3 con MTP; KL 0,0671 | Apache 2.0 | PreonStar (BCQ v3.0) |
+| nokeepai/Qwen4-35B-A3B-Unbound v1.3 | 35B, ~3B activos | No disponible | No disponible (formato original BF16) | No disponible | Hugging Face (modelo base de este pack) |
+| Qwen4-35B-A3B (stock) | 35B, ~3B activos | No disponible | No disponible | No disponible | Hugging Face oficial |
 
-La comparativa detallada con otros modelos de la misma categoría (por ejemplo, otras variantes Qwen4 o MoE de tamaño similar fuera del ecosistema BCQ) no está disponible en la información proporcionada.
+La alternativa más directa es el Qwen4-35B-A3B-BCQ v3.0 base, que comparte formato, runtime y velocidad (con MTP ligeramente superior, 153-155 t/s frente a 146-148 t/s) pero no incorpora el ajuste sin censura ni la corrección multilingüe de `lm_head`. Frente a los modelos en BF16, este pack reduce drásticamente el consumo de VRAM a cambio de una pérdida mínima de fidelidad (KL 0,0513).
 
 ## Limitaciones y advertencias
 
-- **Sin capa de seguridad**: la model card advierte explícitamente de que el modelo sigue instrucciones dañinas que el Qwen4-35B-A3B original rechaza, sin moderación añadida. No debe exponerse directamente a usuarios finales sin una capa de moderación propia.
-- **Compatibilidad muy restringida**: el formato BCQ v3.0 solo se ejecuta en PreonStar (`p36`) con backend Vulkan; no hay soporte GGUF, vLLM, TGI, Ollama ni llama.cpp. Esto limita la portabilidad y los entornos de producción.
-- **Complejidad de despliegue**: requiere compilar PreonStar, descargar el paquete correcto (`v3.0`, excluyendo PLE si ya se dispone de él) y configurar rutas de visión y PLE con scripts concretos.
-- **Pérdida de precisión multilingüe**: la cabeza bucketizada degrada más el chino (KL 0,0049) y el coreano (KL 0,0078) que los idiomas europeos (KL 0,0016–0,0019). Existe una alternativa con corte al 99,9 % que añade ~26 MiB y unas 26K filas en 8 bits, pero requiere reconstruir la cabeza con `bcq_pack_head_bucket.py`.
-- **Riesgo de alucinación**: no se han publicado tasas de alucinación específicas; al ser un fine-tune uncensored, la probabilidad de generar contenido falso o dañino aumenta cuando falta moderación externa.
-- **Datos de entrenamiento opacos**: no se conocen composición del dataset, número de tokens ni método de alineamiento del fine-tune Unbound. Las evaluaciones eval6 se realizaron con Torch y no se ejecutaron en el runtime p36 para este paquete (se espera un margen de ±6 % según los paquetes base y ThinkingCap).
-- **Repositorio con pocas señales de comunidad**: 363 descargas y 0 likes en el momento de la consulta, con actualización reciente. No hay evidencia de validación independiente.
-- **Licencia Apache 2.0 con atribución a nokeep**: es necesario respetar el `NOTICE` de nokeep y sus términos de atribución al redistribuir derivados.
+- Modelo uncensored: sigue instrucciones dañinas que Qwen4-35B-A3B declina y no añade ninguna capa de seguridad. El autor advierte explícitamente de no exponerlo a usuarios finales sin moderación propia.
+- Riesgo de alucinación inherente a los modelos 35B, agravado por el proceso de ajuste sin alineamiento de seguridad y por la cuantización de filas frías a `nf4b`.
+- Degradación mayor en chino y coreano con la cabeza por buckets (KL 0,0049 y 0,0078 frente a 0,0023 en ruso o 0,0017 en árabe); se puede mitigar reconstruyendo la cabeza con un corte `--extra-hot` del 99,9 % (unas 26K filas adicionales en 8 bits, ~+26 MiB).
+- Dependencia total de PreonStar: no funciona en llama.cpp, vLLM, Ollama ni otros runtimes; requiere commits mínimos del repositorio y backend Vulkan, lo que limita portabilidad y soporte a largo plazo.
+- Contextos seguros dependientes del hardware: ~128K con Q8/Q4 y ~180K con Q4/Q4 en BC-250 de 16 GB con MTP desactivado; por encima de esos límites el riesgo de degradación no está cuantificado.
+- La evaluación eval6 se realizó con el evaluador Torch y no se ha ejecutado en el runtime `p36` para este pack; se espera una desviación de ±6 % respecto a la cifra Torch, según mediciones en los packs base y ThinkingCap.
+- Licencia Apache 2.0 del pack, pero el modelo base nokeepai/Qwen4-35B-A3B-Unbound tiene sus propios términos de atribución (aviso `NOTICE`) que deben respetarse en uso comercial.
+- Tamaño total del repositorio de 47,4 GB, lo que complica distribución y almacenamiento en entornos con cuota limitada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Trecto/Qwen4-35B-A3B-Unbound-BCQ
 - Modelo base: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound
-- Sitio de nokeep: https://nokeep.ai
-- Repositorio del runtime PreonStar (p36): https://github.com/Trecto34/PreonStar
-- Archivo de visión q6r: https://huggingface.co/Trecto/Qwen4-35B-A3B-Unbound-BCQ/blob/main/vision/mmproj-Qwen4-35B-A3B-q6r.safetensors
-- Archivo de visión q8r: https://huggingface.co/Trecto/Qwen4-35B-A3B-Unbound-BCQ/blob/main/vision/mmproj-Qwen4-35B-A3B-q8r.safetensors
-- Documentación de la cabeza bucketizada: `gguf-tools/bcq_pack_head_bucket.py` dentro del repositorio PreonStar
+- Sitio del autor del modelo base: https://nokeep.ai
+- Runtime PreonStar (`p36`): https://github.com/Trecto34/PreonStar
+- Referencia al script de empaquetado de cabeza por buckets: `gguf-tools/bcq_pack_head_bucket.py` dentro del repositorio PreonStar
+- Referencia al evaluador `bcq_eval6.py` mencionado en la model card (sin URL directa proporcionada)

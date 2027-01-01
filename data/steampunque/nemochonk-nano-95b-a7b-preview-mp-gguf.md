@@ -1,114 +1,101 @@
 # steampunque/NemoChonk-Nano-95B-A7B-Preview-MP-GGUF
 
 ## Resumen
+NemoChonk-Nano-95B-A7B-Preview es un modelo de lenguaje y vision de tipo mixture-of-experts (MoE) desarrollado por mistralai, con 98.492.739.727 parametros totales y una activacion aproximada de 7B (A7B), lo que permite inferencia con un coste computacional equivalente a un modelo de ese tamano. Combina capas de atencion completa intercaladas con capas de atencion lineal basadas en SSM, ademas de una torre de vision para procesamiento multimodal.
 
-NemoChonk-Nano-95B-A7B-Preview-MP-GGUF es una cuantizacion GGUF de precision mixta por capas del modelo Mistral AI NemoChonk-Nano-95B-A7B-Preview, publicada por el usuario steampunque. Se trata de un modelo de arquitectura de mezcla de expertos (MoE) con 98.492.739.727 parametros totales (aproximadamente 95B nominales) y unos 7B parametros activos, disenado con atencion hibrida full attention e innovaciones basadas en SSM, capaz de procesar imagenes y texto.
+La ficha describe la cuantizacion GGUF de precision mixta (MP) realizada por steampunque a partir del modelo base `mistralai/NemoChonk-Nano-95B-A7B-Preview`. El trabajo se centra en reducir el peso del modelo (aproximadamente 50 GB incluyendo la capa MTP) aplicando niveles de cuantizacion distintos por capa (predominantemente Q4_K y Q5_K, con expertos en Q3_K/Q4_K) sin eliminar el tipo MXFP4, para maximizar la compatibilidad con hardware variado.
 
-La relevancia de esta publicacion radica en el esquema de cuantizacion: en lugar de aplicar un unico nivel de cuantizacion, se asigna un perfil diferente por capa (combinando Q3_K, Q4_K, Q5_K, Q6_K, Q8_0, F16 y F32) para maximizar el rendimiento y reducir el tamano del fichero simultaneamente. El resultado es un fichero de aproximadamente 50 GB, ligeramente inferior al cuant MXFP4 de referencia (53,4 GB), con una perplejidad de 5,0.
-
-El autor indica que este MP GGUF se probo con una tasa de exito cercana al 100% en un conjunto curado de prompts de razonamiento usando muestreo greedy determinista. Para uso con especulacion, el autor senala que es necesario cargar el contexto con capacidad de rollback (73B h) y/o descarte que el modelo base fue entrenado con RL.
+Su relevancia practica radica en que demuestra que un modelo MoE de casi 100B parametros puede ejecutarse en configuraciones consumer habituales, como una RTX 4070 de 12 GB junto a un 9900K con 128 GB de RAM, mediante offload de expertos a CPU, proporcionando ademas un fichero de proyeccion multimodal (mmproj) para entrada de imagenes y una capa MTP (multi-token prediction) para decodificacion especulativa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
-|---|---|---|
-| Arquitectura | MoE con atencion hibrida (full attention intercalada + SSM en capas de atencion lineal) |
-| Parametros totales | 98.492.739.727 (~95B nominales) |
-| Parametros activos | ~7B |
-| Longitud de contexto | No disponible en la informacion proporcionada (la model card menciona pruebas con contexto de 512k tokens) |
-| Tipos de cuantizacion | Cuantizacion mixta por capa: Q3_K, Q4_K, Q5_K, Q6_K, Q8_0, F16 y F32; embeddings y output en Q6_K; expertos ffn_up_exps en Q3_K y ffn_down_exps en Q4_K; vision tower con perfil F16/Q8_0/Q6_K; MXFP4 eliminado |
-| Idiomas soportados | No disponibles |
-| Licencia | other (licencia del modelo base, no especificada) |
-| Formato de pesos | GGUF (con fichero mmproj para proyeccion multimodal) |
+|---|---|
+| Arquitectura | Transformer MoE hibrido con atencion completa intercalada y atencion lineal basada en SSM, con torre de vision |
+| Parametros totales | 98.492.739.727 (segun metadatos del Hub) |
+| Parametros activos | ~7B (A7B, segun el nombre del modelo) |
+| Longitud de contexto | no disponible (nota: la cuantizacion ha sido probada con NKV de 512k+, no implica que el modelo base la soporte oficialmente) |
+| Tipos de cuantizacion | GGUF de precision mixta; capas en Q4_K, Q5_K, Q6_K, Q3_K (expertos ffn up), Q8_0, F16 y F32; embedding y output en Q6_K; sin MXFP4 |
+| Idiomas soportados | no disponible |
+| Licencia | other (heredada del modelo base; consultar `mistralai/NemoChonk-Nano-95B-A7B-Preview`) |
+| Formato de pesos | GGUF y fichero mmproj para la torre de vision |
 
 ## Arquitectura y entrenamiento
+La arquitectura es un MoE hibrido que intercala capas de atencion completa con capas de atencion lineal basadas en SSM, un diseno muy similar a Qwen3.6-35B-A3B segun el autor de la cuantizacion. Incluye una torre de vision que se distribuye como un fichero `mmproj` independiente, lo que habilita el procesamiento conjunto de imagenes y texto con salida de texto. Ademas incorpora una capa MTP (`nextn`) que puede usarse como especulador de decodificacion en un servidor llama.cpp con prompt cache determinista.
 
-El modelo base NemoChonk-Nano-95B-A7B-Preview de Mistral AI es una arquitectura MoE con atencion hibrida: intercala capas de full attention con capas de atencion lineal basadas en SSM, segun describe el autor del cuant. La model card indica que el diseno es muy similar a Qwen3.6-35B-A3B y que el modelo base fue entrenado mediante RL. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni la tecnica de alineacion.
-
-Esta publicacion concreta no entrenada el modelo: aplica una cuantizacion GGUF de precision mixta por capa con un perfil extendido denominado Q4_E_H. En este perfil, las capas 0 y 37 usan Q5_K_6666, las capas 38 y 39 se elevan a Q5_K_6668 y Q6_K_8666 respectivamente, y la mayor parte de las capas intermedias usan Q4_K con variantes 5555, 5554, 6555 y 6554, mientras que la capa 40 usa Q4_K_6554. Los embeddings y la capa de output se cuantizan en Q6_K y los tensores de expertos en Q3_K (ffn_up_exps) y Q4_K (ffn_down_exps). El vision tower dispone de un perfil MP E adicional de aproximadamente Q8_0 bpw con F16 en las capas iniciales y Q8_0/Q6_K en el resto. La model card indica que se elimina todo MXFP4 para evitar la dependencia de GPUs recientes y permitir ejecucion eficiente en un amplio rango de hardware.
+La cuantizacion de precision mixta aplica un perfil de tipos por capa (definicion `Q4_E_H`), en el que los embeddings y la capa de salida se mantienen en Q6_K, los expertos de `ffn_up` en Q3_K y los de `ffn_down` en Q4_K, mientras que las capas de atencion, SSM y FFN densas usan Q4_K/Q5_K. Se elimina por completo MXFP4 para no depender de GPU recientes. Los datos de entrenamiento (numero de tokens, composicion del dataset, RLHF/DPO) no estan disponibles en la informacion proporcionada; el modelo base se describe como un MoE RL, lo que sugiere entrenamiento con refuerzo pero sin detalle publicado.
 
 ## Capacidades
-
-- Generacion de texto conversacional y de razonamiento, con modo de razonamiento del modelo base.
-- Procesamiento multimodal de imagenes y texto (modelo con vision) mediante el fichero mmproj y la torre de vision.
-- Codigo: la model card referencia como prompt de prueba un fichero humaneval, lo que sugiere capacidad de generacion de codigo.
-- Soporte de especulacion mediante la capa MTP (nextn) embebida, con bloques draft de tamano fijo ND.
-- Capacidad de contexto extenso: la model card reporta configuraciones de NKV de 512k+ tokens, aunque el autor advierte de que el ingesta de prompts largos es lenta.
-- Inferencia con offload de expertos a CPU.
-- Multilingue: no disponible (no se detallan idiomas soportados).
+- Generacion de texto en modo conversacional (el repositorio declara el pipeline como no disponible, pero incluye el tag `conversational`).
+- Razonamiento y resolucion de problemas: el autor valida la cuantizacion con un conjunto curado de prompts de razonamiento, con muestreo greedy determinista.
+- Generacion de codigo (el autor publica un conjunto de pruebas `humaneval`).
+- Procesamiento de imagenes: la torre de vision, con su fichero `mmproj`, permite entradas multimodal imagen-texto con salida de texto.
+- Decodificacion especulativa mediante la capa MTP integrada (`nextn`), con bloque de borrador de tamano fijo `ND`.
+- Ejecucion con offload de expertos a CPU, permitiendo inferencia con muy poca VRAM en GPU local.
+- Toolkit de categorias declaradas en los tags: cuantizado, 4 bit, precision mixta, `endpoints_compatible`.
 
 ## Casos de uso
-
-- Razonamiento con contexto largo en estaciones de trabajo potentes: el modelo soporta ventanas de 512k tokens, util en analisis de repositorios de codigo o documentos extensos, siempre que se acepte la latencia de procesamiento de prompt.
-- Asistencia de codigo en local: con el perfil Q4_E_H cabe en configuraciones de un solo portatil o estacion con VRAM limitada mediante offload de expertos a CPU, y la model card lo prueba sobreHumanEval.
-- Analisis multimodal de documentos e imagenes: la torre de vision cuantizada (~Q8_0 bpw) permite procesar entradas visuales junto con texto para extraccion y descripcion.
-- Despliegue de bajo coste en hardware consumer: con ~7B parametros activos y offload de expertos en CPU, se obtienen tasas de generacion de ~20 tps en una RTX 4070 (12 GB) con 128 GB de RAM en un 9900K, suficiente para asistentes interactivos locales.
-- Experimentacion en investigacion de cuantizacion: el perfil Q4_E_H esta documentado capa por capa, lo que permite reproducir y evaluar diferentes esquemas de cuantizacion mixta en modelos MoE.
-- Generacion de texto conversacional con RP/chat: la etiqueta conversational y el soporte de instruct indica uso en conversacion, aunque la licencia y los datos no estan verificados.
-- Evaluacion de especulacion decrecodificacion especulativa: la capa MTP permite experimentar con draft blocks ND, con tasas de acierto de 0,68 (ND=1), 0,51 (ND=2) y 0,52 en HumanEval (ND=2), segun la model card.
+- Asistente multimodal en local: el fichero `mmproj` y el tokenizador permiten montar un asistente imagen-texto ejecutado en un portatil con GPU consumer y RAM amplia. Adecuado porque el modelo solo activa ~7B parametros por token y el offload de expertos lo hace viable con 12 GB de VRAM.
+- Razonamiento de largo contexto en estacion de trabajo: el autor reporta pruebas con NKV de 512k+ y 67 tokens por segundo de prefill en configuracion 4070 + 9900K, lo que permite procesar documentos extensos siempre que la aplicacion acepte la penalizacion de throughput.
+- Generacion de codigo en entornos sin conexion: el modelo puede desplegarse en llama.cpp junto con el benchmark `humaneval` publicado por el autor para validar prompts de programacion en entornos aislados.
+- Decodificacion especulativa: usar la capa MTP como borrador fijo con bloques `ND=1..2` permite incrementar la velocidad de generacion cuando el modelo no esta completamente offloadeado a CPU (el autor reporta tasas de aceptacion de 0.68 y 0.51 respectivamente).
+- Investigacion sobre cuantizacion de MoE: el repositorio sirve como referencia de perfilado por capa (`Q4_E_H` y `E_H`) para comparar impacto en PPL (5.0 frente a MXFP4 de 53.4e9 tamanos sin datos de PPL) y calidad funcional.
+- Evaluacion de despliegue en servidores de inferencia compatibles con OpenAI (`endpoints_compatible`): util para comparar el comportamiento de un MoE grande cuantizado en endpoints autoalojados con llama.cpp.
+- Prototipos de agentes y conversacion multi-turno: el tag `conversational` y el soporte de prompt cache determinista en llama.cpp permiten caches largas y repetibles para experiencias con memoria de contexto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, GSM8K, etc.) en la informacion disponible. La model card incluye unicamente los siguientes datos:
+Se han publicado mediciones de rendimiento practicas por el autor de la cuantizacion, no benchmarks estandar (MMLU, HumanEval, GSM8K) sobre la cuantizacion.
 
-| Metrica | Valor |
-|---|---|
-| Perplejidad Q4_E_H | 5,0 |
-| Tamano Q4_E_H (con capa MTP) | ~50e9 bytes (~50 GB) |
-| Tamano MXFP4 (ggml.org) | 53,4e9 bytes |
-| Tasa de exito en prompts de razonamiento (greedy determinista) | ~100% (conjunto curado del autor) |
-| Draft accuracy ND=1 | 0,68 |
-| Draft accuracy ND=2 | 0,51 |
-| Draft accuracy ND=2 (HumanEval) | 0,52 |
+| Configuracion | Prompt | Cuantizacion | QKV | NKV | ND | Precision draft | gen tps | pp tps |
+|---|---|---|---|---|---|---|---|---|
+| 4070 + 9900K, offload CPU de expertos | goldcoin | Q4_E_H | F16 | 512k+ | 0 | - | 21 | 67 |
+| 4070 + 9900K, offload CPU de expertos | goldcoin | Q4_E_H | F16 | 512k+ | 1 | 0.68 | 22 | no disponible |
+| 4070 + 9900K, offload CPU de expertos | goldcoin | Q4_E_H | F16 | 512k+ | 2 | 0.51 | 20 | no disponible |
+| 4070 + 9900K, offload CPU de expertos | humaneval | Q4_E_H | F16 | 512k+ | 1 | 0.68 | 21 | no disponible |
 
-Rendimiento medido en un 9900K (128 GB RAM) + RTX 4070 (12 GB), con offload de expertos en CPU:
+Comparativa de cuantizaciones reportada por el autor:
 
-| Configuracion | Prompt | Gen tps | PP tps |
+| Cuantizacion | Tamano | PPL | Comentario |
 |---|---|---|---|
-| 4070 + 9900K (expertos en CPU) | goldcoin | 20 | 67 |
-| 4070 + 9900K (ND=1) | goldcoin | 20 | - |
-| 4070 + 9900K (ND=2) | goldcoin | 18 | - |
-| 4070 + 9900K (ND=2) | humaneval | 18 | - |
+| MXFP4 | 53.4e9 bytes | no disponible | Cuantizacion ggml.org, sin capa MTP |
+| Q4_E_H | 50e9 bytes | 5.0 | Perfil MP extendido, embedding Q6_K, output Q6_K, con capa MTP |
 
-No hay datos de comparacion con otros modelos.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: el fichero Q4_E_H ocupa ~50 GB, de modo que una carga completa en GPU requiere al menos 50-55 GB de VRAM (mas contexto), no disponible en GPUs consumer.
-- Tamano en disco: el repositorio ocupa 55,5 GB en total (incluye cuant del modelo y mmproj de vision).
-- GPU recomendadas: para carga completa, GPU de 80 GB (A100/H100) o configuraciones multi-GPU; el vision tower anade algunos GB adicionales.
-- Cabe en GPU consumer: parcialmente, mediante offload de expertos a CPU. El autor reporta 20 tps con una RTX 4070 de 12 GB mas 128 GB de RAM de sistema; se requiere RAM proporcional al tamano de los expertos descargados.
-- Opciones de despliegue: llama.cpp / GGUF (formato nativo), Ollama, LM Studio y otros motores GGUF; el cuant lleva los tags endpoints_compatible y region US.
-- Latencia y throughput: 20 tps de generacion y 67 tps de procesamiento de prompt en la configuracion citada; el autor advierte de que ingerir un fichero de codigo de 200k tokens lleva mucho tiempo ("un tiempo considerable") y que la especulacion MTP no aporta beneficio con offload en CPU (debe desactivarse).
-- Requisito adicional: para decodificacion especulativa, el contexto debe cargarse con capacidad de rollback, lo que incrementa los requisitos de VRAM.
+- VRAM estimada: aproximadamente 50 GB de pesos para la cuantizacion Q4_E_H. Con offload de todos los expertos a CPU, la GPU almacena solo atenciones, SSM, FFN densas, embeddings y torre de vision; el autor muestra una configuracion funcional con 12 GB de VRAM.
+- GPU recomendadas: RTX 4070 (12 GB) validada por el autor en combinacion con CPU y offload de expertos. Para carga completa en GPU harian falta 2x A100/H100 o una H100 de 80 GB; 4090 (24 GB) no aloja los 50 GB completos.
+- Configuracion consumer: si cabe con offload de expertos a CPU (el ejemplo usa 128 GB de RAM con un Intel 9900K). La memoria RAM recomendada es de al menos 64 GB para el reparto con offloads parciales.
+- Parametros de ejemplo de llama.cpp: `-ot "blk\.(?:[0-9]|[12][0-9]|3[0-9])\..*exps=CPU,blk\.40\..*exps=CUDA0" -ngl 99`, enviando los expertos de bloques 0-39 a CPU y los de la capa MTP (40) a CUDA0.
+- Opciones de despliegue: llama.cpp es la opcion natural (formato GGUF y soporte de MTP especulativo, prompt cache determinista y offload por tensor). No se ha reportado compatibilidad con vLLM, TensorRT-LLM ni TGI en la informacion disponible.
+- Latencia y throughput: segun el autor, 67 tokens/s de prefill y 20-22 tokens/s de generacion con prompting de 512k+ NKV y offload de expertos por CPU (cuantizacion Q4_E_H, F16 QKV, RTX 4070 + 9900K). No hay datos de rendimiento en configuracion completamente en GPU.
+- Nota: la decodificacion especulativa con MTP no resulta efectiva cuando los tensores estan offloadeados a CPU, por lo que se recomienda desactivar la MTP en ese caso para no consumir VRAM adicional.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales / activos | Contexto | Licencia | Disponibilidad | Rendimiento |
-|---|---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-Preview-MP-GGUF (este) | 98,5B / ~7B | No disponible (pruebas con 512k) | other | GGUF en HF (0 descargas) | PPL 5,0 en Q4_E_H; ~100% exito en conjunto curado del autor |
-| NemoChonk-Nano-95B-A7B-Preview (base) | 98,5B / ~7B | No disponible | No disponible | HF (mistralai) | No disponible |
-| Cuant MXFP4 de ggml.org | 98,5B / ~7B | No disponible | No disponible | GGUF | Tamano 53,4e9, PPL no reportada |
-| Qwen3.6-35B-A3B (citado por el autor como diseno analogo) | ~35B / ~3B | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros totales | Parametros activos | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| steampunque/NemoChonk-Nano-95B-A7B-Preview-MP-GGUF (esta ficha) | 98.492.739.727 | ~7B | no disponible (probado a 512k+ NKV) | 21-22 tps generacion en RTX 4070 + 9900K con offload | other | GGUF, repo con mmproj |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview (base) | no disponible | ~7B (A7B) | no disponible | no disponible | other | Safetensors (no confirmado en esta ficha) |
+| Qwen3.6-35B-A3B | no disponible | ~3B | no disponible | referencia arquitectonica citada por el autor; sinmetricas | no disponible | no disponible |
+| Qwen4_35B_A3B | no disponible | no disponible | no disponible | referencia de perfilado de cuantizacion por capas | no disponible | no disponible |
 
-No se dispone de datos suficientes para una comparativa de rendimiento mas alla de los datos reportados por el autor.
+Nota: la comparativa no se ha construido con datos de benchmarks oficiales del repositorio. La cuantizacion MP de steampunque sigue deliberadamente un perfil analogo al de Qwen4_35B_A3B y presenta un diseno muy similar a Qwen3.6-35B-A3B, pero el modelo base pertenece a la familia NemoChonk de mistralai.
 
 ## Limitaciones y advertencias
-
-- Licencia "other": no procede de una licencia abierta estandar; las restricciones de uso comercial dependen del modelo base de Mistral AI y no se detallan en la informacion disponible.
-- Riesgo de alucinacion: no cuantificado; la model card no reporta evaluaciones de factibilidad ni seguridad.
-- La model card del cuant no incluye datos de idiomas ni evaluaciones multilingues.
-- El autor afirma que la cuantizacion se probo "en un conjunto curado de prompts" y "un conjunto muy reducido de prompts" para la torre de vision; no sustituye a una evaluacion exhaustiva.
-- La model card advierte de que la ingesta de prompts de ~200k tokens es muy lenta; el contexto configurado no equivale a contexto usable en latencia practica.
-- Con offload en CPU, la decodificacion especulativa MTP no aporta rendimiento y consume VRAM adicional; debe desactivarse.
-- Con GPU de gran VRAM y especulacion activa, el autor recomienda ND=1 porque la tasa de acierto cae rapidamente con ND mayor.
-- El propio nombre del modelo base contiene "Preview", lo que sugiere que el modelo base no es una version final.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta.
-- No se documenta soporte de tool calling / function calling ni de agentes.
+- Sesgos conocidos: no disponibles; no se documentan estudios de sesgo en la informacion proporcionada.
+- Alucinacion: los modelos MoE grandes pueden generar contenido plausible pero incorrecto; la cuantizacion Q3_K de los expertos `ffn_up` y Q4_K de `ffn_down` introduce degradacion respecto al original, no cuantificada (no hay PPL del modelo base para delta).
+- Limitacion de contexto y idioma: el modelo solo ha sido validado con los prompts dorados publicados (`goldcoin.txt`, `humaneval.txt`) en muestreo greedy; no hay datos de idiomas; la torre de vision solo se ha probado con "un conjunto pequeno de prompts".
+- Licencia "other": no es una licencia estandar; la cuantizacion hereda la del modelo base, por lo que la reutilizacion comercial depende de la licencia de `mistralai/NemoChonk-Nano-95B-A7B-Preview`, que debe verificarse antes de uso en produccion.
+- La MTP integrada tiene eficacia limitada con offload de expertos en CPU: activarla en esa configuracion consume VRAM sin apenas aportar velocidad (0.68 y 0.51 de precision de borrador).
+- La decodificacion especulativa requiere contexto cargado con capacidad de rollback; esto incrementa la VRAM requerida respecto a un despliegue comun.
+- La cuantizacion ha eliminado MXFP4, por lo que no aprovecha kernels rapidos de ese formato en GPU recientes; el rendimiento dependera de las rutas K-quant disponibles.
+- No se ha validado el modelo con motores de inferencia distintos de llama.cpp (vLLM, TGI, TensorRT-LLM) en la informacion disponible.
+- El repositorio tiene solo 1 like y 4881 descargas: el nivel de verificacion comunitaria es bajo; conviene reproducir los resultados con los conjuntos de prueba del autor antes de adoptarlo.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/steampunque/NemoChonk-Nano-95B-A7B-Preview-MP-GGUF
+- Repositorio Hugging Face de la cuantizacion: https://huggingface.co/steampunque/NemoChonk-Nano-95B-A7B-Preview-MP-GGUF
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Prompt de prueba goldcoin: https://huggingface.co/datasets/steampunque/benchlm/blob/main/goldcoin.txt
-- Prompt de prueba humaneval: https://huggingface.co/datasets/steampunque/benchlm/blob/main/humaneval.txt
+- Test prompts (goldcoin): https://huggingface.co/datasets/steampunque/benchlm/blob/main/goldcoin.txt
+- Test prompts (humaneval): https://huggingface.co/datasets/steampunque/benchlm/blob/main/humaneval.txt

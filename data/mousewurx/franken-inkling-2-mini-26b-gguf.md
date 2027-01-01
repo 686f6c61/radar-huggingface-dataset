@@ -2,114 +2,108 @@
 
 ## Resumen
 
-Franken-Inkling-2-Mini-26B-GGUF es una cuantificación GGUF "ensamblada" (franken) del modelo base thinkingmachines/Inkling-2-Mini, un transformer de mezcla de expertos (MoE) con 26.070.390.272 parámetros totales. El autor, MouseWurX, no ha cuantizado nada por su cuenta: ha seleccionado piezas ya cuantizadas por otros (6,9 GB del fichero IQ3_XXS de Xylolabs y 3,4 GB de partes expertas del Q2_K_XL de Unsloth) y las ha unido en un único fichero GGUF de 10,3 GB con precisión mixta por tensor.
+Franken-Inkling-2-Mini-26B-GGUF es una cuantización GGUF de precisión mixta ("franken") del modelo Thinking Machines Inkling-2-Mini, un transformer de mezcla de expertos (MoE) de 26.070.390.272 parámetros. Lo publica MouseWurX y no es una release oficial de Thinking Machines: el autor reunió fragmentos ya cuantizados por terceros (Xylolabs, Unsloth) y los ensambló sin recuantizar, eligiendo el nivel de compresión de cada parte.
 
-El objetivo es ofrecer una versión que quepa en equipos donde la siguiente talla estándar no entra, sacrificando el mínimo de calidad posible. Según las pruebas del autor, el fichero reduce un 43 % el error (divergencia KL frente al modelo completo) respecto a alternativas de tamaño similar y consigue un 88 % de coincidencia de siguiente token en Wikipedia, 95 % en código y 91 % en matemáticas.
+El objetivo declarado es ocupar un hueco de tamaño concreto: 10,3 GB, por debajo del IQ3_XXS estándar de Xylolabs (11,66 GB), para equipos donde "el siguiente tamaño no cabe". Según la model card, el autor corrige la orientación de los datos y no su contenido: atribuye el trabajo de cuantización a Xylolabs (6,9 GB de su IQ3_XXS) y a Unsloth (3,4 GB de su Q2_K_XL).
 
-Es relevante para desarrolladores que necesitan ejecutar un MoE de 26B en local con llama.cpp en un entorno con unos 11 GB de VRAM, y para quienes siguen técnicas de ensamblado y cuantización mixta de precisión. El fichero es solo de texto; la capacidad de visión del modelo original requiere un mmproj externo.
+Es relevante ahora porque ilustra una práctica creciente en el ecosistema GGUF: componer modelos híbridos de precisión mixta a partir de cuantizaciones existentes para optimizar la relación tamaño/error, distribuidos solo en texto, compatible con llama.cpp/llama-server y licencia Apache-2.0 según la información del Hub.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de mezcla de expertos (MoE, segun tags del modelo base) |
-| Parametros totales | 26.070.390.272 (26B) |
+| Arquitectura | Transformer de mezcla de expertos (MoE), etiquetado como "moe" en la model card; detalles de capas no disponibles |
+| Parametros totales | 26.070.390.272 |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible en el repo; el autor sugiere `-c 16384` en llama-server |
-| Tipos de cuantizacion | GGUF de precision mixta; fichero principal etiquetado IQ3_XXS (10,3 GB); partes: IQ3_XXS de Xylolabs y expertos de Q2_K_XL de Unsloth |
+| Longitud de contexto | 16.384 tokens (valor usado en el comando de referencia de la model card) |
+| Tipos de cuantizacion | GGUF con precisión mixta: IQ3_XXS nominal, con bloques IQ3_XXS (Xylolabs) y Q2_K_XL (Unsloth) para expertos |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (librería gguf, llama.cpp) |
+| Formato de pesos | GGUF (un único archivo de 10,3 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base, thinkingmachines/Inkling-2-Mini, es un transformer de mezcla de expertos con 26B de parámetros totales, orientado a razonamiento, conversación y uso de herramientas, y con capacidad multimodal de entrada (visión) en su versión original. No se dispone en la información proporcionada de detalles sobre número de tokens de entrenamiento, composición del dataset, ni si se emplearon RLHF o DPO.
+El modelo base es un transformer MoE de 26.070.390.272 parámetros totales, etiquetado como "MOE" en la model card. No se provide información en el material disponible sobre número de capas, expertos, dimensión oculta, datos de preentrenamiento, corpus, ni sobre si hubo RLHF, DPO u otras fases de alineamiento. La model card confirma que el modelo es solo texto (etiqueta "Text Only").
 
-La innovación de esta versión está en el proceso de ensamblado y no en el entrenamiento: el autor evaluó qué partes del modelo admiten una cuantización más agresiva, eligió una precisión por cada una, descargó solo esos tensores de repositorios de terceros y los unió. Todos los tensores son copias sin modificar de los ficheros de Xylolabs y Unsloth; el trabajo propio consiste únicamente en la asignación de qué cuantización va en cada parte. El autor documenta las herramientas y el plan en el directorio `make` del repositorio y en el artículo Franken-Quanta.
+En cuanto a la construcción de esta cuantización: no es entrenamiento, sino ensamblaje. El autor ejecutó pruebas para determinar qué partes toleran mayor compresión, eligió un tamaño para cada una, descargó únicamente esos fragmentos y los unió en menos de dos minutos. Los bloques provienen de cuantizaciones finalizadas de terceros: 6,9 GB de IQ3_XXS de Xylolabs y 3,4 GB de Q2_K_XL de Unsloth. El autor indica que no cuantizó nada por su cuenta y que la contribución propia es la elección de qué parte va en qué sitio. También advierte que la etiqueta del nombre es la más cercana estándar y que cada bloque interno conserva su propio tamaño.
 
 ## Capacidades
 
-- Generación de texto conversacional en un solo fichero GGUF.
-- Razonamiento y cadena de pensamiento configurable mediante plantilla de chat: el parámetro `reasoning_effort` acepta los valores `none`, `minimal`, `low`, `medium`, `high`, `xhigh` y `max`.
-- Uso de herramientas (tool calling): en las pruebas del autor, 22 de 24 llamadas correctas en una tarea con cuatro herramientas disponibles.
-- Razonamiento de múltiples pasos (tags `reasoning_effort` y tags think de la plantilla).
-- Capacidades multilingües: no disponibles de forma explícita en la model card; los idiomas del repo figuran como no disponibles.
-- Solo texto: el fichero no incluye el proyecto de visión (mmproj). Para visión se requiere obtener el mmproj de otro repositorio (por ejemplo, Xylolabs), opción que el autor indica no haber probado.
-- Compatible con endpoints (tag `endpoints_compatible`) y con el servidor de llama.cpp.
+- Generación de texto conversacional (pipeline text-generation, etiqueta "conversational").
+- Razonamiento con modo thinking: la model card usa etiquetas think en el modelo original; el archivo está orientado a modelos de razonamiento ("reasoning" en tags).
+- Llamada a herramientas (tool calling): evaluado en la propia model card, con 89% de coincidencia next-token en la categoría de tool calls.
+- Codificación (95%), matemáticas (91%), ciencia (91%), medicina (92%) y conocimiento general/Wikipedia (88%), según las pruebas del autor frente al modelo completo.
+- Ejecución local mediante llama.cpp / llama-server con soporte de plantilla Jinja (`--jinja`).
+- Capacidades de agente multi-paso y function calling específicas más allá de lo listado: no disponible.
+- Multilingüismo: no disponible (idiomas no publicados).
+- Visión, audio u otras modalidades: no disponibles; el modelo es solo texto.
 
 ## Casos de uso
 
-- Ejecución local en portátiles o estaciones con unos 11 GB de VRAM: es la razón de ser del fichero, pensado para equipos donde la siguiente cuantización estándar (11,7 GB de Xylolabs) no cabe.
-- Asistente conversacional multi-turno en llama-server: se arranca con `-c 16384` y plantilla `--jinja`, apto para chats con historial moderado en una única GPU.
-- Agentes locales con tool calling: el fichero resuelve correctamente la mayoría de llamadas con nombre y argumentos, lo que permite integrarlo en flujos de automatización sencillos sin depender de API.
-- Razonamiento con esfuerzo controlado: ajustar `reasoning_effort` a `low` o `minimal` reduce el consumo de tokens en tareas simples y evita respuestas largas que se bloquean.
-- Generación y revisión de código en local: en las pruebas de coincidencia de siguiente token obtiene un 95 % en código frente al modelo completo.
-- Prototipado de ideas sobre cuantización mixta y ensamblado de modelos: el repositorio incluye el programa y el plan de unión (`make`), reutilizable para experimentos similares.
-- Inferencia en CPU sin GPU: con `--device none` funciona en un portátil con 6 GB de tarjeta; el autor advierte de que es lento, pero permite pruebas de validez de respuestas.
+- Asistente de razonamiento en equipos con VRAM o RAM restringida: con 10,3 GB, el modelo cabe en GPUs de 12 GB y en muchos portátiles con suficiente RAM en modo CPU. Es utilizable para tareas de análisis paso a paso y depuración de problemas técnicos donde no se quiera levantar una maquinaria de mayor tamaño.
+- Integración en pipelines de CI/CD como revisor de código: la cobertura del 95% en muestras de código y el soporte de tool calling permiten usarlo como validador de cambios o generador de tests, siempre con guardrails por la compresión agresiva.
+- Automatización de consultas sobre documentación interna (RAG de tamaño medio): con contexto de 16.384 tokens puede indexar y resumir fragmentos de documentación en un entorno local sin salida a la nube.
+- Despliegue de agentes personales en portátiles: llama-server con `--jinja` y `--ngl 99` funciona con tarjetas de ~12 GB; para portátiles con 6 GB el autor recomienda usar CPU (`--device none`), aceptando latencia mayor.
+- Punto de partida para cuantización adicional en entornos embebidos: el archivo GGUF puede recuantizarse o paralelizarse si en el futuro se necesita un tamaño aún menor, manteniendo la licencia Apache-2.0.
+- Uso de laboratorio para evaluar cuantizaciones mixtas: el autor publica el plan y el programa de unión en la carpeta `make/`, útil para reproducir el método o adaptarlo a otros modelos MoE.
+- Chat local de baja latencia sin GPU dedicada: en CPU el modelo funciona (el autor lo probó así en un equipo con tarjeta de 6 GB sin integración), aunque la tarea de 51 minutos de pruebas sugiere velocidad limitada.
 
 ## Benchmarks y rendimiento
 
-Fidelidad frente al modelo completo (porcentaje de coincidencia de siguiente token; mayor es mejor) y error KL (menor es mejor). Texto de prueba corto: seis fragmentos de 80 a 100 palabras por categoría, por lo que el autor advierte que diferencias de un punto o dos no son concluyentes.
+Los resultados provienen de la comparativa del propio autor en la model card. Las métricas son: porcentaje de acierto next-token frente al modelo completo (mayor es mejor) y error KL divergence frente al modelo completo (menor es mejor). Pruebas sobre textos cortos: seis piezas de 80 a 100 palabras por categoría, por lo que el autor advierte que diferencias de uno o dos puntos tienen poco significado.
 
-| Fichero | GB | Wikipedia | Código | Medicina | Ciencia | Matemáticas | Tool calls | Error (KL) |
+| Archivo | GB | Wikipedia | Código | Medicina | Ciencia | Matemáticas | Tool calls | Error (KL, 6 categorías) |
 |---|---|---|---|---|---|---|---|---|
-| ISTA-DASLab Q2_K_XL | 9,79 | 85 % | 95 % | 90 % | 88 % | 90 % | 84 % | 0,074 |
-| Franken 10.3GB-IQ3_XXS | 10,29 | 88 % | 95 % | 92 % | 91 % | 91 % | 89 % | 0,042 |
-| bartowski IQ2_XXS | 10,32 | 86 % | 93 % | 89 % | 87 % | 89 % | 88 % | 0,072 |
-| ISTA-DASLab IQ3_XXS | 10,61 | 88 % | 94 % | 93 % | 91 % | 92 % | 88 % | 0,050 |
-| Xylolabs IQ3_XXS | 11,66 | 93 % | 97 % | 95 % | 95 % | 94 % | 93 % | 0,021 |
+| ISTA-DASLab Q2_K_XL | 9,79 | 85% | 95% | 90% | 88% | 90% | 84% | 0,074 |
+| Franken 10.3GB-IQ3_XXS (este modelo) | 10,29 | 88% | 95% | 92% | 91% | 91% | 89% | 0,042 |
+| bartowski IQ2_XXS | 10,32 | 86% | 93% | 89% | 87% | 89% | 88% | 0,072 |
+| ISTA-DASLab IQ3_XXS | 10,61 | 88% | 94% | 93% | 91% | 92% | 88% | 0,050 |
+| Xylolabs IQ3_XXS | 11,66 | 93% | 97% | 95% | 95% | 94% | 93% | 0,021 |
 
-Comparativas del autor: frente a bartowski IQ2_XXS (tamaño casi idéntico), 43 % menos error; frente a ISTA-DASLab Q2_K_XL (0,5 GB menor), 43 % menos error; frente a ISTA-DASLab IQ3_XXS (0,3 GB mayor), 18 % menos error; frente a Xylolabs IQ3_XXS (1,4 GB mayor), aproximadamente el doble de error.
+Conclusiones que el autor extrae: frente a bartowski IQ2_XXS (tamaño casi idéntico) el error baja un 43%; frente a ISTA-DASLab Q2_K_XL (medio GB menor) el error también baja un 43%; frente a ISTA-DASLab IQ3_XXS (0,3 GB mayor) baja un 18%; frente a Xylolabs IQ3_XXS (1,4 GB mayor) el error es aproximadamente el doble. El autor recomienda descargar el IQ3_XXS de Xylolabs si hay espacio para 11,7 GB.
 
-Prueba funcional con decodificación voraz (44 preguntas en CPU de portátil):
-
-| Fichero | Preguntas cortas correctas | Tool calls correctas | Respuestas largas que se bloquean |
-|---|---|---|---|
-| Franken 10.3GB-IQ3_XXS | 12 de 12 | 22 de 24 | 0 de 8 |
-
-No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K y similares) en la información disponible.
+No hay benchmarks publicados (MMLU, HumanEval, GSM8K, etc.) en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: unos 10,3 GB de pesos; para cargar el fichero completo con `-ngl 99` se necesita una GPU con holgura para el fichero (el autor cifra el mínimo en torno a 11 GB incluyendo overhead).
-- GPU recomendadas: tarjetas de 12 GB o más (RTX 3060 12 GB, RTX 4070, RTX 4090, A100, H100). El autor indica que no arrancó con `-ngl 99` en una tarjeta de 6 GB.
-- Ejecución en CPU: sí, con `--device none`, aunque lenta; el autor realizó las pruebas de funcionalidad así.
-- Opciones de despliegue: llama.cpp (el autor probó su fork Lamplight 59; recomienda release b12611 o posterior), llama-server, compatible con endpoints.
-- Aviso técnico de llama.cpp: releases anteriores a b12611 omiten una escala necesaria en algunas de estas partes y producen respuestas incorrectas, según advierte la página de Xylolabs.
-- Latencia y throughput: no disponibles. El autor hace pruebas en CPU de portátil con `--device none` y califica el rendimiento como lento, sin cifras.
+- VRAM estimada: 10,3 GB de pesos más margen para KV cache y buffer. Para contexto de 16.384 tokens conviene prever entre 11 y 12 GB en GPU; en CPU, igual cantidad de RAM libre aproximadamente.
+- GPU recomendadas: tarjetas de 12 GB o más (RTX 3060 12 GB, RTX 3080 12 GB, RTX 4070 Ti, Tesla T4 con `--device none` para CPU). Para un rendimiento cómodo con contexto largo, se recomienda 16 GB o más.
+- Consumo en consumer: sí, cabe en GPUs de 12 GB; en la prueba del autor no abrió en una tarjeta de 6 GB, y en ese caso usó CPU con `--device none`.
+- Opciones de despliegue: llama.cpp / llama-server (recomendado), builds de MouseWurX "Lamplight" release 59. Se requiere llama.cpp release b12611 o posterior según la página de Xylolabs, porque versiones anteriores omiten un factor de escala necesario para algunos bloques.
+- Comando de referencia del autor: `llama-server -m Franken-Inkling-2-Mini-26B-10.3GB-IQ3_XXS.gguf --jinja -ngl 99 -c 16384 --temp 1.0 --top-p 1.0 --top-k 0 --min-p 0`.
+- Latencia y throughput: no disponibles. El autor solo indica que la ejecución en CPU es lenta; las pruebas de calidad tardaron 51 minutos en cuatro núcleos.
+- Otros backends (vLLM, TGI, Ollama): no probados por el autor; compatibilidad con Ollama no confirmada. llama.cpp estándar debería abrirlo, pero el autor declara que no lo ha verificado.
 
 ## Comparativa con modelos similares
 
-| Fichero | Tamaño | Error (KL) | Tool calls | Error relativo frente a Franken |
-|---|---|---|---|---|
-| ISTA-DASLab Q2_K_XL | 9,79 GB | 0,074 | 84 % | +76 % |
-| Franken 10.3GB-IQ3_XXS | 10,29 GB | 0,042 | 89 % | referencia |
-| bartowski IQ2_XXS | 10,32 GB | 0,072 | 88 % | +71 % |
-| ISTA-DASLab IQ3_XXS | 10,61 GB | 0,050 | 88 % | +19 % |
-| Xylolabs IQ3_XXS | 11,66 GB | 0,021 | 93 % | −50 % |
+| Modelo / archivo | Parámetros | Contexto | Tamaño archivo | Error KL | Licencia | Notas |
+|---|---|---|---|---|---|---|
+| Franken-Inkling-2-Mini-26B (este) | 26,07 B | 16.384 | 10,29 GB | 0,042 | Apache-2.0 | Ensamblaje IQ3_XXS/Q2_K_XL |
+| Xylolabs Inkling-2-Mini IQ3_XXS | ~26 B | 16.384 (no confirmado) | 11,66 GB | 0,021 | Apache-2.0 (según base) | Recomendado por el autor si hay espacio |
+| ISTA-DASLab IQ3_XXS | ~26 B | 16.384 (no confirmado) | 10,61 GB | 0,050 | Apache-2.0 (según base) | Mismo nivel de calidad que este archivo |
+| bartowski IQ2_XXS | ~26 B | 16.384 (no confirmado) | 10,32 GB | 0,072 | Apache-2.0 (según base) | Tamaño casi idéntico, peor error |
+| ISTA-DASLab Q2_K_XL | ~26 B | 16.384 (no confirmado) | 9,79 GB | 0,074 | Apache-2.0 (según base) | Medio GB menor, peor error |
 
-Nota del autor: si hay espacio para 11,7 GB, conviene usar el IQ3_XXS de Xylolabs, un 13 % más grande y con un 48 % menos de error. Licencias no disponibles en la información proporcionada para las alternativas.
+Todos los archivos comparados cuantizan el mismo modelo base (Thinking Machines Inkling-2-Mini), por lo que la diferencia principal es la huella en disco y el error de reconstrucción.
 
 ## Limitaciones y advertencias
 
-- Fichero ensamblado no oficial: no es un lanzamiento de Thinking Machines ni de los autores cuantizados, y ninguno de ellos lo respalda.
-- Solo texto: no incorpora mmproj; la capacidad de visión del modelo original no está disponible sin añadir un lector de imagen externo, con resultado no probado.
-- Calidad inferior al modelo completo: el error KL de 0,042 frente al modelo original es aproximadamente el doble que el de Xylolabs IQ3_XXS, y las pruebas de coincidencia de token se realizaron sobre textos muy cortos (diferencias de un punto o dos no son significativas).
-- Requiere llama.cpp reciente: releases anteriores a b12611 pueden cargar una escala omitida y dar respuestas incorrectas.
-- Pruebas insuficientes: el autor declara que no ha comprobado tareas reales, conversaciones largas, visión ni el comportamiento del mmproj con este fichero.
-- Riesgo de alucinación: no evaluado en la model card; el modelo base y el proceso de cuantización no excluyen errores de generación ni de tool calling (2 de 24 fallaron en las pruebas).
-- Idiomas y sesgos: no disponibles; no hay documentación sobre sesgos, idiomas soportados ni límites de contenido.
-- Licencia Apache-2.0, permisiva para uso comercial, pero al derivar de pesos cuantizados por terceros conviene revisar las condiciones de esos repositorios y del modelo base.
-- Decodificación voraz: las pruebas de funcionalidad emplearon greedy; no hay datos de calidad con muestreo ni de estabilidad en generaciones largas.
+- Error de cuantización aproximadamente el doble que Xylolabs IQ3_XXS; el autor recomienda explícitamente no usar este archivo si hay espacio para 11,7 GB.
+- Es un ensamblaje no oficial: ni Thinking Machines ni los cuantizadores citados (Xylolabs, Unsloth) lo respaldan ni lo revisionan.
+- Riesgo de incompatibilidad con versiones antiguas de llama.cpp: usar b12611 o posterior; de lo contrario faltan factores de escala y las respuestas son incorrectas.
+- Sin datos publicados de idiomas soportados ni de sesgos; el material de entrenamiento y la metodología de alineamiento del base no se detallan en la información disponible.
+- Riesgo de alucinación inherente a un modelo de 26 B con compresión agresiva: el error KL de 0,042 frente al maestro implica desviaciones reales en la distribución de salida.
+- Contexto máximo no documentado formalmente; 16.384 es el valor empleado por el autor en pruebas, no necesariamente el máximo del modelo base.
+- La evaluación publicada se basa en textos cortos (seis muestras de 80-100 palabras por categoría); los porcentajes de acierto tienen ruido significativo y no sustituyen a benchmarks estandarizados.
+- Uso comercial permitido por Apache-2.0, pero sin garantías del autor ni responsabilidad sobre los datos de entrenamiento del base.
+- El modelo es solo texto; no soporta visión, audio ni interacción multimodal.
 
 ## Enlaces
 
-- https://huggingface.co/MouseWurX/Franken-Inkling-2-Mini-26B-GGUF
-- https://huggingface.co/MouseWurX/Franken-Inkling-2-Mini-26B-GGUF/tree/main/make
-- https://huggingface.co/spaces/MouseWurX/Franken-paper (Franken-Quanta: Functioning Models from pieces of different donors)
-- https://huggingface.co/thinkingmachines/Inkling-2-Mini (modelo base)
-- https://huggingface.co/Xylolabs/Inkling-2-Mini-GGUF
-- https://huggingface.co/unsloth/Inkling-2-Mini-GGUF
-- https://huggingface.co/ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF
-- https://huggingface.co/bartowski/Inkling-2-Mini-GGUF
-- https://github.com/MouseWurX/lamplight/releases (build de llama.cpp usado en las pruebas)
+- Hugging Face: https://huggingface.co/MouseWurX/Franken-Inkling-2-Mini-26B-GGUF
+- Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Carpeta con el programa y plan de unión: https://huggingface.co/MouseWurX/Franken-Inkling-2-Mini-26B-GGUF/tree/main/make
+- Paper del método (Franken-Quanta): https://huggingface.co/spaces/MouseWurX/Franken-paper
+- Repositorios del autor: https://github.com/MouseWurX/lamplight y https://github.com/MouseWurX/Lightsmith
+- Cuantizaciones de referencia citadas: https://huggingface.co/Xylolabs/Inkling-2-Mini-GGUF, https://huggingface.co/unsloth/Inkling-2-Mini-GGUF, https://huggingface.co/ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF, https://huggingface.co/bartowski/Inkling-2-Mini-GGUF
+- Licencia: https://huggingface.co/MouseWurX/Franken-Inkling-2-Mini-26B-GGUF/blob/main/LICENSE

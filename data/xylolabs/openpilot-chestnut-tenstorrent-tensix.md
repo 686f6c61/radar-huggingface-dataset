@@ -2,101 +2,103 @@
 
 ## Resumen
 
-openpilot Chestnut para Tenstorrent Tensix es un port comunitario de los 18 checkpoints oficiales de conduccion de commaai/openpilot_driving_models al formato `bf16x2` para hardware Tenstorrent (arquitectura Tensix). Lo publica Xylolabs, un proyecto independiente no afiliado a Tenstorrent ni a comma.ai. El modelo resuelve la inferencia de la politica de conduccion de openpilot (prediccion de trayectoria, salidas de control y estado) sobre aceleradores Tenstorrent Blackhole y Wormhole en lugar de GPU NVIDIA u otros aceleradores convencionales.
+openpilot-Chestnut-Tenstorrent-Tensix es un port a hardware Tenstorrent (arquitectura Tensix, chips Blackhole) de los 18 checkpoints oficiales de conduccion autonoma de commaai/openpilot (familia "big driving", conocida como Chestnut), desde Cinque v2 hasta Impala (0468a55e, 17 de diciembre de 2026). Lo publica Xylolabs como proyecto comunitario independiente y no esta afiliado a Tenstorrent Inc. El repositorio raiz incluye el checkpoint Impala en formato `bf16x2`.
 
-El repo pesa 16,2 GB e incluye los 18 checkpoints de la familia "big driving" (Chestnut), desde Cinque v2 hasta Impala (`0468a55e`, 2026-12-17). El checkpoint raiz `bf16x2/` corresponde a Impala. Cada checkpoint pesa aproximadamente 1,75 GB en pesos, con salida de forma `(1, 18452)` en batch 1. La libreria de ejecucion es `ttnn` (Tenstorrent Neural Network), con un interprete propio `TensixModel` incluido en el repo.
+El modelo no es un LLM: es un modelo de conduccion extremo a extremo que produce una salida de 18.452 valores por paso (trayectorias y predicciones del sistema openpilot) a partir de las entradas del vehiculo. El port utiliza la libreria `ttnn` (tt-metal) y un esquema de cuantizacion propietario `bf16x2`, que descompone cada matriz de pesos en dos mosaicos BF16 (parte alta y residuo) con sesgos en FP32 para aproximar la precision FP32 del modelo original.
 
-La relevancia actual es que permite ejecutar los modelos de conduccion de openpilot sobre silicio Tenstorrent con precision numerica muy alta respecto a ONNX Runtime FP32 (PCC minimo 0,999999240 en Impala), lo que abre la puerta a despliegues de conduccion asistida sobre hardware no-NVIDIA.
+Su relevancia radica en que demuestra la ejecucion de un modelo de conduccion de ~1.750 millones de parametros en un unico chip Blackhole p300c a batch 1, con una correlacion minima (PCC) frente a ONNX Runtime FP32 de 0,999999 o superior y velocidades de 1,88 a 2,24 FPS segun checkpoint.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (checkpoints de conduccion de commaai/openpilot_driving_models; el port usa tiles `bf16x2` con sesgos FP32) |
-| Parametros totales | no disponible (pesos por checkpoint: ~1,75 GB en BF16, lo que sugiere del orden de ~875 M parametros, dato no confirmado por el autor) |
-| Parametros activos | no aplica (no es MoE segun la informacion disponible) |
-| Longitud de contexto | no disponible (modelo de conduccion, no de lenguaje) |
-| Tipos de cuantizacion | `bf16x2` (matriz dividida en tiles BF16 alto + residual BF16, con sesgos FP32) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Arquitectura | no disponible (modelo de conduccion de commaai, portado a Tensix/ttnn) |
+| Parametros totales | no disponible (pesos de Impala: 1.747.750.140 bytes en bf16x2) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | bf16x2 (pares de mosaicos BF16 alto + residuo, con sesgos FP32) |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (libreria `ttnn`, interprete `TensixModel`) |
+| Formato de pesos | safetensors y npz (referencias oraculo), empaquetado para ttnn |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de detalles de arquitectura interna en la informacion proporcionada. El modelo base es `commaai/openpilot_driving_models`, la familia de modelos de conduccion de openpilot, y el port cubre los 18 checkpoints "big driving" (Chestnut): Cinque v2, Impala, Impala v2, Behavior Conditioning, Warthog, Springbock, Mountain Dew y anteriores. La salida del modelo en batch 1 tiene forma `(1, 18452)`.
+La model card no describe la arquitectura interna del modelo base de commaai; se limita a indicar que se portan los 18 checkpoints oficiales de `commaai/openpilot_driving_models` (familia big driving, "Chestnut"). El checkpoint raiz corresponde a Impala (hash 0468a55e, 17-12-2026) y existen subdirectorios por checkpoint: impala-v2-3b61cf0d, behavior-conditioning, warthog, springbock, mountain-dew (v0.11.2), entre otros hasta completar los 18.
 
-La innovacion tecnica del port es el esquema `bf16x2`: cada matriz de pesos se divide en tiles BF16 de alta precision y residual, con sesgos en FP32, para acercar la precision a FP32 sobre hardware Tensix sin duplicar el coste de almacenamiento. El repo incluye un interprete `TensixModel`, kernels y empaquetado propios (Copyright 2026 Jiyong Youn / Xylolabs Inc.). No se proporcionan datos sobre tokens de entrenamiento, composicion del dataset ni si hubo RLHF/DPO; el modelo base es de conduccion, no de lenguaje.
+La innovacion tecnica del port es el formato `bf16x2`, que divide cada matriz de pesos en dos mosaicos BF16 —parte alta y residuo— con sesgos en FP32, de modo que la inferencia en Tensix reproduce el comportamiento del modelo en FP32 con una correlacion minima (PCC) de 0,999999 a 1,000000 frente a ONNX Runtime sobre todos los inputs de prueba. El paquete incluye un interprete `TensixModel` y kernels propios (Copyright 2026 Jiyong Youn / Xylolabs Inc.). No se detalla en la informacion disponible el proceso de entrenamiento (tokens, datos, RLHF) del modelo base.
 
 ## Capacidades
 
-- Prediccion de trayectoria y salidas de control para conduccion asistida (openpilot), con vector de salida de 18.452 valores por paso en batch 1.
-- Ejecucion sobre hardware Tenstorrent Tensix (Blackhole p300c, Wormhole) mediante `ttnn` 0.83.0.
-- Port de 18 checkpoints oficiales de commaai, seleccionables por slug (`bf16x2/` para Impala, `<slug>/bf16x2/` para versiones anteriores).
-- Alta fidelidad numerica frente a ONNX Runtime FP32 (PCC minimo 0,999999240 en Impala; 0,999999961 en varios checkpoints).
-- Incluye un input de prueba (`oracle/references/seed-0.npz`) para validacion rapida.
-- No es un modelo de lenguaje: no tiene capacidades de generacion de texto, tool calling, agentes, razonamiento multi-paso ni multilingues.
+- Inferencia de conduccion extremo a extremo: genera una salida de forma `(1, 18452)` por paso, correspondiente a las predicciones de trayectoria y estado del sistema openpilot.
+- Ejecucion en hardware Tenstorrent Tensix (Blackhole) mediante `ttnn` 0.83.0, con batch 1 y sin captura de traza.
+- Precision numerica equivalente a FP32 del modelo original: PCC >= 0,999999 frente a ONNX Runtime en todos los inputs de prueba.
+- Multiples checkpoints seleccionables: 18 versiones oficiales, incluida la variante "Behavior Conditioning" y versiones como Impala, Warthog, Springbock o Mountain Dew.
+- Verificacion reproducible: el paquete incluye una entrada de prueba (`oracle/references/seed-0.npz`) con su salida de referencia para validar la inferencia.
+- No soporta generacion de texto, codigo, tool calling, agentes ni capacidades multilingues: es un modelo de conduccion, no un modelo de lenguaje.
+- No se menciona vision, audio ni modos de razonamiento en la informacion disponible.
 
 ## Casos de uso
 
-- Validacion de ports en hardware Tenstorrent: ejecutar `drive.py` con el input de prueba y comprobar que la correlacion con ONNX Runtime supera 0,999999, como paso previo a integrar el modelo en una pipeline de conduccion.
-- Investigacion de cuantizacion `bf16x2`: usar el repo como referencia para estudiar la perdida de precision de tiles BF16 + residual frente a FP32 en modelos de conduccion.
-- Benchmarking de silicio Tenstorrent: medir FPS en Blackhole p300c (2,09 FPS en Impala, 2,24 FPS en Impala v2 y Warthog) para evaluar el rendimiento de la arquitectura Tensix en cargas de vision/conduccion.
-- Comparacion de checkpoints de openpilot: ejecutar los 18 checkpoints con el mismo input y comparar salidas para estudiar la evolucion de la politica de conduccion entre versiones (Cinque v2 a Impala).
-- Prototipado de conduccion asistida sobre hardware no-NVIDIA: desplegar el modelo en una placa Tenstorrent para experimentar con openpilot fuera del ecosistema CUDA.
-- Analisis de consumo y latencia: el repo publica latencia y potencia en `BENCHMARKS.md`, util para dimensionar sistemas embebidos de conduccion con restricciones termicas y de energia.
-- Reproducibilidad de inferencia: usar el input `seed-0.npz` y la correlacion con ONNX Runtime como test de regresion en CI para cambios en kernels o empaquetado.
+- Validacion de ports en hardware Tenstorrent: ejecutar `drive.py` con la entrada oraculo y comprobar que la correlacion con la referencia ONNX Runtime es >= 0,999999 antes de desplegar un checkpoint.
+- Investigacion en conduccion autonoma sobre acceleradores: comparar el comportamiento de distintos checkpoints (Impala, Warthog, Springbock, Behavior Conditioning) en un chip Blackhole sin depender de GPUs NVIDIA.
+- Integracion en pipelines de simulacion: alimentar el modelo con secuencias de entrada sinteticas o de simulador y obtener trayectorias a ~2 FPS para evaluar escenarios de conduccion.
+- Benchmarking de rendimiento y consumo: usar la tabla de FPS, latencia y potencia del repositorio para medir el rendimiento de un Blackhole p300c con cada checkpoint.
+- Prototipado de sistemas openpilot en plataformas no x86/GPU: emplear el interprete `TensixModel` como referencia para portar el pipeline a otros acceleradores Tensix (por ejemplo Wormhole, aunque no hay datos de rendimiento en la card).
+- Evaluacion comparativa de cuantizacion: analizar el impacto de `bf16x2` frente a FP32 usando la metrica PCC minima publicada por checkpoint y los archivos de referencia incluidos.
+- Reproducibilidad academica: disponer de pesos fijados por hash de checkpoint (0468a55e, 3b61cf0d, etc.) para replicar experimentos de conduccion de commaai sobre hardware alternativo.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card (Blackhole p300c, batch 1, sin trace capture):
+Datos publicados en la model card para un chip Blackhole p300c, batch 1, sin captura de traza:
 
-| Checkpoint | Fecha | Bytes de pesos | FPS en Blackhole | Min PCC vs ONNX FP32 |
+| Modelo | Fecha | Bytes de pesos | FPS (Blackhole) | PCC minima |
 |---|---|---:|---:|---:|
-| Impala (`0468a55e`, raiz) | 2026-12-17 | 1.747.750.140 | 2,09 | 0,999999240 |
-| Impala v2 (`3b61cf0d`) | 2026-12-15 | 1.752.781.804 | 2,24 | 0,999999961 |
-| Behavior Conditioning | 2026-12-09 | 1.755.010.356 | 2,15 | 0,999999951 |
-| Warthog | 2026-12-09 | 1.752.781.804 | 2,24 | 0,999999961 |
-| Springbock | 2026-12-09 | 1.752.781.804 | 1,88 | 0,999999961 |
-| Mountain Dew (`v0.11.2`) | 2026-10-13 | 1.804.221.300 | 2,01 | 0,999999961 |
+| Impala (0468a55e) | 2026-12-17 | 1.747.750.140 | 2,09 | 0,999999 |
+| Impala v2 (3b61cf0d) | 2026-12-15 | 1.752.781.804 | 2,24 | 1,000000 |
+| Behavior Conditioning | 2026-12-09 | 1.755.010.356 | 2,15 | 1,000000 |
+| Warthog | 2026-12-09 | 1.752.781.804 | 2,24 | 1,000000 |
+| Springbock | 2026-12-09 | 1.752.781.804 | 1,88 | 1,000000 |
+| Mountain Dew (v0.11.2) | 2026-10-13 | 1.804.221.300 | 2,01 | 1,000000 |
 
-El indice completo de 18 checkpoints, latencia y potencia esta en `BENCHMARKS.md` del repo. No se han publicado resultados de benchmarks de conduccion (por ejemplo, errores de trayectoria o metricas de openpilot) en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible para el modelo base de commaai (metricas de conduccion como desplazamiento lateral, colisiones, etc.); el repositorio remite a BENCHMARKS.md para el indice completo de 18 checkpoints, latencia y potencia, que no se reproduce en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM/memoria: cada checkpoint pesa ~1,75 GB en `bf16x2`; el repo completo ocupa 16,2 GB en disco.
-- Hardware objetivo: Tenstorrent Blackhole (medido en p300c) y, segun el autor, arquitectura Tensix en general (Blackhole y Wormhole).
-- No cabe en GPU consumer NVIDIA: el formato y la libreria (`ttnn`) son especificos de Tenstorrent; no hay pesos GGUF ni safetensors estandar para llama.cpp/Ollama.
-- Despliegue: `ttnn==0.83.0`, `numpy`, `ml_dtypes`, `safetensors`, `huggingface_hub`; interprete `TensixModel` incluido en el repo. No se menciona soporte para vLLM, TGI ni llama.cpp.
-- Latencia/throughput: 2,09 FPS (Impala) a 2,24 FPS (Impala v2, Warthog) en un Blackhole p300c a batch 1 sin trace capture. Con trace capture no se proporcionan datos.
-- Entorno: Linux con Python 3.10 o 3.12.
+- Hardware objetivo: un chip Tenstorrent Blackhole (probado en Blackhole p300c), con batch 1.
+- Memoria: el checkpoint Impala ocupa 1.747.750.140 bytes en `bf16x2` (~1,63 GiB de pesos), segun la columna "Weight Bytes"; no se especifica el pico de memoria durante la inferencia.
+- No cabe en GPU consumer: el modelo esta empaquetado para `ttnn` y kernels Tensix, no para CUDA, ROCm ni llama.cpp/Ollama.
+- Software: Python 3.10 o 3.12 en Linux, `ttnn==0.83.0`, numpy, ml_dtypes, safetensors y huggingface_hub.
+- Despliegue: interprete `TensixModel` sobre `ttnn.open_device(device_id=0)`; no se mencionan vLLM, TGI ni otros servidores de inferencia.
+- Rendimiento: 1,88 - 2,24 FPS por chip segun checkpoint, sin captura de traza (lo que, segun la card, implicaria margen de mejora con traza).
+- La descarga completa del repositorio es de 16,2 GB al incluir los 18 checkpoints; cada checkpoint individual se descarga con `--include "<slug>/bf16x2/*"`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros / tamano | Hardware | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros (bytes de pesos) | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xylolabs openpilot-Chestnut-Tenstorrent-Tensix | ~1,75 GB por checkpoint en bf16x2 | Tenstorrent Blackhole/Wormhole | 1,88-2,24 FPS en Blackhole p300c; PCC >= 0,999999240 | MIT | Hugging Face (Xylolabs) |
-| commaai/openpilot_driving_models (original) | no disponible | GPU NVIDIA (ONNX Runtime) | no disponible | MIT (segun el repo del port) | Hugging Face (commaai) |
-| Otros ports de openpilot a aceleradores alternativos | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Xylolabs/openpilot-Chestnut-Tenstorrent-Tensix (Impala) | 1.747.750.140 bytes | no disponible | 2,09 FPS (Blackhole p300c), PCC 0,999999 vs ONNX FP32 | MIT | Hugging Face, 104 descargas |
+| commaai/openpilot_driving_models (upstream) | no disponible | no disponible | referencia FP32 en ONNX Runtime; sin datos de FPS | no disponible en la informacion | Hugging Face |
+| Otros ports a aceleradores (p. ej. GPU/CUDA) | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks de modelos comparables en la informacion proporcionada.
+No se dispone de datos de otros ports ni de modelos de conduccion comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un modelo de conduccion, no un modelo de lenguaje: no genera texto, no soporta tool calling ni agentes.
-- Solo funciona sobre hardware Tenstorrent con `ttnn`; no hay ruta de despliegue en GPU NVIDIA, CPU o Apple Silicon documentada.
-- El rendimiento medido (2-2,24 FPS) es bajo para conduccion en tiempo real en un unico chip Blackhole p300c; no se documenta si con trace capture o varios chips se alcanzan tasas mayores.
-- El port es un proyecto comunitario independiente, no afiliado ni respaldado por Tenstorrent ni por comma.ai; el soporte y mantenimiento dependen de Xylolabs.
-- La licencia MIT cubre el port, pero el modelo base tiene Copyright (c) 2018 Comma.ai, Inc.; conviene revisar los terminos del modelo original antes de uso comercial.
-- No se documentan sesgos, tasas de alucinacion ni limitaciones de idioma porque no aplican a un modelo de conduccion; no obstante, no se publican metricas de seguridad de conduccion en la informacion disponible.
-- El checkpoint raiz corresponde a Impala; usar versiones anteriores requiere descargar el slug correspondiente, lo que aumenta el espacio en disco (16,2 GB el repo completo).
-- No se especifica la arquitectura interna del modelo base ni el proceso de entrenamiento, lo que limita la evaluacion independiente.
+- Es un modelo de conduccion, no un LLM: la mayor parte de las capacidades tipicas (texto, codigo, razonamiento, tool calling) no aplican.
+- Solo funciona en hardware Tenstorrent Tensix con `ttnn==0.83.0`; no hay soporte documentado para CUDA ni CPU.
+- El checkpoint raiz corresponde solo a Impala; usar otra version exige descargar el subdirectorio `<slug>/bf16x2/` correspondiente.
+- No se describe el proceso de entrenamiento, datos, sesgos ni limitaciones del modelo base de commaai en la informacion disponible; las limitaciones de seguridad de la conduccion autonoma (alucinacion de trayectorias, fallos ante escenarios no vistos) no se evaluan en la card.
+- Las cifras de FPS son de un unico chip Blackhole p300c a batch 1 y sin captura de traza; no existen datos para otros chips (Wormhole, Grayskull) en la informacion proporcionada.
+- Proyecto comunitario independiente, no afiliado a Tenstorrent Inc.; "Tenstorrent", "Tensix", "Blackhole" y "Wormhole" son marcas de Tenstorrent Inc.
+- La licencia MIT se aplica al port y al empaquetado; los modelos upstream son Copyright (c) 2018 Comma.ai, Inc. No se detalla en la informacion si hay restricciones adicionales de uso comercial de los modelos de conduccion upstream.
+- No se dispone de datos de idiomas, contexto ni parametros activos; cualquier uso que dependa de esas cifras debe consultarse en la ficha de los modelos upstream.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Xylolabs/openpilot-Chestnut-Tenstorrent-Tensix
 - Modelo base: https://huggingface.co/commaai/openpilot_driving_models
-- Guia de ejecucion (Model Zoo): https://modelzoo.xylolabs.com/m/openpilot-chestnut-tenstorrent-tensix/
+- Guia de ejecucion del Model Zoo: https://modelzoo.xylolabs.com/m/openpilot-chestnut-tenstorrent-tensix/
 - Repositorio tt-metal: https://github.com/tenstorrent/tt-metal
-- Repositorio tensix-bfp-gptq (assets y kernels): https://github.com/XylolabsInc/tensix-bfp-gptq
-- BENCHMARKS.md (indice de 18 checkpoints, latencia y potencia): incluido en el repo de Hugging Face
-- LICENSE (MIT): incluido en el repo de Hugging Face
+- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
+- BENCHMARKS.md local: https://huggingface.co/Xylolabs/openpilot-Chestnut-Tenstorrent-Tensix/blob/main/BENCHMARKS.md
+- Licencia: https://huggingface.co/Xylolabs/openpilot-Chestnut-Tenstorrent-Tensix/blob/main/LICENSE

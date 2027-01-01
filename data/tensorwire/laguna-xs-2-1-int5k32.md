@@ -2,85 +2,88 @@
 
 ## Resumen
 
-Laguna-XS-2.1-int5k32 es una versión cuantizada a 5 bits del modelo poolside/Laguna-XS-2.1, publicada por el usuario tensorwire el 29 de diciembre de 2026. La cuantización emplea el formato propio int5k32, que comprime las matrices de pesos a 5,5 bits por parámetro y reorganiza el repositorio en un fichero safetensors por capa (40 capas) más un skeleton con los tensores que no pertenecen a ninguna capa. El modelo es de generación de texto conversacional y está orientado a inferencia en el motor Tensorwire, no en transformers ni vLLM.
+Laguna-XS-2.1-int5k32 es una cuantización a 5 bits del modelo base poolside/Laguna-XS-2.1, realizada por el usuario Tensorwire y publicada en Hugging Face. El modelo original lo desarrolla poolside y la versión cuantizada conserva la licencia OpenMDW-1.1 del original. El pipeline declarado es text-generation, con etiquetas que indican uso conversacional y de código, y está distribuido en 40 ficheros safetensors, uno por capa, más un fichero skeleton con embeddings y cabecera de salida.
 
-La relevancia práctica es limitada: el repositorio cuenta con cero descargas y cero likes, y su utilidad depende por completo de disponer del motor Tensorwire. Además, el número de parámetros no está verificado en los metadatos y la model card no incluye scores de benchmark propios, por lo que cualquier evaluación debería hacerse contra el modelo original poolside/Laguna-XS-2.1.
+La relevancia de esta ficha radica en que no es un modelo nuevo sino un formato de pesos propietario orientado exclusivamente al motor Tensorwire: los ficheros safetensors se pueden abrir con cualquier lector de safetensors, pero transformers y vLLM no pueden cargar este layout como modelo. El tamaño total del repositorio es de 23,62 GB, con 30 312 tensores en formato int5k32 (22,85 GB) y 201 tensores en F16 (0,41 GB).
+
+La cuantización emplea una estructura de bloques inspirada en Q5_K de llama.cpp: grupos de 256 pesos divididos en 8 bloques de 32, con enteros de 5 bits por peso, escala y mínimo de 6 bits por bloque y dos factores FP16 por grupo, lo que resulta en 5,5 bits por peso de media. No se dispone de información sobre arquitectura interna, número de parámetros ni longitud de contexto del modelo original en la documentación proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con capas de expertos y router MoE (inferida de la estructura de capas y del formato de cuantización; arquitectura exacta no disponible) |
-| Parametros totales | no disponible (el recuento no está verificado y el autor de la ficha no debe inferirlo del tamaño del repo) |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible (el modelo base es poolside/Laguna-XS-2.1; la model card no detalla la arquitectura) |
+| Parametros totales | no disponible (el recuento de parámetros no está verificado y no se debe inferir del tamaño de los pesos) |
+| Parametros activos | no disponible (no se indica que sea MoE, aunque se mencionan "expertos" y "router" en la descripción de la cuantización) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int5k32 (5,5 bits por peso) con estructura de bloques de Q5_K de llama.cpp; tensores FP16 para embeddings, norm y bias del router |
+| Tipos de cuantizacion | int5k32 (5,5 bits por peso) y F16 para embeddings, normas y bias del router |
 | Idiomas soportados | no disponible |
-| Licencia | OpenMDW-1.1 |
-| Formato de pesos | Safetensors (safetensors propietario de Tensorwire, 40 ficheros L00000-L00039 + skeleton.safetensors) |
+| Licencia | openmdw-1.1 |
+| Formato de pesos | safetensors por capas (L00000.safetensors a L00039.safetensors) más skeleton.safetensors; requiere el motor Tensorwire |
 
 ## Arquitectura y entrenamiento
 
-El modelo original es poolside/Laguna-XS-2.1, revisión c5f36269bbdbd3f27fddc9a9f9dbae0cf2cf57db. La model card de esta cuantización indica que el modelo contiene capas lineales, expertos, un router y una cabeza de salida, además de embeddings, norm y un bias pequeño del router, lo que corresponde a una arquitectura con mezcla de expertos. No se detallan datos de entrenamiento, número de tokens, composición del dataset ni técnicas de alineación (RLHF/DPO).
+La model card no describe la arquitectura del modelo base poolside/Laguna-XS-2.1 ni sus datos de entrenamiento. La información disponible se limita al proceso de cuantización aplicado por Tensorwire: se cuantizaron a int5k32 las capas lineales, los expertos, el router y la cabecera de salida, mientras que los embeddings, las normas y el pequeño bias del router se mantuvieron en FP16. Los valores BF16 de los tensores FP16 se truncaron a FP16, con pérdida de bits en valores muy pequeños.
 
-La innovación del repositorio es exclusivamente la cuantización: cada fila de las matrices de pesos se divide en grupos de 256 pesos y estos en 8 bloques de 32. Cada peso se almacena en 5 bits, cada bloque dispone de una escala y un mínimo de 6 bits, y cada grupo tiene dos factores FP16. El resultado son 22,85 GB en int5k32 (30.312 tensores) más 0,41 GB en F16 (201 tensores), 23,62 GB en total. Además, los tensores originales en BF16 se truncaron a FP16.
+El formato int5k32 replica la estructura de bloques de Q5_K de llama.cpp pero con un orden de bytes propio: cada fila de una matriz de pesos se corta en grupos de 256 pesos, cada grupo en 8 bloques de 32, cada peso es un entero de 5 bits, cada bloque tiene una escala y un mínimo de 6 bits, y cada grupo tiene dos factores FP16 para esos parámetros. El resultado son 5,5 bits por peso. Los tensores se reorganizaron en un fichero por capa. No se ha publicado información sobre RLHF, DPO, número de tokens de entrenamiento ni innovaciones técnicas del modelo original.
 
 ## Capacidades
 
-- Generación de texto conversacional (pipeline_tag: text-generation, etiqueta conversational).
-- Razonamiento de varios pasos, código y matemáticas: no se detallan capacidades específicas en la información disponible.
-- Soporte de tool calling y function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: los idiomas no están declarados.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
-- Ejecución restringida al motor Tensorwire: los ficheros safetensors se abren en cualquier lector safetensors, pero transformers y vLLM no pueden cargarlos como modelo.
+- Generación de texto en pipeline text-generation.
+- Uso conversacional según las etiquetas del repositorio.
+- Capacidades de código, también según las etiquetas del repositorio.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible (los idiomas no están declarados).
+- Modo de pensamiento, visión o audio: no disponible.
+- Carga en transformers y vLLM: no soportada con este layout; requiere el motor Tensorwire.
 
 ## Casos de uso
 
-- Inferencia local con el motor Tensorwire: el caso de uso principal disponible; el formato int5k32 está diseñado para ese motor, que decompone los bloques de 5 bits y los factores FP16 al vuelo.
-- Investigación de la cuantización a 5 bits con bloque Q5_K: permite analizar la pérdida de calidad de un formato int5k32 frente al modelo original en BF16, comparando perplejidad y salidas sobre el mismo prompt.
-- Integración en pipelines propietarios de Tensorwire: entornos que ya operan con este runtime y quieren sustituir el modelo BF16 por la versión comprimida sin cambiar el resto del stack.
-- Alojamiento de artefactos en un servidor de modelos: el repositorio está dividido en un safetensors por capa, lo que permite descargas parciales y verificación de integridad con MANIFEST.md5 antes de servir el modelo.
-- Evaluaciones comparativas de calidad bajo cuantización: comparar las respuestas del modelo original y de esta versión sobre tareas de conversación y código.
-- Verificación de repositorios de terceros: el fichero MANIFEST.md5 y chain-freeze.json permiten auditar la procedencia, la forma y el formato de cada tensor antes de confiar en el artefacto.
-
-No se recomienda su uso en producción con transformers, vLLM, llama.cpp u Ollama, porque el layout no es compatible con GGUF ni con el cargador estándar.
+- Inferencia con el motor Tensorwire en entornos controlados: el formato está diseñado exclusivamente para ese motor, por lo que su uso principal es servir el modelo a través de él, aprovechando la reducción a 5,5 bits por peso para disminuir el espacio de almacenamiento respecto al modelo original en BF16.
+- Despliegue en infraestructura con restricciones de memoria: al ocupar 23,62 GB en disco frente al tamaño del modelo original, puede encajar en nodos con menos memoria que los necesarios para la versión sin cuantizar, siempre que se use Tensorwire como runtime.
+- Evaluación comparativa de cuantizaciones: sirve para medir la degradación de calidad de int5k32 frente al modelo original, verificando si las respuestas difieren en tareas de código o conversación.
+- Integración en pipelines de generación de código: la etiqueta code sugiere uso en asistencia de programación, aunque la ausencia de datos de benchmarks impide garantizar su rendimiento en producción.
+- Verificación de integridad de artefactos: el repositorio incluye MANIFEST.md5, lo que permite validar copias en entornos de despliegue con `md5sum -c MANIFEST.md5`.
+- Archivado y distribución de pesos: al estar dividido en un fichero por capa, facilita la descarga y el almacenamiento parcial o distribuido en sistemas de ficheros.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card advierte explícitamente de que las puntuaciones del modelo original pertenecen al original en BF16 y no son aplicables a esta cuantización.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que las puntuaciones de benchmark de la tarjeta original pertenecen a los pesos originales en el software del creador y no a esta versión cuantizada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 23,62 GB en disco; la VRAM exacta no está disponible porque el recuento de parámetros no está verificado. Una cota inferior razonable es el tamaño de los pesos más el espacio de la caché de contexto y de activaciones, no cuantificada en la información disponible.
-- GPU recomendadas: no disponibles en la información del repositorio. Por tamaño del artefacto serían necesarias GPU con más de 24 GB de VRAM (por ejemplo A100 de 40/80 GB, H100 o L40S), pero es una estimación basada en el tamaño del repo.
-- GPU de consumo: no cabe en tarjetas de 16 GB ni en la mayoría de tarjetas de 24 GB si se quiere margen para contexto y activaciones.
-- Opciones de despliegue: motor Tensorwire exclusivamente. No compatible con vLLM, llama.cpp, Ollama ni TGI; para esos runtimes debe utilizarse poolside/Laguna-XS-2.1.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible como cifra oficial; el repositorio ocupa 23,62 GB en disco y el recuento de parámetros no está verificado, por lo que no se debe inferir la VRAM a partir de él. Como referencia orientativa, el almacenamiento de los pesos en int5k32 es de 22,85 GB más 0,41 GB en F16, y la inferencia requiere además memoria para el contexto y las activaciones.
+- GPU recomendadas: no disponible en la información proporcionada.
+- Compatibilidad con GPU de consumo: no disponible; depende del motor Tensorwire y del tamaño real de parámetros, que no está verificado.
+- Opciones de despliegue: exclusivamente el motor Tensorwire. No es un fichero GGUF y no se puede cargar con llama.cpp; transformers y vLLM no pueden cargar este layout, por lo que para esos programas hay que usar el repositorio original.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| tensorwire/Laguna-XS-2.1-int5k32 | no disponible | no disponible | int5k32 (5,5 bits/peso) | OpenMDW-1.1 | HF, motor Tensorwire |
-| poolside/Laguna-XS-2.1 (original) | no disponible | no disponible | BF16 | OpenMDW-1.1 | HF, transformers/vLLM |
-| Otras cuantizaciones (GGUF Q5_K) de Laguna-XS-2.1 | no disponible | no disponible | Q5_K (llama.cpp) | OpenMDW-1.1 | no disponible en la información proporcionada |
+| tensorwire/Laguna-XS-2.1-int5k32 | no disponible | no disponible | no disponible | openmdw-1.1 | Hugging Face, requiere motor Tensorwire |
+| poolside/Laguna-XS-2.1 (original) | no disponible | no disponible | no disponible | openmdw-1.1 | Hugging Face, compatible con transformers y vLLM |
+| Otras cuantizaciones del mismo modelo base | no disponible | no disponible | no disponible | openmdw-1.1 | no disponible |
 
-No se dispone de modelos comparables adicionales en la información proporcionada.
+La comparación más directa es con el modelo original poolside/Laguna-XS-2.1: misma licencia y mismo origen, pero con pesos sin cuantizar y compatibilidad con los runtimes estándar. No se dispone de información sobre otras alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Los pesos de 5 bits son aproximados: las respuestas pueden diferir del modelo original y no existe garantía de equivalencia funcional.
-- El truncado de BF16 a FP16 en los embeddings, norm y bias del router degrada los valores muy pequeños.
-- Los ficheros safetensors no se pueden cargar con transformers ni vLLM; requieren el motor Tensorwire. Las herramientas de cuantización estándar esperan GGUF en llama.cpp, no este layout.
-- No hay datos de parámetros, contexto ni idiomas declarados en los metadatos; evaluar sin comprobar esos datos es arriesgado.
-- Riesgo de alucinación y sesgos: no documentados en la información disponible; se remite a la model card original de poolside/Laguna-XS-2.1.
-- La licencia OpenMDW-1.1 es la del modelo original; debe consultarse el fichero LICENSE para las condiciones exactas de uso comercial.
-- tensorwire no está revisado por poolside, que no ha avalado esta versión.
-- Repositorio sin descargas ni likes en el momento de la ficha; no hay evidencia de adopción ni de pruebas externas.
+- Los pesos de 5 bits son cercanos a los originales pero no idénticos; las respuestas pueden diferir de las del modelo original.
+- El truncado de BF16 a FP16 en los tensores FP16 provoca pérdida de bits en valores muy pequeños.
+- Los benchmarks publicados en la tarjeta del modelo original no son aplicables a esta versión cuantizada.
+- El formato solo funciona con el motor Tensorwire; no es GGUF para llama.cpp y transformers y vLLM no pueden cargarlo.
+- Las limitaciones, riesgos y recomendaciones de uso de la tarjeta original también aplican aquí.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Riesgo de alucinación: no cuantificado en la documentación disponible.
+- Restricciones de licencia: OpenMDW-1.1, la misma que el original; el fichero LICENSE es el del creador original. Tensorwire realizó los cambios descritos y poolside no los ha revisado.
+- Idioma y contexto: no se declaran idiomas soportados ni longitud de contexto, lo que impide garantizar su comportamiento en producción sin una evaluación previa.
 
 ## Enlaces
 
-- Repositorio de la cuantización: https://huggingface.co/tensorwire/Laguna-XS-2.1-int5k32
+- Hugging Face: https://huggingface.co/tensorwire/Laguna-XS-2.1-int5k32
 - Modelo base: https://huggingface.co/poolside/Laguna-XS-2.1
-- No se han encontrado otros enlaces (papers, blogs, repos o demos) en la información disponible.
+- Repositorio de origen citado: revisión c5f36269bbdbd3f27fddc9a9f9dbae0cf2cf57db de poolside/Laguna-XS-2.1
+- Licencia OpenMDW-1.1: fichero LICENSE incluido en el repositorio

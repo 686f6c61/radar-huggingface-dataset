@@ -2,89 +2,93 @@
 
 ## Resumen
 
-Spectrum M0.9 es una version preliminar de un modelo de generacion de texto de 0,6 mil millones de parametros desarrollado por Continuum Technologies (perfil continuum-spectrum), derivado de Qwen3-0.6B-Base. Su proposito concreto es responder mensajes cortos de comprobacion de afirmaciones: corregir una declaracion falsa en lugar de asentir con ella. Para ello, el autor entreno un adaptador LoRA (16 capas, rango 8, 1000 pasos) sobre conversaciones breves, lo fusiono con los pesos base y exporto el resultado a ONNX cuantizado a 8 bits para ejecucion en navegador via Transformers.js con WebGPU.
+Spectrum M0.9 es un modelo de generacion de texto de pequeno tamano (596 millones de parametros) desarrollado por Continuum Technologies y publicado en Hugging Face bajo el identificador `continuum-spectrum/spectrum-m0.9`. Se trata de una version modificada de Qwen3-0.6B-Base sobre la que el autor ha aplicado un ajuste LoRA orientado a un caso concreto: que el modelo corrija afirmaciones falsas en lugar de limitarse a asentir. El resultado se ha fusionado en los pesos base, convertido a ONNX y cuantizado a 8 bits para su ejecucion en navegador.
 
-El modelo se publica como artefacto listo para inferencia en cliente (tamano de repositorio 0,8 GB), con licencia Apache 2.0 y solo idioma ingles declarado. Es relevante como ejemplo de canal de distribucion alternativo al backend: un LLM pequeno comprimido a 8 bits y ejecutado integramente en el navegador del usuario mediante WebGPU. La model card lo etiqueta explicitamente como "early test version" y limita su alcance a preguntas factuales cortas, sin memoria conversacional.
+El modelo esta planteado como una version temprana de prueba ("early test version") y su ambito de uso es deliberadamente acotado: responder un mensaje corto cada vez, en ingles, sin memoria de turnos anteriores. Por su tamano reducido y su empaquetado en ONNX y GGUF, resulta relevante para quienes exploran inferencia local en WebGPU (via Transformers.js) o en aplicaciones de escritorio basadas en llama.cpp, no como sustituto de modelos conversacionales de proposito general.
+
+La informacion disponible no detalla la composicion del dataset de entrenamiento, el numero de tokens empleados ni resultados comparativos con otros modelos; los unicos datos de evaluacion publicados son una prueba propia y manual del autor sobre verificacion de afirmaciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer derivado de Qwen3-0.6B-Base (no se detallan capas ni dimensiones en la informacion disponible) |
-| Parametros totales | 0,6 mil millones (heredados de Qwen3-0.6B-Base) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | 8 bits (ONNX q8); el peso base Qwen3-0.6B-Base admite las cuantizaciones habituales de Qwen3, no detalladas aqui |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | Transformer derivada de Qwen3-0.6B-Base (detalle interno no disponible) |
+| Parametros totales | 596.049.920 |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 8 bits (ONNX q8 para Transformers.js y GGUF q8_0 para llama.cpp) |
+| Idiomas soportados | ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (formato externo de datos, `use_external_data_format: true`) |
+| Formato de pesos | ONNX (Transformers.js con WebGPU) y GGUF (q8_0) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-0.6B-Base, un transformer denso de 0,6 B de parametros del equipo Qwen, y le incorpora un adaptador LoRA entrenado durante 1000 pasos sobre 16 capas con rango 8. El corpus de entrenamiento son conversaciones cortas de ejemplo, mayoritariamente de comprobacion de afirmaciones, para inducir el comportamiento de corregir una declaracion incorrecta en lugar de aceptarla. No se especifican el numero de tokens de entrenamiento, la composicion completa del dataset ni si hubo RLHF o DPO. El adaptador se fusiono en los pesos base, se convirtio a ONNX y se comprimio a 8 bits.
+Spectrum M0.9 parte de Qwen3-0.6B-Base, el modelo base de la familia Qwen3 de 0,6 mil millones de parametros, y anade un ajuste LoRA de 16 capas con rango 8 durante 1000 pasos sobre conversaciones cortas de ejemplo, centradas en la verificacion de afirmaciones. El adaptador se fusiona posteriormente en los pesos del modelo, se convierte a ONNX y se comprime a 8 bits para su uso en navegador. No se especifica si el entrenamiento implico datos adicionales mas alla de los ejemplos conversacionales, ni se detallan procesos de RLHF o DPO.
 
-Como innovacion practica destaca el flujo de compilacion orientado a cliente: exportacion ONNX con datos externos y cuantizacion de 8 bits para Transformers.js 4.4.0 en navegador con WebGPU. El autor advierte de un requisito tecnico de esa version: cada entrada `kv_cache_dim` debe fijarse al valor de `config.head_dim` antes de generar. El formato de prompt es texto plano (`User: <pregunta>` seguido de linea nueva y `Spectrum:`), sin plantilla de chat; la generacion recomendada es greedy (token mas probable), con un maximo de unas 40 tokens nuevos y parada en `<|endoftext|>`. La model card no menciona etiquetas think en este modelo.
+Como innovacion tecnica destacable, el autor documenta probabilidad nativa en formato distractores catolicos. Ahora bien, el usuario debe tenerse en cuenta que el prompt no utiliza la plantilla de chat del modelo base: se emplea texto plano con el formato `User: <pregunta>` seguido de una linea `Spectrum:`, y se recomienda decodificacion greedy (token mas probable en cada paso) con un maximo de aproximadamente 40 tokens nuevos y parada en `<|endoftext|>`. Para Transformers.js 4.4.0 con WebGPU es necesario fijar el tamano de cada entrada `kv_cache_dim` a `config.head_dim` antes de generar. Los archivos GGUF deben usarse tambien con este formato de texto plano, no con la plantilla de chat almacenada en el archivo.
 
 ## Capacidades
 
-- Generacion de texto en ingles con respuestas breves de una sola intervencion.
-- Comprobacion de afirmaciones: sirve para detectar y corregir una declaracion erronea en lugar de reafirmarla.
-- Conversacion de un solo turno: el modelo no recuerda mensajes anteriores.
-- Inferencia en navegador mediante Transformers.js con WebGPU y cuantizacion q8.
-- No se documenta soporte de tool calling, agentes, razonamiento multi-paso, vision, audio ni modo thinking.
-- Multiidioma no disponible: solo ingles declarado.
+- Generacion de texto corto y respuesta a preguntas factuales breves en ingles.
+- Verificacion basica de afirmaciones: el ajuste LoRA se diseno para que el modelo corrija enunciados falsos en lugar de aceptarlos.
+- Inferencia en navegador mediante Transformers.js con WebGPU (dtype `q8`, `device: "webgpu"`, `use_external_data_format: true`).
+- Inferencia en escritorio mediante llama.cpp y aplicaciones construidas sobre el.
+- Generacion sin estado: no mantiene memoria de mensajes anteriores, por lo que no soporta conversaciones multi-turno.
+- No se documenta soporte de tool calling, function calling, modo de razonamiento extendido (etiquetas think), capacidades de agente, vision ni audio.
+- No se documenta capacidad multilingue: los metadatos y la model card indican unicamente ingles.
 
 ## Casos de uso
 
-- Comprobacion de datos en formularios web: el modelo podria validar afirmaciones breves introducidas por el usuario (por ejemplo, unidades, fechas o hechos basicos) y devolver una correccion sin salir del navegador, con privacidad total y sin coste de servidor.
-- Asistente de estudio de tipo flashcard: pregunta y respuesta corta en una aplicacion educativa estatica donde el modelo verifica si la respuesta del estudiante es correcta y ofrece una correccion breve.
-- Filtro de afirmaciones en contenido generado por usuarios: en un foro o chat, marcar mensajes con aserciones faciles de contrastar y corregirlas antes de publicar, con latencia de cliente.
-- Demo de inferencia en navegador: demostracion tecnica de WebGPU + Transformers.js con ONNX q8 para evaluar el rendimiento de modelos pequenos en cliente sin infraestructura.
-- Modulo de preguntas frecuentes con veracidad controlada: responder solicitudes de una frase en una web corporativa con un corpus de respuestas verificadas y el comportamiento de correccion aprendido.
-- Evaluacion de pipeline LoRA + ONNX: uso como caso de referencia para probar flujos de adaptacion, fusion, exportacion a ONNX y cuantizacion a 8 bits en modelos Qwen3.
+- Verificacion de afirmaciones sencillas en una interfaz web: integrar el modelo con Transformers.js y WebGPU para comprobar mensajes breves del usuario y señalar errores factuales, aprovechando que el ajuste LoRA se entreno especificamente para corregir enunciados falsos.
+- Asistente de lectura offline en aplicaciones de escritorio: usar el GGUF q8_0 con llama.cpp para responder preguntas puntuales sin conexion a internet, en un tamano de archivo manejable y compatible con equipos de gama media.
+- Filtro previo de contenido en formularios o chats: desplegar el modelo como comprobacion rapida de afirmaciones dudosas antes de enviar el texto a un modelo mayor de produccion, reduciendo coste de inferencia.
+- Demo educativa de inferencia en navegador: sirve para ilustrar tecnicas de cuantizacion ONNX, WebGPU y flujos de Transformers.js en talleres o articulos tecnicos, dado su tamano reducido y el requisito documentado de ajustar `kv_cache_dim` a `config.head_dim`.
+- Generacion de respuestas breves en aplicaciones consume-embedded: en escenarios donde solo se requiere un mensaje corto de hasta unos 40 tokens, el modelo puede operar como generador ligero con decodificacion greedy.
+- Pruebas de concepto de ajuste LoRA y fusion de adaptadores: el modelo y su documentacion muestran el ciclo completo de partida de un base model pequeno (Qwen3-0.6B-Base), entrenamiento de un LoRA de rango 8 y empaquetado en ONNX y GGUF, util como referencia de reproducibilidad.
+- Evaluacion de robustez frente a afirmaciones erroneas: utilizar su prueba manual publicada como plantilla para comparar como distintos modelos pequenos corrigen o repiten enunciados falsos.
 
 ## Benchmarks y rendimiento
 
-El autor publica un test propio de 45 preguntas mas 14 de retencion (no vistas en entrenamiento), corregido a mano:
+Los unicos resultados publicados son una prueba propia del autor con 45 preguntas mas 14 reservadas que el modelo no vio durante el ajuste, con calificacion manual. El autor indica que las puntuaciones proceden de una build de procesador con el mismo tipo de compresion, no de los archivos ejecutados directamente en el navegador.
 
-| Version | 45 preguntas | 14 de retencion |
+| Copia evaluada | 45 preguntas | 14 reservadas |
 |---|---|---|
 | Antes de la compresion | 39 | 12 |
-| ONNX de 8 bits, ejecutado en el procesador | ~39 | 12 |
+| ONNX de 8 bits, ejecutado en el procesador | aproximadamente 39 | 12 |
 
-La model card aclara que las puntuaciones provienen de una compilacion en procesador con la misma compresion, no de los ficheros ejecutados en navegador. No se publican resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks estandar.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K ni equivalentes) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: al estar cuantizado a 8 bits, los pesos ocupan del orden de 0,6-0,8 GB; a esto se suma la cache KV, no cuantificada en la informacion disponible.
-- Ejecucion objetivo: navegadores compatibles con WebGPU mediante Transformers.js 4.4.0; no se listan GPU de servidor (A100, H100) ni tarjetas consumer concretas.
-- Cabe en GPU consumer: por tamano, 0,8 GB de pesos comprimidos es compatible con GPU integradas y tarjetas de gama de entrada con soporte WebGPU; el autor no da cifras de rendimiento.
-- Opciones de despliegue: Transformers.js en navegador (vector principal). Para ONNX en servidor se usaria ONNX Runtime; opciones como vLLM, llama.cpp, Ollama o TGI no estan documentadas para este artefacto.
-- Latencia y throughput: no disponibles. La model card solo indica que se ejecutaron las pruebas en procesador con practicamente el mismo acierto que antes de comprimir.
+- VRAM estimada para inferencia: no disponible en la documentacion; con 596 millones de parametros y cuantizacion de 8 bits, el peso de los parametros se situa en torno a 0,6 GB, a lo que se sumaria la memoria de activaciones y cache KV, no cuantificada por el autor.
+- GPU recomendadas: no disponible. El autor recomienda WebGPU en navegador y llama.cpp en escritorio, sin listar modelos concretos de GPU.
+- Ajuste en GPU de consumo: previsible por el tamano de los pesos (en torno a 600 MB en 8 bits), aunque no se proporcionan medidas de VRAM pico ni de rendimiento.
+- Opciones de despliegue: Transformers.js 4.4.0 con WebGPU (dtype `q8`, `device: "webgpu"`, `use_external_data_format: true`, fijando `kv_cache_dim` a `config.head_dim`), llama.cpp y aplicaciones basadas en llama.cpp con el archivo `spectrum-m0.9-q8_0.gguf`. No se mencionan vLLM, TGI ni Ollama.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Spectrum M0.9 | 0,6 B | No disponible | 39/45 y 12/14 en test propio de comprobacion de afirmaciones | Apache 2.0 | Hugging Face (ONNX, transformers.js) y GitHub |
-| Qwen3-0.6B-Base (modelo base) | 0,6 B | No disponible en esta ficha | No disponible | Apache 2.0 | Hugging Face (Qwen/Qwen3-0.6B-Base) |
-| Otras alternativas de 0,6 B | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Idiomas | Licencia |
+|---|---|---|---|---|
+| spectrum-m0.9 | 596,0 M | no disponible | en | Apache 2.0 |
+| Qwen3-0.6B-Base | 0,6 B | no disponible | no disponible en la informacion | no disponible en la informacion |
+
+No se han publicado en la informacion disponible datos que permitan comparar el rendimiento de spectrum-m0.9 con Qwen3-0.6B-Base ni con otros modelos de la misma categoria. El unico punto de comparacion documentado es interno (antes y despues de la compresion a 8 bits), con 39/45 y 12/14 frente a aproximadamente 39/45 y 12/14 respectivamente.
 
 ## Limitaciones y advertencias
 
-- Version de prueba temprana ("early test version"): el autor la presenta como experimento, no como modelo de produccion.
-- Puede asentir con afirmaciones falsas; la propia model card cita el caso de haber dicho que el Sol gira alrededor de la Tierra.
-- Riesgo de alucinacion e invencion de hechos confirmado por el autor.
-- Sin memoria conversacional: no recuerda mensajes anteriores, lo que impide dialogos de varios turnos.
-- Entrenado solo con preguntas factuales cortas; las peticiones largas suelen fallar.
-- Solo ingles; no se declara soporte multilingue.
-- Los scores publicados provienen de una compilacion en procesador con la misma compresion, no de los ficheros de navegador.
-- Licencia Apache 2.0: permite uso comercial, pero se debe conservar la atribucion y el fichero LICENSE, incluida la del modelo base Qwen3-0.6B-Base.
-- Requisito tecnico de integracion: fijar `kv_cache_dim` al valor de `config.head_dim` con Transformers.js 4.4.0, ademas de `dtype: "q8"`, `device: "webgpu"` y `use_external_data_format: true`.
-- Formato de prompt en texto plano (`User:` / `Spectrum:`), no la plantilla de chat, con greedy decoding, maximo de unas 40 tokens y parada en `<|endoftext|>`.
+- Puede asentir ante afirmaciones falsas; el autor menciona explicitamente que ha dicho que el Sol gira alrededor de la Tierra.
+- Riesgo de inventar hechos (alucinacion), documentado por el propio autor.
+- No recuerda mensajes anteriores: diseno sin estado, no apto para conversaciones multi-turno.
+- Entrenado solo con preguntas factuales cortas; las peticiones largas fallan con frecuencia.
+- Solo ingles documentado.
+- Uso en produccion: version temprana de prueba ("early test version"), con evaluacion limitada a una prueba manual de 45 preguntas y 14 reservadas, realizada por el autor.
+- Requisitos de integracion especificos: prompt en texto plano `User: ...` / `Spectrum:`, decodificacion greedy, maximo de aproximadamente 40 tokens nuevos y parada en `<|endoftext|>`; usar la plantilla de chat almacenada en el GGUF puede producir resultados incorrectos.
+- Gestion de licencia: Apache 2.0 heredada del modelo base; la model card exige mantener el archivo LICENSE. No consta restriccion adicional para uso comercial, pero el usuario debe verificar la licencia de Qwen3-0.6B-Base y las obligaciones de atribucion de los archivos derivados.
+- Las puntuaciones publicadas no se obtuvieron ejecutando los archivos de navegador, sino una build de procesador con la misma compresion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/continuum-spectrum/spectrum-m0.9
+- Modelo en Hugging Face: https://huggingface.co/continuum-spectrum/spectrum-m0.9
 - Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B-Base
-- GitHub (descargas en zip): https://github.com/spectrum-continuum/models
+- Repositorio GitHub con descargas en zip: https://github.com/spectrum-continuum/models

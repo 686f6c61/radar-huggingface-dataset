@@ -1,0 +1,46 @@
+{
+  "schema": 2,
+  "id": "mradermacher/openthoughts2_10k_32B-GGUF",
+  "slug": "mradermacher-openthoughts2_10k_32b-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/openthoughts2_10k_32B-GGUF",
+  "created_at": "2025-04-23T15:35:25.000Z",
+  "updated_at": "2027-01-01T08:06:26.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 103,
+  "trending_score": 0,
+  "parameters": 32763876352,
+  "parameters_human": "32.76B",
+  "storage_bytes": 224000856608,
+  "storage_human": "224.0 GB",
+  "context_length": 32768,
+  "base_model": "mlfoundations-dev/openthoughts2_10k_32B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

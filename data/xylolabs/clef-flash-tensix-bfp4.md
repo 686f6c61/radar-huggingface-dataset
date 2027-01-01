@@ -2,101 +2,104 @@
 
 ## Resumen
 
-Clef-Flash Tensix BFP4 es una version cuantizada de Cloudflare/clef-flash, publicada por Xylolabs, pensada para ejecutar el modelo sobre hardware Tenstorrent (arquitectura Tensix, en particular Blackhole). El original es un modelo de decision y clasificacion de texto (tag `decision-model`, `classification`) que puntua opciones etiquetadas en lugar de generar texto libre; esta variante conserva esa funcion pero redistribuye los pesos en tiles Tensix con formato de coma flotante por bloques (`bfloat4_b`).
+Clef-Flash-Tensix-BFP4 es una version cuantizada del modelo base Cloudflare/clef-flash, publicada por Xylolabs para su ejecucion sobre aceleradores Tenstorrent Tensix (arquitectura Blackhole). La cuantizacion se realiza mediante formatos de bloque en coma flotante (`bfloat4_b`) almacenados como tiles Tensix en la carpeta `bfp4-packed/`, con las matrices de atencion, DeltaNet y MLP en BFP4 y el resto de tensores en BF16. El repositorio ocupa 9,14 GB y se distribuye con licencia Apache 2.0.
 
-La cuantizacion no es uniforme: las matrices de atencion, DeltaNet y MLP se almacenan en `bfloat4_b`, mientras que el resto de tensores permanece en BF16. El autor reporta una divergencia media de KL de 0,008462 frente al modelo BF16 original sobre 152 a 16.384 tokens de contexto. El paquete empaquetado ocupa 9,14 GB y se distribuye como tiles Tensix que consumen `tensix-runner` (v0.2.0 o posterior) o la herramienta `tensix_bfp.packed unpack` del repositorio tensix-bfp-gptq.
-
-Es relevante porque permite servir el modelo sobre aceleradores Tenstorrent con decodificacion trazada, alcanzando 64 tok/s sostenidos en un chip Blackhole p300c con 69,9 W y 1,09 J/token, y escalando a 132 tok/s en cuatro chips, lo que abre una alternativa de bajo consumo energetico para clasificacion en produccion.
+El modelo esta orientado a tareas de clasificacion de texto y toma de decisiones sobre opciones etiquetadas (decision-model), con soporte de ingles y coreano. Su relevancia actual reside en que demuestra una ruta de despliegue de bajo coste energetico y alto rendimiento sobre hardware Tenstorrent: segun las mediciones del autor, con cuatro chips Blackhole alcanza 5.112,71 tok/s en prefill (pp512) y 131,99 tok/s en decodificacion sostenida con un consumo de 236,9 W, y mantiene una divergencia media KL frente a BF16 de 0,00846. La integracion se realiza a traves de `tensix-runner` y kernels de `tensix-kernels`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal de clasificacion/decision con atencion, capas DeltaNet y MLP (segun el autor); no se detalla si es transformer hibrido o SSM |
-| Parametros totales | No disponible (el recuento del campo de parametros de Hugging Face no esta verificado) |
-| Parametros activos | No disponible |
-| Longitud de contexto | Validado hasta 16.384 tokens (rango evaluado: 152 a 16.384 tokens) |
-| Tipos de cuantizacion | `bfloat4_b` (block floating point, tiles Tensix) en atencion, DeltaNet y MLP; tensores restantes en BF16 |
-| Idiomas soportados | Ingles (en) y coreano (ko) |
-| Licencia | Apache 2.0 (heredada de Cloudflare/clef-flash) |
-| Formato de pesos | Tiles Tensix empaquetados (`bfp4-packed/`), configuracion `custom-code` con `ttnn` / `tt-metal`; convertible a BF16 mediante unpack |
+| Arquitectura | Transformer con capas DeltaNet (hibrida: atencion, DeltaNet y MLP) |
+| Parametros totales | no disponible (el recuento publicado por HF no esta verificado y no se infiere del tamano de pesos) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | BFP4 (`bfloat4_b` en tiles Tensix) para atencion, DeltaNet y MLP; BF16 para el resto de tensores |
+| Idiomas soportados | en, ko |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (tiles Tensix empaquetados en `bfp4-packed/`); unico formato publicado |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura combina bloques de atencion con capas DeltaNet y MLP, segun la descripcion del autor. Los pesos estan cuantizados con esquema de punto flotante por bloques `bfloat4_b`, especifico de Tenstorrent, preservando las capas 0, 16 y 31 con una correlacion de Pearson (PCC) de al menos 0,999951 respecto al modelo original.
+La arquitectura del modelo base es un transformer hibrido que combina capas de atencion, capas DeltaNet y bloques MLP. La variante publicada por Xylolabs aplica cuantizacion de bloque en coma flotante a 4 bits (`bfloat4_b`) sobre las matrices de atencion, DeltaNet y MLP, manteniendo en BF16 los tensores restantes; los pesos se almacenan en formato de tiles Tensix para ejecucion directa con `tensix-runner` y kernels de `tensix-kernels` version 0.4.0 o posterior. Las capas 0, 16 y 31 alcanzan una correlacion Pearson coseno (PCC) igual o superior a 0,999951 respecto al original, y la decodificacion greedy coincide con Transformers en 32 de 32 token con un chip, y 31 mas 1 de 32 con dos y cuatro chips.
 
-No se proporcionan detalles de entrenamiento (numero de tokens, composicion del dataset, RLHF/DPO) en la informacion disponible. Tampoco se detalla si existe decodificacion especulativa o atencion lineal; si se menciona que la decodificacion en hardware se ejecuta con MTP desactivado y trazas de decodificacion (traced decode) para reducir overhead.
+No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni sobre tecnicas de alineacion (RLHF, DPO) en la informacion proporcionada. La ficha de cuantizacion reporta una divergencia media KL de 0,00846 frente a BF16, medida sobre 44 registros, 55 preguntas y 40 preguntas etiquetadas, con longitudes entre 152 y 16.384 token.
 
 ## Capacidades
 
-- Clasificacion de texto y toma de decisiones: el modelo puntua conjuntos de opciones etiquetadas (distribuciones sobre opciones permitidas, evaluadas sobre 44 registros, 55 preguntas y 40 preguntas etiquetadas).
-- Razonamiento de opcion multiple en ingles y coreano.
-- Evaluacion de preguntas etiquetadas (labeled questions) con contexto de hasta 16.384 tokens.
-- Inferencia en hardware Tenstorrent via `tensix-runner`, con tensor paralelismo (TP2, TP4).
-- Compatibilidad con el pipeline de `transformers` para referencia, y comprobado su alineamiento con la salida de Transformers (32/32 en 1 chip, 31+1/32 en 2 y 4 chips).
-- No hay soporte de tool calling, agentes, vision, audio ni generacion libre de texto descrito en la informacion disponible.
+- Generacion de texto y clasificacion de texto (pipeline declarado: `text-classification`).
+- Toma de decisiones sobre opciones etiquetadas, con evaluacion de distribuciones de probabilidad sobre opciones permitidas.
+- Razonamiento de un paso orientado a seleccion de respuesta correcta en conjuntos de preguntas etiquetadas.
+- Multilingue limitado a ingles y coreano.
+- Ejecucion optimizada en aceleradores Tenstorrent mediante `tensix-runner`, con soporte de trazado de ejecucion (`--trace`) y decodificacion especulativa desactivada (MTP off) en las mediciones publicadas.
+- Despliegue multi-chip con tensor parallelism de 2 y 4 chips (TP2 y TP4).
+- Soporte de codigo y otras capacidades del modelo base: no disponible.
 
 ## Casos de uso
 
-- Clasificacion de documentos largos: con contexto validado de hasta 16.384 tokens, el modelo puede puntuar opciones sobre informes extensos sin truncar, usando la distribucion sobre opciones como resultado final.
-- Enrutamiento de solicitudes en produccion: dado un conjunto de categorias, el modelo devuelve distribuciones de probabilidad sobre opciones etiquetadas, lo que facilita integrarlo como clasificador en pipelines de backend.
-- Moderacion o triaje de contenido en ingles y coreano: su soporte de ambos idiomas permite compartir un mismo modelo para clasificar entradas en ambas lenguas.
-- Clasificacion de bajo consumo energetico en edge: en un único chip Blackhole p300c con 69,9 W y 1,09 J/token, la inferencia sostenida es viable en entornos con restricciones energeticas.
-- Despliegue escalable con tensor paralelismo: el autor reporta 86-95 tok/s en 2 chips y 110-132 tok/s en 4 chips, adecuado para cargas de clasificacion de alto volumen con hardware Tenstorrent.
-- Banco de pruebas para cuantizacion BFP4: util para investigadores que quieran comparar la fidelidad de `bfloat4_b` frente a BF16 con una metrica de referencia (KL media de 0,008462).
-- Integracion en pipelines de evaluacion de modelos: su naturaleza de decision-model permite usarlo como juez o evaluador de opciones en tareas etiquetadas.
+- Clasificacion de texto en produccion sobre hardware Tenstorrent: el modelo resuelve tareas de clasificacion con un pipeline declarado `text-classification` y puede desplegarse en TT-QuietBox 2 con throughput sostenido de 64 tok/s por chip.
+- Sistemas de decision con opciones etiquetadas: la evaluacion por divergencia KL sobre distribuciones de opciones permitidas indica idoneidad para tareas de seleccion entre alternativas (enrutamiento, moderacion, etiquetado de intenciones).
+- Atencion al cliente en ingles y coreano: las dos lenguas soportadas permiten desplegar un clasificador de intenciones o enrutador de tickets sin infraestructura GPU dedicada.
+- Despliegue con restricciones energeticas: un solo chip Blackhole a 69,9 W ofrece 60,01 tok/s en decodificacion, adecuado para entornos con presupuesto de potencia ajustado.
+- Procesamiento por lotes de media a larga longitud: el prefill pp512 de 3.032,29 tok/s por chip y la estabilidad de tg128 a d=4096 (59,52 tok/s) permiten procesar documentos de hasta 16.384 token con degradacion minima.
+- Investigacion en cuantizacion: la disponibilidad de KL frente a BF16 y PCC por capa permite usar el modelo como referencia reproducible para estudiar el efecto de formatos de bloque de 4 bits.
+- Evaluacion de portabilidad de modelos a hardware no-GPU: sirve como caso practico de migracion de pesos Cloudflare/clef-flash a tiles Tensix.
 
 ## Benchmarks y rendimiento
 
-El autor reporta la divergencia media de KL frente al modelo en BF16 (0,008462) y comparaciones detalladas en BENCHMARKS.md sobre 44 registros, 55 preguntas y 40 preguntas etiquetadas.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. ExistEN mediciones de fidelidad y rendimiento sobre Tenstorrent Blackhole `p300c` (180 W TDP, relojes de fabrica, batch 1, decodificacion trazada, MTP desactivado, `ttnn 0.83.0`):
 
-Rendimiento en Tenstorrent Blackhole p300c (180 W TDP, reloj nominal, batch 1, decodificacion trazada, MTP desactivado, `ttnn 0.83.0`):
+| Metrica | 1 chip | 2 chips (TP2) | 4 chips (TP4) |
+|---|---:|---:|---:|
+| pp512 (tok/s) | 3.032,29 | 4.326,19 | 5.112,71 |
+| tg128 d=0 (tok/s) | 60,01 | 88,19 | 118,95 |
+| tg128 d=4096 (tok/s) | 59,52 | 86,32 | 109,09 |
+| Decodificacion sostenida (tok/s) | 64,13 | 94,83 | 131,99 |
+| Potencia (W) | 69,9 | 134,1 | 236,9 |
+| Energia (J/tok) | 1,090 | 1,414 | 1,794 |
 
-| Carpeta | Chips | pp512 (tok/s) | tg128 d=0 (tok/s) | tg128 d=4096 (tok/s) | Decodificacion sostenida (tok/s) | Potencia (W) | Energia (J/tok) |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `bfp4-packed/` | 1 | 3.032,29 | 60,01 | 59,52 | 64,13 | 69,9 | 1,090 |
-| `bfp4-packed/` | 2 | 4.326,19 | 88,19 | 86,32 | 94,83 | 134,1 | 1,414 |
-| `bfp4-packed/` | 4 | 5.112,71 | 118,95 | 109,09 | 131,99 | 236,9 | 1,794 |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+| Metrica de fidelidad | Valor |
+|---|---|
+| KL medio frente a BF16 | 0,00846 |
+| PCC en capas 0, 16 y 31 | >= 0,999951 |
+| Coincidencia greedy con Transformers | 32/32 (1 chip); 31+1/32 (2 y 4 chips) |
 
 ## Requisitos de hardware
 
-- El paquete empaquetado ocupa 9,14 GB (`bfp4-packed/`), sin datos oficiales de VRAM estimada para inferencia; al ser tiles Tensix no esta pensado para GPU convencional.
-- Hardware principal: Tenstorrent Blackhole p300c, probado en configuraciones de 1, 2 y 4 chips (TT-QuietBox 2).
-- No hay informacion sobre compatibilidad con GPU NVIDIA o AMD en la ficha; talla y requisitos de VRAM no disponibles.
-- Despliegue: `tensix-runner` v0.2.0 o posterior; `python -m tensix_bfp.packed unpack` (repositorio tensix-bfp-gptq) para desempaquetar a BF16; libreria `transformers` para referencia del modelo original.
-- Latencia y throughput: ver tabla de benchmarks; 64,13 tok/s sostenidos con 1 chip y 131,99 tok/s con 4 chips en decodificacion de 128 tokens con profundidad 0 y 4.096, respectivamente.
-- Se recomienda `ttnn 0.83.0` y las versiones concretas de tensor paralelismo indicadas por el autor (TP2/TP4).
+- Hardware objetivo: Tenstorrent Blackhole (`p300c`), con configuraciones de 1, 2 y 4 chips (TT-QuietBox 2).
+- VRAM estimada para GPU convencional: no disponible; el modelo se publica exclusivamente en formato de tiles Tensix y no como checkpoint BF16 desplegable directamente.
+- Tamano empaquetado del repositorio: 9,14 GB (`bfp4-packed/`).
+- GPU recomendadas: no aplica; para ejecucion en GPU seria necesario desempaquetar los tiles a BF16 con `python -m tensix_bfp.packed unpack` y reconstruir el checkpoint.
+- Opciones de despliegue: `tensix-runner` (v0.4.0 o posterior) con `tensix-kernels` (rama v0.4.0); tambien via `oTensix` con nombre corto `clef-flash:9b`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- NOTA: la primera ejecucion compila los kernels, por lo que la latencia inicial es mayor.
+- Latencia y throughput: 3.032,29 tok/s en pp512 con 1 chip; 60,01 tok/s en tg128 con 1 chip; 131,99 tok/s en decodificacion sostenida con 4 chips y 236,9 W.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Hardware/Formato | Notas |
-|---|---|---|---|---|---|
-| Xylolabs/clef-flash-Tensix-BFP4 | No disponible | Validado hasta 16.384 tokens | Apache 2.0 | Tiles Tensix `bfloat4_b`, 9,14 GB | Version cuantizada del modelo base |
-| Cloudflare/clef-flash (modelo base) | No disponible | No disponible | Apache 2.0 | BF16, no disponible | Referencia de fidelidad para BFP4 |
-| Otros clasificadores de texto | No disponible | No disponible | no disponible | no disponible | No se han identificado alternativas comparables en la informacion disponible |
-
-No se dispone de datos para una comparativa mas amplia: los modelos comparables de la misma categoria (clasificacion de opciones) no estan identificados en la informacion proporcionada.
+| Modelo | Formato/hardware | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Xylolabs/clef-flash-Tensix-BFP4 | BFP4 en tiles Tensix (Blackhole) | no disponible | Apache 2.0 | 9,14 GB, 18 descargas |
+| Cloudflare/clef-flash (base) | BF16 (original) | no disponible | Apache 2.0 | Upstream del modelo |
+| Xylolabs/clef-flash-Tenstorrent-Tensix | Tiles Tensix (variante original citada en la card) | no disponible | Apache 2.0 | Referenciada en la model card |
+| Otros modelos comparables de clasificacion | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos: no se reportan analisis de sesgos en la informacion disponible; al heredar la licencia y datos de Cloudflare/clef-flash, los sesgos del modelo base se conservan.
-- El modelo esta disenado para clasificacion/decisión, no para generacion libre; su uso como modelo conversacional puede producir resultados inesperados.
-- El rango de idiomas se limita a ingles y coreano; no hay soporte documentado de castellano.
-- La evaluacion de fidelidad cubre hasta 16.384 tokens; no hay datos sobre comportamiento mas alla de esa longitud.
-- Requiere hardware o herramientas especificas Tenstorrent (`tensix-runner`, `ttnn` 0.83.0); no es un checkpoint utilizable directamente en GPU convencional sin desempaquetar a BF16.
-- Licencia Apache 2.0 heredada del modelo base; el autor incluye avisos de cambios en NOTICE y una licencia adicional para el codigo auxiliar (CODE_LICENSE); revisar antes de uso comercial.
-- El recuento de parametros oficial de Hugging Face no esta verificado; no debe inferirse el tamano de pesos ni VRAM a partir de el.
+- El modelo solo soporta ingles y coreano; no se garantiza calidad en castellano ni en otras lenguas.
+- La ficha declara el pipeline `text-classification`, pero los ejemplos de arranque usan generacion libre ("What is the capital of France?"); conviene verificar el comportamiento real en tareas abiertas frente a la evaluacion de opciones.
+- Al estar cuantizado a 4 bits, existe degradacion probabilistica frente al modelo BF16 (KL medio 0,00846); en tareas sensibles a la calibracion de probabilidades conviene medir con datos propios.
+- La ejecucion requiere hardware Tenstorrent Blackhole y la cadena `tensix-runner` + `tensix-kernels`; no hay vias de despliegue documentadas sobre GPU, vLLM, llama.cpp u Ollama.
+- La coincidencia greedy con Transformers no es total en configuraciones multi-chip (31+1/32 en 2 y 4 chips), lo que puede producir divergencias de salida entre topologias.
+- Riesgo de alucinacion en generacion abierta: no disponible en la informacion proporcionada.
+- Restricciones de licencia: Apache 2.0 permite uso comercial; se requiere citar Cloudflare/clef-flash y respetar `LICENSE`, `NOTICE` y `CODE_LICENSE`.
 - Proyecto comunitario independiente: no esta afiliado, respaldado ni patrocinado por Tenstorrent Inc.; Tenstorrent, Tensix, Blackhole y Wormhole son marcas de Tenstorrent Inc.
-- Riesgo de alucinacion: no aplicable de forma directa al ser un modelo de decision, pero las probabilidades sobre opciones pueden ser erroneas si las categorias no estan bien definidas en el prompt.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Xylolabs/clef-flash-Tensix-BFP4
+- Hugging Face: https://huggingface.co/Xylolabs/clef-flash-Tensix-BFP4
 - Modelo base: https://huggingface.co/Cloudflare/clef-flash
-- Guia de ejecuucion del Model Zoo: https://modelzoo.xylolabs.com/m/clef-flash-tenstorrent-tensix/
-- Repositorio tensix-runner: https://github.com/XylolabsInc/tensix-runner
-- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Benchmarks del autor: BENCHMARKS.md (referenciado en la model card, repositorio no disponible en la informacion)
-- Versiones citadas de la variante Tensix: https://huggingface.co/Xylolabs/clef-flash-Tenstorrent-Tensix (referencia dentro de la model card)
+- Model Zoo run guide: https://modelzoo.xylolabs.com/m/clef-flash-tenstorrent-tensix/
+- tensix-runner: https://github.com/XylolabsInc/tensix-runner
+- tensix-kernels: https://github.com/XylolabsInc/tensix-kernels
+- tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
+- oTensix: https://github.com/XylolabsInc/oTensix

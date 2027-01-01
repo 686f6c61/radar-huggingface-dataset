@@ -2,111 +2,112 @@
 
 ## Resumen
 
-PixArt-Sigma-XL-2-1024-MS-ConvRot es un paquete de checkpoints cuantizados del modelo de difusion PixArt-Sigma-XL-2-1024-MS, publicado por el usuario SUSSYEATING en Hugging Face. El modelo original lo desarrolla PixArt-alpha (Huawei Noah's Ark Lab y colaboradores) y es una arquitectura transformer de difusion orientada a generacion texto-a-imagen de alta resolucion (1024x1024) con soporte de prompts largos.
+PixArt-Sigma-XL-2-1024-MS-ConvRot es una colección de checkpoints de difusion cuantizados en un solo archivo del modelo PixArt-Sigma-XL-2-1024-MS (desarrollado originalmente por PixArt-alpha), publicados por el usuario SUSSYEATING. El modelo original resuelve la generacion de imagenes a partir de texto (text-to-image) con soporte nativo de 1024x1024 y resoluciones multi-aspecto como 1280x768, usando una arquitectura transformer de difusion con codificador de texto T5-XXL y VAE de SDXL.
 
-Lo relevante de esta publicacion es la cuantizacion ConvRot aplicada a las 196 capas lineales de los bloques transformer, con tres niveles disponibles: INT8 (`int8_tensorwise`), INT6 (`w6a8_int8`) e INT4 (`asym_w4a8_int8`). Cada fichero es un single-file safetensors que funciona como drop-in directo en ComfyUI sin nodos personalizados, ejecutando sobre kernels CUDA de comfy-kitchen y reduciendo el peso del checkpoint desde 1.221,8 MB en BF16 hasta 368,89 MB en INT4.
+Esta variante aplica cuantizacion ConvRot en tres niveles (INT8, INT6 e INT4) sobre las 196 capas lineales de los bloques transformer, manteniendo los embedders y la proyeccion de salida en BF16. Su relevancia actual radica en que son ficheros drop-in para ComfyUI que se ejecutan sobre los kernels CUDA de comfy-kitchen sin nodos personalizados, reduciendo el peso de 1.221,8 MB (BF16) a entre 628,94 MB (INT8) y 368,89 MB (INT4), lo que facilita la inferencia en GPU de consumo con 8-12 GB de VRAM.
 
-Su relevancia actual radica en que permite ejecutar generacion texto-a-imagen de 1024x1024 en GPUs de consumo con menos VRAM (hasta 2,89 GB en pico para INT4 y 3,15 GB para INT8) e incluso mejora el tiempo por imagen en INT8 (5,13 s frente a 6,44 s del baseline BF16 en una RTX 5070 de 12 GB), manteniendo una fidelidad visual alta (coseno 0,9845, SSIM 0,8847, PSNR 25,19 dB).
+El repositorio tiene 1,5 GB, 114 descargas y 0 likes, con licencia openrail++ y actualizacion del 31 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de difusion (PixArt-Sigma XL-2) con bloques lineales cuantizados ConvRot |
-| Parametros totales | no disponible |
-| Parametros activos | no es MoE |
-| Longitud de contexto | no disponible (soporte de prompts largos; ventana de texto delegada a T5-XXL) |
-| Tipos de cuantizacion | INT8 tensorwise, INT6 (w6a8_int8), INT4 (asym_w4a8_int8) |
-| Idiomas soportados | no disponibles |
-| Licencia | openrail++ (CreativeML Open RAIL++-M) |
-| Formato de pesos | safetensors (single-file para ComfyUI) |
-
-Notas adicionales de especificaciones: el repo ocupa 1,5 GB en total; cada tier corresponde a un fichero de 628,94 MB (INT8), 517,49 MB (INT6) y 368,89 MB (INT4), frente a 1.221,8 MB del BF16 upstream y 2.443,5 MB del FP32. Los embedders de patch, caption, timestep y la proyeccion final se mantienen en BF16.
+| Arquitectura | Transformer de difusion (PixArt-Sigma) con codificador de texto T5-XXL y VAE SDXL |
+| Parametros totales | No disponible (checkpoint single-file de 368,89-628,94 MB segun cuantizacion; el base BF16 pesa 1.221,8 MB) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible (soporta prompts largos; sin cifra concreta en la informacion) |
+| Tipos de cuantizacion | INT8 (`int8_tensorwise`), INT6 (`w6a8_int8`), INT4 (`asym_w4a8_int8`), ademas de BF16 y FP32 del modelo base |
+| Idiomas soportados | No disponible |
+| Licencia | openrail++ |
+| Formato de pesos | safetensors (single-file para `ComfyUI/models/diffusion_models/`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es PixArt-Sigma XL-2 en su variante 1024-MS: un transformer de difusion con formacion de latentes en formato SDXL, pensado para generacion texto-a-imagen de alta resolucion y prompts largos. Este repositorio no entrena el modelo, sino que parte de los pesos FP32 del modelo upstream y los cuantiza capa por capa con ConvRot, aplicando un unico ancho de bit a las 196/196 capas lineales de los bloques transformer y sin capas de fallback en precision mixta.
+El modelo subyacente, PixArt-Sigma-XL-2-1024-MS, es un transformer de difusion texto-a-imagen con formato de latente SDXL y 196 capas lineales distribuidas en bloques transformer. La cuantizacion ConvRot convierte estas 196 capas lineales a un unico ancho de bit por checkpoint (sin capas mixtas): INT8 con esquema tensorwise, INT6 con activaciones/entrada INT8 y pesos de 6 bits (`w6a8_int8`), e INT4 asimetrico con activaciones INT8 (`asym_w4a8_int8`). Los embedders de patch, caption y timestep, junto con la proyeccion de salida, permanecen en BF16.
 
-El proceso de cuantizacion conserva embedders y proyeccion final en BF16. No se documenta en la informacion disponible el dataset de entrenamiento original, el numero de tokens, ni si hubo RLHF/DPO, ya que esto corresponde al modelo base y no se describe en esta model card.
+Los pesos originales en FP32 se cuantizaron a partir del modelo upstream. No hay datos de tokens de entrenamiento, composicion del dataset ni uso de RLHF/DPO en la informacion proporcionada. La innovacion tecnica de esta variante es la integracion nativa con `comfy-kitchen` (kernels CUDA) para ejecutar los checkpoints directamente desde el `UNETLoader` de ComfyUI sin nodos personalizados.
 
 ## Capacidades
 
-- Generacion texto-a-imagen a 1024x1024, con soporte de prompts largos.
-- Generacion multi-aspecto (por ejemplo 1280x768 y 768x1280).
-- Image-to-image (evaluado con denoise=0.65).
-- Integracion nativa en ComfyUI como `PixArtSigma` (formato latente SDXL) mediante `Load Diffusion Model` (`UNETLoader`), sin nodos personalizados.
-- Ejecucion sobre kernels CUDA de comfy-kitchen.
-- Requiere codificador de texto T5-XXL (`Load CLIP`, type = pixart) y VAE SDXL.
-- No se documentan capacidad de edicion basada en instrucciones, control de inpainting, audio ni tool calling.
+- Generacion de imagenes a partir de texto (text-to-image) a 1024x1024 y resoluciones multi-aspecto (1280x768, 768x1280, etc.).
+- Image-to-image con control de denoising (por ejemplo, `denoise=0.65`).
+- Soporte de prompts largos gracias al codificador T5-XXL.
+- Integracion directa en ComfyUI mediante `Load Diffusion Model` (`UNETLoader`, ComfyUI >= v0.45.0) con autodeteccion como `PixArtSigma`.
+- Compatibilidad con SDXL VAE y con `Load CLIP` tipo `pixart` (T5-XXL).
+- Ejecucion sobre kernels CUDA de `comfy-kitchen` con cero nodos personalizados.
+- No se describen capacidades de tool calling, agentes, razonamiento multietapa ni multilingues (el modelo es de difusion de imagenes).
 
 ## Casos de uso
 
-- Generacion de ilustraciones a 1024x1024 en estaciones de trabajo locales: en ComfyUI, cargando el fichero INT8 o INT6, se obtienen imagenes nativas de alta resolucion con prompts largos, adecuado porque el modelo esta pensado para ese rango y reduce VRAM frente al BF16.
-- Despliegue en GPUs de consumo de 8-12 GB: con INT6 o INT4 (pico de 3,04 GB y 2,89 GB respectivamente en una RTX 5070) se puede generar T2I 1024x1024 en un PC domestico, util para creadores que no tienen GPUs de centro de datos.
-- Generacion multi-aspecto para redes sociales y banners: usar 1280x768 y 768x1280 nativamente, manteniendo la calidad de composicion sin recortes posteriores.
-- Ilustracion con image-to-image: reorientar o refinar imagenes existentes con denoise=0.65, util para concept art, mockups y variaciones de un diseño base.
-- Prototipado de pipelines de generacion en produccion con presupuesto de memoria restringido: la fidelidad INT8 (PSNR 25,19 dB, SSIM 0,8847) permite sustituir el BF16 en entornos donde el ahorro de memoria (-48,5%) importa mas que el pixel-perfect.
-- Evaluacion rapida de prompts en investigacion: las comparativas publicadas con 20 pasos, `dpmpp_2m`/`karras` y CFG=4.5 permiten reproducir experimentos en un hardware asequible.
-- Integracion en flujos ComfyUI existentes sin migracion: al ser drop-in con deteccion automatica de tipo `PixArtSigma`, se reutilizan workflows previos de PixArt-Sigma sin cambios de nodos.
+- Generacion de ilustraciones a 1024x1024 en entornos de consumo: el checkpoint INT8 (628,94 MB) mantiene una similitud coseno de 0,98450 frente al BF16 y reduce el tiempo por imagen de 6,44 s a 5,13 s, adecuado para nodos locales con GPU RTX de 8-12 GB.
+- Flujos de trabajo en ComfyUI sin nodos adicionales: se carga el `.safetensors` en `ComfyUI/models/diffusion_models/` y se usa el `UNETLoader` estandar con T5-XXL y VAE SDXL, lo que simplifica la reproducibilidad de pipelines existentes.
+- Generacion multi-aspecto para redes sociales o diseno editorial: el modelo conserva resoluciones 1280x768 y 768x1280 con similitud coseno de 0,98428 (INT8) frente al BF16.
+- Edicion o variacion de imagenes existentes (image-to-image): con `denoise=0.65` y 20 pasos, el INT8 alcanza coseno 0,98660 y SSIM 0,9042 frente al BF16.
+- Despliegue en servidores con VRAM limitada: la cuantizacion INT4 reduce el peso a 368,89 MB y el pico de VRAM a 2,89 GB, aunque con perdida de calidad notable (coseno 0,92442, LPIPS 0,2272).
+- Prototipado de modelos de difusion cuantizados: el repositorio incluye comparativas visuales (T2I, multi-aspecto, I2I) y un JSON de metricas por caso que sirven para evaluar el compromiso calidad-eficiencia antes de adoptar la cuantizacion.
+- Investigacion en compresion de transformers de difusion: los checkpoints permiten analizar el efecto de INT8/INT6/INT4 con un mismo esquema ConvRot y una metodologia de evaluacion reproducible (14 casos, 20 pasos, `dpmpp_2m`/`karras`, `CFG=4.5`).
 
 ## Benchmarks y rendimiento
 
-Resultados medidos en RTX 5070 12 GB sobre 14 casos no vistos en ComfyUI nativo (8 T2I 1024x1024, 4 multi-aspecto, 2 I2I con denoise=0.65), 20 pasos, `dpmpp_2m`/`karras`, CFG=4.5, comparados contra el BF16 de referencia:
+Evaluacion realizada en RTX 5070 de 12 GB sobre 14 casos nativos de ComfyUI (8 T2I 1024x1024, 4 multi-aspecto y 2 I2I), comparando frente al BF16 (`PixArt-alpha/PixArt-Sigma-XL-2-1024-MS`, 20 pasos, `dpmpp_2m`/`karras`, `CFG=4.5`).
 
-| Tier | Coseno medio | SSIM medio | PSNR medio | LPIPS medio | Tiempo 1024x1024 | Tiempo medio 14 casos | VRAM pico |
+| Tier | Coseno medio | SSIM medio | PSNR medio | LPIPS medio | Tiempo/imagen 1024x1024 | Media 14 casos | VRAM pico |
 |---|---|---|---|---|---|---|---|
 | BF16 baseline | ref | ref | ref | ref | 6,44 s | 6,33 s | 3,75 GB |
 | INT8 ConvRot | 0,98450 | 0,8847 | 25,19 dB | 0,0684 | 5,13 s (1,26x) | 5,01 s (1,26x) | 3,15 GB |
 | INT6 ConvRot | 0,98059 | 0,8604 | 23,58 dB | 0,0862 | 10,15 s | 9,98 s | 3,04 GB |
 | INT4 ConvRot | 0,92442 | 0,7119 | 18,07 dB | 0,2272 | 9,85 s | 9,67 s | 2,89 GB |
 
-Desglose por capacidad (coseno / SSIM / PSNR / LPIPS):
+Desglose por capacidad (resumen del autor):
 
-| Tier | T2I 1024x1024 (8) | Multi-aspecto (4) | I2I denoise=0.65 (2) |
+| Tier | T2I 1024x1024 (8 casos) | Multi-aspecto (4 casos) | I2I denoise=0,65 (2 casos) |
 |---|---|---|---|
-| INT8 | 0,98409 / 0,8950 / 25,99 dB / 0,0651 | 0,98428 / 0,8546 / 23,30 dB / 0,0742 | 0,98660 / 0,9042 / 25,75 dB / 0,0704 |
-| INT6 | 0,98215 / 0,8788 / 24,27 dB / 0,0774 | 0,97677 / 0,8114 / 21,80 dB / 0,1042 | 0,98201 / 0,8850 / 24,42 dB / 0,0853 |
-| INT4 | 0,92293 / 0,7288 / 18,05 dB / 0,2241 | 0,92111 / 0,6504 / 17,55 dB / 0,2299 | 0,93701 / 0,7673 / 19,22 dB / 0,2339 |
+| INT8 ConvRot | Cos 0,98409 / SSIM 0,8950 / 25,99 dB / LPIPS 0,0651 | Cos 0,98428 / SSIM 0,8546 / 23,30 dB / LPIPS 0,0742 | Cos 0,98660 / SSIM 0,9042 / 25,75 dB / LPIPS 0,0704 |
+| INT6 ConvRot | Cos 0,98215 / SSIM 0,8788 / 24,27 dB / LPIPS 0,0774 | Cos 0,97677 / SSIM 0,8114 / 21,80 dB / LPIPS 0,1042 | Cos 0,98201 / SSIM 0,8850 / 24,42 dB / LPIPS 0,0853 |
+| INT4 ConvRot | Cos 0,92293 / SSIM 0,7288 / 18,05 dB / LPIPS 0,2241 | Cos 0,92111 / SSIM 0,6504 / 17,55 dB / LPIPS 0,2299 | Cos 0,93701 / SSIM 0,7673 / 19,22 dB / LPIPS 0,2339 |
+
+No se han publicado resultados de benchmarks estandar tipo MMLU, HumanEval o GSM8K en la informacion disponible (no aplican a un modelo de difusion).
 
 ## Requisitos de hardware
 
-- VRAM pico medida en RTX 5070 12 GB: 3,15 GB (INT8), 3,04 GB (INT6) y 2,89 GB (INT4), frente a 3,75 GB del BF16.
-- Cabe con holgura en GPUs de consumo de 6-8 GB o superiores; el repo esta pensado para ComfyUI en CUDA.
-- GPUs recomendadas: RTX 5070/4070/4090 para uso domestico; A100/H100 solo si se busca throughput masivo, ya que el checkpoint es pequeno.
-- Requiere GPU CUDA con comfy-kitchen; no se documenta soporte en CPU ni en Metal/ROCm.
-- Despliegue: ComfyUI >= v0.45.0 con `UNETLoader` (tipo `PixArtSigma`), T5-XXL (fp8 escalado o v1.1-xxl completo) y VAE SDXL. No se citan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia medida (RTX 5070, 20 pasos): 5,13 s/imagen en INT8 1024x1024 (1,26x mas rapido que el BF16); 10,15 s en INT6 y 9,85 s en INT4.
+- VRAM pico medida por el autor en RTX 5070 (12 GB): 3,75 GB (BF16), 3,15 GB (INT8), 3,04 GB (INT6) y 2,89 GB (INT4).
+- GPU recomendadas: cualquier GPU CUDA compatible con `comfy-kitchen`. El autor valido en RTX 5070 de 12 GB; por el pico de VRAM inferior a 4 GB cabe en practicamente cualquier GPU de consumo reciente (serie RTX 30/40/50 con 8 GB o mas), aunque no hay datos publicados para A100, H100 ni RTX 4090.
+- Cabe en GPU de consumo: si, segun el pico de VRAM medido (2,89-3,75 GB) seria viable incluso en tarjetas de 6-8 GB, siempre que se ejecute con los kernels `comfy-kitchen` y ComfyUI >= v0.45.0.
+- Opciones de despliegue: ComfyUI nativo con `UNETLoader` (Load Diffusion Model), `Load CLIP` tipo `pixart` con T5-XXL y `Load VAE` con SDXL VAE. El formato `diffusion-single-file` y la dependencia de `comfy-kitchen` implican que no se documentan opciones para vLLM, llama.cpp, Ollama ni TGI (son frameworks de LLM, no aplicables).
+- Latencia y throughput medidos: por imagen 1024x1024, 5,13 s el INT8, 10,15 s el INT6 y 9,85 s el INT4, frente a 6,44 s del BF16; media de los 14 casos de 5,01 s (INT8), 9,98 s (INT6) y 9,67 s (INT4). Solo el INT8 mejora el tiempo del BF16 (1,26x); INT6 e INT4 resultan mas lentos pese a ocupar menos memoria.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Formato | Tamaño de checkpoint | Licencia | Notas |
+| Modelo | Formato/tamano | Contexto/entrada | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| PixArt-Sigma-XL-2-1024-MS (BF16) | Diffusion transformer T2I | safetensors | 1.221,8 MB | openrail++ | Baseline de referencia, VRAM pico 3,75 GB |
-| PixArt-Sigma-XL-2-1024-MS ConvRot INT8 | Cuantizado INT8 | safetensors single-file | 628,94 MB | openrail++ | Fidelidad muy alta (PSNR 25,19 dB), 1,26x mas rapido |
-| PixArt-Sigma-XL-2-1024-MS ConvRot INT6 | Cuantizado INT6 | safetensors single-file | 517,49 MB | openrail++ | -57,6% de tamaño, calidad intermedia |
-| PixArt-Sigma-XL-2-1024-MS ConvRot INT4 | Cuantizado INT4 | safetensors single-file | 368,89 MB | openrail++ | -69,8% de tamaño, caida notable de calidad (SSIM 0,7119) |
+| PixArt-Sigma-XL-2-1024-MS-ConvRot INT8 | Single-file safetensors, 628,94 MB | 1024x1024 y multi-aspecto, T5-XXL | Cos 0,98450 frente a BF16 | openrail++ | Hugging Face (SUSSYEATING), 114 descargas |
+| PixArt-Sigma-XL-2-1024-MS-ConvRot INT6 | Single-file safetensors, 517,49 MB | Identico al anterior | Cos 0,98059 frente a BF16 | openrail++ | Hugging Face (SUSSYEATING) |
+| PixArt-Sigma-XL-2-1024-MS-ConvRot INT4 | Single-file safetensors, 368,89 MB | Identico al anterior | Cos 0,92442 frente a BF16 | openrail++ | Hugging Face (SUSSYEATING) |
+| PixArt-alpha/PixArt-Sigma-XL-2-1024-MS (base BF16) | 1.221,8 MB (FP32: 2.443,5 MB) | 1024x1024 y multi-aspecto | Referencia de calidad | openrail++ | Hugging Face (PixArt-alpha) |
 
-No se dispone en la informacion proporcionada de comparativas con modelos de difusion de otras familias (por ejemplo SDXL o Flux) ni de benchmarks estandar de generacion de imagenes como FID o CLIP score.
+No se dispone en la informacion proporcionada de comparativas con otros modelos de difusion cuantizados (por ejemplo, otras cuantizaciones de SDXL o Flux); no disponible.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion INT4 degrada la calidad de forma apreciable: SSIM 0,7119 y LPIPS 0,2272 frente a 0,8847 y 0,0684 del INT8. Para produccion, INT8 es la opcion recomendada.
-- INT6 e INT4 resultan mas lentos que INT8 en las mediciones (10,15 s y 9,85 s frente a 5,13 s), por lo que el ahorro de VRAM no se traduce en velocidad.
-- No se documentan sesgos del modelo subyacente; aplican los del PixArt-Sigma original (sesgos del dataset de entrenamiento, riesgo de alucinacion visual en prompts ambiguos).
-- Los idiomas soportados no estan documentados; el codificador T5-XXL es multilingue en origen, pero el modelo se evalua sin detalle linguistico.
-- La licencia CreativeML Open RAIL++-M impone restricciones de uso (restricciones de uso aceptable de RAIL); debe revisarse el fichero LICENSE.md antes de uso comercial.
-- El repositorio tiene 0 descargas y 0 likes en el momento de escribir la ficha; es una publicacion muy reciente y con poca validacion externa. La autoria corresponde a un usuario individual (`SUSSYEATING`), no a la organizacion PixArt-alpha.
-- Requiere ComfyUI >= v0.45.0 y kernels CUDA `comfy-kitchen`; no funciona con versiones anteriores ni sin soporte CUDA.
-- Requiere emparejar correctamente T5-XXL y VAE SDXL; usar otra VAE o un CLIP distinto puede degradar la salida.
-- Ajuste recomendado `dpmpp_2m` + `karras` + 20 pasos + CFG 4.5: otros samplers pueden provocar sobrecarga de textura en el ultimo paso bajo VAE SDXL.
+- La cuantizacion INT4 degrada notablemente la calidad: coseno 0,92442, SSIM 0,7119, PSNR 18,07 dB y LPIPS 0,2272 frente al BF16; la perdida es especialmente visible en multi-aspecto (SSIM 0,6504).
+- INT6 e INT4 son mas lentos que el BF16 en la medicion del autor (9,98 s y 9,67 s frente a 6,33 s de media), por lo que el ahorro de VRAM no se traduce en velocidad.
+- Requiere ComfyUI >= v0.45.0 y kernels CUDA de `comfy-kitchen`; no se documenta soporte para CPU, ROCm ni otros backends de inferencia.
+- El esquema de cuantizacion es estricto por checkpoint (196/196 capas al mismo ancho de bits, sin capas mixtas), lo que limita el ajuste fino de precision.
+- El modelo base es de difusion de imagenes: no tiene capacidades de lenguaje, razonamiento, tool calling ni multilingues; los idiomas soportados no estan documentados.
+- Riesgo de artefactos visuales y posible sobre-enfoque de textura en el paso final con VAE SDXL, segun recomienda el autor usar `dpmpp_2m` y `karras`.
+- Licencia openrail++: conviene revisar sus condiciones de uso comercial y las del modelo base antes de desplegar en produccion.
+- Repositorio con 0 likes y 114 descargas, actualizado recientemente (31 de diciembre de 2026): la validacion externa es limitada.
+- No se incluyen datos del dataset de entrenamiento ni de sesgos; no disponibles.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/SUSSYEATING/PixArt-Sigma-XL-2-1024-MS-ConvRot
+- Hugging Face: https://huggingface.co/SUSSYEATING/PixArt-Sigma-XL-2-1024-MS-ConvRot
 - Modelo base: https://huggingface.co/PixArt-alpha/PixArt-Sigma-XL-2-1024-MS
-- Licencia CreativeML Open RAIL++-M: https://huggingface.co/SUSSYEATING/PixArt-Sigma-XL-2-1024-MS-ConvRot/blob/main/LICENSE.md
-- Informe de metricas: `metrics/pixart_sigma_xl_2_1024_ms_eval_summary.json` (en el repositorio)
-- Atribuciones y detalles de modificacion: `NOTICE` (en el repositorio)
-- Comparativas visuales: carpeta `comparisons/` (en el repositorio)
-- Paper de PixArt-Sigma: no disponible en la informacion proporcionada
-- Demo o repositorio adicional: no disponible
+- Checkpoints:
+  - `pixart-sigma-xl-2-1024-ms-int8-convrot.safetensors` (628,94 MB)
+  - `pixart-sigma-xl-2-1024-ms-int6-convrot.safetensors` (517,49 MB)
+  - `pixart-sigma-xl-2-1024-ms-int4-convrot.safetensors` (368,89 MB)
+- Metricas: `metrics/pixart_sigma_xl_2_1024_ms_eval_summary.json`
+- Workflows ComfyUI: `workflows/pixart_sigma_xl_2_1024_ms_t2i.json` y `workflows/pixart_sigma_xl_2_1024_ms_t2i.png`
+- Comparativas visuales: `comparisons/pixart_sigma_xl_2_1024_ms_t2i_1024_part1_4way.png`, `comparisons/pixart_sigma_xl_2_1024_ms_t2i_1024_part2_4way.png`, `comparisons/pixart_sigma_xl_2_1024_ms_multiaspect_4way.png`, `comparisons/pixart_sigma_xl_2_1024_ms_i2i_1024_4way.png`
+- VAE recomendado: https://huggingface.co/stabilityai/sdxl-vae

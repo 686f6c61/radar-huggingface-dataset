@@ -1,97 +1,89 @@
 # abhishek072/robocheck-hiw-500-restocking-fridge
 
 ## Resumen
+robocheck-hiw-500-restocking-fridge es un modelo de segmentacion temporal de acciones orientado a robotica, publicado por el usuario abhishek072 dentro del ecosistema de la herramienta open source robocheck. Su funcion concreta es generar borradores de etiquetas de subtareas (nombre del paso, fotograma inicial y fotograma final) para la tarea "restocking fridge" del dataset HIW-500 de BitRobot. Estas etiquetas se revisan manualmente en robocheck y sirven como punto de partida para refinar anotaciones de grabaciones de robots.
 
-Robocheck HIW-500 restocking fridge es un modelo de segmentacion temporal de acciones orientado a robotica, publicado por el usuario abhishek072 bajo el paraguas del proyecto RoboCheck. Su funcion concreta es generar borradores de etiquetas de subtareas (nombre de paso, fotograma de inicio y fotograma de fin) para la tarea "restocking fridge" del conjunto de datos HIW-500 de BitRobot, de forma que una persona pueda revisarlas y corregirlas en la aplicacion de anotacion RoboCheck.
+Tecnicamente no es un LLM, sino un modelo compacto de segmentacion temporal: una red MS-TCN con decodificacion de Viterbi que opera sobre caracteristicas congeladas de V-JEPA 2.1 ViT-L. El artefacto publicado ocupa 958.075 bytes (un fichero `model.pt`), usa solo la camara de cabeza (`observation.images.head`) y conoce 17 nombres de paso distintos. Se entrenó con 17 episodios del dataset HIW-500 con etiquetas corregidas por un revisor.
 
-Tecnicamente se trata de una red temporal MS-TCN que opera sobre caracteristicas congeladas de V-JEPA 2.1 ViT-L y decodifica la secuencia con Viterbi. Lee unicamente la camara de cabeza y distingue 17 nombres de paso. El artefacto distribuido es un unico fichero de pesos de 958.075 bytes (menos de 1 MB), con licencia Apache 2.0.
-
-Es relevante ahora porque ejemplifica una tendencia concreta en IA abierta aplicada a robotica: modelos pequenos y especializados que aceleran el etiquetado humano de trazas de manipulacion, en lugar de grandes modelos generalistas. El propio autor advierte de que es un modelo temprano pensado como punto de partida para mejorar con mas revisiones, y que rinde por debajo de las etiquetas ya presentes en el conjunto de datos.
+Es relevante ahora porque representa un caso real de anotacion asistida de datos de robotica: un modelo pequeño, barato de ejecutar y centrado en una sola tarea, que sirve como base inicial mejorable con revisiones humanas. El propio autor advierte que su rendimiento queda por debajo de las etiquetas originales del dataset.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MS-TCN (red temporal de convoluciones dilatadas) con decodificacion Viterbi sobre caracteristicas congeladas de V-JEPA 2.1 ViT-L |
+| Arquitectura | MS-TCN temporal con decodificacion de Viterbi sobre caracteristicas congeladas V-JEPA 2.1 ViT-L |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible; se distribuye un unico fichero `model.pt` sin variantes cuantizadas |
-| Idiomas soportados | no disponible (modelo no linguistico; 17 nombres de paso de subtarea) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (campos de texto: 17 nombres de paso) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch (`model.pt`, 958.075 bytes, SHA-256 `2f090de77bde8f65f456a1be0bf1998886b1e9e9b1f6aa66d6c22abc4e461f8f`) |
+| Formato de pesos | `model.pt` (PyTorch), 958.075 bytes, SHA-256 `2f090de77bde8f65f456a1be0bf1998886b1e9e9b1f6aa66d6c22abc4e461f8f` |
 
 ## Arquitectura y entrenamiento
+El modelo es una red temporal MS-TCN (Multi-Stage Temporal Convolutional Network) que recibe como entrada las caracteristicas visuales extraidas por un codificador V-JEPA 2.1 ViT-L congelado. Los pesos de V-JEPA no se distribuyen en este repositorio: robocheck los descarga por separado. Sobre el flujo de fotogramas procesado desde la camara de cabeza, la MS-TCN produce predicciones por fotograma que se decodifican con Viterbi para obtener segmentos coherentes. La salida son etiquetas de subtarea con nombre de paso, inicio y fin, limitadas a un conjunto cerrado de 17 nombres.
 
-El modelo es una red MS-TCN encargada de segmentacion temporal de acciones que consume caracteristicas congeladas extraidas por V-JEPA 2.1 ViT-L. Los pesos de V-JEPA no se incluyen en el repositorio: RoboCheck los descarga por separado y el fichero `model.pt` se trata como datos planos, nunca como codigo. La salida se convierte en segmentos de subtarea mediante decodificacion Viterbi. La entrada se limita a la camara de cabeza (`observation.images.head`) y el espacio de etiquetas contiene 17 nombres de paso.
-
-El entrenamiento se hizo sobre 17 episodios del conjunto HIW-500 de BitRobot (CC BY 4.0) con etiquetas de subtarea corregidas por un unico revisor. De esas revisiones, 12 partieron de borradores generados por Claude, 4 de una primera version de este mismo modelo y 1 de las etiquetas del conjunto de datos, por lo que las etiquetas de entrenamiento pueden sesgarse hacia esas fuentes. Los episodios de test (2702, 5921, 7216, 10028 y 18890) no se usaron nunca durante el entrenamiento.
+El entrenamiento emplea 17 episodios del dataset BitRobot/HIW-500-LeRobot (licencia CC BY 4.0) con etiquetas de subtarea corregidas por un unico revisor. De esas revisiones, 12 partieron de borradores generados por Claude, 4 de la primera version de este modelo y 1 de las etiquetas originales del dataset, por lo que las anotaciones pueden estar sesgadas hacia esas fuentes. Los episodios de evaluacion (2702, 5921, 7216, 10028, 18890) no se usaron en entrenamiento. No se documentan el numero de tokens ni datos sobre preferencia como RLHF o DPO, que no aplican a este tipo de modelo.
 
 ## Capacidades
-
-- Prediccion de etiquetas de subtarea para una tarea concreta ("restocking fridge") del conjunto HIW-500: nombre de paso, fotograma de inicio y fotograma de fin.
-- Distincion entre 17 nombres de paso distintos.
-- Procesamiento de trazas de video de robotico desde una unica camara (head camera).
-- Segmentacion temporal con decodificacion Viterbi para obtener segmentos coherentes como secuencia.
-- Integracion con el flujo de revision humana de RoboCheck (`make import-labels`, `make use-model`, `make review`).
-- Generacion de borradores para acelerar la anotacion manual, no como sustituto de la revision.
-- No soporta tool calling, agentes, vision general, audio ni capacidades multilingues textuales.
+- Segmentacion temporal de acciones: predice tramos de subtarea con nombre, fotograma inicial y fotograma final sobre secuencias de video de un solo episodio.
+- Clasificacion en un vocabulario cerrado de 17 nombres de paso asociados a la tarea "restocking fridge".
+- Procesamiento de video grabado con la camara de cabeza (`observation.images.head`); no hay soporte documentado para otras camaras.
+- Generacion de borradores de etiquetas para revision manual en robocheck.
+- Sin soporte documentado de tool calling, function calling, razonamiento multi-paso ni capacidades de agente.
+- Sin capacidades multilingues en el sentido habitual: los unicos campos de texto son los nombres de paso.
+- Sin capacidades de vision general (VQA, deteccion, descripcion) ni de audio: el uso de Vision solo sirve para extraer caracteristicas.
 
 ## Casos de uso
-
-- Etiquetado asistido de tareas de robotica: el modelo propone segmentos de subtarea que el revisor corrige en la interfaz de RoboCheck, reduciendo el trabajo de anotacion manual en episodios de "restocking fridge".
-- Preparacion de datos para politicas de imitacion: a partir de las etiquetas revisadas se construyen segmentos temporales consistentes que sirven como supervisores para entrenar politicas de manipulacion por subtarea.
-- Arranque en frio de nuevos conjuntos de datos: aplicar RoboCheck con este modelo como punto de partida y despues afinar con un modelo propio entrenado sobre las revisiones acumuladas.
-- Auditoria de etiquetas existentes: usar las predicciones como segunda opinion para detectar segmentos de subtarea mal delimitaados o mal nombrados en HIW-500.
-- Investigacion en segmentacion temporal de acciones: permite reproducir una linea base MS-TCN + V-JEPA sobre caracteristicas congeladas con un coste computacional minimo.
-- Analisis de tiempo de ciclo en almacenes robotizados: identificar duraciones de cada subtarea dentro de los episodios para estudiar cuellos de botella en el proceso de reposicion.
-- Docencia y prototipado: el modelo cabe en un fichero de menos de 1 MB y se puede integrar en pipelines de investigacion sin infraestructura de GPU dedicada.
+- Anotacion asistida de datos de robotica: el modelo genera propuestas de subtarea sobre un episodio y un revisor las confirma o corrige en robocheck. Es adecuado porque la interfaz esta disenada para revisar y editar directamente esos segmentos.
+- Acelerar el etiquetado de un dataset proprio empezo a partir de HIW-500: el modelo actua como primer borrador mientras el revisor reduce el tiempo por episodio frente a etiquetar desde cero.
+- Entrenamiento incremental del propio modelo: las correcciones humanas se pueden reutilizar para reentrenar y mejorar la version siguiente, segun el flujo descrito en la model card.
+- Inspeccion de la segmentacion temporal en el visor de robocheck para detectar errores de inicio y fin de paso antes de exportar las etiquetas.
+- Procesamiento de lotes de episodios de la tarea "restocking fridge" para preetiquetar y luego filtrar los de mayor confianza.
+- Base de referencia para experimentos de segmentacion temporal: compara MS-TCN con Viterbi sobre V-JEPA congelado frente a otras aproximaciones en el mismo dataset.
+- Prueba de concepto en infraestructura limitada: el fichero de 958 KB y las caracteristicas precomputadas lo hacen ligero de desplegar en entornos sin GPU grande.
 
 ## Benchmarks y rendimiento
+Segment F1, definido como nombre correcto con al menos la mitad de solapamiento, sobre 5 episodios de test (2702, 5921, 7216, 10028, 18890):
 
-Segment F1 (nombre correcto y al menos el 50 % de solapamiento) sobre los 5 episodios de test:
-
-| Etiquetas | 5 episodios de test |
+| Etiquetas | Segment F1 (5 episodios de test) |
 |---|---|
-| Etiquetas propias del conjunto de datos | 77.0 |
-| Este modelo | 59.4 |
-| Primera version del modelo, entrenada con 13 episodios | 64.1 |
+| Etiquetas propias del dataset | 77,0 |
+| Este modelo | 59,4 |
+| Su primera version, entrenada con 13 episodios | 64,1 |
 
-El modelo nunca se entreno con los episodios de test (2702, 5921, 7216, 10028, 18890). El autor senala que, con solo 5 episodios, la diferencia entre versiones queda dentro del margen del azar.
+El autor indica que con 5 episodios la diferencia entre las dos versiones del modelo esta dentro del margen de azar. No se han publicado otros resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- Inferencia sobre caracteristicas congeladas de V-JEPA 2.1 ViT-L: el coste dominante no es `model.pt` (menos de 1 MB) sino la extraccion de caracteristicas V-JEPA, que RoboCheck descarga y ejecuta por separado.
-- VRAM estimada: no disponible en la informacion proporcionada. Por tamano del componente MS-TCN, este cabe en CPU; la extraccion V-JEPA ViT-L requiere GPU para un uso practico.
-- GPU recomendadas: no disponibles de forma explicita; por el componente V-JEPA ViT-L son razonables GPUs con 16 GB o mas, aunque el autor no documenta requisitos.
-- Opciones de despliegue: integracion nativa en RoboCheck (`make import-labels`, `make use-model`, `make review`). No se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible de forma explicita. La red MS-TCN pesa unos 958 KB; el coste dominante es ejecutar el codificador V-JEPA 2.1 ViT-L, que robocheck descarga aparte.
+- GPU recomendadas: no disponibles. Cualquier GPU capaz de ejecutar V-JEPA 2.1 ViT-L en inferencia o de precomputar caracteristicas deberia ser suficiente.
+- Encaje en GPU de consumo: probable, dado el tamano del modelo y de los ficheros de pesos, pero no confirmado con datos oficiales.
+- Opciones de despliegue: no aplican vLLM, TGI, llama.cpp ni Ollama; el modelo se carga a traves de robocheck (`make use-model ARGS="model.pt"`), con descarga desde Hugging Face (`hf download abhishek072/robocheck-hiw-500-restocking-fridge model.pt --local-dir .`).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (Segment F1) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Robocheck HIW-500 restocking fridge | no disponible (pesos < 1 MB) | no disponible | 59.4 | Apache 2.0 | Hugging Face, libreria RoboCheck |
-| Primera version del mismo modelo (13 episodios) | no disponible | no disponible | 64.1 | no disponible | no disponible como repositorio independiente |
-| Etiquetas originales de HIW-500 (BitRobot) | no aplica (etiquetado humano) | no aplica | 77.0 | CC BY 4.0 | Hugging Face Datasets |
+| Modelo | Tipo | Tarea | Segment F1 (5 episodios de test) | Licencia |
+|---|---|---|---|---|
+| robocheck-hiw-500-restocking-fridge | MS-TCN + Viterbi sobre V-JEPA 2.1 ViT-L | Restocking fridge, 17 pasos | 59,4 | Apache 2.0 |
+| Primera version de robocheck (13 episodios) | MS-TCN + Viterbi sobre V-JEPA | Restocking fridge | 64,1 | Apache 2.0 (segun el repositorio) |
+| Etiquetas originales de BitRobot/HIW-500-LeRobot | Anotacion humana del dataset | Restocking fridge | 77,0 | CC BY 4.0 |
 
-No se han identificado en la informacion proporcionada otros modelos comparables de segmentacion de subtareas para HIW-500 "restocking fridge".
+No hay otros modelos publicados comparables en la informacion disponible.
 
 ## Limitaciones y advertencias
-
-- Es un modelo temprano, pensado como punto de partida para mejorar con mas revisiones; su F1 (59.4) queda por debajo de las etiquetas originales del conjunto (77.0).
-- Las etiquetas de entrenamiento partieron en 12 de 17 casos de borradores de Claude, en 4 de la primera version del modelo y en 1 de las etiquetas originales, por lo que puede arrastrar sesgos de esas fuentes.
-- Revisa un unico revisor, no hay validacion cruzada entre anotadores.
-- Evalua con solo 5 episodios de test: el margen de error es amplio y las diferencias pequenas no son concluyentes.
-- Funciona sobre una unica tarea ("restocking fridge"), una unica camara (head camera) y un vocabulario fijo de 17 pasos.
-- No debe usarse como sustituto del etiquetado humano sin revision; su proposito explicito es generar borradores.
-- Los pesos de V-JEPA no estan incluidos; la dependencia externa de V-JEPA 2.1 ViT-L introduce un requisito de licencia y descarga adicional que debe verificarse por separado.
-- Limitaciones de contexto, idioma y cuantizacion no aplicables o no disponibles.
-- Licencia Apache 2.0 en el artefacto del modelo; el conjunto HIW-500 se publica bajo CC BY 4.0 y requiere atribucion.
+- Rendimiento inferior al de las etiquetas originales del dataset (59,4 frente a 77,0 en segment F1): no debe usarse como sustituto de anotacion humana.
+- Con solo 5 episodios de test, las diferencias entre versiones estan dentro del azar; los numeros tienen poca significacion estadistica.
+- Sesgo de anotacion: 12 de las 17 revisiones partieron de borradores de Claude, 4 de la version previa del modelo y 1 de las etiquetas del dataset; las etiquetas pueden heredar los errores de esas fuentes.
+- Conoce una sola tarea ("restocking fridge") y un vocabulario cerrado de 17 nombres de paso; no generaliza a otras tareas sin reentrenamiento.
+- Solo utiliza la camara de cabeza (`observation.images.head`); no hay soporte documentado para otras camaras ni sensores.
+- Altas probabilidades de errores en los limites de segmento (inicio y fin de paso), que es precisamente lo que robochock obliga a revisar.
+- Licencia Apache 2.0 en el modelo, pero los datos de entrenamiento provienen de HIW-500 con CC BY 4.0: es necesario mantener la atribucion correspondiente.
+- El modelo se carga como datos (`model.pt`), nunca como codigo, en robochock; no distribuye los pesos de V-JEPA, que se descargan por separado.
+- Sin datos de latencia, throughput ni requisitos de VRAM, no se puede garantizar el comportamiento en produccion.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/abhishek072/robocheck-hiw-500-restocking-fridge
-- Repositorio RoboCheck: https://github.com/abhishek0093/robocheck
-- Demo del flujo de revision: https://raw.githubusercontent.com/abhishek0093/robocheck/main/docs/media/demo.gif
-- Conjunto de datos HIW-500-LeRobot: https://huggingface.co/datasets/BitRobot/HIW-500-LeRobot
+- Hugging Face: https://huggingface.co/abhishek072/robocheck-hiw-500-restocking-fridge
+- Repositorio robocheck: https://github.com/abhishek0093/robocheck
+- Dataset HIW-500-LeRobot: https://huggingface.co/datasets/BitRobot/HIW-500-LeRobot
+- Demostracion en video: https://raw.githubusercontent.com/abhishek0093/robocheck/main/docs/media/demo.gif

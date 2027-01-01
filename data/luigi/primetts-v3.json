@@ -52,19 +52,19 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "Luigi — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Luigi",
-      "snippet": "Luigi ... Luigi (ルイージ, Ruīji?) est un personnage de jeu vidéo, frère de Mario dans la série de jeux vidéo du même nom. Il apparaît …"
-    },
-    {
       "title": "Luigi - Super Mario Wiki, the Mario encyclopedia",
       "url": "https://www.mariowiki.com/Luigi",
       "snippet": "Luigi is Mario's younger but taller twin brother, the secondary protagonist of the Super Mario franchise, and the main protagonist of …"
     },
     {
+      "title": "Luigi — Wikipédia",
+      "url": "https://fr.m.wikipedia.org/wiki/Luigi",
+      "snippet": "Luigi ... Luigi (ルイージ, Ruīji?) est un personnage de jeu vidéo, frère de Mario dans la série de jeux vidéo du même nom. Il apparaît …"
+    },
+    {
       "title": "Luigi Mangione - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Luigi_Mangione",
-      "snippet": "Luigi Nicholas Mangione[f] (born May 6, 1998) is an American former computer engineer, data scientist, and video game creator who …"
+      "url": "https://en.m.wikipedia.org/wiki/Luigi_Mangione",
+      "snippet": "Luigi Nicholas Mangione (/ ˌmændʒiˈoʊni / ⓘ MAN-jee-OH-nee; [9] born May 6, 1998) is an American former computer engineer and …"
     },
     {
       "title": "Luigi | Wiki Mario | Fandom",

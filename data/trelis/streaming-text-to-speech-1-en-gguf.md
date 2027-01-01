@@ -2,93 +2,96 @@
 
 ## Resumen
 
-Trelis Streaming Text-to-Speech 1 EN GGUF es la version cuantizada en formato GGUF del modelo de sintesis de voz Trelis/streaming-text-to-speech-1-en, desarrollado por Trelis sobre la arquitectura Qwen3-TTS. El modelo convierte texto en ingles en audio mono de 24 kHz de forma incremental: el texto se envia a medida que llega y el sistema empieza a emitir muestras de audio antes de completar la frase, lo que reduce la latencia percibida en aplicaciones conversacionales.
+Trelis Streaming Text-to-Speech 1 EN es un modelo de sintesis de voz (text-to-speech) en streaming desarrollado por Trelis, derivado de Qwen3-TTS y publicado en formato GGUF para su ejecucion local. Convierte texto en ingles en audio mono de 24 kHz de forma incremental: el audio empieza a generarse antes de que la frase completa haya sido procesada, lo que reduce la latencia percibida en aplicaciones conversacionales.
 
-El checkpoint contiene 914.643.008 parametros en total (etiquetado como 0.6B por la convencion del runtime) e incluye los 478 tensores del modelo original: embeddings de texto, predictor de codigos y encoder de hablante. Se distribuye con cuantizaciones Q8_0, Q4_K_M y F16, junto con un tokenizador de audio obligatorio en F16, y requiere un runtime especifico de Qwen3-TTS (qwen3-tts.cpp con un parche de streaming de Trelis); no funciona con un cliente de chat generico de llama.cpp.
+El checkpoint incluye 914.643.008 parametros e integra todos los componentes del modelo original: embeddings de texto, predictor de codigos y encoder de hablante, lo que permite clonacion de voz a partir de una referencia WAV de pocos segundos. La licencia es Apache 2.0 y el repositorio ocupa 3,9 GB, con variantes cuantizadas Q8_0, Q4_K_M y F16.
 
-Su relevancia practica radica en que ofrece clonacion de voz a partir de una referencia WAV, streaming real texto-a-audio y licencia Apache 2.0, con una verificacion publicada de inteligibilidad mediante Whisper en ingles (12 WAV, limite del 15% de WER por clip).
+Su relevancia actual radica en que ofrece TTS en streaming ejecutable en CPU Linux sin depender de APIs propietarias, con un parche especifico (`--trelis-stream`) y un runtime C++ dedicado (qwen3-tts.cpp). No obstante, requiere un runtime especifico de Qwen3-TTS: no funciona con un cliente generico de llama.cpp.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3-TTS (modelo de sintesis de voz con tokenizador de audio de 12 Hz, predictor de codigos y encoder de hablante) |
-| Parametros totales | 914.643.008 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (cola de texto de hasta 256 tokens en el CLI de referencia) |
-| Tipos de cuantizacion | Q8_0, Q4_K_M, F16 (mas tokenizador F16 obligatorio) |
+| Arquitectura | Modelo de text-to-speech basado en Qwen3-TTS (transformer con codec de audio a 12 Hz); no disponible el detalle interno de capas |
+| Parametros totales | 914.643.008 (etiquetado como 0.6B en los nombres de archivo) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible; cola de texto de hasta 256 tokens en el runtime |
+| Tipos de cuantizacion | F16, Q8_0, Q4_K_M |
 | Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
-| Frecuencia de muestreo de salida | 24 kHz mono PCM float32 nativo (WAV o stdout) |
-| Tamano del repo | 3.9 GB |
-| Modelo base | Trelis/streaming-text-to-speech-1-en |
+| Formato de pesos | GGUF (safetensors no disponible en este repo) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura Qwen3-TTS, un sistema de texto a voz que representa el audio mediante un tokenizador de codigo de 12 Hz (Qwen3-TTS-Tokenizer-12Hz) y genera secuencias de codigos de audio a partir de texto. El checkpoint incluye todas las componentes necesarias para la sintesis: embeddings de texto, matrices del transformer, predictor de codigos, encoder de hablante y cabezas de salida. La conversion a GGUF se realizo con las rutinas de cuantizacion GGML del runtime fijado: Q8_0 cuantiza embeddings de texto y matrices del transformer; Q4_K_M usa Q4_K para esas matrices y Q6_K en proyecciones de valor de atencion y down-projection del feed-forward; en ambos casos el encoder de hablante, embeddings del codec, proyecciones fuera de los bloques transformer y cabezas de salida se mantienen en F16, con tensores unidimensionales en F32.
+El modelo es una cuantizacion del checkpoint base `Trelis/streaming-text-to-speech-1-en`, convertida a GGUF mediante un conversor propio (`tools/build_gguf.py`) que emplea el mapeo del runtime fijado y los kernels de cuantizacion GGML. Cada archivo conserva los 478 tensores del checkpoint original, incluidos embeddings de texto, predictor de codigos y encoder de hablante. El tokenizador de audio proviene de Qwen3-TTS-Tokenizer-12Hz, que transforma los codigos de audio en muestras PCM.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La innovacion destacada es el modo de streaming: el parche `--trelis-stream` anade acondicionamiento de hablante solo por audio y procesamiento incremental de texto en pasos logicos de 80 ms, con un lookahead de tres pasos desde el primer token. El texto se introduce linea a linea (cada linea corresponde a un paso de 80 ms, con espacio inicial por palabra y linea vacia para pausas) y el audio se emite por stdout mientras se sigue enviando texto. El modelo no admite transcripciones de referencia, barge-in ni sesiones multiturno persistentes en el ejemplo publicado.
+Q8_0 cuantiza las matrices de embedding de texto y del transformer; Q4_K_M usa Q4_K para esas mismas matrices y Q6_K en proyecciones seleccionadas de atencion (value) y de feed-forward (down). El flujo de streaming funciona por pasos logicos de 80 ms: cada linea de entrada aporta texto nuevo y el modelo arranca con un lookahead de tres pasos. No se dispone de informacion publicada sobre el dataset de entrenamiento, el numero de tokens, la composicion de los datos ni si se aplicaron tecnicas de alineacion como RLHF o DPO.
 
 ## Capacidades
 
-- Sintesis de voz en ingles a 24 kHz mono a partir de texto.
-- Streaming incremental: genera audio antes de completar la frase, con pasos logicos de 80 ms y lookahead de tres pasos.
-- Clonacion de voz mediante referencia WAV de hablante (acondicionamiento solo por audio en el modo `--trelis-stream`).
-- Tres voces de referencia incluidas: Aoife (irlandes), Oliver (britanico) y Maya (americana).
-- Control de temperatura de muestreo (el ejemplo usa temperatura 0) y limite de frames de audio generados via `--max-tokens`.
-- Cola de texto de hasta 256 tokens en el CLI de referencia.
-- No soporta tool calling, function calling, agentes, vision, audio de entrada ni razonamiento multiturno: es un modelo exclusivamente de texto a voz.
-- Capacidad multilingue limitada al ingles.
+- Sintesis de voz en ingles con audio mono a 24 kHz.
+- Generacion de audio en streaming: el modelo emite audio antes de completar la frase, con bloques configurables (por ejemplo, `QWEN3_TTS_STREAM_CHUNK_FRAMES=4`).
+- Clonacion de voz mediante condicionamiento por un WAV de referencia (se incluyen las voces Aoife, Oliver y Maya).
+- Entrada incremental de texto linea a linea, con control de ritmo desde la aplicacion emisora.
+- Salida en PCM float32 nativo little-endian por stdout y WAV final en disco.
+- Control de longitud de generacion mediante `--max-tokens` (limite de frames de audio).
+- No dispone de tool calling, razonamiento multietapa, vision ni capacidades de agente: es un modelo puramente TTS.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo puede leer respuestas generadas por un LLM en tiempo real, emitiendo audio antes de que la frase completa este lista, lo que reduce la latencia percibida en conversaciones de voz interactivas. La cola de texto de 256 tokens permite alimentar respuestas largas por fragmentos.
-- Asistentes de voz en tiempo real: integrado en un pipeline de ASR + LLM + TTS, el streaming de 80 ms por paso y el lookahead de tres pasos permiten empezar a reproducir la respuesta mientras el LLM sigue generando texto.
-- Locucion de contenido dinamico: generacion de avisos, noticias o resumenes en ingles con voces clonadas (irlandesa, britanica o americana) para podcasts, boletines o notificaciones personalizadas.
-- Accesibilidad: lectura en voz alta de documentos o interfaces para usuarios con discapacidad visual, con la posibilidad de elegir una voz de referencia concreta y controlar la temperatura para mayor consistencia.
-- Prototipado de interfaces conversacionales: el CLI basado en CPU (qwen3-tts.cpp con el parche de Trelis) permite probar el flujo completo texto-a-audio en Linux sin GPU, util para validar la experiencia de usuario antes de desplegar en produccion.
-- Generacion de audio para videojuegos o aplicaciones interactivas: sintetizacion bajo demanda de lineas de dialogo en ingles con voces clonadas, siempre que se disponga de permiso para reproducir las voces de referencia.
-- Verificacion de inteligibilidad en pipelines de QA: el ejemplo incluye un script Python (`check_input.py`) que retiene el final de la frase hasta recibir audio, util para pruebas automatizadas de streaming y de calidad de sintesis.
+- Agentes conversacionales de baja latencia: al emitir audio antes de completar la frase, permite iniciar la respuesta en un asistente de voz mientras el LLM sigue generando texto, lo que reduce el tiempo hasta el primer audio percibido.
+- Atencion al cliente automatizada en ingles: integrable en telefonos y chat de voz con voces personalizables (irlandesa, britanica o americana) a partir de las referencias incluidas.
+- Lectura de notificaciones y alertas en aplicaciones: la salida incremental encaja con mensajes que llegan de forma fragmentada (por ejemplo, ticks de un sistema de monitorizacion).
+- Sintesis en el borde (edge) sin GPU: las variantes Q4_K_M (659 MB) y Q8_0 (1,06 GB) se ejecutan en Linux CPU, adecuadas para dispositivos con recursos limitados donde no se quiere depender de una API externa.
+- Integracion en pipelines de agentes de voz con LiveKit o Pipecat: el autor menciona plugins disponibles para la API alojada, y el binario local puede envolverse como nodo de un pipeline de voz.
+- Prototipado de interfaz de voz en CI: el ejemplo `examples/check_input.py` retiene el final de la frase hasta recibir audio, lo que permite validar la mecanica de streaming en pruebas automaticas.
+- Generacion de contenido de audio en lote: el CLI escribe el WAV completo en `-o`, de modo que se puede usar para producir locuciones a partir de ficheros de texto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica verificacion publicada es cualitativa y de inteligibilidad: se probaron las tres precisiones en CPU Linux con tres ejemplos de frase completa y un ejemplo incremental por precision; las tres devolvieron audio antes de recibir el resto de la entrada. Dos comprobaciones con Whisper en ingles superaron el limite del 15% de word error rate por clip en los 12 WAV generados con el CLI parcheado, con diferencias limitadas a "7" frente a "seven". No se midieron similitud de voz, retencion de acento ni rendimiento en produccion.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, WER comparativo) en la informacion disponible. El autor si documenta una verificacion funcional en `examples/verification.json`: tres precisiones (Q8_0, Q4_K_M y F16) probadas en CPU Linux con tres frases completas y un ejemplo incremental por precision, con 12 WAV en total; las comprobaciones con Whisper en ingles pasaron el limite del 15 % de error por clip y las diferencias se limitaron a "7" frente a "seven". Estas pruebas cubren inteligibilidad y mecanica de streaming, no similitud de voz ni rendimiento de produccion. El autor indica que las ejecuciones en CPU fueron mas lentas que el tiempo real, pero no aporta cifras de throughput ni de latencia.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el tamano de los ficheros orienta sobre el consumo: Q4_K_M 659 MB, Q8_0 1.06 GB, F16 1.84 GB, mas tokenizador F16 de 341 MB (el repo completo ocupa 3.9 GB).
-- GPU recomendadas: no disponible; el ejemplo publicado se ejecuta en CPU Linux.
-- Cabe en GPU de consumo: si, por el tamano de los ficheros (inferior a 2 GB por modelo mas tokenizador), aunque no se especifican modelos concretos de GPU.
-- Opciones de despliegue: qwen3-tts.cpp con el parche `--trelis-stream` de Trelis (runtime obligatorio); no es compatible con clientes de chat genericos de llama.cpp. No se mencionan vLLM, Ollama ni TGI.
-- Latencia y throughput: no disponibles; el autor indica que las ejecuciones en CPU fueron mas lentas que el tiempo real y que la velocidad real depende del hardware. La duracion de frame (80 ms) y el lookahead describen la planificacion del modelo, no el rendimiento medido.
+- VRAM/RAM para inferencia: no disponible cifra oficial. Como referencia de tamano de archivo, Q4_K_M ocupa 659 MB, Q8_0 1,06 GB y F16 1,84 GB, ademas del tokenizador (341 MB) que se necesita siempre.
+- GPU recomendadas: no disponible en la documentacion; el flujo probado por el autor es CPU en Linux (no se especifica modelo de CPU).
+- Cabe en GPU de consumo: no confirmado; los tamanos de archivo son compatibles con GPUs de 4-8 GB en teoria, pero no hay verificacion publicada.
+- Opciones de despliegue: qwen3-tts.cpp con el parche `--trelis-stream` sobre un commit fijado del runtime. No es compatible con un cliente de chat generico de llama.cpp. No se mencionan soporte para vLLM, Ollama ni TGI.
+- Latencia y throughput: no disponibles numericamente; el autor advierte que en sus pruebas con CPU fue mas lento que el tiempo real y que la velocidad depende del hardware. El primer token arranca un lookahead de tres pasos de 80 ms.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos en la informacion proporcionada sobre modelos de TTS comparables (parametros, contexto, rendimiento, licencia y disponibilidad de alternativas como otros modelos Qwen3-TTS o sistemas TTS open source). El unico punto de comparacion documentado es el propio modelo base sin cuantizar (Trelis/streaming-text-to-speech-1-en) y las tres precisiones GGUF entre si (Q8_0 recomendada como punto de partida, Q4_K_M como descarga mas pequena, F16 como media precision).
+No disponible: la informacion proporcionada no incluye datos de rendimiento ni especificaciones de modelos comparables de sintesis de voz en streaming en GGUF.
+
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Trelis Streaming TTS 1 EN GGUF | 914,6 M | No disponible | Apache 2.0 | TTS en streaming, ingles, clonacion de voz |
+| Trelis/streaming-text-to-speech-2 | No disponible en la informacion | No disponible | No disponible en la informacion | Mencionado como sucesor en la model card |
+| Qwen/Qwen3-TTS-Tokenizer-12Hz | No disponible en la informacion | No disponible | No disponible en la informacion | Tokenizador de audio, componente requerido |
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no hay capacidades multilingues.
-- Requiere un runtime especifico (qwen3-tts.cpp con el parche de Trelis); un cliente de chat generico de llama.cpp no puede sintetizar voz con estos ficheros.
-- Los nombres de fichero deben mantenerse intactos: el cargador parcheado busca Q8_0 primero, luego Q4_K_M y luego F16.
-- El modo streaming probado no cubre transcripciones de referencia, barge-in ni sesiones multiturno persistentes.
-- Las ejecuciones en CPU publicadas fueron mas lentas que el tiempo real; no hay datos de rendimiento en GPU.
-- La verificacion publicada es limitada (12 WAV, Whisper en ingles, limite del 15% de WER) y no mide similitud de voz, retencion de acento ni rendimiento en produccion.
-- Riesgo de alucinacion y sesgos: no hay informacion disponible sobre sesgos del modelo; en TTS, los riesgos tipicos incluyen pronunciacion incorrecta de cifras o terminos (el ejemplo recomienda formas habladas como "seven dollars") y artefactos en textos atipicos.
-- Clonacion de voz: solo deben usarse voces con permiso de reproduccion y debe divulgarse a los oyentes que el habla es sintetica.
-- Licencia Apache 2.0: permite uso comercial, pero deben respetarse las condiciones de atribucion y las restricciones sobre las voces de referencia.
-- El modelo no ofrece tool calling, agentes ni razonamiento; su unica funcion es texto a voz.
+- Solo soporta ingles; no se documenta soporte de otros idiomas en este checkpoint (la API alojada menciona 6 idiomas y 17 dialectos, pero eso corresponde a un servicio distinto).
+- Requiere un runtime especifico (qwen3-tts.cpp con parche); no funciona con clientes genericos de llama.cpp.
+- Los nombres de archivo forman parte del contrato del loader (busqueda Q8_0, luego Q4_K_M, luego F16): renombrarlos rompe la carga.
+- El streaming tiene un lookahead de tres pasos; el texto debe enviarse con un espacio inicial antes de cada palabra nueva y una linea vacia para los silencios.
+- La cola de texto del runtime admite hasta 256 tokens; las frases largas deben trocearse.
+- No se incluyen transcripciones de referencia, barge-in ni sesiones multiturno persistentes; estan fuera del alcance del ejemplo.
+- Las pruebas del autor en CPU fueron mas lentas que el tiempo real; el rendimiento real depende del hardware y no hay cifras publicadas.
+- La verificacion se limita a inteligibilidad con Whisper (limite del 15 % de WER por clip) y a la mecanica de streaming; no mide similitud de voz, retencion de acento ni desempeno en produccion.
+- Riesgo de alucinacion no evaluado en este contexto; al ser un modelo TTS, el riesgo se traduce en artefactos o pronunciacion incorrecta mas que en contenido factual.
+- Sesgos: no se documentan sesgos conocidos, pero la clonacion de voz a partir de referencias plantea riesgos de suplantacion; el autor exige usar solo voces con permiso y declarar el audio sintetico a los oyentes.
+- Licencia Apache 2.0 permite uso comercial, pero debe comprobarse la cadena de licencias del modelo base y del tokenizador Qwen3-TTS-Tokenizer-12Hz.
+- Los archivos de voz incluidos son conversiones PCM16 a 24 kHz de tres referencias FLAC publicas de la v1.9, sin ajuste de ganancia.
 
 ## Enlaces
 
-- Hugging Face (GGUF): https://huggingface.co/Trelis/streaming-text-to-speech-1-en-GGUF
+- Repositorio Hugging Face: https://huggingface.co/Trelis/streaming-text-to-speech-1-en-GGUF
 - Modelo base: https://huggingface.co/Trelis/streaming-text-to-speech-1-en
-- Checkpoint v1.9 en el repositorio base: https://huggingface.co/Trelis/streaming-text-to-speech-1-en/tree/d896c53277a6cdca8d5e429cf6ee1699470a4f25
-- Runtime qwen3-tts.cpp (commit fijado): https://github.com/predict-woo/qwen3-tts.cpp/tree/134251fbf573036f4aebb0a2283a4fbfe7c31633
-- Tokenizador Qwen3-TTS-Tokenizer-12Hz: https://huggingface.co/Qwen/Qwen3-TTS-Tokenizer-12Hz/tree/7dd38ad4e9bad454aae9cd937d0cd577604fe229
-- API alojada de TTS en streaming en ingles: https://trelis.com/api/streaming-english-tts/
-- Ejemplo de audio Q8_0: examples/maya-stream.wav (en el repositorio)
-- Parche de streaming: tools/trelis-stream.patch (en el repositorio)
-- Script de conversion: tools/build_gguf.py (en el repositorio)
+- Checkpoint v1.9 en ingles: https://huggingface.co/Trelis/streaming-text-to-speech-1-en/tree/d896c53277a6cdca8d5e429cf6ee1699470a4f25
+- Successor weights (v2): https://huggingface.co/Trelis/streaming-text-to-speech-2
+- Runtime qwen3-tts.cpp: https://github.com/predict-woo/qwen3-tts.cpp/tree/134251fbf573036f4aebb0a2283a4fbfe7c31633
+- Tokenizador: https://huggingface.co/Qwen/Qwen3-TTS-Tokenizer-12Hz/tree/7dd38ad4e9bad454aae9cd937d0cd577604fe229
+- API alojada de streaming TTS: https://trelis.com/api/streaming-tts/
+- Muestra de audio Q8_0: examples/maya-stream.wav (en el repositorio)
 - Registro de verificacion: examples/verification.json (en el repositorio)

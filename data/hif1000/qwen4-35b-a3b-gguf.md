@@ -2,105 +2,108 @@
 
 ## Resumen
 
-El repositorio `hif1000/qwen4-35b-a3b-gguf` contiene cuantizaciones en formato GGUF del modelo base Qwen/Qwen4-35B-A3B, un modelo Mixture of Experts (MoE) de ~35B parámetros totales y ~3B activos (según su denominación A3B), orientado a generación de texto y con licencia Apache 2.0. La particularidad del repositorio es que las cuantizaciones no son GGUF estándar de llama.cpp, sino del formato propietario **Shifter** (SQ2 a SQ8), del paper arXiv:2611.33080, que el autor publica junto con pesos MTP para decodificación especulativa y una tabla de lookup de "Engram" que se mantiene en RAM de host o en disco.
+`hif1000/qwen4-35b-a3b-gguf` es un repositorio de cuantizaciones GGUF en formato Shifter del modelo Qwen/Qwen4-35B-A3B, un modelo de lenguaje de tipo Mixture-of-Experts (MoE) del que no se publican más detalles arquitectónicos en la model card. Lo desarrolla el usuario hif1000 como derivado cuantizado del modelo base de Qwen y resuelve el problema de desplegar un modelo de 35B parámetros totales (3B activos, a juzgar por la convención de nombre "35B-A3B") en una única GPU NVIDIA, reduciendo el peso efectivo a entre 15,13 GiB y 35,26 GiB según la variante, sin incluir la tabla Engram.
 
-El desarrollador del repo es el usuario `hif1000`, y las cuantizaciones parten de las decisiones por tensor publicadas por Unsloth (Qwen4-35B-A3B-GGUF), mapeando formatos Q a SQ e IQ a SIQ y ajustando los pesos en el andamiaje de Shifter. El uso previsto es la inferencia en una única GPU NVIDIA con el motor Shifter, que explota operaciones de matriz nativas en GPU para el prefill y permite limitar la RAM gestionada por el motor (por ejemplo, `--ram-limit-gib 24`).
+El interés actual reside en que las cuantizaciones Shifter igualan o superan en fidelidad a las de Unsloth en el mismo tamaño: por ejemplo, `SQ3_K_XL` logra una KL de 0,06351 frente a 0,06989 en `UD-Q3_K_XL`, y `SQ4_K_XL` alcanza 92,102% de coincidencia top-1 frente a 91,329%. Además, cada archivo incorpora pesos borrador MTP y una lista corta de propuestas para decodificación especulativa, lo que reduce la latencia de generación. La licencia es Apache 2.0 y el modelo está pensado para inferencia de texto con la herramienta Shifter, no con llama.cpp estándar.
 
-El interés de esta publicación para la comunidad es triple: ofrece variantes desde SQ2_K_XL (~15 GiB sin Engram) hasta SQ8 (~35 GiB sin Engram) con datos explícitos de KL y top-1 frente a BF16 sobre WikiText-2, incluye decodificación especulativa con pesos MTP, y muestra que los GGUF de Qwen4 aún no son cargables con llama.cpp estándar. Las descargas acumuladas son 2.250.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts) — según la denominación A3B del modelo base; detalles de la arquitectura no disponibles en la información proporcionada |
-| Parámetros totales | ~35B (según el nombre del modelo base; alcance del recuento sin verificar) |
-| Parámetros activos | ~3B (según la denominación A3B; no verificado) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | Shifter GGUF: SQ2_K_XL, SQ3_K_XL, SQ4_K_S, SQ4_K_XL, SQ5_K_XL, SQ6_K_XL, SQ8 |
-| Idiomas soportados | no disponible (la etiqueta de idiomas no está publicada) |
+| Arquitectura | Transformer Mixture-of-Experts (MoE); el repositorio no detalla capas ni atención, aunque la model card menciona pesos MTP, tabla Engram y pesos de visión |
+| Parametros totales | 35B (según el nombre del modelo base Qwen/Qwen4-35B-A3B); no se publica el desglose oficial en la información disponible |
+| Parametros activos | 3B (según la convención A3B del nombre); no se publica el número exacto de expertos ni top-k |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Shifter: `SQ2_K_XL`, `SQ3_K_XL`, `SQ4_K_S`, además de variantes `SQ4_K_XL`, `SQ5_K_XL`, `SQ6_K_XL` y `SQ8`; borradores especulativos DBlaze-V4 y RadixArk en `SQ4` y `SQ8` |
+| Idiomas soportados | No disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF con formato Shifter (no compatible con llama.cpp estándar); incluye pesos MTP (draft) y tabla Engram |
+| Formato de pesos | GGUF (Shifter); carga mediante Shifter, no compatible todavía con llama.cpp estándar |
 
 ## Arquitectura y entrenamiento
 
-El modelo base, Qwen/Qwen4-35B-A3B, es una arquitectura Mixture of Experts de tipo transformer con aproximadamente 35B parámetros totales y ~3B activos por token, según se desprende del identificador del modelo. La model card del repositorio no detalla el número de tokens de entrenamiento, la composición del corpus ni si hubo etapas de RLHF o DPO. Los pesos incluyen un módulo MTP (Multi-Token Prediction) que se emplea como borrador para decodificación especulativa, y una componente denominada "Engram" que consiste en una tabla de lookup con sus escalas; según el autor, Engram permanece en la memoria RAM del host o en disco y no forma parte del conjunto de pesos principal (backbone).
+La model card no describe la arquitectura interna del base `Qwen/Qwen4-35B-A3B`: no se indican número de capas, dimensión oculta, número de expertos, top-k ni mecanismo de atención. Lo único que se deduce de los metadatos y de la documentación de las cuantizaciones es que es un modelo MoE de 35B parámetros totales con 3B activos, con pesos MTP (multi-token prediction) susceptibles de usarse como borradores especulativos y una tabla Engram que se mantiene en RAM de host o en disco en lugar de cargarse en VRAM.
 
-Las cuantizaciones de este repositorio son obra de Shifter: un esquema de cuantización que, según sus autores, "ajusta pesos compactos para preservar las predicciones del modelo original y reconstruye operandos enteros para un prefill rápido con operaciones de matriz nativas en GPU". El repositorio parte de las decisiones de cuantización por tensor de Unsloth (mapeo Qx→SQx, IQx→SIQx), y el autor declara haber usado prompts de las trazas de ExLlamaV3 como datos de calibración. Las variantes disponibles excluyen Engram y tienen los siguientes tamaños: SQ2_K_XL 15,13 GiB; SQ3_K_XL 18,26 GiB; SQ4_K_S 21,29 GiB; SQ4_K_XL 23,03 GiB; SQ5_K_XL 25,98 GiB; SQ6_K_XL 28,22 GiB; SQ8 35,26 GiB. Con la tabla Engram incluida, los tamaños del archivo descargado van de 26,15 GiB (SQ2_K_XL) a 54,63 GiB (SQ8).
-
-El motor de inferencia recomendado es Shifter, instalable con `pip install shifter-launcher`, con ejemplos como `shifter serve hif1000/qwen4-35b-a3b-gguf:SQ3_K_XL --ram-limit-gib 24 --engram-backing file`. La model card advierte explícitamente que llama.cpp estándar todavía no puede cargar estos archivos.
+Las cuantizaciones Shifter se construyeron usando como asignación inicial las decisiones de cuantización por tensor de Unsloth (mapeando `Qx` a `SQx` e `IQx` a `SIQx`) y ajustando los pesos en esos formatos. El proceso de calibración empleó prompts de las trazas EXL3 de ExLlamaV3. Según el autor, Shifter reconstruye operandos enteros para hacer prefilling rápido mediante operaciones nativas de matriz en GPU. La calidad de las variantes se evalúa con las primeras 100 ventanas de test de WikiText-2, midiendo KL y coincidencia top-1 contra BF16. No se proporcionan datos de entrenamiento del modelo base, número de tokens, composición del dataset ni uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés (el pipeline declarado es `text-generation` y la etiqueta `conversational` está presente).
-- Razonamiento de múltiples pasos por su condición de modelo MoE grande (~35B totales).
-- Decodificación especulativa nativa en el formato: los archivos incluyen pesos MTP y una "proposal shortlist".
-- Ejecución sobre una única GPU NVIDIA con el motor Shifter.
-- Soporte de respaldo de Engram en RAM de host o en disco, lo que reduce el requisito de VRAM a cambio de latencia.
-- Límite configurable de RAM gestionada por el motor (`--ram-limit-gib`).
-- Tool calling / function calling: no documentado en la información disponible.
-- Modalidades de visión, audio o "thinking mode": no documentadas en la información disponible.
+- Generación de texto conversacional de tipo chat.
+- Razonamiento de múltiples pasos (soporte no demostrado con datos específicos en la model card, pero esperable en un MoE tipo Qwen; consignado como no disponible con detalle).
+- Generación de código y matemáticas (no disponible detalle específico).
+- Tool calling y function calling: no disponible en la información proporcionada.
+- Uso en agentes: no disponible; se recomienda verificar la model card del base Qwen/Qwen4-35B-A3B.
+- Capacidades multilingües: no disponible; el repositorio no listas idiomas.
+- Decodificación especulativa con pesos MTP y lista corta de propuestas, opcional, para reducir latencia.
+- Posible soporte de visión al mencionar el autor pesos de visión en el modelo base (no se aportan más datos).
+- Compatible con endpoints de Hugging Face (tag `endpoints_compatible`).
 
 ## Casos de uso
 
-- **Servicio de chat conversacional en una GPU de 24 GiB**: con la variante SQ3_K_XL (~18,26 GiB de backbone, 29,29 GiB de descarga incluyendo Engram) y `--engram-backing file`, el motor Shifter cabe en memoria de GPU y host de un equipo con una única tarjeta de 24 GiB, gestionando la conversación con `shifter serve`. Es adecuado porque la cuantización SQ3_K_XL conserva un 89,93% de top-1 frente a BF16 con KL de 0,06351.
-- **Prototipado de agentes multi-paso**: gracias a los pesos MTP incluidos, la decodificación especulativa acelera fases de generación con múltiples llamadas al modelo, típicas de pipelines de agente donde el coste por token es dominante.
-- **RAG interno con equipos de datos pequeños**: la tabla Engram (entre 11,03 GiB y 19,37 GiB según variante) se puede ubicar en disco (`--engram-backing file`) para liberar VRAM, permitiendo cargar el modelo en máquinas con 24 GiB de RAM+VRAM totales configurando el límite con `--ram-limit-gib 24`.
-- **Evaluación de técnicas de cuantización para investigación**: el repositorio publica KL y top-1 sobre las primeras 100 ventanas de test de WikiText-2 frente a BF16, lo que permite comparar Shifter con Unsloth (por ejemplo, SQ4_K_S 0,04630 KL vs UD-Q4_K_S 0,05627 KL). Es útil como banco de pruebas reproducible de cuantización.
-- **Despliegue en infraestructura con GPU NVIDIA homogénea**: al apoyarse en operaciones de matriz enteras nativas en GPU para el prefill, encaja en flotas con una sola tarjeta por instancia y no en despliegues multi-GPU o CPU-only.
-- **Sistemas de generación de código y documentación técnica en inglés**: el modelo base Qwen4-35B-A3B está orientado a text-generation conversacional y el repositorio mantiene la etiqueta `endpoints_compatible`, de modo que puede conectarse a clientes compatibles con la API de endpoints de Hugging Face.
+- Atención al cliente multilingüe: desplegar `SQ4_K_XL` en una GPU de 24 GiB permite un chat con contexto largo siempre que la KV cache quepa en el presupuesto; la cuantización reduce el peso a 23,03 GiB sin Engram, útil para cargar el modelo junto a la cache en un solo equipo.
+- Generación de código y razonamiento en entornos con presupuesto de VRAM limitado: `SQ3_K_XL` (18,26 GiB) deja más margen para la KV cache y el workspace en tarjetas de 24 GiB, manteniendo una fidelidad top-1 del 89,93% respecto a BF16.
+- Servicios de inferencia interactiva de baja latencia: cargar los archivos de borrador DBlaze-V4 o RadixArk en `SQ4` o `SQ8` y usar decodificación especulativa con las propuestas incluidas en cada archivo, que reduce el número de pasos de modelo grande cuando el borrador acierta tokens.
+- Agentes y pipelines que requieren varias llamadas por turno: el bajo tamaño del peso efectivo permite mantener el modelo residente y reutilizar el proceso Shifter con `--ram-limit-gib 24` para limitar el uso de memoria de host.
+- Despliegue en una estación de trabajo con 24 GiB de GPU y 32-64 GiB de RAM: la tabla Engram puede residir en disco mediante `--engram-backing file`, haciendo viable `SQ4_K_S` (34,70 GiB de descarga, 21,29 GiB sin Engram) en una RTX 4090 con offload de parte de los pesos.
+- Evaluación comparativa de cuantizaciones en un blog o banco de pruebas interno: el repositorio publica KL y top-1 para siete variantes frente a BF16 y su equivalente Unsloth, lo que facilita comparar fidelidad frente a tamaño sin entrenar nada.
+- Experimentación con decodificación especulativa: los borradores DBlaze-V4 y DFlash2 de RadixArk cuantizados permiten medir el impacto de un borrador afinado sobre Qwen4-35B-A3B y replicar la comparativa de latencia.
 
 ## Benchmarks y rendimiento
 
-La model card publica métricas de calidad de cuantización medidas sobre las primeras 100 ventanas de test de WikiText-2 (KL y top-1 frente a BF16):
+La model card no incluye resultados de MMLU, HumanEval, GSM8K ni similares. Sí publica métricas de fidelidad de las cuantizaciones frente al modelo BF16 sobre las primeras 100 ventanas de WikiText-2:
 
-| Variante Shifter | Tamaño sin Engram (GiB) | KL ↓ | Top-1 ↑ | Variante Unsloth | Tamaño sin Engram (GiB) | KL ↓ | Top-1 ↑ |
+| Variante | Tamano Shifter excl. Engram | KL (vs BF16) | Top-1 | Equivalente Unsloth | Tamano Unsloth excl. Engram | KL Unsloth | Top-1 Unsloth |
 |---|---:|---:|---:|---|---:|---:|---:|
-| SQ2_K_XL | 15,13 | 0,09928 | 87,68% | UD-Q2_K_XL | 15,05 | 0,11789 | 86,02% |
-| SQ3_K_XL | 18,26 | 0,06351 | 89,93% | UD-Q3_K_XL | 18,03 | 0,06989 | 89,37% |
-| SQ4_K_S | 21,29 | 0,04630 | 91,28% | UD-Q4_K_S | 21,10 | 0,05627 | 90,46% |
-| SQ4_K_XL | 23,03 | 0,038427 | 92,102% | UD-Q4_K_XL | 23,02 | 0,046872 | 91,329% |
-| SQ5_K_XL | 25,98 | 0,028033 | 93,471% | UD-Q5_K_XL | 25,93 | 0,034823 | 92,682% |
-| SQ6_K_XL | 28,22 | 0,025145 | 93,800% | UD-Q6_K_XL | 28,36 | 0,031116 | 93,020% |
-| SQ8 | 35,26 | 0,021738 | 94,243% | Q8_0 | 35,61 | 0,029312 | 93,176% |
+| SQ2_K_XL | 15,13 GiB | 0,09928 | 87,68% | UD-Q2_K_XL | 15,05 GiB | 0,11789 | 86,02% |
+| SQ3_K_XL | 18,26 GiB | 0,06351 | 89,93% | UD-Q3_K_XL | 18,03 GiB | 0,06989 | 89,37% |
+| SQ4_K_S | 21,29 GiB | 0,04630 | 91,28% | UD-Q4_K_S | 21,10 GiB | 0,05627 | 90,46% |
+| SQ4_K_XL | 23,03 GiB | 0,038427 | 92,102% | UD-Q4_K_XL | 23,02 GiB | 0,046872 | 91,329% |
+| SQ5_K_XL | 25,98 GiB | 0,028033 | 93,471% | UD-Q5_K_XL | 25,93 GiB | 0,034823 | 92,682% |
+| SQ6_K_XL | 28,22 GiB | 0,025145 | 93,800% | UD-Q6_K_XL | 28,36 GiB | 0,031116 | 93,020% |
+| SQ8 | 35,26 GiB | 0,021738 | 94,243% | Q8_0 | 35,61 GiB | 0,029312 | 93,176% |
 
-No se han publicado resultados de benchmarks de tarea (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+En todas las variantes comparadas, Shifter obtiene KL más baja y mayor coincidencia top-1 que la cuantización Unsloth del mismo tamaño aproximado. No hay otros benchmarks publicados en la información disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada (backbone, excluyendo Engram, token embedding, MTP y pesos de visión):** entre 15,13 GiB (SQ2_K_XL) y 35,26 GiB (SQ8); la model card advierte que el uso real de VRAM depende de la colocación de pesos, la caché KV y el espacio de trabajo, por lo que estas cifras son un mínimo orientativo.
-- **Memoria complementaria de Engram:** entre 11,03 GiB (SQ2/SQ3/SQ4_K_XL) y 19,37 GiB (SQ6_K_XL y SQ8), residente en RAM de host o en disco (`--engram-backing file`).
-- **Descarga total:** de 26,15 GiB (SQ2_K_XL) a 54,63 GiB (SQ8).
-- **GPU recomendadas:** no especificadas en la información disponible; en la práctica, SQ2_K_XL y SQ3_K_XL caben orientativamente en tarjetas de 24 GiB (RTX 4090, RTX 3090, L4 de 24 GiB), SQ4_K_S/SQ4_K_XL en 24 a 32 GiB, y SQ5 a SQ8 requieren 32 GiB o más (A100 40/80 GiB, H100, RTX 5090).
-- **Consumer GPU:** sí es viable con las variantes SQ2_K_XL y SQ3_K_XL en GPUs de 24 GiB siempre que se ubique Engram en disco y se acote la RAM del motor con `--ram-limit-gib`.
-- **Opciones de despliegue:** exclusivamente Shifter (`pip install shifter-launcher`, `shifter serve ...`). llama.cpp estándar no puede cargar estos archivos. No se documentan vLLM, TGI, Ollama ni transformers.
-- **Latencia y throughput:** no disponibles. La model card menciona decodificación especulativa mediante pesos MTP y prefill acelerado mediante operaciones de matriz enteras en GPU, pero no publica cifras.
+- Tamaño de descarga GGUF por variante: entre 26,15 GiB (`SQ2_K_XL`) y 54,63 GiB (`SQ8`), de los cuales la tabla Engram ocupa entre 11,03 GiB y 19,37 GiB y puede permanecer en RAM de host o en disco.
+- Peso en VRAM excluyendo Engram: 15,13 GiB (`SQ2_K_XL`) a 35,26 GiB (`SQ8`). A eso hay que sumar KV cache y workspace, que no se detallan.
+- GPU recomendadas: para `SQ2_K_XL`, `SQ3_K_XL` y `SQ4_K_S` son razonables tarjetas de 24 GiB como RTX 4090 o L40S (siempre ajustando el offload de RAM). Para `SQ4_K_XL` y `SQ5_K_XL`, 24-32 GiB. `SQ6_K_XL`, `SQ8` y modelos con contexto largo requieren A100 40/80 GiB o H100 80 GiB.
+- Compatibilidad con GPU de consumo: sí, al menos `SQ2_K_XL` y `SQ3_K_XL` caben en una RTX 4090 de 24 GiB dejando margen para KV cache y workspace; tiempos de prefill se beneficiarán del backend Shifter.
+- Motores de despliegue: Shifter (obligatorio; `pip install shifter-launcher` y `shifter serve ...`). llama.cpp estándar no soporta todavía estos archivos. Se desconoce soporte en vLLM, TGI u Ollama.
+- Parámetros habituales de ejecución: `--ram-limit-gib 24` para limitar la RAM gestionada por el motor y `--engram-backing file` para leer Engram desde disco.
+- Latencia y throughput: no se publican. El principal coste de prefill se acelera con las operaciones matriciales nativas de GPU descritas por Shifter y la decodificación se puede acelerar con los borradores especulativos incluidos.
+- Tamaño del repositorio: 521,9 GB en total, lo que incluye todas las variantes y borradores; al descargar, seleccionar un único archivo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento (KL / top-1 WT-2) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| hif1000/qwen4-35b-a3b-gguf (SQ4_K_XL) | ~35B totales / ~3B activos | no disponible | 0,038427 / 92,102% | Apache 2.0 | GGUF Shifter, requiere Shifter |
-| unsloth/Qwen4-35B-A3B-GGUF (UD-Q4_K_XL) | ~35B totales / ~3B activos | no disponible | 0,046872 / 91,329% | Apache 2.0 | GGUF estándar/compatible |
-| Qwen/Qwen4-35B-A3B | ~35B totales / ~3B activos | no disponible | BF16 de referencia | Apache 2.0 | Pesos originales BF16 |
+| Modelo / variante | Parametros totales / activos | Contexto | Fidelidad KL vs BF16 | Tamano (excl. Engram) | Licencia | Disponibilidad |
+|---|---|---|---:|---:|---|---|
+| Qwen4-35B-A3B Shifter `SQ4_K_XL` (este repo) | 35B / 3B (según nombre) | no disponible | 0,038427 | 23,03 GiB | Apache 2.0 | Hugging Face, requiere Shifter |
+| Qwen4-35B-A3B Unsloth `UD-Q4_K_XL` | 35B / 3B (según nombre) | no disponible | 0,046872 | 23,02 GiB | Apache 2.0 (según repo base) | Hugging Face, llama.cpp |
+| Qwen4-35B-A3B Shifter `SQ3_K_XL` | 35B / 3B (según nombre) | no disponible | 0,06351 | 18,26 GiB | Apache 2.0 | Hugging Face, requiere Shifter |
+| Qwen4-35B-A3B Unsloth `UD-Q3_K_XL` | 35B / 3B (según nombre) | no disponible | 0,06989 | 18,03 GiB | Apache 2.0 (según repo base) | Hugging Face, llama.cpp |
 
-Según los datos de la model card, las variantes Shifter presentan un KL menor y un top-1 mayor que las variantes Unsloth equivalentes a igualdad aproximada de tamaño, aunque exigen un motor específico. No se dispone de otras alternativas comparables en la información proporcionada.
+No se dispone de comparativas directas con otros modelos de 30-40B MoE (por ejemplo de la familia Qwen o Mistral) en la información proporcionada, solo con las cuantizaciones Unsloth del mismo modelo base.
 
 ## Limitaciones y advertencias
 
-- **Compatibilidad del formato:** estos GGUF no se cargan con llama.cpp estándar; el require Shifter es obligatorio. Esto excluye Ollama, LM Studio y la mayoría de servidores que integren llama.cpp sin apoyo de Shifter.
-- **Idiomas:** no hay idiomas publicados en el repositorio; la documentación solo menciona inglés de forma implícita. No se pueden asumir capacidades multilingües verificadas.
-- **Sesgos y alucinaciones:** no hay documentación sobre sesgos ni sobre tasas de alucinación en la información disponible. Se recomienda tratar las salidas como cualquier modelo generativo sin datos de evaluación de seguridad.
-- **Licencia:** Apache 2.0, permisiva para uso comercial, pero conviene revisar la licencia del modelo base Qwen/Qwen4-35B-A3B y las condiciones de Shifter (motor de terceros) antes de producción.
-- **Tamaño del repo:** 291,6 GiB totales, lo que implica un coste significativo de almacenamiento y ancho de banda para descargar varias variantes; en condicionales de descarga, seleccionar archivo único de cuantización.
-- **Datos no verificados:** el alcance del recuento de parámetros no está verificado según la propia ficha de Hugging Face; el número de parámetros activos (~3B) se infiere de la denominación A3B.
-- **Cifras de calidad parciales:** las métricas de KL y top-1 se calculan solo con las primeras 100 ventanas de test de WikiText-2, por lo que pueden no reflejar rendimiento en otras tareas (código, matemáticas, multilingüe).
-- **MTP y decodificación especulativa:** su disponibilidad se declara en la model card, pero no se documentan tasas de aceptación ni aceleración medidas; el beneficio real en producción debe validarse.
+- Compatibilidad restringida: los archivos GGUF usan un formato Shifter que llama.cpp estándar no puede cargar todavía. El despliegue depende de una herramienta concreta y de la versión con soporte Qwen4 GGUF.
+- El tamaño de 35B parámetros totales proviene del nombre del modelo; los metadatos advierten que el recuento de parámetros no está verificado y no se debe inferir de él el tamaño de los pesos en VRAM.
+- La tabla Engram (11,03-19,37 GiB) se mantiene fuera de VRAM (RAM o disco). Si no se configura `--engram-backing file` y no cabe en RAM, el motor podría fallar o degradar el rendimiento.
+- No se publican resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K), solo fidelidad respecto a BF16 en WikiText-2. La fidelidad de la cuantización no garantiza capacidades equivalentes en tareas abiertas.
+- Idiomas y contexto real no están documentados; usar en producción exige validar el comportamiento multilingüe y las longitudes máximas empíricas.
+- Riesgo de alucinación no cuantificado: no hay estudios de seguridad en la información disponible.
+- Los borradores especulativos DBlaze-V4 y RadixArk son pesos modificados con derechos propios (Copyright 2026 Niluthon y RadixArk) distribuidos bajo Apache 2.0; revisar la atribución y los archivos `LICENSE-*` antes de redistribuir.
+- La calidad de cuantización se ha evaluado sobre las primeras 100 ventanas de WikiText-2; las veces que se supere ese dominio no hay garantías de mantener el orden de magnitud de las KL publicadas.
+- Avatares de sesgo: no disponibles; el modelo base Qwen no detalla su composición de datos, por lo que no se puede evaluar sesgo o toxicidad a partir de esta model card.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/hif1000/qwen4-35b-a3b-gguf
+- Repositorio de la cuantización: https://huggingface.co/hif1000/qwen4-35b-a3b-gguf
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Cuantizaciones de referencia de Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- Motor Shifter: https://github.com/yufenghuang/shifter
-- Paper de Shifter Quantization: https://arxiv.org/abs/2611.33080
-- Referencia de datos de calibración (ExLlamaV3): https://huggingface.co/turboderp/Qwen3.8-27B-exl3
+- Herramienta Shifter: https://github.com/yufenghuang/shifter
+- Artículo Shifter Quantization: https://arxiv.org/abs/2611.33080
+- Borrador DBlaze-V4: https://huggingface.co/nxtlvltech/Qwen4-35B-A3B-B-Line-DBlaze-V4
+- Borrador DFlash2 de RadixArk: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- Cuantizaciones Unsloth de referencia: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Tazas EXL3 de ExLlamaV3 usadas en calibración: https://huggingface.co/turboderp/Qwen3.8-27B-exl3

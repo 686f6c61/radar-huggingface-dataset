@@ -1,104 +1,93 @@
 # ggufvault/LFM2.5-1.2B-Instruct-i1-GGUF
 
 ## Resumen
+Repositorio de cuantizaciones GGUF del modelo LiquidAI/LFM2.5-1.2B-Instruct, publicado por ggufvault bajo la edición "i1-GGUF" (cuantización con matriz de importancia o iMatrix). Incluye los perfiles IQ4_NL, IQ4_XS e IQ3_M, generados con llama.cpp y listos para ejecutarse en Ollama, llama.cpp, LM Studio, Jan y Open WebUI sin reentrenamiento adicional. Con 1,17 mil millones de parámetros y una ventana de contexto declarada de hasta 128.000 tokens, está orientado a despliegue local en hardware con recursos limitados ("edge") y a flujos conversacionales con soporte de tool calling.
 
-LFM2.5-1.2B-Instruct-i1-GGUF es la version cuantizada en formato GGUF del modelo instructivo LFM2.5-1.2B-Instruct de LiquidAI, publicada por el usuario ggufvault. El modelo original es un transformer causal de 1,17 mil millones de parametros (`Lfm2ForCausalLM`) disenado para despliegue en el borde (edge) con una ventana de contexto maxima de 128.000 tokens, segun los metadatos de la model card.
-
-Esta edicion concreta aplica cuantizacion no lineal de tipo `IQ*` (IQ4_NL, IQ4_XS, IQ3_M) generada con llama.cpp e imatrix, con proteccion de los tensores de embedding y salida en Q8_0, calibrada sobre el corpus `bartowski_v6` (mezcla de chat multi-turno, tool calling, codigo y razonamiento). El repo ocupa 2,0 GB e incluye plantilla ChatML lista para usar con `--jinja`, pensada para ejecutarse en Ollama, llama.cpp, LM Studio, Jan y Open WebUI.
-
-Su relevancia ahora es que ofrece un modelo instructivo pequeno con tool calling y contexto muy largo ejecutable en hardware de consumo, con cifras de referencia del modelo base competitivas frente a Qwen3-1.7B, Granite 4.0-1B, Llama 3.2 1B y Gemma 3 1B.
+La relevancia de esta publicación reside en que el modelo base rinde por encima de otros modelos de su mismo rango de tamaño en tareas de razonamiento e instrucción (por ejemplo, 44,35 en MMLU-Pro frente a 42,91 de Qwen3-1.7B), y estas cuantizaciones permiten ejecutarlo en entornos donde el formato float16 (unos 2,3 GB solo de pesos) resultaría excesivo. El autor protege tensores de salida y embedding con Q8_0 y emplea un corpus de calibración mixto y multilingüe para preservar la calidad tras la cuantización.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `Lfm2ForCausalLM` (transformer causal) |
-| Parametros totales | 1.170.340.608 (~1,17 B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 128.000 tokens (125K segun la model card) |
-| Tipos de cuantizacion | IQ4_NL, IQ4_XS, IQ3_M (metodo imatrix/i1-GGUF) |
+| Arquitectura | Lfm2ForCausalLM (transformer causal decodificador, familia LFM2/Liquid) |
+| Parametros totales | 1.170.340.608 (1,17B) |
+| Parametros activos | no disponible (no se describe como MoE) |
+| Longitud de contexto | 128.000 tokens (125K en la descripción) |
+| Tipos de cuantizacion | IQ4_NL, IQ4_XS, IQ3_M (perfil iMatrix con protección Q8_0 en salida/embedding) |
 | Idiomas soportados | en, ar, zh, fr, de, ja, ko, es |
 | Licencia | other |
-| Formato de pesos | GGUF (plantilla Jinja ChatML embebida) |
+| Formato de pesos | GGUF (cuantizado) |
+
+Otros metadatos: el repositorio pesa 2,0 GB, la plantilla de chat es ChatML (estilo Qwen, lista para modo "thinking" con Jinja2) y las etiquetas del Hub indican compatibilidad con endpoints y with ollama/lmstudio.
 
 ## Arquitectura y entrenamiento
+El modelo base es LiquidAI/LFM2.5-1.2B-Instruct, derivado de LiquidAI/LFM2.5-1.2B-Base y clasificado en el Hub como Lfm2ForCausalLM. Se trata, por tanto, de un modelo de la familia LFM2 de LiquidAI, un transformer causal decodificador de 1,17B parámetros. No se aporta en la información disponible detalle sobre el número de capas, dimensiones internas, tipo de atención, ni la composición exacta del dataset de preentrenamiento o si hubo RLHF/DPO; tampoco se documenta ninguna innovación técnica específica de atención (como decodificación especulativa o atención lineal) para esta versión.
 
-La arquitectura es `Lfm2ForCausalLM`, un modelo causal de tipo transformer clasico segun la nomenclatura del autor, con 1,17B de parametros y ventana de contexto de hasta 128.000 tokens. La plantilla de chat es ChatML (descrita como "Qwen / Thinking-Ready"), con tokens de parada `<|im_end|>` y `<|im_start|>`, y soporte explicito de tool calling mediante bloques `<tools>` y `<tool_call>`. La model card no detalla la composicion del dataset de preentrenamiento ni la existencia de RLHF o DPO; unicamente indica los datos de calibracion de la cuantizacion.
-
-La cuantizacion se realizo con llama.cpp e imatrix sobre un corpus estratificado `bartowski_v6` (chat y tool calling multi-turno, `openai/gsm8k` para matematicas con cadena de razonamiento y `iamtarun/python_code_instructions_18k_alpaca` para codigo), con proteccion de tensores clave (`sota_protect`, tensor de embedding y de salida en Q8_0). Los K-quants estaticos (`Q8_0`, `Q6_K`, `Q5_K_M`, `Q4_K_M`) se publican en un repositorio separado de ggufvault.
+Respecto al entrenamiento, el dato relevante aquí es el correspondiente a la cuantización, no al modelo base: ggufvault genera los GGUF con una matriz de importancia calibrada sobre un corpus triple denominado `bartowski_v6` (GGUFVault v6 Hybrid), que combina `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`. El objetivo de esta mezcla es cubrir chat multi-turno, llamadas a funciones, razonamiento matemático (chain-of-thought) y código, de forma que la pérdida de calidad al comprimir a 3–4 bits afecte lo menos posible a esas capacidades.
 
 ## Capacidades
-
-- Generacion de texto conversacional multi-turno con contexto de hasta 128.000 tokens.
-- Razonamiento y resolucion de problemas matematicos (el corpus de calibracion incluye GSM8K con cadena de razonamiento).
-- Generacion y edicion de codigo (incluido en el corpus de calibracion).
-- Tool calling / function calling estructurado, con formato JSON dentro de `<tool_call>`.
-- Flujos de agentes y razonamiento multi-paso, indicado por la compatibilidad del formato de prompt con tool calling.
-- Capacidades multilingues: ingles, arabe, chino, frances, aleman, japones, coreano y espanol.
-- Modo "thinking-ready" en el formato de chat (segunda etiqueta de la plantilla que permite conservar razonamiento previo via parametros `preserve_thinking` / `keep_past_thinking`).
-- Ejecucion local en entornos de inferencia compatibles con llama.cpp (Ollama, LM Studio, Jan, Open WebUI).
+- Generación de texto conversacional e instrucciones multi-turno, con plantilla ChatML y tokens de parada `<|im_end|>` y `<|im_start|>`.
+- Razonamiento de cadena de pensamiento ("thinking mode" en la plantilla: variable `preserve_thinking` / `keep_past_thinking`), lo cual sugiere capacidad para modo think aunque la información no describe la etiqueta exacta.
+- Tool calling y function calling, con un formato de prompt `# Tools <tools>...</tools>` y respuestas `<tool_call>{...}</tool_call>` documentado en la model card.
+- Razonamiento matemático (el corpus de calibración incluye GSM8K y hay evaluación en AIME25).
+- Generación y comprensión de código (el corpus incluye `python_code_instructions_18k_alpaca`).
+- Capacidad multilingüe: ocho idiomas (inglés, árabe, chino, francés, alemán, japonés, coreano y español).
+- Ejecución local en runtimes GGUF: llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
+- Contexto largo de hasta 128.000 tokens para conversaciones o documentos extensos.
 
 ## Casos de uso
-
-- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno y recordar historial extenso gracias a sus 128.000 tokens de contexto, sin reentrenamiento.
-- Funcion intermedia en agentes basados en LLM: la plantilla embebida admite function calling en JSON, por lo que el modelo puede decidir que herramienta invocar en pipelines de automatizacion de procesos.
-- Asistencia a programadores en local: generacion de fragmentos de codigo y explicacion en el editor (VS Code con extension de Ollama o LM Studio), sin enviar codigo a la nube.
-- Procesamiento de documentos muy largos: resumenes, extraccion de datos y preguntas sobre contratos, actas o incidencias de hasta 128K tokens en una sola pasada.
-- Chatbot multilingue: responde en los ocho idiomas soportados (incluido espanol) para soporte en entornos con equipos o clientes internacionales.
-- Motor de inferencia en dispositivos edge: su tamano (~1,17B y 2 GB para la familia de cuantizaciones) permite ejecucion en portatiles, mini-PC o MAC con GPU integrada.
-- Razonamiento asistido en tareas matematicas basicas: puede usarse en tutores educativos o validaciones escolares (no apto como calculadora fiable por el riesgo de alucinacion).
-- Backend en herramientas RAG ligeras: combinado con un buscador de documentos largos, puede procesar varios fragmentos recuperados en el mismo contexto.
+- Asistente conversacional local en escritorio o portátil: su rango de 1,17B y los perfiles IQ4 permiten ejecutarlo de forma privada en una CPU con suficiente RAM o en una GPU consumer, manteniendo el contexto de hasta 128.000 tokens para diálogos largos.
+- Agente con herramientas en entornos de desarrollo: el formato documentado de `<tool_call>` y `<tools>` permite integrar el modelo como planificador de llamadas a APIs en pipelines internos donde no se pueda enviar datos a la nube.
+- Resumen y Q&A sobre documentación extensa: aprovechar los 128K de contexto para procesar contratos, informes o bases de código en una sola pasada usando llama.cpp con `--jinja` y la plantilla embebida.
+- Componente de atención al cliente en español y otros idiomas: la lista de ocho idiomas y la plantilla ChatML encajan con bots multi-idioma alojados en infraestructura propia con Ollama.
+- Generación de código y explicaciones en herramientas de productividad (LM Studio, Jan, Open WebUI): el modelo está cuantizado con un corpus que contiene código y CoT, lo que ayuda a preservar la calidad en tareas de programación.
+- Clasificación y generación de texto en dispositivos con recursos limitados ("edge"): al ser GGUF con perfil de 3 y 4 bits, resulta viable en dispositivos con CPU de gama media y pocos gigabytes de RAM.
+- Prototipado offline de agentes de varios pasos: sus resultados en IFEval/Multi-IF del modelo base (86,23 y 60,98) lo hacen útil para experimentar con seguimiento de instrucciones complejo sin coste de API.
 
 ## Benchmarks y rendimiento
-
-Cifras cedidas por el autor del modelo base, previas a la cuantizacion; el repo no reporta cifras tras la cuantizacion:
+Los únicos datos publicados son los del modelo base antes de cuantizar, copiados del repositorio de LiquidAI; no se han publicado mediciones específicas de estas cuantizaciones IQ.
 
 | Modelo | GPQA | MMLU-Pro | IFEval | IFBench | Multi-IF | AIME25 | BFCLv3 |
-|---|---:|---:|---:|---:|---:|---:|---:|
+|---|---|---|---|---|---|---|---|
 | LFM2.5-1.2B-Instruct | 38,89 | 44,35 | 86,23 | 47,33 | 60,98 | 14,00 | 49,12 |
 | Qwen3-1.7B (instruct) | 34,85 | 42,91 | 73,68 | 21,33 | 56,48 | 9,33 | 46,30 |
 | Granite 4.0-1B | 24,24 | 33,53 | 79,61 | 21,00 | 43,65 | 3,33 | 52,43 |
 | Llama 3.2 1B Instruct | 16,57 | 20,80 | 52,37 | 15,93 | 30,16 | 0,33 | 21,44 |
 | Gemma 3 1B IT | 24,24 | 14,04 | 63,25 | 20,47 | 44,31 | 1,00 | 16,64 |
 
-No se han publicado resultados de benchmarks especificos para las cuantizaciones IQ4_NL, IQ4_XS o IQ3_M en la informacion disponible.
+Estos valores corresponden al modelo sin cuantizar y no deben interpretarse como rendimiento de los GGUF IQ3_M/IQ4_XS/IQ4_NL.
 
 ## Requisitos de hardware
-
-- VRAM estimada: el repo completo ocupa 2,0 GB, por lo que cada fichero cuantizado deberia situarse en el rango aproximado de 0,6-1,0 GB (IQ3_M en el extremo inferior, IQ4_XS/IQ4_NL cerca del superior), dependiendo de la variante.
-- Cabe en cualquier GPU de consumo moderna con 4 GB o mas; tambien en CPU con 8-16 GB de RAM al usar llama.cpp con offload parcial.
-- GPU recomendadas: cualquier GPU NVIDIA/AMD con >=4 GB para cuantizaciones IQ4, >=6 GB para contexto largo o batch grande. No se recomienda hardware de datacenter (A100/H100) por el tamano del modelo.
-- Opciones de despliegue soportadas: llama.cpp, Ollama, LM Studio, Jan, Open WebUI, `--jinja` para la plantilla de chat. La model card no menciona vLLM ni TGI como destinos oficiales de esta cuantizacion.
-- Latencia y throughput: no disponibles; no se reportan mediciones.
+- VRAM estimada de inferencia: no se indica en la información; para referencia según el repo (2,0 GB en total para todos los archivos), los IQ4 pesan típicamente menos de 1 GB por archivo y IQ3_M aún menos, por lo que la inferencia cabe en menos de 2 GB de VRAM o RAM. Los pesos completos de 1,17B parámetros en float16 rondan los 2,3 GB.
+- GPU recomendadas: no se enumera ninguna en la información; por tamaño, las cuantizaciones IQ deberían ejecutarse en GPU consumer con 4–8 GB de VRAM (por ejemplo RTX 3060, RTX 4060, RTX 4090) y también en A100/H100 por compatibilidad, si bien el perfil apunta a hardware de bajo consumo.
+- Caben en GPU consumer: sí, presumiblemente cualquier GPU con 4 GB o más de VRAM; el detalle exacto no está en la fuente.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan y Open WebUI son compatibles explícitamente; la plantilla Jinja2 embebida permite usar `--jinja`. No se menciona compatibilidad con vLLM ni TGI en la información disponible (el tag `endpoints_compatible` del Hub sugiere uso en endpoints gestionados, pero no hay detalle).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| LFM2.5-1.2B-Instruct (estas cuantizaciones) | 1,17B | 128.000 tokens | other | GGUF en HF; base en LiquidAI/LFM2.5-1.2B-Instruct |
+| Qwen3-1.7B (instruct) | 1,7B | no disponible en la fuente | no disponible | resultados citados como comparable de rendimiento |
+| Granite 4.0-1B | 1B | no disponible en la fuente | no disponible | resultados citados como comparable |
+| Llama 3.2 1B Instruct | 1B | no disponible en la fuente | no disponible | resultados citados como comparable |
+| Gemma 3 1B IT | 1B | no disponible en la fuente | no disponible | resultados citados como comparable |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| **LFM2.5-1.2B-Instruct (esta edicion)** | 1,17 B | 128K | other | GGUF en ggufvault; original en LiquidAI | Contexto muy largo, multilingue (8 idiomas), tool calling |
-| Qwen3-1.7B-Instruct | 1,7 B | no disponible en la info | no disponible | GGUF en multiples repos | Mencionado en la tabla de benchmarks |
-| Granite 4.0-1B | 1 B | no disponible en la info | no disponible | GGUF en multiples repos | Buen BFCLv3 pero inferior a LFM en GPQA/MMLU-Pro |
-| Llama 3.2 1B Instruct | 1 B | no disponible en la info | no disponible | GGUF en multiples repos | Peor en la tabla comparativa |
-| Gemma 3 1B IT | 1 B | no disponible en la info | no disponible | GGUF en multiples repos | Peor em MMLU-Pro y BFCLv3 |
+En rendimiento del modelo base, LFM2.5-1.2B-Instruct supera a los cuatro comparables en MMLU-Pro, GPQA, IFEval, IFBench, Multi-IF y AIME25, mientras que Granite 4.0-1B obtiene mejor puntuación en BFCLv3 (52,43 frente a 49,12) y Qwen3-1.7B le sigue de cerca. No se han publicado tablas comparativas específicas de los archivos cuantizados frente a otras cuantizaciones del mismo modelo.
 
 ## Limitaciones y advertencias
-
-- Sesgos: no se detallan en la model card; cualquier modelo de 1B hereda sesgos de sus datos de entrenamiento. Se recomienda evaluacion propia en aplicaciones sensibles.
-- Riesgo de alucinacion: alto dado el tamano (1B), especialmente en tareas factuales o de razonamiento matematico prolongado (AIME25 = 14,00).
-- Idiomas: los ocho idiomas listados (en, ar, zh, fr, de, ja, ko, es) pueden presentar calidad desigual; la model card no reporta metricas por idioma.
-- Contexto largo: la ventana de 128K tokens es util teoricamente, pero los modelos pequenos tienden a degradar la atencion en posiciones lejanas; no se han publicado evaluaciones especificas ("needle in a haystack") para este modelo en la informacion disponible.
-- Licencia `other`: no queda claro el termino comercial exacto; hay que revisar la licencia original de LiquidAI antes de uso en produccion.
-- Cuantizacion IQ3_M puede degradar sensiblemente tareas de tool calling (BFCLv3 49,12 en el modelo base) frente a Q4 o Q8; validar con evals propias si el caso de uso depende de function calling.
-- La plantilla ChatML usa tokens `<|im_start|>` / `<|im_end|>`: si el cliente no respeta la plantilla Jinja embebida, la calidad de salida baja drasticamente.
-- Este repo es una cuantizacion de terceros (ggufvault) no oficial de LiquidAI; para uso en produccion se recomienda validar la variante y fijar version/hash.
-- El modelo no es multimodal (texto unicamente segun el pipeline y los archivos indicados); no asumir vision o audio.
-- Repo reciente (creado el 2026-12-23): ecosistema y pruebas de la comunidad aun limitados (0 likes, ~1067 descargas en la informacion disponible).
+- Sesgos conocidos: no se documentan sesgos en la información; como modelo base multilingüe de 1,17B, es esperable un sesgo lingüístico hacia el inglés, pero la fuente no lo confirma.
+- Riesgo de alucinación: no se cuantifica; en modelos pequeños de 1B el riesgo es alto en tareas de conocimiento factual (GPQA 38,89 y MMLU-Pro 44,35 no son puntuaciones altas en términos absolutos).
+- Limitaciones de contexto o idioma: el contexto máximo de la arquitectura es 128.000 tokens, pero no se indica si la cuantización IQ mantiene la misma ventana efectiva; los ocho idiomas están declarados, aunque no se da ningún desglose de calidad por idioma.
+- Restricciones de licencia para uso comercial: la licencia es "other" y no se ha incluido en la información el texto de esa licencia; es imprescindible revisar la licencia del modelo base LiquidAI/LFM2.5-1.2B-Instruct antes de usarlo comercialmente.
+- Caveat de cuantización: el autor recomienda cuantizaciones estáticas estándar (Q8_0, Q6_K, Q5_K_M, Q4_K_M) en un repositorio separado; los IQ4_* e IQ3_M pueden degradar sensiblemente tareas de razonamiento y tool calling en comparación con el modelo original.
+- Formato de tool calling: el prompt documentado requiere construir la sección `# Tools <tools>...</tools>` y parsear `<tool_call>`; el soporte puede variar entre runtimes (Ollama, LM Studio) si no aplican la plantilla Jinja correctamente.
+- Advertencia técnica de la fuente: los "thinking mode" y etiquetas think dependen de la plantilla; no está documentado el comportamiento fuera de ChatML.
+- En la model card el chip de contexto indica 125K y la tabla de overview 128.000; esta discrepancia conviene verificarla contra la longitud real configurada en el runtime.
 
 ## Enlaces
-
-- Repositorio HF de esta cuantizacion: https://huggingface.co/ggufvault/LFM2.5-1.2B-Instruct-i1-GGUF
-- Modelo base instruct: https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct
-- Modelo base preentrenado: https://huggingface.co/LiquidAI/LFM2.5-1.2B-Base
-- Cuantizaciones K-quants alternativas: https://huggingface.co/ggufvault/LFM2.5-1.2B-Instruct-GGUF
-- Perfil del cuantizador: https://huggingface.co/ggufvault
+- Repositorio GGUF (este): https://huggingface.co/ggufvault/LFM2.5-1.2B-Instruct-i1-GGUF
+- Autor: https://huggingface.co/ggufvault
+- Modelo base: https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct
+- Base base: https://huggingface.co/LiquidAI/LFM2.5-1.2B-Base
+- Cuantizaciones K-quant estándar: https://huggingface.co/ggufvault/LFM2.5-1.2B-Instruct-GGUF
 - llama.cpp: https://github.com/ggml-org/llama.cpp

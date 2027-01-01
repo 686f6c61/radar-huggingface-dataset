@@ -2,107 +2,95 @@
 
 ## Resumen
 
-Naidan-Ancient-Roman-Men es un LoRA de generación de imágenes de un solo archivo (single-file) publicado por Rupert-Griffin12 bajo la serie Naidan. Está diseñado para modelos de difusión del tipo Krea 2 y se activa con el token `ancientromanmale`, orientado a representar hombres adultos romanos en escenas cotidianas: túnicas cortas, cinturones, sandalias, patios, pórticos y talleres.
+Naidan-Ancient-Roman-Men (denominado «古罗马日常 · Ancient Roman Men») es un LoRA de generación de imágenes por difusión, publicado por Rupert-Griffin12, orientado a retratos y escenas de hombres adultos en un contexto de la antigua Roma cotidiana: túnicas cortas, cinturones, sandalias, patios, columnatas y talleres. El modelo complementa un checkpoint base de la familia Krea 2 y se distribuye como archivo único en formato safetensors de 228,6 MB dentro de un repositorio de 0,2 GB.
 
-El modelo no resuelve un problema técnico de IA generalista, sino uno de estilización y consistencia temática: sesga al modelo base hacia una estética histórica concreta con detalles de vestimenta y entorno coherentes. Es relevante para creadores gráficos que trabajan con ComfyUI o modelos de difusión tipo Krea 2 y necesitan generar retratos históricos de estilo romano con prompts cortos y un único disparador.
+El LoRA resuelve un problema acotado: fijar el vocabulario visual de la indumentaria romana cotidiana y de las actividades artesanales (panadería, alfarería, escritura, carpintería, textil, cuero, mercado) sin depender de prompts largos y frágiles. Se activa con la palabra clave `ancientromanmale` y espera que el interior del prompt describa color de la túnica, acción y un escenario concreto; el autor documenta un conjunto de 100 imágenes sintéticas con 100 descripciones en inglés.
 
-El repositorio contiene un único archivo safetensors de aproximados 228,6 MB (tamaño de repositorio de 0,2 GB), lo cual es coherente con un LoRA de rango bajo. La información disponible sobre arquitectura interna del LoRA, parámetros y datos de entrenamiento es limitada: la model card indica un conjunto fuente de 100 imágenes sintéticas con 100 descripciones en inglés.
+Es relevante para desarrolladores e investigadores que construyan pipelines de generación de imágenes con ComfyUI o difusión en un solo archivo y necesiten un adaptador ligero, de licencia permisiva con cláusula adicional, para ilustración histórica, documentación de vestuario o generación de assets con control temático. Su alcance es estrictamente de imagen: no es un modelo de lenguaje ni un modelo multimodal.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre modelo de difusión (checkpoint base sugerido: Krea 2) |
-| Parámetros totales | No disponible |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (generación de imágenes) |
-| Tipos de cuantización | Archivo single-file safetensors; no se listan cuantizaciones adicionales |
-| Idiomas soportados | Chino (zh), inglés (en) en los prompts |
-| Licencia | No disponible |
-| Formato de pesos | Safetensors (diffusion-single-file) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre modelo de difusión de texto a imagen; librería `diffusion-single-file` |
+| Parámetros totales | no disponible (el repo ocupa 0,2 GB; el archivo de pesos 228,6 MB) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (el modelo base Krea 2 determina la longitud máxima del prompt) |
+| Tipos de cuantización | no disponible (archivo safetensors en precisión no especificada; el ejemplo usa un checkpoint base en `fp8`) |
+| Idiomas soportados | zh, en |
+| Licencia | mitnc-1.0 (etiquetada como `other` en Hugging Face, con enlace a LICENSE en el repositorio) |
+| Formato de pesos | safetensors (archivo único: `ancientRomanMenTunics_v1--v3384665.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un LoRA (Low-Rank Adaptation) aplicado sobre un modelo de difusión de texto a imagen del ecosistema Krea 2, distribuido como un único archivo safetensors con etiqueta `diffusion-single-file` para uso en ComfyUI. No se documenta rango, dimensiones, módulos objetivo ni detalles del checkpoint base más allá del ejemplo publicado (`darkbeast3_krea2_fp8`).
+Se trata de un LoRA, es decir, de un conjunto de matrices de bajo rango que se inyectan en las capas de atención y proyección de un modelo de difusión preentrenado, en este caso de la familia Krea 2. El adaptador no se ejecuta de forma autónoma: requiere cargar un checkpoint base compatible (el ejemplo registrado emplea `darkbeast3_krea2_fp8`) y aplicar el LoRA con una fuerza determinada; en la muestra pública documentada la intensidad es 0,82, con 28 pasos, CFG 1,35 y muestreador Euler con planificador simple. El repositorio no publica detalles de rango, capas objetivo ni hiperparámetros de entrenamiento.
 
-El entrenamiento se realizó, según la model card, sobre un conjunto de 100 imágenes sintéticas emparejadas con 100 descripciones en inglés. Las temáticas del dataset abarcan túnicas cortas, cinturones, sandalias, poses naturales de pie, sentado y laboral, escenas en patios, pórticos, casas, calles y talleres, con actividades como sujetar cerámica, preparar pan, escribir, modelar arcilla, trabajar la madera, los tejidos y el cuero. Las personas incluyen variedad de rostros, tonos de piel, peinados (cabello oscuro y claro) y complexiones, con tomas de cuerpo entero, tres cuartos y planos más cercanos. No se documenta el uso de RLHF, DPO ni métodos de alineación.
+El conjunto de entrenamiento documentado consta de 100 imágenes sintéticas con 100 descripciones en inglés. Las imágenes cubren hombres adultos de distintos rostros, tonos de piel, peinados (cabello oscuro y claro) y complexiones, en planos de cuerpo entero, tres cuartos y primeros planos de trabajo. La indumentaria se centra en túnicas hasta la rodilla de tonos claros o terrosos, con cinturones sencillos y sandalias, y una selección menor de escenas con toga formal. No se documenta el uso de RLHF, DPO ni ningún proceso de ajuste por preferencias; al ser un adaptador de difusión, el control de calidad procede del conjunto de datos y de la selección de muestras.
 
 ## Capacidades
 
-- Generación de imágenes de hombres adultos romanos mediante el disparador `ancientromanmale`.
-- Control mediante prompts en inglés (y soporte declarado de chino) con la convención `Caption:` tras el trigger.
-- Representación de túnicas cortas, cinturones tejidos, sandalias, togas formales y vestimenta en tonos claros y tierra.
-- Escenas de vida cotidiana: patios, pórticos, casas, calles y talleres.
-- Actividades concretas: cerámica, panadería, escritura, modelado de arcilla, carpintería, tejidos, cuero y mercado.
-- Variedad de personajes: distintos rostros, tonos de piel, peinados, complexiones y cabello claro u oscuro.
-- Encuadres flexibles: cuerpo entero, tres cuartos y planos de trabajo más cercanos.
-- Compatible con ComfyUI y con el ecosistema de modelos Krea 2.
-- No se documentan capacidades de visión, audio, tool calling ni razonamiento.
+- Generación de imágenes de texto a imagen mediante un LoRA sobre Krea 2, con la palabra clave de activación `ancientromanmale`.
+- Representación de indumentaria romana cotidiana: túnicas cortas, cinturones tejidos o de cuerda, sandalias y togas para escenas formales.
+- Escenarios históricos: patios, columnatas, viviendas, calles y talleres artesanales.
+- Actividades concretas: sostener cerámica, preparar pan, escribir, modelar arcilla, carpintería, manipulación de tejidos, trabajo de cuero y escenas de mercado.
+- Variedad de sujetos: distintos rostros, tonos de piel, peinados y complexiones.
+- Encuadres múltiples: cuerpo entero, tres cuartos y planos más cercanos de trabajo.
+- Compatibilidad con ComfyUI y con flujos de difusión de archivo único; el autor indica que algunas muestras se generaron con otros LoRA adicionales cargados en paralelo.
+- No dispone de tool calling, razonamiento multi-paso, agentes, modo de pensamiento, visión de entrada ni audio. No es un modelo de lenguaje.
 
 ## Casos de uso
 
-- **Ilustración histórica para libros y cómics:** el LoRA permite generar retratos de romanos en túnica con prompts breves usando el trigger `ancientromanmale` y descripciones de acción y escenario, manteniendo coherencia de vestuario y entorno.
-- **Creación de material de ambientación para juegos de rol o videojuegos:** se pueden generar personajes NPC con vestimenta romana coherente en patios, pórticos y talleres, útiles para prototipado visual de personajes y escenarios.
-- **Prototipado de vestuario y atrezo:** las descripciones de túnicas, cinturones y sandalias permiten iterar sobre paletas y tipos de prenda antes de pasar a diseño detallado, útil en producción de vestuario o dirección de arte.
-- **Moodboards para producciones audiovisuales de época:** combinando el LoRA con el checkpoint Krea 2, se obtienen rápidamente tableros de referencias con luz natural, materiales (yeso, madera, ladrillo) y actividades cotidianas.
-- **Generación de fondos y escenas para contenido editorial online:** artículos sobre historia romana o divulgación pueden ilustrarse con escenas de mercado, panadería o escritura siguiendo la receta de prompts de la model card.
-- **Estudios de personaje con diversidad de rasgos:** la variabilidad documentada de rostros, tonos de piel, cabello y complexiones permite generar galerías de personajes para proyectos narrativos o de ilustración.
-- **Integración en flujos ComfyUI para automatización de variaciones:** el archivo single-file safetensors puede conectarse en un grafo ComfyUI para producir lotes de escenas con el mismo estilo y trigger, útil en pipelines de generación por lotes.
+- Ilustración histórica para editorial: generar escenas de vida cotidiana romana con encuadres y actividades controlados mediante `Caption:`, útil para libros de divulgación y material educativo que requiere variedad de personajes sin repetir el mismo rostro.
+- Documentación de vestuario y recreación: producir referencias visuales de túnicas, cinturones, sandalias y togas con colores y materiales especificados en el prompt, para guionistas de vestuario, historiadores o equipos de producción.
+- Generación de assets para videojuegos y series: crear retratos de personajes secundarios y fondos de taller o mercado con coherencia temática, usando el LoRA con fuerza moderada para no imponer el estilo en exceso.
+- Prototipado rápido en ComfyUI: integrar el adaptador en un grafo de texto a imagen con checkpoint Krea 2 y una fuerza en torno a 0,82 para obtener variaciones controladas de una misma escena cambiando solo la acción y el color de la túnica.
+- Creación de contenido en plataformas de modelos: el autor publica el LoRA en Civitai con muestras y parámetros reproducibles, de modo que la comunidad puede replicar los resultados con el mismo checkpoint, pasos, CFG y muestreador.
+- Material para museos y exposiciones: generar reconstrucciones ilustrativas de oficios antiguos (alfarería, panadería, carpintería, cuero) para paneles divulgativos, al estar el conjunto entrenado específicamente sobre esas actividades.
+- Investigación sobre adaptadores de bajo rango: el artefacto sirve como caso de estudio de un LoRA entrenado con 100 imágenes y 100 captions, útil para analizar cuánta cobertura temática logra un adaptador pequeño y cómo responde a la fuerza de aplicación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no aporta métricas cuantitativas de calidad visual, ni comparativas frente a otras referencias. Se documenta únicamente una configuración de ejemplo para la versión Krea 2:
-
-| Versión | Checkpoint | Fuerza LoRA | Pasos | CFG | Sampler / Scheduler |
-|---|---|---|---|---|---|
-| Krea 2 (con otros LoRA cargados) | `darkbeast3_krea2_fp8` | 0,82 | 28 | 1,35 | Euler · simple |
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- El archivo LoRA ocupa aproximadamente 228,6 MB (repositorio de 0,2 GB), por lo que su carga en memoria es marginal frente al checkpoint base.
-- La VRAM necesaria viene dominada por el checkpoint de difusión asociado (por ejemplo, `darkbeast3_krea2_fp8`); no se dispone de cifras oficiales de VRAM para ese checkpoint en la información proporcionada.
-- No se especifican GPU recomendadas (A100, H100, RTX 4090, etc.) en la documentación disponible.
-- El LoRA está etiquetado para ComfyUI, lo que permite su uso en GPU de consumo compatibles con el checkpoint base; no se detallan modelos concretos.
-- Opciones de despliegue: ComfyUI (documentado); otros entornos (vLLM, llama.cpp, Ollama, TGI) no aplican a un LoRA de difusión o no están documentados.
-- No se documentan latencia ni throughput.
+- VRAM para inferencia: no disponible de forma específica. El LoRA ocupa 228,6 MB en disco y su huella en VRAM es muy reducida frente al checkpoint base, que es quien determina el consumo real (no publicado).
+- GPU recomendadas: no disponible. El ejemplo documentado emplea un checkpoint en `fp8`, lo que sugiere despliegues con GPUs consumer de gama alta, pero el autor no publica requisitos.
+- Cabe en GPU consumer: no disponible como dato confirmado; el tamaño del adaptador no lo impide, pero depende del checkpoint base cargado.
+- Opciones de despliegue: ComfyUI (etiqueta explícita en el repositorio), flujos de difusión de archivo único (`diffusion-single-file`), y en general cualquier runtime que cargue LoRA sobre Krea 2. No se documentan opciones como vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Parámetros de muestreo documentados: 28 pasos, CFG 1,35, muestreador Euler con planificador simple, fuerza de LoRA 0,82.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamaño / archivo | Temática | Licencia | Disponibilidad |
+| Modelo | Tipo | Tamaño | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Naidan-Ancient-Roman-Men | LoRA single-file para Krea 2 | 228,6 MB | Hombres romanos, vida cotidiana | No disponible | Hugging Face + Civitai |
-| Naidan Ancient Egyptian Men | LoRA de la misma serie | No disponible | Hombres del antiguo Egipto | No disponible | Hugging Face (misma colección) |
-| Naidan Young Viking Male | LoRA de la misma serie | No disponible | Hombres nórdicos altomedievales | No disponible | Hugging Face (misma colección) |
-| Naidan Young Medieval European Men | LoRA de la misma serie | No disponible | Hombres medievales europeos | No disponible | Hugging Face (misma colección) |
+| Naidan-Ancient-Roman-Men | LoRA sobre Krea 2, texto a imagen | 228,6 MB el adaptador; repo de 0,2 GB | mitnc-1.0 (`other`) | Hugging Face y Civitai | Requiere checkpoint Krea 2; palabra clave `ancientromanmale`; 100 imágenes sintéticas de entrenamiento |
+| Checkpoint base Krea 2 (p. ej. `darkbeast3_krea2_fp8`) | Modelo de difusión completo | no disponible | no disponible | utilizado en las muestras públicas | Sin el LoRA no tiene sesgo hacia vestuario romano cotidiano |
+| Otros LoNAdA temáticos del mismo autor (serie «Naidan People») | LoRA temáticos (p. ej. Modern Guofeng Men) | no disponible | mitnc-1.0 | Hugging Face | Mismo formato, licencia y esquema de palabra clave y `Caption:` |
 
-Los modelos comparables más directos son los otros LoRA de la colección Krea2-MOSS de Rupert-Griffin12, que comparten formato, pipeline y metodología de entrenamiento, diferenciándose en la temática histórica. No se dispone de benchmarks objetivos para establecer comparativas cuantitativas.
+Los modelos alternativos de la misma categoría no están documentados en la información disponible; solo se confirma la existencia de otros adaptadores de la serie del mismo autor.
 
 ## Limitaciones y advertencias
 
-- La licencia no está disponible en el repositorio; antes de un uso comercial es imprescindible consultar los términos en Civitai (enlace en la model card).
-- El LoRA está fuertemente sesgado al tema y al vocabulario del dataset: fuera de escenas romanas, vestuario en túnica o actividades documentadas, el efecto esperado puede degradarse.
-- Entrenado exclusivamente con 100 imágenes sintéticas, lo que limita la variedad real de rostros, iluminación y escenarios respecto a un dataset naturalista.
-- Requiere el checkpoint base adecuado (Krea 2 emitido como `darkbeast3_krea2_fp8` en el ejemplo); usarlo sobre otros modelos de difusión puede producir resultados no deseados.
-- Los prompts de ejemplo están en inglés; el soporte de chino está declarado en los metadatos, pero no se documentan ejemplos en ese idioma.
-- Riesgo de alucinación visual: elementos históricos (togas, materiales, arquitectura) pueden aparecer con imprecisiones, por lo que conviene revisión humana en contextos editoriales o didácticos.
-- No se documenta el rango ni la arquitectura del LoRA, lo que dificulta reproducir exactamente sus condiciones de entrenamiento.
-- El repositorio muestra 0 descargas y 0 likes en el momento de la consulta, por lo que no se dispone de evidencia comunitaria sobre su comportamiento en producción.
+- Sesgo de dominio: el adaptador está entrenado exclusivamente sobre un conjunto de 100 imágenes sintéticas de hombres adultos; el sesgo hacia esa demografía y hacia indumentaria clara o terrosa es fuerte y puede contaminar prompts sobre mujeres, niños o vestimenta de élite.
+- No es autónomo: sin un checkpoint base Krea 2 compatible no produce resultados; la licencia del checkpoint base puede imponer condiciones adicionales no cubiertas por este repositorio.
+- Riesgo de alucinación visual: las imágenes son sintéticas y generadas, no reconstrucciones arqueológicas verificadas; detalles de tejidos, herramientas o arquitectura pueden ser anacrónicos o incorrectos.
+- Falta de trazabilidad del entrenamiento: no se publican hiperparámetros del LoRA (rango, capas objetivo, épocas) ni la procedencia de las 100 imágenes sintéticas, lo que dificulta auditar el sesgo del adaptador.
+- Restricciones de licencia: la licencia se identifica como `mitnc-1.0` y la etiqueta de Hugging Face figura como `other`; deben revisarse las condiciones del archivo LICENSE del repositorio antes de uso comercial, especialmente si existen cláusulas de uso no comercial.
+- Cobertura lingüística limitada: el repositorio declara zh y en; no hay evidencia de buen comportamiento con prompts en castellano.
+- Rendimiento no medido: no hay benchmarks ni métricas objetivas publicadas, por lo que la calidad debe evaluarse con muestras propias.
+- Bajo uso público: 13 descargas y 1 «me gusta» en el momento de la ficha; no existe validación amplia de la comunidad.
+- Ejemplos con otros adaptadores: la muestra documentada incluye otros LoRA cargados en paralelo, de modo que los resultados reproducidos solo con este archivo pueden diferir.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Rupert-Griffin12/Naidan-Ancient-Roman-Men
-- Archivo de pesos (Krea 2, v3384665): https://huggingface.co/Rupert-Griffin12/Naidan-Ancient-Roman-Men/resolve/main/ancientRomanMenTunics_v1--v3384665.safetensors?download=true
-- Portafolio Naidan: https://rupert-griffin12-naidan-portfolio.static.hf.space/
-- Serie People: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/series/people
+- Repositorio en Hugging Face: https://huggingface.co/Rupert-Griffin12/Naidan-Ancient-Roman-Men
+- Licencia: https://huggingface.co/Rupert-Griffin12/Naidan-Ancient-Roman-Men/blob/main/LICENSE
+- Pesos (safetensors): https://huggingface.co/Rupert-Griffin12/Naidan-Ancient-Roman-Men/resolve/main/ancientRomanMenTunics_v1--v3384665.safetensors
+- Sumas de verificación: https://huggingface.co/Rupert-Griffin12/Naidan-Ancient-Roman-Men/blob/main/SHA256SUMS.txt
 - Guía de uso: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/guide
-- Página Krea 2 (v3384665): https://rupert-griffin12-naidan-portfolio.static.hf.space/#/v/3384665
-- Civitai (modelo y términos de uso): https://civitai.com/models/2985399
-- Civitai (versión 3384665): https://civitai.com/models/2985399?modelVersionId=3384665
-- Colección Krea2-MOSS-LoRA: https://huggingface.co/Rupert-Griffin12/Krea2-MOSS-LoRA-Collection
-- Relacionado (femenino/modernos guofeng): https://huggingface.co/Rupert-Griffin12/Krea2-MOSS-LoRA-Collection/blob/main/guides/2985402.md
-- Relacionado (hombres japoneses): https://huggingface.co/Rupert-Griffin12/Krea2-MOSS-LoRA-Collection/blob/main/guides/2985403.md
-- Relacionado (hombres egipcios): https://huggingface.co/Rupert-Griffin12/Krea2-MOSS-LoRA-Collection/blob/main/guides/2985392.md
-- Relacionado (vikingos jóvenes): https://huggingface.co/Rupert-Griffin12/Krea2-MOSS-LoRA-Collection/blob/main/guides/2985386.md
-- Relacionado (medievales europeos): https://huggingface.co/Rupert-Griffin12/Krea2-MOSS-LoRA-Collection/blob/main/guides/2901097.md
-- Relacionado (británicos victorianos): https://huggingface.co/Rupert-Griffin12/Krea2-MOSS-LoRA-Collection/blob/main/guides/3007840.md
-- Relacionado (cowboys): https://huggingface.co/Rupert-Griffin12/Krea2-MOSS-LoRA-Collection/blob/main/guides/2908862.md
+- Estadísticas de descargas: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/stats?work=2985399
+- Serie del autor: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/series/people/people-period
+- Ficha en Civitai: https://civitai.com/models/2985399?modelVersionId=3384665
+- Muestras en Civitai: https://civitai.com/images/144727177, https://civitai.com/images/144727171, https://civitai.com/images/144727175, https://civitai.com/images/144727170, https://civitai.com/images/144727181

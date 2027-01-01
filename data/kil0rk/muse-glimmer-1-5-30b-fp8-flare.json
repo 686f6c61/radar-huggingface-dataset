@@ -9,12 +9,12 @@
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
-  "library": null,
+  "library": "hyperflare",
   "languages": [],
   "tags": [
+    "hyperflare",
     "muse_glimmer",
     "flare",
-    "hyperflare",
     "hyperflare-runtime-core",
     "flare-runtime-core",
     "muse-glimmer",
@@ -36,7 +36,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 26,
+  "downloads_30d": 29,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

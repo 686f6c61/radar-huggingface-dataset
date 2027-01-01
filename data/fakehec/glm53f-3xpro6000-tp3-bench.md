@@ -2,111 +2,106 @@
 
 ## Resumen
 
-`fakehec/glm53f-3xpro6000-tp3-bench` es un repositorio de Hugging Face que no contiene un checkpoint entrenado, sino el material de referencia de una receta de despliegue y los resultados de benchmarks de serving de GLM-5.3-Flash, un modelo de lenguaje de la familia GLM (Zhipu AI / Z.ai), ejecutado con paralelismo tensorial en 3 rangos (TP3) sobre 3× NVIDIA RTX PRO 6000 Blackwell Max-Q de 96 GB. El repositorio está licenciado bajo MIT y su contenido principal es la documentación, configuración y datos de rendimiento publicados en un repositorio de GitHub asociado.
+GLM-5.3-Flash es un modelo de lenguaje de gran tamano de la familia GLM, evaluado en esta ficha en su variante cuantizada EXL3 a 4 bits por peso (4bpw) y en configuracion tensor-parallel sobre tres GPU. El repositorio `fakehec/glm53f-3xpro6000-tp3-bench` no contiene pesos: es una ficha de benchmarks de serving que documenta el rendimiento y la correccion de respuestas de GLM-5.3-Flash ejecutado con el motor TensorFold sobre tres NVIDIA RTX PRO 6000 Blackwell Max-Q de 96 GB y 300 W.
 
-El interés practico del material está en que documenta un despliegue en un único contenedor con ventana de contexto de 1.048.576 tokens, páginas KV en FP8, caché de prompt de 16 GiB y decodificación especulativa DFlash2 con un drafter cuantizado a 4 bits. El checkpoint utilizado es EXL3 4.0 bpw con un trasplante de `o_proj` (capas 15–43 + MTP).
+El checkpoint real referenciado es `Mia-AiLab/GLM-5.3-Flash-EXL3-4bpw-TensorFold`, en su variante *ablit* (con `o_proj` de las capas 15 a 43 y la capa MTP sustituidas). La configuracion emplea una ventana de contexto de 1.048.576 tokens, cache KV en fp8 y borrador especulativo DFlash2.
 
-La relevancia actual es la de ser un caso de estudio reproducible de serving de modelos GLM Flash en GPU Blackwell de 96 GB con TP3, incluyendo cuellos de botella de prefill observados entre configuraciones TP2 y TP3. No hay información sobre el modelo base GLM-5.3-Flash en los datos proporcionados (número de parámetros, arquitectura interna, datos de entrenamiento).
+La relevancia actual reside en que documenta el despliegue de un modelo de contexto de un millon de tokens en hardware de estacion de trabajo (tres GPU Blackwell de 96 GB), con correcciones de kernel necesarias para TP3 y resultados verificados de velocidad y precision. La version inicial de la ficha publicaba cifras de un motor que daba respuestas incorrectas; esas cifras fueron retiradas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo base GLM no disponible; checkpoint en formato EXL3 4.0 bpw (quantized weight format) |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible |
-| Longitud de contexto | 1.048.576 tokens (en el despliegue documentado) |
-| Tipos de cuantizacion | EXL3 a 4,0 bpw (checkpoint); drafter DFlash2 en 4 bits; KV cache en FP8 |
-| Idiomas soportados | No disponible |
+| Arquitectura | no disponible (familia GLM; checkpoint EXL3-4bpw con capa MTP y borrador especulativo DFlash2) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | 1.048.576 tokens |
+| Tipos de cuantizacion | EXL3 a 4 bits por peso (4bpw); cache KV en fp8 |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | No disponible (checkpoint EXL3 4.0 bpw; sin confirmación de safetensors/GGUF) |
-
-Especificaciones del despliegue documentado:
-
-| Componente | Valor |
-|---|---|
-| GPU | 3× NVIDIA RTX PRO 6000 Blackwell Max-Q (96 GB cada una) |
-| Paralelismo | Tensor parallel TP3, un rango por GPU, un solo contenedor |
-| Cache KV | Páginas KV en FP8 |
-| Cache de prompt | 16 GiB |
-| Decodificacion especulativa | DFlash2, drafter de 4 bits |
-| Checkpoint | EXL3 4.0 bpw + trasplante `o_proj` en capas 15–43 + MTP |
+| Formato de pesos | checkpoint TensorFold EXL3-4bpw (variante *ablit*); pesos no incluidos en este repositorio |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no documenta la arquitectura interna de GLM-5.3-Flash ni sus datos de entrenamiento; solo describe el formato de checkpoint utilizado para el serving (EXL3 a 4,0 bpw) y un trasplante del módulo `o_proj` en las capas 15–43 junto con el módulo MTP (multi-token prediction, habitual en la familia GLM). El packing de pesos en EXL3 y el drafter DFlash2 a 4 bits indican un enfoque orientado a minimizar huella de memoria y habilitar decodificación especulativa.
+No se dispone de informacion sobre la arquitectura interna del modelo base (tipo de transformer, numero de capas, dimensiones o mecanismo de atencion) ni sobre el proceso de entrenamiento (tokens, composicion del dataset, RLHF o DPO). La informacion disponible se limita a la configuracion de despliegue.
 
-La configuración de inference combina tres técnicas sobre el modelo base: paralelismo tensorial en 3 rangos, una ventana de atención de 1.048.576 tokens con páginas KV en FP8, y decodificación especulativa con un rendimiento del drafter de aproximadamente 5,7 tokens por ronda de verificación. El README menciona una pregunta abierta en el repositorio de GitHub sobre la diferencia de prefill entre TP2 y TP3 (la configuración TP2 de octubre de 2026 medía 5,2–6,0k tok/s de prefill, frente a los 744–937 tok/s de TP3 en los resultados citados).
+En la configuracion evaluada, el modelo se ejecuta en tensor-parallel sobre tres GPU, con un checkpoint cuantizado EXL3 a 4 bits por peso en el que se han sustituido el `o_proj` de las capas 15 a 43 y la capa MTP. Se emplea cache KV en formato fp8 y decodificacion especulativa con borrador DFlash2. El despliegue TP3 requirio dos parches al motor TensorFold: una espera ausente en el kernel que escribe la cache KV en fp8 (que provocaba respuestas incorrectas) y una correccion en el intercambio entre GPU que hacia que cada GPU enviase a dos pares simultaneamente, lo que ralentizaba el prefill unas cinco veces.
 
 ## Capacidades
 
-- Generación de texto en inglés no confirmado; el repositorio cita pruebas con "prose" y "code", es decir, texto en prosa y código.
-- Decodificacion especulativa integrada mediante DFlash2 con drafter de 4 bits.
-- Token prediction múltiple (MTP) por parte del checkpoint modificado.
-- Ventana de contexto larga operativa de 1.048.576 tokens con caché de prompt de 16 GiB.
-- Serving con paralelismo tensorial TP3 y un rango por GPU en un único contenedor.
-- Sin datos sobre tool calling, agentes, multimodalidad, matemáticas o multilingüismo en la información disponible.
+- Generacion de texto en modo greedy (temperatura 0) con respuestas de chat de 512 tokens.
+- Procesamiento de contexto muy largo: se documento una peticion de 960.095 tokens que devolvio correctamente sus cinco numeros ocultos en 233 s.
+- Recuperacion de informacion en textos largos: 12 de 12 numeros ocultos en textos largos acertados.
+- Razonamiento: 9 de 9 preguntas de razonamiento acertadas.
+- Preguntas cortas: 78 de 78 acertadas a temperatura 0.
+- Decodificacion especulativa mediante borrador DFlash2.
+- Ejecucion en tensor-parallel con motor TensorFold.
+- Soporte de tool calling / function calling: no disponible.
+- Capacidades de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible.
+- Vision, audio u otras modalidades: no disponible.
 
 ## Casos de uso
 
-- Servir GLM-5.3-Flash en un nodo de 3 GPU Blackwell: la receta permite replicar un despliegue de ~1M de tokens de contexto en un único contenedor con TP3 y un rango por GPU, útil para entornos de evaluación interna con tres RTX PRO 6000.
-- Atender consultas con contexto de repositorios o conjuntos de documentos de cientos de miles de tokens: los 1.048.576 tokens de ventana junto con la caché de prompt de 16 GiB permiten mantener documento y conversación en contexto sin recuperación adicional.
-- Evaluar decodificación especulativa en producción: el rendimiento del drafter (~5,7 tokens por ronda) y los datos de decode de 304/324 tok/s (prosa/código) sirven para dimensionar el coste de verificación frente a decodificación autorregresiva.
-- Benchmark de rendimiento TP2 frente a TP3: los datos de prefill (937 / 744 / 864 tok/s para 4K / 16K / 64K) y la referencia TP2 de 5,2–6,0k tok/s permiten analizar la caída de throughput al añadir el tercer rango.
-- Streaming de código en herramientas de desarrollo: la velocidad de decode de 324 tok/s en código y las 4 secuencias concurrentes (agregado de 344–446 tok/s) dan un orden de magnitud de la capacidad de un nodo para autocompletado o generación asistida.
-- Investigación sobre packing EXL3 y trasplante de módulos: el caso documenta una modificación puntual de `o_proj` en capas 15–43 + MTP como receta reproducible para ajustar calidad de serving con peso cuantizado a 4,0 bpw.
+- Analisis de documentos masivos: el modelo procesa peticiones de hasta 960.095 tokens en una sola pasada (233 s con prefill a unos 4.967 tok/s), lo que permite extraer datos concretos de contratos, informes o expedientes completos sin recuperacion fragmentada.
+- Asistentes de chat de larga duracion: con una ventana de 1.048.576 tokens y 512 tokens por respuesta, es adecuado para conversaciones multi-turno con historial extenso.
+- Generacion de codigo en produccion: el modelo alcanza 287 tok/s en decode para codigo (rango 262-310), lo que permite integrarlo en pipelines de asistencia o revision de codigo con latencia reducida.
+- Serving con concurrencia moderada: con 4 streams produce 288 tok/s y con 8 streams 406 tok/s en total, util para desplegar varias sesiones simultaneas en un nodo de tres GPU.
+- Razonamiento y QA sobre textos largos: los resultados de 9/9 en razonamiento y 12/12 en recuperacion de numeros en textos largos lo hacen apto para tareas de verificacion de datos en documentos extensos.
+- Evaluacion de infraestructura de inferencia: el repositorio sirve como referencia reproducible (scripts, configuracion y datos crudos) para validar despliegues tensor-parallel en GPU Blackwell con motor TensorFold.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (motor en inactividad, 2026-12-29, decodificación greedy, contadores por petición):
+Resultados publicados en la ficha (greedy, peticiones sin cache, respuestas de chat de 512 tokens, contadores del motor, mediana):
 
-| Metrica | TP3, 3× RTX PRO 6000 |
+| Medida | 3 GPU |
 |---|---|
-| Prefill en frío, 4K tokens | 937 tok/s |
-| Prefill en frío, 16K tokens | 744 tok/s |
-| Prefill en frío, 64K tokens | 864 tok/s |
-| Decode, prosa, 512 tokens de salida | 304 tok/s |
-| Decode, código, 512 tokens de salida | 324 tok/s |
-| 4 flujos concurrentes, agregado | 344–446 tok/s |
-| Rendimiento del drafter | ~5,7 tokens por ronda de verificación |
+| Prefill, prompt de 3.500 tokens | 5.239 tok/s |
+| Prefill, prompt de 13.900 tokens | 5.212 tok/s |
+| Prefill, prompt de 55.400 tokens | 4.967 tok/s |
+| Decode, prosa | 160 tok/s (rango 100-224) |
+| Decode, codigo | 287 tok/s (rango 262-310) |
+| 4 streams, salida total | 288 tok/s |
+| 8 streams, salida total | 406 tok/s |
+| Prompt unico de 960.095 tokens | 233 s, cinco numeros ocultos devueltos |
 
-Referencia de la misma familia de motor en un despliegue TP2 (octubre de 2026): prefill de 5,2–6,0k tok/s y decode de 184 / 302 tok/s (prosa / código). La brecha de prefill entre TP2 y TP3 se documenta como cuestión abierta en el repositorio.
+Precision de respuestas (temperatura 0):
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+| Prueba | Resultado |
+|---|---|
+| Preguntas cortas | 78 / 78 |
+| Numeros ocultos en textos largos | 12 / 12 |
+| Preguntas de razonamiento | 9 / 9 |
+
+Las cifras de la primera version de la ficha (937 / 744 / 864 tok/s de prefill, 304 / 324 tok/s de decode y 5,7 tokens por ronda) quedan retiradas por proceder de un motor que daba respuestas incorrectas. No se publican resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- GPU: 3× NVIDIA RTX PRO 6000 Blackwell Max-Q de 96 GB (288 GB de VRAM agregada), un rango TP por GPU.
-- VRAM: no se especifica el consumo exacto por GPU; la receta asume 96 GB por tarjeta con checkpoint EXL3 4,0 bpw, KV en FP8 y 16 GiB de caché de prompt.
-- Cabe en GPU consumer: no hay datos; RTX PRO 6000 es una tarjeta de estación de trabajo profesional Blackwell, no una consumer estándar.
-- Opciones de despliegue: ninguna etiqueta de framework explícita en la información proporcionada; el repositorio describe un único contenedor con motor de serving y decodificación especulativa DFlash2. No se menciona vLLM, llama.cpp, Ollama ni TGI.
-- Throughput y latencia: ver tabla de benchmarks (decode 304–324 tok/s; agregado con 4 flujos 344–446 tok/s; prefill 744–937 tok/s en frío).
-- Requisito adicional: capacidad para drafter DFlash2 en 4 bits y gestión de páginas KV en FP8.
+- VRAM: se recomienda el perfil de tres NVIDIA RTX PRO 6000 Blackwell Max-Q de 96 GB cada una (288 GB en total) con tensor-parallel TP3; la cache KV en fp8 junto con una ventana de 1.048.576 tokens exige este volumen de memoria.
+- GPU recomendadas: 3x RTX PRO 6000 Blackwell Max-Q (96 GB, 300 W). No se documentan resultados en A100, H100 ni en GPU de consumo.
+- GPU de consumo: no disponible; no hay datos de ejecucion en RTX 4090 u otras GPU consumer.
+- Opciones de despliegue: motor TensorFold con el parche para TP3 (espera en el kernel de cache KV fp8 y correccion del intercambio entre pares). No se documentan despliegues en vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: prefill de 4.967 a 5.239 tok/s segun longitud de prompt; decode de 160 tok/s en prosa y 287 tok/s en codigo; 288 tok/s con 4 streams y 406 tok/s con 8 streams; 233 s para un prompt de 960.095 tokens.
 
 ## Comparativa con modelos similares
 
-| Criterio | glm53f-3xpro6000-tp3-bench | Despliegue TP2 de la misma familia (Oct 2026) | Otras alternativas GLM Flash |
-|---|---|---|---|
-| Parametros | No disponible | No disponible | No disponible |
-| Contexto | 1.048.576 tokens | No disponible | No disponible |
-| Prefill (4K–64K) | 937 / 744 / 864 tok/s | 5.200–6.000 tok/s | No disponible |
-| Decode prosa / código | 304 / 324 tok/s | 184 / 302 tok/s | No disponible |
-| Licencia | MIT | No disponible | No disponible |
-| Disponibilidad | Repositorio HF con receta y benchmarks; checkpoint base no incluido | Repositorio GitHub | No disponible |
-
-No se han encontrado en la información disponible modelos comparables con datos de parámetros, contexto o benchmarks de calidad.
+No disponible. La informacion proporcionada no incluye datos de modelos comparables de la misma categoria ni de la misma familia.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene un checkpoint utilizable directamente: es un conjunto de benchmarks y una receta de serving; el modelo GLM-5.3-Flash subyacente debe obtenerse por otra vía.
-- No hay información sobre sesgos, alucinaciones, cobertura de idiomas ni evaluación de calidad (benchmarks estándar).
-- Los resultados de rendimiento se miden en un motor en inactividad; la carga mixta y la contención de otras aplicaciones pueden reducir los números.
-- La caída de prefill entre TP2 (5,2–6,0k tok/s) y TP3 (744–937 tok/s) está reconocida como cuestión abierta, por lo que el escalado a 3 rangos puede no ser eficiente en prefill.
-- La receta depende de un trasplante de `o_proj` en capas 15–43 + MTP y de un drafter DFlash2 de 4 bits; la reproducibilidad fuera de esa configuración exacta no está garantizada.
-- Licencia MIT del repositorio de benchmarks; la licencia del modelo base no se indica en la información disponible y debe verificarse antes de uso comercial.
-- La cuantización EXL3 a 4,0 bpw implica degradación de precisión frente a pesos de referencia; no se reportan evaluaciones de calidad de la versión cuantizada.
+- Este repositorio no contiene pesos del modelo: es una ficha de benchmarks. Los pesos deben obtenerse de `Mia-AiLab/GLM-5.3-Flash-EXL3-4bpw-TensorFold`.
+- Los resultados de la version inicial de la ficha fueron retirados por proceder de un motor que daba respuestas incorrectas; cualquier cifra anterior debe descartarse.
+- El despliegue en TP3 requiere dos parches al motor TensorFold (kernel de cache KV fp8 e intercambio entre pares); sin ellos se producen respuestas incorrectas o un prefill hasta cinco veces mas lento.
+- Los benchmarks se obtuvieron en modo greedy con peticiones sin cache y respuestas de 512 tokens; el rendimiento en otros regimenes (muestreo, cache de prompt, respuestas mas cortas o mas largas) no esta documentado.
+- No hay informacion sobre sesgos, riesgo de alucinacion, idiomas soportados ni evaluaciones de seguridad.
+- La licencia MIT figura en la ficha del repositorio de benchmarks; no se especifica la licencia del checkpoint de pesos referenciado en la informacion disponible.
+- La variante *ablit* sustituye componentes del modelo (`o_proj` de capas 15-43 y capa MTP), por lo que puede diferir en comportamiento respecto al modelo original.
+- No se documenta soporte de tool calling, agentes, vision ni audio, por lo que no deben asumirse en produccion sin validacion propia.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/fakehec/glm53f-3xpro6000-tp3-bench
-- Repositorio de serving y benchmarks (MIT): https://github.com/fakehec/glm53f-3xpro6000-tp3
+- Checkpoint de pesos: https://huggingface.co/Mia-AiLab/GLM-5.3-Flash-EXL3-4bpw-TensorFold
+- Repositorio de benchmarks, parches y datos crudos: https://github.com/fakehec/glm53f-3xpro6000-tp3
+- Receta en 2 GPU de MiaAI-Lab: https://github.com/MiaAI-Lab/GLM-5.3-Flash-2x-RTX-PRO-6000-TensorFold
+- Motor TensorFold: https://github.com/ashhart/TensorFold

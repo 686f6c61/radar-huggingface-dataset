@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "onicubag/Hieronymus-9.9M-GGUF",
+  "slug": "onicubag-hieronymus-9-9m-gguf",
+  "author": "onicubag",
+  "url": "https://huggingface.co/onicubag/Hieronymus-9.9M-GGUF",
+  "created_at": "2027-01-01T08:11:21.000Z",
+  "updated_at": "2027-01-01T08:13:36.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "license:mit",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 29862276,
+  "parameters_human": "29.9M",
+  "storage_bytes": 275752448,
+  "storage_human": "276 MB",
+  "context_length": 1024,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

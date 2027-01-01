@@ -2,103 +2,89 @@
 
 ## Resumen
 
-Qwen3-ASR-1.7B-zh-TW-eagle3 es un modelo borrador (draft model) de decodificación especulativa basado en la arquitectura EAGLE-3, publicado por el usuario Maxkuo. No es un modelo de reconocimiento automático del habla por sí mismo: acompaña al modelo de transcripción Maxkuo/Qwen3-ASR-1.7B-zh-TW para acelerar su decodificación proponiendo los siguientes tokens, que el modelo principal verifica después en una sola pasada. Solo los tokens que el modelo principal acepta se conservan, de modo que la salida final sigue siendo decisión suya.
+Qwen3-ASR-1.7B-zh-TW-eagle3 es un modelo borrador (draft model) basado en EAGLE-3, desarrollado por el usuario Maxkuo, diseñado para acelerar la decodificación de Maxkuo/Qwen3-ASR-1.7B-zh-TW mediante decodificación especulativa. No es un modelo de reconocimiento automático del habla por sí mismo: adivina los siguientes tokens y el modelo Qwen base los verifica en una sola pasada, de modo que Qwen sigue decidiendo cada token final. Con 71,31 millones de parámetros en float16, el borrador resulta muy ligero frente al modelo base de 1,7B.
 
-El borrador tiene 71,31 millones de parámetros en float16 y lee los estados ocultos de las capas 2, 14 y 25 del modelo Qwen3-ASR de 1,7B, los normaliza y los combina antes de alimentar una única capa de decodificador con autoatención causal. Es el punto de referencia de 1,7B del informe técnico EchoDraft sobre decodificación especulativa sin caché en reconocimiento del habla basado en LLM, y se entrenó con los mismos datos y ajustes que el borrador EAGLE-3 del modelo de 0,6B.
+El modelo se entrenó sobre 122,6 horas de audio (98.245 segmentos transcritos por el propio Qwen) sin post-norm. Su relevancia radica en que reduce la latencia de transcripción de ASR sobre el modelo base sin modificar la salida: en float32 los resultados son idénticos, y en bfloat16 solo pueden variar ligeramente en elecciones casi empatadas. Forma parte de un ecosistema de borradores EAGLE-3 y del informe técnico EchoDraft, que explora la decodificación especulativa sin caché en ASR basado en LLM.
 
-Su relevancia es práctica: la decodificación especulativa reduce la latencia de transcripción en producción sin sacrificar exactitud de tokens, pero la arquitectura EAGLE-3 necesita pesos y una capa de fusión específicos para cada modelo cribado. Este repositorio documenta una variante con normalización RMS de los estados ocultos antes de combinarlos, un ajuste experimental introducido porque las capas profundas del modelo de 1,7B producen valores mucho mayores que las del 0,6B. Existe además una versión más reciente llamada eagle3-postnorm y un borrador alternativo EchoDraft sin autoatención ni caché creciente.
-
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | EAGLE-3 (capa única de decodificador con autoatención causal sobre estados ocultos combinados de las capas 2, 14 y 25 del modelo base, con normalización RMS sin pesos aprendidos) |
-| Parametros totales | 71,31 millones (checkpoint PyTorch en float16); versión vLLM: no disponible en la información |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en float16) |
-| Idiomas soportados | Chino (zh) e inglés (en) |
-| Licencia | CC BY-SA 4.0 (el repositorio incluye además LICENSE-APACHE-2.0 correspondiente a Qwen3-ASR original) |
-| Formato de pesos | safetensors (float16, 142.885.952 bytes en raíz; 277.116.560 bytes en carpeta vllm/) |
+| Arquitectura | EAGLE-3 (una capa decoder con self-attention causal y caché KV propia; lee los estados ocultos de las capas 2, 14 y 25 de Qwen3-ASR-1.7B-zh-TW, normalizados por RMS antes de concatenar) |
+| Parametros totales | 71,31 M (float16) en `model.safetensors` |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (la atención cubre la secuencia completa, incluidas las posiciones de audio) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | zh, en |
+| Licencia | cc-by-sa-4.0 (CC BY-SA 4.0), con LICENSE-APACHE-2.0 para el Qwen3-ASR original |
+| Formato de pesos | safetensors (float16), plus checkpoint para vLLM (`vllm/`, 277.116.560 bytes) |
 
 ## Arquitectura y entrenamiento
 
-El borrador sigue la estructura de EAGLE-3. En cada posición, los estados ocultos de Qwen después de las capas 2, 14 y 25 se concatenan y se proyectan de vuelta al ancho del modelo. Una única capa de decodificador con autoatención causal lee, en cada posición, el embedding del siguiente token junto con ese estado combinado; su atención cubre toda la secuencia, incluidas las posiciones de audio, y el borrador mantiene su propia caché de clave/valor. Cada propuesta se puntúa con los embeddings de tokens del propio Qwen, restringidos a los 32.768 tokens que Qwen escribe con más frecuencia, aunque la verificación del modelo principal emplea el vocabulario completo.
+El borrador sigue la estructura estándar de EAGLE-3: los estados ocultos de Qwen tras las capas 2, 14 y 25 en una posición se concatenan y se proyectan de vuelta al ancho del modelo. Una única capa decoder con self-attention causal lee, en cada posición, el embedding del siguiente token junto con ese estado; su atención cubre toda la secuencia, incluidas las posiciones de audio, y mantiene su propia caché key/value. Cada conjetura se puntúa con los embeddings de tokens de Qwen, limitada a los 32.768 tokens que Qwen escribe con más frecuencia; la verificación sigue usando el vocabulario completo.
 
-El cambio diferenciador frente al EAGLE-3 original es la normalización previa a la concatenación: cada uno de los tres estados se divide por su raíz de la media cuadrática en float32, sin pesos aprendidos. Las capas profundas del modelo de 1,7B contienen valores bastante mayores que las del 0,6B (en la capa 25, aproximadamente 3,3 veces mayores, con dos canales muy superiores al resto), lo que ralentizaba el entrenamiento con entradas sin normalizar. En el informe se indica que el borrador con entradas sin normalizar producía 2,91 tokens por ronda con 5 propuestas sobre segmentos de validación, frente a 3,25 del normalizado; tras 10 épocas, la diferencia en los cuatro conjuntos de prueba osciló entre 0,10 y 0,23 tokens.
-
-El entrenamiento utilizó las transcripciones de Qwen en 98.245 segmentos (122,6 horas), con AdamW a 3e-4, 10 épocas, inicialización aleatoria y una RTX 4090. Se desenrolla 5 pasos con pesos 0,9^(j−1), de modo que el paso j usa la posición t+j. Las propuestas forman una única cadena, sin árbol de borradores. El checkpoint de la carpeta `vllm/` se carga como `LlamaForCausalLMEagle3` y mapea la normalización mediante `fc_norm` con todos los pesos a 1, además de `d2t` para traducir los tokens propuestos al vocabulario de Qwen; se probó con vLLM 0.35.0rc1.dev208 (nightly 9bf3920).
+La innovación respecto al EAGLE-3 original es que, antes de concatenar las tres capas, cada una se divide por su raíz del error cuadrático medio (en float32, sin pesos aprendidos). Las capas profundas del modelo de 1,7B contienen valores mucho mayores que las del 0,6B (en la capa 25, unas 3,3 veces mayores de media, con dos canales muy por encima del resto), lo que ralentizaba el entrenamiento con entradas sin normalizar. El entrenamiento usó las transcripciones de Qwen sobre 98.245 segmentos (122,6 horas), AdamW a 3e-4, 10 épocas, inicialización aleatoria, en una RTX 4090. Se despliegan 5 pasos con pesos 0,9^(j−1), y el paso j usa la posición t+j; las conjeturas forman una única cadena, sin árbol de borradores. Existe una variante con post-norm retrenada sobre 223 horas: Qwen3-ASR-1.7B-zh-TW-eagle3-postnorm.
 
 ## Capacidades
 
-- Generación de propuestas de tokens para decodificación especulativa junto a Qwen3-ASR-1.7B-zh-TW (no realiza transcripción por sí mismo).
-- Verificación a cargo del modelo principal, que conserva la decisión final sobre cada token.
-- Lectura combinada de tres capas intermedias (2, 14 y 25) del modelo base, con normalización RMS.
-- Puntuación de propuestas limitada a los 32.768 tokens más frecuentes de Qwen, mientras la verificación usa el vocabulario completo.
-- Compatibilidad con la librería `qwen3-asr-draft` (script `example.py` que compara tiempos y texto con y sin borrador) y con vLLM mediante la versión en `vllm/`.
-- Procesamiento de archivos de audio: los archivos de más de 30 segundos se dividen en fragmentos antes de la decodificación.
-- No es un `assistant_model` predictor-de-transformers ni de vLLM de uso directo.
+- Predicción de tokens para decodificación especulativa sobre Qwen3-ASR-1.7B-zh-TW (no transcribe por sí solo).
+- Verificación conjunta de hasta 5 conjeturas por ronda en una sola pasada del modelo base.
+- Funciona con el modelo base Qwen3-ASR-1.7B-zh-TW exclusivamente; no es un `assistant_model` compatible tal cual con transformers ni vLLM.
+- Recorte automático de archivos de más de 30 segundos en fragmentos de voz (vía `qwen3-asr-draft[vad]` / `example.py`).
+- Soporte de checkpoint específico para vLLM (`LlamaForCausalLMEagle3`) con `fc_norm` equivalente (pesos a 1) y `d2t` para mapear tokens al vocabulario de Qwen.
+- Idiomas: chino (zh) e inglés (en), heredados del modelo base.
+- No dispone de tool calling, función de agente, visión ni modo de razonamiento.
 
 ## Casos de uso
 
-- Aceleración de transcripción en producción: integrar el borrador con Qwen3-ASR-1.7B-zh-TW mediante la librería `qwen3-asr-draft` reduce la latencia por ronda de decodificación manteniendo intercambio de tokens con el modelo principal, útil para APIs de ASR con SLA estrictos.
-- Servicios de subtitulado en tiempo real: con audio dividido en trozos de menos de 30 segundos, la decodificación especulativa puede sostener flujos casi en vivo en chino y en inglés sin cambiar la exactitud de la salida.
-- Procesado por lotes de archivos largos: dividir grabaciones extensas en segmentos y ejecutar la pareja modelo principal + borrador en pipeline con vLLM para aumentar el throughput cuando la GPU no está saturada.
-- Evaluación comparativa de decodificación especulativa: emplear `example.py` para medir el tiempo, los tokens por ronda y las diferencias de texto frente a la decodificación sin borrador, replicando el protocolo del informe EchoDraft.
-- Investigación sobre normalización de estados ocultos: servir como referencia reproducible del efecto de la normalización RMS previa a la concatenación en modelos de 1,7B frente a los de 0,6B.
-- Despliegue con vLLM que ya soporta EAGLE-3: cargar la carpeta `vllm/` como `LlamaForCausalLMEagle3` junto al modelo principal mediante la opción de configuración especulativa para entornos de inferencia gestionada.
-- Validación de paridad numérica: verificar en float32 la concordancia exacta de salidas frente a float16/bfloat16, donde las diferencias quedan acotadas a empates casi exactos de tokens.
+- Transcripción de audio en producción con menor latencia: usar el borrador junto a Qwen3-ASR-1.7B-zh-TW con 5 conjeturas por ronda para acelerar la decodificación sin alterar la transcripción resultante (en float32 es idéntica), útil en servicios de subtitulado en tiempo real en chino e inglés.
+- Procesamiento por lotes de archivos largos de audio: el script `example.py` trocea audios de más de 30 segundos en fragmentos de voz y compara tiempos con y sin borrador, permitiendo evaluar la ganancia antes de desplegar en un pipeline de archivado o podcasting.
+- Servicios de atención telefónica o call centers: integrar el borrador en el despliegue de ASR para reducir la latencia por turno en conversaciones en zh/en, donde el modelo base de 1,7B fija la calidad y el borrador acelera la salida.
+- Investigación en decodificación especulativa: el modelo actúa como línea base EAGLE-3 de 1,7B del informe técnico EchoDraft, permitiendo reproducir comparativas frente a EchoDraft (que no usa self-attention ni caché creciente) y frente a la variante post-norm.
+- Despliegue con vLLM en servidores con GPU: utilizar el checkpoint de `vllm/` para cargar el borrador como EAGLE-3 en vLLM (probado en 0.35.0rc1.dev208) y servir transcripciones con decodificación especulativa a escala.
+- Benchmarking interno de ASR: medir tokens por ronda, tiempo y número de fragmentos idénticos frente a la decodificación sin borrador para decidir si compensa añadir el borrador al stack de transcripción en una GPU dada.
+- Ajuste de entornos con memoria limitada: al ocupar 0,4 GB el repositorio (142,9 MB el safetensors en float16), el borrador apenas añade VRAM sobre Qwen3-ASR-1.7B-zh-TW, lo que facilita su adopción en GPU de gama media.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| Tokens por ronda (segmentos de validación, 5 propuestas, con normalización) | 3,25 |
-| Tokens por ronda (misma configuración, sin normalización) | 2,91 |
-| Tokens por ronda (entradas sin normalizar, LR reducido) | 2,98 |
-| Diferencia en cuatro conjuntos de prueba a 10 épocas (normalizado vs. sin normalizar) | 0,10 a 0,23 tokens |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, WER, etc.) en la información disponible. Los datos anteriores proceden del informe EchoDraft sobre la aceptación de tokens por ronda durante el entrenamiento.
+No se han publicado resultados de benchmarks en la información disponible. La model card sí menciona una métrica de entrenamiento interna: con entradas sin normalizar, tras la primera época, un borrador sin normalización escribió 2,91 tokens por ronda sobre segmentos reservados (5 conjeturas) frente a 3,25 del modelo con normalización RMS; tras 10 épocas, la diferencia en los cuatro conjuntos de test fue de 0,10 a 0,23. No hay datos de WER, MMLU, HumanEval ni GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada para el borrador: no disponible en la información; el checkpoint en float16 pesa alrededor de 143 MB en raíz y unos 277 MB en la versión vLLM, a lo que hay que sumar la caché de clave/valor creciente con la secuencia.
-- Memoria total de la pareja: gobernada por Qwen3-ASR-1.7B-zh-TW, de la que no se datos de VRAM en la información disponible.
-- GPU recomendadas: no disponibles en la información; el entrenamiento se realizó en una RTX 4090.
-- Cabe en GPU de consumo: el borrador por sí solo ocuparía una fracción pequeña de VRAM de una GPU de consumo, pero el conjunto depende del modelo de 1,7B.
-- Opciones de despliegue: librería `qwen3-asr-draft` (entorno `uv` con Python 3.12, extra `[vad]`) y vLLM (probado en 0.35.0rc1.dev208). No es un `assistant_model` soportado de forma directa en transformers o vLLM.
-- Latencia y throughput: no disponibles de forma numérica; el autor recomienda bfloat16 en GPU y señala que en float32 las salidas son idénticas a la decodificación sin borrador.
+- VRAM estimada para el borrador: 142,9 MB de pesos en float16 (`model.safetensors`); el checkpoint vLLM ocupa 277,1 MB. La VRAM total dependiente de la inferencia queda dominada por Qwen3-ASR-1.7B-zh-TW, no disponible como cifra exacta.
+- GPU recomendadas: RTX 4090 (usada para el entrenamiento según la model card); para inferencia conjunta se requiere la GPU que soporte el modelo base de 1,7B.
+- Cabe en GPU consumer: sí, el borrador es muy pequeño (0,14 GB en float16); el modelo base determina si cabe.
+- Opciones de despliegue: script `example.py` con `qwen3-asr-draft` (paquete de `github.com/maxkuo-gc/echodraft`); checkpoint para vLLM 0.35.0rc1.dev208 (nightly `9bf3920`). No es un `assistant_model` enchufable en transformers ni vLLM sin los pesos/mapeos propios.
+- Latencia y throughput: la model card menciona el número de tokens por ronda (2,91 vs 3,25 en segmentos reservados durante el entrenamiento); no se dan cifras de latencia o throughput en producción. Se ejecutó en bfloat16 y float32, con salidas idénticas solo en float32.
 
 ## Comparativa con modelos similares
 
-| Modelo | Rol | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Maxkuo/Qwen3-ASR-1.7B-zh-TW-eagle3 | Borrador EAGLE-3 (con normalización RMS) | 71,31 M | No disponible | CC BY-SA 4.0 | Hugging Face |
-| Maxkuo/Qwen3-ASR-1.7B-zh-TW-eagle3-postnorm | Versión más reciente del borrador EAGLE-3 | No disponible | No disponible | No disponible | Hugging Face |
-| Maxkuo/Qwen3-ASR-1.7B-zh-TW-draft (EchoDraft) | Borrador alternativo sin autoatención ni caché creciente | No disponible | No disponible | No disponible | Hugging Face |
-| Maxkuo/Qwen3-ASR-0.6B-zh-TW-eagle3 | Borrador EAGLE-3 para el modelo de 0,6B | No disponible | No disponible | No disponible | Hugging Face |
-| Maxkuo/Qwen3-ASR-1.7B-zh-TW | Modelo principal de reconocimiento del habla | 1,7B (por nombre) | No disponible | Licencia del modelo base no disponible (el repo incluye LICENSE-APACHE-2.0) | Hugging Face |
+| Maxkuo/Qwen3-ASR-1.7B-zh-TW-eagle3 (este) | 71,31 M | no disponible | 2,91–3,25 tokens/ronda en validación durante entrenamiento (sin cifras finales publicadas) | cc-by-sa-4.0 | Hugging Face, 127 descargas |
+| Maxkuo/Qwen3-ASR-1.7B-zh-TW-eagle3-postnorm | no disponible | no disponible | versión con post-norm retrenada en 223 h; diferencia de 0,10–0,23 en los cuatro test frente a este | cc-by-sa-4.0 (según su card) | Hugging Face |
+| Maxkuo/Qwen3-ASR-1.7B-zh-TW-draft (EchoDraft) | no disponible | no disponible | sin self-attention ni caché creciente; modelo de referencia del informe | no disponible | Hugging Face |
+| Maxkuo/Qwen3-ASR-0.6B-zh-TW-eagle3 | no disponible | no disponible | mismo entrenamiento aplicado al 0,6B | no disponible | Hugging Face |
+
+No se dispone de comparativas con borradores de terceros (Medusa, EAGLE-3 estándar para LLM de texto) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de reconocimiento del habla: no puede transcribir de forma autónoma y solo funciona emparejado con Qwen3-ASR-1.7B-zh-TW.
-- No es un `assistant_model` directo para transformers ni para vLLM en el formato de raíz; para vLLM debe usarse la carpeta `vllm/` y la configuración especulativa.
-- En GPU con bfloat16, algunos fragmentos pueden diferir ligeramente de la decodificación sin borrador porque la verificación simultánea de varios tokens redondea de forma distinta; en float32 las salidas son idénticas.
-- Las mayúsculas y minúsculas implican diferencias casi empatadas (muletillas, comas) que pueden intercambiarse en bfloat16.
-- Sus pesos están optimizados para el vocabulario restringido de propuestas de Qwen (32.768 tokens frecuentes); la verificación usa el vocabulario completo.
-- Sesgos, alucinaciones y riesgos de seguridad propios del modelo principal no están documentados en la información disponible; al no generar contenido de forma autónoma, hereda los del base.
-- La licencia CC BY-SA 4.0 impone obligaciones de atribución y de compartir igual cualquier obra derivada; verificar compatibilidad antes de uso comercial en productos propietarios.
-- Existe una advertencia visible del autor de que hay una versión más reciente (`eagle3-postnorm`), por lo que este repositorio puede quedar obsoleto.
-- Solo se declaran idiomas chino e inglés; no hay garantía para otras lenguas.
-- La longituud de contexto no está documentada; la atención cubre toda la secuencia, incluidas posiciones de audio, por lo que la memoria crece con la longitud del audio.
+- No es un modelo de ASR: no puede transcribir por sí solo; solo funciona con Qwen3-ASR-1.7B-zh-TW y no es un `assistant_model` directo para transformers o vLLM genérico.
+- Sesgos: no se documentan sesgos específicos, pero la calidad final hereda el comportamiento y los sesgos del modelo base en chino e inglés.
+- Alucinación: el riesgo real recae en el modelo base; el borrador no introduce tokens que Qwen no verifique, aunque en bfloat16 pueden aparecer diferencias menores (palabras de relleno, comas) por redondeo. En float32 la salida es idéntica.
+- Limitaciones de contexto/idioma: solo zh y en; autodocumentada para audio en esos idiomas. El script trocea audios de más de 30 segundos en fragmentos de voz, lo que puede afectar a la continuidad de la transcripción.
+- Licencia CC BY-SA 4.0: obliga a atribución y a compartir derivados con la misma licencia; hay que revisar la compatibilidad con el uso comercial deseado. Se incluye LICENSE-APACHE-2.0 del Qwen3-ASR original.
+- Advertencia de producción: los pesos del safetensors principal (71,31 M) y del checkpoint vLLM (277,1 M) difieren en tamaño; hay que verificar la integridad (SHA-256 indicados en la card). El soporte de vLLM se probó solo con una nightly concreta (0.35.0rc1.dev208, `9bf3920`), sin distribución estable verificada.
+- El recuento de parámetros del repo no está verificado por Hugging Face; las cifras provienen de la model card.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-zh-TW-eagle3
-- Versión actualizada (postnorm): https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-zh-TW-eagle3-postnorm
+- Hugging Face: https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-zh-TW-eagle3
 - Modelo base: https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-zh-TW
-- Borrador EchoDraft y informe técnico (PDF): https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-zh-TW-EchoDraft/blob/265afee390c64dbb9d46249de53aff763d5510aa/EchoDraft-report.pdf
+- Variante post-norm: https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-zh-TW-eagle3-postnorm
 - Borrador EchoDraft: https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-zh-TW-draft
-- Borrador EAGLE-3 para el modelo de 0,6B: https://huggingface.co/Maxkuo/Qwen3-ASR-0.6B-zh-TW-eagle3
-- Paper EAGLE-3: https://arxiv.org/abs/2503.01840
-- Código `qwen3-asr-draft`: https://github.com/maxkuo-gc/qwen3-asr-draft
+- Informe técnico (PDF): https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-zh-TW-EchoDraft/blob/265afee390c64dbb9d46249de53aff763d5510aa/EchoDraft-report.pdf
+- Borrador EAGLE-3 para 0.6B: https://huggingface.co/Maxkuo/Qwen3-ASR-0.6B-zh-TW-eagle3
+- Paper EAGLE-3: https://arxiv.org/abs/2503.01840 (arXiv:2503.01840)
+- Repositorio de código: https://github.com/maxkuo-gc/echodraft

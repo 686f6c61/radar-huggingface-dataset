@@ -2,105 +2,98 @@
 
 ## Resumen
 
-Chronos-3 es una familia de modelos fundacionales de predicción de series temporales desarrollada por Amazon Science, publicada en el Hub bajo la cuenta `nokkela-ai` (variante `chronos-3-base`). La versión base cuenta con 473,4 millones de parámetros (repo de 0,9 GB en safetensors) y está orientada a forecasting zero-shot univariante, multivariante y con covariables, sin necesidad de entrenamiento específico por dominio. Su relevancia actual radica en que alcanza el estado del arte zero-shot en los leaderboards fev-bench, GIFT-Eval y TIME, y en que introduce una novedad diferencial: la posibilidad de guiar (steering) los pronósticos mediante descripciones en lenguaje natural de eventos futuros conocidos.
+Chronos-3 es una familia de modelos fundacionales de prediccion de series temporales desarrollada por Amazon Science, de la que este repositorio es una copia independiente ("fork") publicada por Nokkela.AI bajo el identificador `nokkela-ai/chronos-3-base`. El modelo base, `amazon/chronos-3-base`, tiene 473,4 millones de parametros y se distribuye en formato safetensors con licencia Apache 2.0. Resuelve el problema de la prediccion de series temporales en modo zero-shot, sin necesidad de reentrenamiento especifico por dominio.
 
-Frente a su predecesor Chronos-2, Chronos-3 amplía la longitud máxima de contexto de 8.192 a 32.768 pasos, eleva el número de niveles de cuantiles de 21 a 103 (de 0,001 a 0,999), añade pronósticos agregados (suma, máximo y mínimo sobre el horizonte) y ofrece cinco tamaños desde 25M hasta 1,5B de parámetros. La versión base se posiciona como el punto de equilibrio entre precisión y coste: según la propia documentación, queda a unos pocos puntos porcentuales de `chronos-3-large` con aproximadamente la mitad del coste computacional, y requiere GPU para inferencia.
+La familia Chronos-3 incluye cinco tamanos (de 25M a 1,5B de parametros) y soporta prediccion univariante, multivariante y con covariables, con una longitud de contexto maxima de 32.768 pasos y 103 niveles de cuantil para prediccion probabilistica. Su novedad principal frente a Chronos-2 es la capacidad de "guiar" los pronosticos mediante texto en lenguaje natural y de predecir agregados (suma, maximo, minimo) sobre el horizonte de prediccion. Segun la model card, alcanza el estado del arte en precision zero-shot en los leaderboards fev-bench, GIFT-Eval y TIME.
 
-El modelo se distribuye con licencia Apache 2.0, lo que permite uso comercial sin restricciones significativas, y se consume mediante la librería `chronos-forecasting` (versión 3.0 o superior), con API basada en pandas/parquet para facilitar su integración en pipelines de datos existentes.
+La relevancia actual radica en que incluso el modelo mas pequeno de la familia supera en precision a Chronos-2, y la version base ofrece una precision cercana a la mejor de la familia con aproximadamente la mitad del coste computacional de la version large, lo que la hace adecuada para despliegues en produccion con requisitos de GPU moderados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo fundacional de forecasting de series temporales; arquitectura interna no detallada en la informacion proporcionada) |
-| Parametros totales | 473.358.766 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | no disponible (modelo fundacional de prediccion de series temporales; la model card no detalla la arquitectura interna) |
+| Parametros totales | 473.358.766 (473,4M) |
+| Parametros activos | no disponible (no es un modelo MoE segun la informacion disponible) |
 | Longitud de contexto | 32.768 pasos |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (modelo de series temporales); el texto opcional de steering se procesa mediante un LLM traductor externo |
+| Idiomas soportados | no disponible (modelo numerico; admite direccionamiento por texto mediante un traductor LLM externo) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 0,9 GB) |
-
-Datos adicionales: versión del modelo `chronos-3`, pipeline `time-series-forecasting`, librería `chronos-forecasting`, región `eu` en metadatos, 103 niveles de cuantiles (0,001 a 0,999), 0 descargas y 0 likes en el momento de la consulta.
+| Formato de pesos | safetensors (tamano del repositorio: 0,9 GB) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna de Chronos-3 (tipo de transformer, mecanismo de tokenización de series, etc.). Sí se especifica que el modelo ofrece forecasting probabilístico mediante 103 niveles de cuantiles, pronósticos agregados (suma, máximo y mínimo sobre el horizonte de predicción) y soporte para entrada textual de steering: un LLM traductor (por ejemplo, Claude mediante Amazon Bedrock) convierte una descripción en lenguaje natural de eventos futuros en declaraciones que el modelo consume junto al histórico y las covariables.
+La model card no detalla la arquitectura interna del transformer ni el numero de tokens de entrenamiento. Se trata de un modelo fundacional preentrenado para prediccion de series temporales, con soporte para series univariantes, multivariantes y con covariables informativas, y una ventana de contexto maxima de 32.768 pasos, cuatro veces mayor que los 8.192 de Chronos-2. Genera pronosticos probabilisticos en 103 niveles de cuantil (de 0,001 a 0,999), frente a los 21 niveles de su predecesor.
 
-Los datasets de entrenamiento declarados en la model card son `autogluon/chronos_datasets`, `Salesforce/GiftEvalPretrain`, `Datadog/BOOM`, `Dingdong-Inc/FreshRetailNet-50K` y `hq-bench/quito-corpus`. No se indica el número total de tokens ni si hubo fases de RLHF o DPO. La model card señala explícitamente que el fine-tuning no está soportado en esta versión ("coming soon"), a diferencia de Chronos-2.
+El preentrenamiento utiliza un conjunto de datasets publicos: `autogluon/chronos_datasets`, `Salesforce/GiftEvalPretrain`, `Datadog/BOOM`, `Dingdong-Inc/FreshRetailNet-50K` y `hq-bench/quito-corpus`. No se indica en la informacion disponible si se emplearon tecnicas de RLHF o DPO. Como innovaciones destacables, Chronos-3 incorpora la prediccion directa de agregados (suma, maximo, minimo) sobre el horizonte de prediccion y el direccionamiento mediante texto: un LLM externo traduce una descripcion en lenguaje natural de eventos futuros (por ejemplo, el retorno de trafico tras un failover) a enunciados que el modelo lee en la fase de prediccion. La model card indica que el ajuste fino (fine-tuning) no esta disponible en el momento de publicacion.
 
 ## Capacidades
 
-- Forecasting zero-shot univariante, multivariante y con covariables (pasadas y futuras).
-- Forecasting probabilístico con 103 niveles de cuantiles entre 0,001 y 0,999.
-- Pronósticos agregados sobre el horizonte: suma, máximo y mínimo de la serie.
-- Steering con texto: guiado de predicciones mediante descripciones en lenguaje natural traducidas por un LLM externo.
-- Contexto largo de hasta 32.768 pasos, útil para series de alta frecuencia o históricos extensos.
-- Integración con pandas/parquet mediante `Chronos3Pipeline.predict_df`.
-- No soporta fine-tuning en la versión 3.0.
-- No se documentan capacidades multimodales, de audio ni de agente.
+- Prediccion zero-shot de series temporales univariantes, multivariantes y con covariables informativas.
+- Pronostico probabilistico con 103 niveles de cuantil (de 0,001 a 0,999).
+- Prediccion directa de agregados sobre el horizonte: suma, maximo y minimo de la serie.
+- Direccionamiento de pronosticos mediante texto en lenguaje natural, en dos pasos: un LLM traduce el texto y `predict_df` predice con el resultado (requiere `pip install "chronos-forecasting[text]"` y credenciales de AWS; el ejemplo de la model card usa Claude en Amazon Bedrock).
+- Gestion de multiples series en una misma llamada mediante columnas de identificador y marca temporal (`id_column`, `timestamp_column`, `target`).
+- Integracion con el ecosistema pandas mediante la API `predict_df`.
+- No se documentan capacidades de generacion de texto, codigo, matematicas, vision, audio ni tool calling; el modelo opera sobre datos numericos de series temporales.
 
 ## Casos de uso
 
-- Predicción de demanda minorista: con datos históricos de ventas y covariables como promociones o festivos, el modelo genera pronósticos por tienda y producto (`id_column`) con intervalos cuantílicos, y la agregación `max` permite estimar picos de stock por serie.
-- Previsión de precios de electricidad: el ejemplo oficial de la model card usa series horarias de precio con covariables futuras; `chronos-3-base` con contexto de 32.768 pasos puede capturar patrones estacionales diarios y semanales sin entrenamiento específico.
-- Gestión de capacidad en infraestructura cloud: el steering con texto permite incorporar eventos operativos conocidos (failover, migraciones) y prever la demanda de CPU con un horizonte de 576 pasos, como demuestra el caso de la model card.
-- Planificación de producción industrial: forecasting multivariante con covariables de proceso (temperatura, turnos) para anticipar desviaciones y cuantificar incertidumbre con los cuantiles extremos 0,001 y 0,999.
-- Mercados financieros y de materias primas: pronóstico probabilístico de series de precios y volúmenes para gestión de riesgo, usando los 103 cuantiles como distribución predictiva completa.
-- Planificación de recursos hídricos o energéticos: el contexto largo de 32.768 pasos permite modelar series anuales e interanuales con estacionalidad múltiple y covariables meteorológicas.
-- Evaluación e investigación en benchmarks: al estar disponible para los leaderboards GIFT-Eval, fev-bench y TIME, sirve como línea base zero-shot reproducible en estudios comparativos.
+- Prediccion de precios de electricidad: la model card incluye un ejemplo con el dataset de precios de electricidad y covariables futuras; el modelo puede generar pronosticos de 24 pasos con intervalos de cuantil, adecuado para planificacion energetica.
+- Prediccion de picos de demanda: mediante la agregacion `max`, se puede pronosticar directamente el precio o la demanda maxima del dia siguiente, util para mercados de energia y gestion de capacidad.
+- Gestion de capacidad en infraestructura cloud: el ejemplo de failover de la model card demuestra como guiar el pronostico de demanda de CPU con texto ("el trafico retorna el 31 de enero a las 12:00 durante unas 3 horas"), util para planificacion de recuperacion ante desastres.
+- Planificacion de inventario en retail: los datasets de entrenamiento incluyen FreshRetailNet-50K, orientado a retail perecedero; el modelo puede predecir demanda con covariables y cuantiles para fijar niveles de stock.
+- Deteccion de anomalias basada en desviaciones del pronostico: al disponer de cuantiles extremos (0,001 y 0,999) y contexto de 32.768 pasos, el modelo permite construir bandas de prediccion amplias y marcar observaciones fuera de rango.
+- Monitorizacion de metricas de aplicaciones: el dataset Datadog/BOOM sugiere aplicaciones de observabilidad; el modelo puede pronosticar metricas de sistema y guiar la prediccion con texto ante eventos conocidos (despliegues, mantenimientos).
+- Pronostico multivariante con multiples series: la API `predict_df` procesa varias series identificadas por `id_column` en una sola llamada, adecuado para paneles de cientos de series de negocio.
 
 ## Benchmarks y rendimiento
 
-Habilidad de pronóstico probabilístico en porcentaje relativo a la línea base Seasonal Naive (mayor es mejor). Métrica SQL en fev-bench, WQL en GIFT-Eval y TIME.
+La model card afirma que Chronos-3 alcanza la mejor precision zero-shot en fev-bench, GIFT-Eval y TIME, y que incluso el modelo mas pequeno supera a Chronos-2, pero no se proporcionan cifras numericas de benchmarks en la informacion disponible.
 
-| Modelo | fev-bench | GIFT-Eval | TIME |
-|---|---|---|---|
-| `chronos-3-large` | 53,5 | 57,0 | 48,3 |
-| `chronos-3-base` | 53,1 | 56,5 | 48,1 |
-| `chronos-3-small` | 52,6 | 55,9 | 47,8 |
-| `chronos-3-mini` | 51,2 | 55,0 | 46,9 |
-| `chronos-3-tiny` | 49 (dato truncado en la información disponible) | no disponible | no disponible |
-
-No se han proporcionado resultados de benchmarks frente a modelos de otras familias (por ejemplo, Chronos-2, TimeGPT o Moirai) en la información disponible; la model card solo afirma que incluso el modelo tiny supera a Chronos-2.
+| Benchmark | Chronos-3 | Comparativa |
+|---|---|---|
+| fev-bench | No se han publicado resultados numericos en la informacion disponible | Estado del arte zero-shot segun la model card |
+| GIFT-Eval | No se han publicado resultados numericos en la informacion disponible | Estado del arte zero-shot segun la model card |
+| TIME | No se han publicado resultados numericos en la informacion disponible | Estado del arte zero-shot segun la model card |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repo pesa 0,9 GB en safetensors (precisión completa); en fp16 serían aproximadamente 1 GB, más memoria para el contexto de hasta 32.768 pasos y los tensores intermedios. La model card indica que `chronos-3-base` "requires a GPU", por lo que no se recomienda CPU.
-- GPUs recomendadas: no se especifican modelos concretos; por tamaño, una GPU con al menos 8-16 GB de VRAM (RTX 3070/4080/4090, A10, L4, A100) debería ser suficiente para inferencia con batching moderado.
-- Cabida en GPU de consumo: sí, es esperable que quepa en GPUs de consumo con 8 GB o más, aunque no hay cifras oficiales de consumo pico por longitud de contexto.
-- Opciones de despliegue: librería oficial `chronos-forecasting>=3.0` con `Chronos3Pipeline.from_pretrained(..., device_map="cuda")`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: el modelo pesa 947 MB (473M de parametros) en safetensors; en inferencia en GPU se necesita aproximadamente 1-2 GB de VRAM segun el lote y la longitud de contexto. La model card indica que `chronos-3-base` "requiere una GPU".
+- GPU recomendadas: la documentacion no especifica modelos concretos. Una RTX 4090, A100 o H100 son opciones sobradas dado el tamano; el modelo cabe con holgura en cualquier GPU consumer de 4 GB o mas.
+- Despliegue: la libreria oficial es `chronos-forecasting>=3.0` (API `Chronos3Pipeline`), con soporte de `device_map="cuda"` via `from_pretrained`. La model card no menciona soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. La model card recomienda `chronos-3-base` frente a `large` por ofrecer precision cercana a la mitad del coste de computo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto max. | Rendimiento (GIFT-Eval / fev-bench / TIME) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `chronos-3-base` | 473M | 32.768 | 56,5 / 53,1 / 48,1 | Apache 2.0 | Hugging Face (repo `chronos-3-base`) |
-| `chronos-3-small` | 156M | 32.768 | 55,9 / 52,6 / 47,8 | Apache 2.0 | Hugging Face |
-| `chronos-3-large` | 1,5B | 32.768 | 57,0 / 53,5 / 48,3 | Apache 2.0 | Hugging Face |
-| Chronos-2 | 28M y 120M | 8.192 | no disponible (inferior a `chronos-3-tiny` según la model card) | Apache 2.0 (heredada) | Hugging Face |
+| Modelo | Parametros | Contexto | Cuantiles | Guiado por texto | Agregados | Licencia |
+|---|---|---|---|---|---|---|
+| chronos-3-base (este) | 473M | 32.768 | 103 | Si | Si | Apache 2.0 |
+| chronos-3-small | 156M | 32.768 | 103 | Si | Si | Apache 2.0 |
+| chronos-3-large | 1,5B | 32.768 | 103 | Si | Si | Apache 2.0 |
+| chronos-3-tiny | 25M | 32.768 | 103 | Si | Si | Apache 2.0 |
+| chronos-3-mini | 46M | 32.768 | 103 | Si | Si | Apache 2.0 |
+| Chronos-2 | 28M / 120M | 8.192 | 21 | No | No | no disponible en la informacion |
 
-No se dispone de datos de rendimiento de otros modelos fundacionales de series temporales (TimeGPT, Moirai, TimesFM) en la información proporcionada.
+Segun la model card, incluso el modelo chronos-3 mas pequeno (tiny, 25M) supera en precision a Chronos-2. No se dispone de resultados numericos de los benchmarks para comparar directamente.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la model card; al entrenarse con datasets de dominios concretos (retail, energía, telemetría), el rendimiento puede degradarse en dominios no representados.
-- Riesgo de alucinación: en forecasting probabilístico, los pronósticos son distribuciones, no hechos; los cuantiles extremos (0,001 y 0,999) pueden ser inestables en series con cambios de régimen o anomalías.
-- Limitación de contexto: aunque el contexto es de 32.768 pasos, series más largas requieren truncado o ventanas, lo que puede perder información de largo plazo.
-- Idiomas: el modelo no procesa texto por sí mismo; el steering depende de un LLM traductor externo (por ejemplo, Claude en Bedrock), que añade latencia, coste y posibles errores de traducción.
-- Licencia: Apache 2.0 permite uso comercial, pero el componente de steering requiere credenciales de AWS y un LLM de terceros sujeto a su propia licencia.
-- Producción: no hay soporte de fine-tuning en esta versión, lo que limita la adaptación a dominios específicos; tampoco se documentan cuantizaciones ni despliegue con motores de alto rendimiento (vLLM, TGI).
-- La model card indica que incluso `chronos-3-tiny` supera a Chronos-2, por lo que usar Chronos-2 en producción es una decisión subóptima.
+- Ceaveat de distribucion: este repositorio es un "fork" independiente de `amazon/chronos-3-base` publicado por Nokkela.AI, no el repositorio oficial de Amazon. Para codigo de produccion conviene validar el repositorio original.
+- Ajuste fino no disponible: la model card indica explicitamente que el fine-tuning de Chronos-3 no esta disponible todavia ("coming soon"), a diferencia de Chronos-2.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible; como en todo modelo generador de pronosticos, las predicciones deben tratarse con sus intervalos de cuantil, no como valores deterministas.
+- Idiomas: no aplica a datos numericos; el direccionamiento por texto depende de un LLM traductor externo y requiere credenciales de AWS.
+- La direccion de texto utiliza Claude en Amazon Bedrock en el ejemplo de la model card, lo que introduce una dependencia de servicio externo de pago.
+- No se documentan sesgos conocidos en la informacion disponible.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar la cadena de atribucion respecto al modelo original de Amazon.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/nokkela-ai/chronos-3-base
-- Modelo base oficial: https://huggingface.co/amazon/chronos-3-base
-- Documentación: https://amazon-science.github.io/chronos-forecasting/latest/
-- GitHub: https://github.com/amazon-science/chronos-forecasting
-- Notebook de inicio rápido: https://github.com/amazon-science/chronos-forecasting/blob/main/notebooks/chronos-3-quickstart.ipynb
-- Notebook de steering con texto: https://github.com/amazon-science/chronos-forecasting/blob/main/notebooks/chronos-3-text.ipynb
+- Hugging Face (este repositorio): https://huggingface.co/nokkela-ai/chronos-3-base
+- Modelo original: https://huggingface.co/amazon/chronos-3-base
+- Documentacion: https://amazon-science.github.io/chronos-forecasting/latest/
+- Repositorio GitHub: https://github.com/amazon-science/chronos-forecasting
+- Notebook de inicio rapido: https://github.com/amazon-science/chronos-forecasting/blob/main/notebooks/chronos-3-quickstart.ipynb
 - Blog de Amazon Science: https://www.amazon.science/blog/introducing-chronos-3-steering-forecasts-with-natural-language
 - Leaderboard fev-bench: https://huggingface.co/spaces/autogluon/fev-leaderboard
 - Leaderboard GIFT-Eval: https://huggingface.co/spaces/Salesforce/GIFT-Eval

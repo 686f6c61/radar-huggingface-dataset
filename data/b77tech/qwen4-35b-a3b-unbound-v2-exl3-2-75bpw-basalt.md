@@ -2,98 +2,92 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Unbound-v2-EXL3-2.75bpw-Basalt es una cuantizacion de 2,75 bits por peso (bpw) en formato EXL3 con codebook `mul1`, empaquetada en el contenedor `.basalt` por el usuario b77tech. Parte del modelo base Qwen/Qwen4-35B-A3B (arquitectura MoE multimodal de Alibaba Cloud) y de su ajuste fino sin censura nokeepai/Qwen4-35B-A3B-Unbound v2.0. El objetivo es ejecutar un modelo MoE de 35B parametros totales con unos 3B activos en GPUs NVIDIA Blackwell de 12 GB de VRAM mediante el motor de inferencia Basalt.
+`b77tech/Qwen4-35B-A3B-Unbound-v2-EXL3-2.75bpw-Basalt` es un paquete de cuantización en formato `.basalt` del modelo multimodal Qwen4-35B-A3B en su variante sin censura Unbound v2.0, desarrollada por nokeep labs sobre la arquitectura MoE de Qwen (Alibaba Cloud). El paquete lo publica el usuario b77tech y está pensado para ejecutarse en GPUs NVIDIA Blackwell (`sm_120`) con solo 12 GB de VRAM mediante el motor de inferencia Basalt.
 
-El paquete ocupa 26,53 GiB (28.482.926.152 bytes, 15 secciones) e incluye codificador de vision, tabla PLE n-gram en `IQ4_NL`, `lm_head` cuantizado a `Q8_0` y un drafter especulativo `dflash2` de 0,51 GiB. La cuantizacion se realizo con ExLlamaV3 v1.7.6 sobre una A100-SXM4-40GB de Google Colab durante aproximadamente 5 horas.
+La cuantización emplea EXL3 a 2.75 bits por peso de media con el codebook `mul1`, aplicando una receta de bits variable: 3.0 bpw en 20 capas clave (capas adyacentes a PLE, las 10 capas de atención completa QSA y capas GDN finales) y 2.5 bpw en 20 capas GDN intermedias. Las proyecciones no-expertas y los expertos compartidos se mantienen a 6 bpw, y `lm_head` queda en BF16 antes de convertirse a `Q8_0`.
 
-Su relevancia radica en que demuestra la viabilidad de servir un MoE multimodal de 35B en hardware de consumo con 12 GB de VRAM, sacrificando precision en las capas expertas (2,5-3,0 bpw) pero manteniendo proyecciones densas a 6 bpw y `lm_head` en BF16 antes del empaquetado. Al ser una derivacion "uncensored", elimina mecanismos de rechazo, lo que exige controles externos en cualquier despliegue.
+El resultado es un único archivo `.basalt` de 26.53 GiB que incluye codificador de visión, tabla PLE en `IQ4_NL` y un drafter DFlash 2 para decodificación especulativa. Su relevancia radica en hacer viable un MoE multimodal de 35B parámetros totales en hardware de consumo, con contexto declarado de hasta 131.072 tokens (y hasta 600.064 tokens en KV int8 según el autor).
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (image-text-to-text) con capas QSA full-attention y GDN, mas tabla PLE n-gram |
-| Parametros totales | 35B (segun nombre del modelo; no se detalla desglose) |
-| Parametros activos | A3B (aproximadamente 3B activos, segun nombre del modelo) |
-| Longitud de contexto | Hasta 600.064 tokens con KV `int8` en la configuracion verificada; 131.072 tokens en el arranque de referencia |
-| Tipos de cuantizacion | EXL3 codebook `mul1` a 2,750 bpw de media en expertos enrutados (20 capas a 3,0 bpw y 20 a 2,5 bpw); proyecciones densas y expertos compartidos a 6 bpw (`Q6_K`); `lm_head` a 16 bpw (BF16) convertible a `Q8_0`; embeddings y vision a 16 bpw; PLE n-gram en `IQ4_NL` |
+| Arquitectura | MoE multimodal (transformer con capas GDN y capas de atención completa QSA), con codificador de visión ViT |
+| Parámetros totales | 35B (según el nombre del modelo) |
+| Parámetros activos | 3B (según el nombre del modelo) |
+| Longitud de contexto | 131.072 tokens configurados en la verificación; hasta 600.064 tokens declarados con KV int8 |
+| Tipos de cuantización | EXL3 2.75 bpw (codebook `mul1`) en expertos enrutados; 6 bpw en proyecciones no-expertas y expertos compartidos (reconstruido a `Q6_K`); `lm_head` en BF16 convertido a `Q8_0`; tabla PLE en `IQ4_NL` |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (con ficheros LICENSE y NOTICE del upstream) |
-| Formato de pesos | `.basalt` (empaquetado propio del motor Basalt; los shards EXL3 safetensors intermedios no se publican) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | `.basalt` (paquete de 15 secciones; empaquetado por Basalt a partir de EXL3) |
 
 ## Arquitectura y entrenamiento
 
-El modelo deriva de Qwen4-35B-A3B, un MoE multimodal de 35B parametros totales con aproximadamente 3B activos. La arquitectura combina capas de atencion completa QSA en diez posiciones concretas (L03, L07, L11, L15, L19, L23, L27, L31, L35, L39) y capas GDN (gated delta network) en el resto, hasta 40 capas. El modelo incorpora una tabla PLE (n-gram) y un codificador de vision ViT, lo que le confiere la pipeline `image-text-to-text`.
+El modelo base `Qwen/Qwen4-35B-A3B` es un Mixture-of-Experts multimodal con 35B parámetros totales y 3B activos por token, con un codificador de visión ViT y 40 capas que alternan capas GDN (atención lineal o de estado recurrente, según la nomenclatura del pack) y 10 capas de atención completa QSA. Incluye además una tabla PLE (n-gram) de embeddings posicionales/lexicales y un cabezal MTP en la versión original.
 
-El ajuste fino "Unbound" v2.0 de nokeepai elimina el comportamiento de rechazo (uncensored), partiendo de los pesos BF16 publicados con licencia Apache-2.0. La cuantizacion a EXL3 se realizo con ExLlamaV3 v1.7.6 aplicando un receta de bitrate custom (`-rcp`): 20 capas clave a 3,0 bpw (adyacentes al PLE, todas las QSA y las GDN finales) y 20 capas GDN intermedias a 2,5 bpw, con calibracion de Hessian ponderado por routing MoE (`-mae 0.01 -mar 262144`, `-cr 320 -cc 2048` sobre unos 655K tokens de calibracion, `--out_scales auto` y `--scaled_hessian`). El empaquetado final se hizo con Basalt `tools/convert/convert.py`, reutilizando las secciones vision, PLE y el drafter `dflash2` del paquete base `Qwen4-35B-A3B-Unbound-NVFP4.basalt` mediante las opciones `--sections-from` y `--ngram-from-base`. El MTP legado se omite, por lo que debe ejecutarse con `--drafter dflash2`. No se aportan datos sobre el numero de tokens de entrenamiento del modelo original ni sobre procesos de RLHF/DPO.
+La variante `nokeepai/Qwen4-35B-A3B-Unbound` v2.0 es un fine-tune sin censura (refusals eliminados) publicado por nokeep labs; los detalles del dataset de fine-tuning, el número de tokens y si se usó RLHF o DPO no están disponibles en la información proporcionada.
+
+La cuantización se realizó con ExLlamaV3 v1.7.6 en una A100-SXM4-40GB (~5 h), con calibración de ~655K tokens (`-cr 320 -cc 2048`), Hessian ponderada por enrutado de expertos (`-mae 0.01 -mar 262144`), `--out_scales auto` y `--scaled_hessian`. El empaquetado final se hizo con `jesdga95/basalt tools/convert/convert.py` reutilizando secciones del pack `Qwen4-35B-A3B-Unbound-NVFP4.basalt` (tabla PLE `IQ4_NL`, ViT y drafter DFlash 2). La capa MTP heredada se omite; el drafter DFlash 2 se conserva completo y debe invocarse con `--drafter dflash2`.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en contexto muy largo (hasta 600K tokens con KV `int8` segun el autor).
-- Capacidades multimodales de imagen a texto mediante el codificador de vision ViT incluido en la seccion `vision/mmproj` (0,84 GiB).
-- Generacion de codigo y matematicas: capacidades propias de la familia Qwen4, si bien no se publican evaluaciones especificas del paquete cuantizado.
-- Admitida la decodificacion especulativa mediante el drafter `dflash2` incluido en el paquete (0,51 GiB), lo que acelera la generacion.
-- Soporte de tabla PLE n-gram en `IQ4_NL` para mejorar la prediccion de tokens frecuentes.
-- Modelo "uncensored": no incorpora negativas ni rechazos integrados, por lo que puede responder solicitudes que el modelo base rechazaria.
-- No se documenta explicitamente soporte de tool calling o function calling en la informacion disponible.
-- No se documentan capacidades de audio.
+- Generación de texto y razonamiento multi-turno sobre ventanas de contexto muy largas.
+- Comprensión de imágenes y texto (pipeline `image-text-to-text`, codificador ViT incluido).
+- Capacidad de código y matemáticas heredada del base Qwen4 (no se documentan benchmarks concretos en la información disponible).
+- Soporte multimodal imagen+texto a texto, con modo de visión dinámica (`--vision dynamic`).
+- Decodificación especulativa mediante drafter DFlash 2.
+- Modelo sin censura: rechazos eliminados por el fine-tune Unbound.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades de agente o razonamiento multi-paso: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Analisis de imagenes en local: el codificador de vision permite pasar capturas, diagramas o fotografias al modelo para tareas de descripcion, VQA o extraccion de informacion, desplegando en una RTX 5070 de portatil de 12 GB con Basalt.
-- Procesamiento de documentos extensos: con hasta 600K tokens de contexto (KV `int8`) se pueden ingestar contratos, codigos base o informes completos para resumen y preguntas y respuestas sin troceado agresivo.
-- Asistentes de desarrollo de codigo en entornos con GPU de consumo: el modelo puede generar y revisar codigo en pipelines locales con decodificacion especulativa (`--drafter dflash2`) para reducir latencia.
-- Investigacion sobre modelos sin censura: el ajuste Unbound v2.0 permite estudiar comportamientos sin mecanismos de rechazo, util en red teaming, evaluacion de sesgos y estudios de alineacion, siempre con controles de seguridad externos.
-- Prototipado de agentes multi-paso con contexto muy largo: la ventana de 131.072-600.064 tokens permite mantener historiales extensos de herramientas y resultados intermedios, aunque el soporte de tool calling no esta documentado.
-- Despliegue en portatiles con GPU Blackwell: la configuracion verificada con residentes parciales en VRAM (6.359/10.240 experts al inicio, 5.073 con contexto completo) y 11,63 GiB de RAM del host hace viable servir el modelo en un RTX 5070 Laptop (12 GB VRAM) + 32 GB RAM.
-- Cuantizacion y experimentacion con EXL3/Basalt: la receta publicada (bitrate por capa, calibracion Hessian, reutilizacion de secciones) sirve como plantilla para cuantizar otros MoE de la familia Qwen4.
+- Asistente multimodal en portátil con GPU Blackwell de 12 GB: el pack está verificado en una RTX 5070 Laptop con 6.359 de 10.240 expertos residentes en VRAM, permitiendo ejecutar un MoE de 35B en hardware de consumo con desbordamiento controlado a RAM (11,63 GiB con `--ple-io direct`).
+- Procesamiento de documentos largos e imágenes: con contexto de 131.072 tokens se pueden analizar informes, contratos o capturas junto con texto extenso en una única pasada.
+- Análisis de capturas y diagramas técnicos: el codificador ViT (0,84 GiB en el paquete) permite describir, resumir o extraer información de imágenes en flujos de soporte o documentación.
+- Generación de código asistida en local: el MoE de 3B activos ofrece un coste de cómputo por token bajo, adecuado para autocompletado y revisión de código en entornos sin salida a internet.
+- Investigación sobre alineación y modelos sin censura: la variante Unbound permite estudiar comportamientos sin rechazos en tareas de evaluación de seguridad o generación creativa sin filtros.
+- Evaluación de cuantizaciones EXL3/Basalt: el paquete sirve como referencia reproducible (SHA-256 publicado) para comparar calidad frente a otros bpw o frente al BF16 original.
+- Prototipado de agentes multimodales con decodificación especulativa: DFlash 2 reduce la latencia en generaciones largas sobre GPU de gama media.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-Si se conocen metricas operativas del autor en la configuracion verificada: `--kv int8 --max-context 131072 --ple-io direct --vision dynamic --drafter dflash2 --vram-reserve-mib 700 --gpu-plan`, con veredicto `ram` (residentes + spillover a RAM), 6.359/10.240 expertos residentes en VRAM al inicio (62,10 %), 5.073/10.240 con contexto completo (49,54 %) y 11,63 GiB de huella de RAM del host. No se reportan tokens por segundo ni latencias.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM: con este paquete de 26,53 GiB se ha verificado en una RTX 5070 Laptop de 12 GB VRAM con residentes parciales y spillover a RAM; para residencia completa se recomienda 16 GB o mas (el autor lo indica).
-- GPU recomendadas: NVIDIA Blackwell `sm_120` obligatoria (RTX 5070, 5070 Ti, 5080, 5090 son compatibles; la configuracion verificada es RTX 5070 Laptop). En la cuantizacion se uso una A100-SXM4-40GB, aunque el motor Basalt requiere `sm_120` para inferencia.
-- Cabe en GPU de consumo: si, en RTX 5070 Laptop 12 GB (verificado) y modelos Blackwell superiores; en GPUs fuera de Blackwell no es compatible con Basalt.
-- RAM del sistema: 32 GB recomendados (11,63 GiB del host usados con `--ple-io direct`).
-- Motor de despliegue: Basalt v0.11.0+ (unico soportado para este formato). No se ofrecen pesos GGUF ni safetensors publicos para vLLM, llama.cpp o TGI.
-- Latencia y throughput: no disponible; el paquete incluye `dflash2` para decodificacion especulativa.
-- Contexto maximo lanzable: hasta 600.064 tokens con KV `int8`.
+- VRAM estimada: 12 GB de VRAM para ejecución con reparto de expertos (verificado en RTX 5070 Laptop, 12 GB, con `--vram-reserve-mib 700`), más 32 GB de RAM del sistema.
+- GPU recomendadas: NVIDIA Blackwell `sm_120` (RTX 50xx) obligatoria para el motor Basalt v0.11.0+; el autor menciona que en GPUs de 16 GB o más se puede lograr mayor residencia de expertos o residencia completa en GPU.
+- Cabe en GPU de consumo: sí, en GPUs Blackwell de 12 GB como la RTX 5070 Laptop verificada; también en RTX 5070, 5070 Ti, 5080 o superiores.
+- Opciones de despliegue: motor Basalt (`basalt serve`), lanzado con `--kv int8 --max-context 131072 --ple-io direct --vision dynamic --drafter dflash2 --resident-experts`. Otros motores (vLLM, llama.cpp, Ollama, TGI) no soportan el formato `.basalt` según la información proporcionada.
+- Latencia y throughput: no disponibles; el pack incluye drafter DFlash 2 para decodificación especulativa. Huella RAM del host: 11,63 GiB con `--ple-io direct`. Contexto máximo lanzable con KV int8: 600.064 tokens.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / Motor | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Cuantización / formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| b77tech/Qwen4-35B-A3B-Unbound-v2-EXL3-2.75bpw-Basalt | 35B totales / ~3B activos | Hasta 600K (KV int8) | `.basalt` / Basalt | Apache-2.0 | Repo publico, 0 descargas |
-| nokeepai/Qwen4-35B-A3B-Unbound (v2.0) | 35B totales / ~3B activos | No disponible en ficha | BF16 safetensors | Apache-2.0 (+ NOTICE) | Repo publico |
-| nokeepai/Qwen4-35B-A3B-Unbound-Basalt (NVFP4.basalt) | 35B totales / ~3B activos | No disponible en ficha | `.basalt` NVFP4 / Basalt | Apache-2.0 (+ NOTICE) | Repo publico; fuente de secciones vision, PLE y `dflash2` |
-| Qwen/Qwen4-35B-A3B | 35B totales / ~3B activos | No disponible en ficha | BF16 safetensors | Apache-2.0 | Repo oficial del modelo base |
-
-El paquete de b77tech es el mas compacto de los cuatro (26,53 GiB), a costa de los 2,75 bpw en expertos; el NVFP4 y el BF16 ofrecen mayor precision por peso pero requieren mas VRAM. Los cuatro comparten arquitectura, licencia y modelo base, difiriendo en el ajuste (Unbound) y la cuantizacion.
+| b77tech/Qwen4-35B-A3B-Unbound-v2-EXL3-2.75bpw-Basalt | 35B (3B activos) | 131.072 configurados (hasta 600.064 en KV int8) | EXL3 2.75 bpw / `.basalt` | Apache 2.0 | Hugging Face (179 descargas) |
+| nokeepai/Qwen4-35B-A3B-Unbound | 35B (3B activos) | no disponible | BF16 | Apache 2.0 + NOTICE | Hugging Face |
+| nokeepai/Qwen4-35B-A3B-Unbound-Basalt (NVFP4) | 35B (3B activos) | no disponible | NVFP4 / `.basalt` | Apache 2.0 + NOTICE | Hugging Face |
+| Qwen/Qwen4-35B-A3B | 35B (3B activos) | no disponible | safetensors BF16 | Apache 2.0 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Modelo uncensored: se eliminan los mecanismos de rechazo, lo que aumenta el riesgo de generar contenido infractor o peligroso; requieren filtros y politicas externas en produccion.
-- La cuantizacion a 2,75 bpw en expertos enrutados introduce perdida de calidad frente al BF16; no hay evaluaciones publicas que cuantifiquen dicha degradacion.
-- Solo funciona con Basalt v0.11.0+ sobre GPUs NVIDIA Blackwell `sm_120`; no es compatible con vLLM, llama.cpp, Ollama o TGI en su formato actual.
-- El drafter `dflash2` es obligatorio (el MTP legado se omite en el repack); ejecutar sin `--drafter dflash2` puede impedir la decodificacion especulativa.
-- En 12 GB VRAM parte de los expertos residen en RAM (spillover), lo que penaliza la latencia frente a ejecucion 100 % en VRAM.
-- Los pesos intermedios safetensors EXL3 no se publican; el repo distribuye unicamente el paquete `.basalt`.
-- Idiomas soportados no documentados; no se garantiza cobertura multilingue mas alla del modelo base Qwen4.
-- Repo con 0 descargas y 0 likes: sin validacion comunitaria ni pruebas independientes publicadas.
-- Riesgo de alucinacion propio de modelos generativos; el contexto muy largo no elimina el riesgo.
-- Licencia Apache-2.0 con NOTICE y condiciones de atribucion: revisar las obligaciones de redistribucion al derivar o empaquetar.
+- Modelo sin censura (refusals eliminados): puede generar contenido sensible o inapropiado; requiere filtros y políticas de uso adicionales en producción.
+- Riesgo de alucinación estándar en LLM; la cuantización agresiva a 2.75 bpw puede degradar calidad frente al BF16.
+- Requiere GPU NVIDIA Blackwell (`sm_120`) y el motor Basalt v0.11.0+, lo que excluye GPUs anteriores (Ampere, Ada) y otros motores de inferencia.
+- El drafter debe lanzarse siempre con `--drafter dflash2`; la capa MTP heredada se omite en este repack.
+- Idiomas soportados no documentados en la información proporcionada.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se deben conservar los archivos `LICENSE` y `NOTICE` de los modelos upstream.
+- El repositorio distribuye solo el paquete `.basalt` listo para usar; no es convertible a otros formatos sin las herramientas Basalt.
+- El rendimiento medido (expertos residentes al 62,10% en arranque, 49,54% a 131K tokens) corresponde a una RTX 5070 Laptop concreta con 32 GB de RAM; en equipos con menos RAM el desbordamiento a memoria del host puede degradar la latencia.
 
 ## Enlaces
 
-- Repo Hugging Face: https://huggingface.co/b77tech/Qwen4-35B-A3B-Unbound-v2-EXL3-2.75bpw-Basalt
+- Repositorio Hugging Face: https://huggingface.co/b77tech/Qwen4-35B-A3B-Unbound-v2-EXL3-2.75bpw-Basalt
 - Modelo base original: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Ajuste fino sin censura (BF16): https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound
-- Paquete Basalt base (NVFP4): https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-Basalt
-- Web del autor del ajuste: https://nokeep.ai
-- Repositorio del motor Basalt: https://github.com/jesdga95/basalt
-- Repositorio de ExLlamaV3: https://github.com/turboderp-org/exllamav3
+- Fine-tune Unbound v2.0: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound
+- Sitio de nokeep labs: https://nokeep.ai
+- Base pack NVFP4: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-Basalt
+- Motor Basalt: https://github.com/jesdga95/basalt
+- ExLlamaV3: https://github.com/turboderp-org/exllamav3

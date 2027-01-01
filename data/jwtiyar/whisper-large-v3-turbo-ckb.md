@@ -2,102 +2,103 @@
 
 ## Resumen
 
-Whisper Large v3 Turbo — Central Kurdish (Sorani, `ckb`) es un ajuste fino mediante LoRA del modelo `openai/whisper-large-v3-turbo` de OpenAI, publicado por el usuario jwtiyar y orientado al reconocimiento automático de voz (ASR) en kurdo central (sorani). El modelo parte de la arquitectura encoder-decoder de Whisper (familia large-v3-turbo) y se entrena sobre Mozilla Common Voice 28.0 en kurdo central, con unos 113 000 clips de entrenamiento limpios y una división estricta 95/5 sin solapamiento de hablantes.
+Whisper Large v3 Turbo Central Kurdish (`ckb`) es un ajuste fino mediante LoRA del modelo `openai/whisper-large-v3-turbo` de OpenAI, desarrollado por el usuario jwtiyar, especializado en reconocimiento automático del habla (ASR) para kurdo central o sorani. El modelo parte de la arquitectura Whisper large-v3-turbo (transformer encoder-decoder con ~809 millones de parámetros, de los cuales solo 4 capas de decoder), cuyo ajuste se ha fusionado en pesos independientes para su distribución. Resuelve un problema concreto: Whisper no dispone de token de idioma nativo para kurdo, por lo que el autor ha adaptado el modelo para transcribir sorani con etiquetas Unicode formales y una convención de decodificación específica (idioma `fa`).
 
-El problema que resuelve es la ausencia de soporte nativo de kurdo central en Whisper: el tokenizador de idiomas no incluye `ckb`, por lo que el autor propone decodificar con `language="fa"` y `task="transcribe"` tras el ajuste fino. Con 2 épocas de entrenamiento obtiene un WER normalizado del 19,83 % y un CER del 4,56 % sobre 500 clips de desarrollo de Common Voice 28, una mejora sustancial frente al modelo small ajustado por el mismo autor (20,15 % WER / 7,59 % CER).
+El ajuste se realizó durante 2 épocas sobre el conjunto Mozilla Common Voice 28.0 en kurdo central (~113.000 clips limpios, partición 95/5 disjunta por hablante). El resultado es un WER normalizado del 19,83% y un CER del 4,56% sobre 500 clips de desarrollo, una mejora sustancial frente al modelo `whisper-small-ckb` del mismo autor (20,15% WER / 7,59% CER) y muy superior a `razhan/whisper-small-ckb` (62,90% WER). El repositorio incluye pesos en tres formatos (safetensors FP16, CTranslate2 int8 y GGUF F16 v3) y aplicaciones de dictado de escritorio (Deng y Deng Blood) para uso offline.
 
-Es relevante ahora porque distribuye el modelo en tres formatos listos para producción (safetensors FP16 en la raíz, CTranslate2 int8 en `ct2/` y GGUF v3 F16 en `gguf/`) y porque habilita ASR offline en kurdo central dentro de aplicaciones de escritorio como Deng y Deng-Blood. El repositorio se actualiza in place, de modo que las métricas pueden variar con el tiempo.
+Su relevancia radica en que cubre un idioma de bajos recursos con licencia MIT, formatos listos para producción y un conjunto de benchmarks reproducible; además, el autor mantiene el repositorio como versión rodante que se actualiza in situ a medida que mejora el modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper large-v3-turbo) con adaptador LoRA fusionado en los pesos base |
-| Parametros totales | No disponible (el repositorio ocupa 4,1 GB; el checkpoint FP16 `model.safetensors` pesa ~1,54 GB) |
+| Arquitectura | Whisper (transformer encoder-decoder) base `whisper-large-v3-turbo`, ajustado con LoRA y fusionado en pesos standalone |
+| Parametros totales | No disponible (modelo base `openai/whisper-large-v3-turbo`; el recuento del repositorio no está verificado y no debe inferirse del tamaño de pesos) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (Whisper procesa ventanas de audio de 30 s por defecto; no se especifica en la model card) |
-| Tipos de cuantizacion | FP16 (safetensors y GGUF v3 F16); CTranslate2 int8 |
-| Idiomas soportados | Kurdo central / sorani (`ckb`), decodificando con el token de idioma persa (`fa`) |
+| Longitud de contexto | No disponible (ventana de 30 s por segmento, típica de Whisper; no se indica explícitamente en la información) |
+| Tipos de cuantizacion | FP16 (safetensors), CTranslate2 int8, GGUF F16 v3 (transcribe.cpp) |
+| Idiomas soportados | `ckb` (kurdo central / sorani); decodificación con `language="fa"`, `task="transcribe"` |
 | Licencia | MIT |
-| Formato de pesos | `safetensors` (raíz, FP16), CTranslate2 int8 (`ct2/`), GGUF v3 F16 (`gguf/`) |
+| Formato de pesos | safetensors (root, FP16, ~1,54 GB), CTranslate2 int8 (`ct2/`, ~782 MB), GGUF F16 v3 (`gguf/`, ~1,55 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura Whisper de OpenAI en su variante large-v3-turbo: un encoder de audio basado en Transformer que procesa espectrogramas mel y un decoder autoregresivo que genera tokens de texto, con 128 bandas mel (el `preprocessor_config.json` de `ct2/` está configurado para 128 mel). Sobre esta base se aplicó un ajuste fino LoRA para kurdo central que después se fusionó en los pesos finales, de modo que el despliegue no requiere cargar adaptadores por separado.
+El modelo hereda la arquitectura Whisper large-v3-turbo de OpenAI: encoder-decoder transformer con decoder reducido a 4 capas (frente a 32 en large-v3), lo que reduce la latencia de decodificación manteniendo la calidad del encoder. El ajuste se realizó con LoRA (técnica de adaptación de bajo rango) y los pesos resultantes se fusionaron en un checkpoint independiente con `transformers`. Se entrenó durante 2 épocas sobre Mozilla Common Voice 28.0 en kurdo central, aproximadamente 113.000 clips limpios, con partición estricta 95/5 disjunta por hablante (`SEED = 42`).
 
-El entrenamiento se realizó durante 2 épocas sobre Mozilla Common Voice 28.0 Central Kurdish, con aproximadamente 113 000 clips limpios y una división estricta 95/5 sin solapamiento de hablantes (`SEED = 42`). Las etiquetas se normalizaron a Unicode formal de sorani: `ھ` (U+06BE) para la consonante /h/, `ە` (U+06D5) para la vocal /æ/, sustitución de `ي` (U+064A) por `ی` (U+06CC) y de `ك` (U+0643) por `ک` (U+06A9), eliminación de tatweel y diacríticos árabes, y filtrado de filas corrompidas con `ه` en lugar de `ە` en los datos de entrenamiento. La división de desarrollo se mantuvo sin procesar para una comparación justa. No se documenta uso de RLHF ni DPO, ni el número total de tokens de audio procesados.
+Una innovación destacable es el tratamiento de las etiquetas: todas las transcripciones de entrenamiento se normalizaron al alfabeto Unicode formal del kurdo central (por ejemplo, `ھ` U+06BE para consonante /h/ y `ە` U+06D5 para vocal /æ/), sustituyendo `ي` U+064A por `ی` U+06CC y `ك` U+0643 por `ک` U+06A9, eliminando tatweel y diacríticos árabes, y filtrando filas corruptas producidas por teclados árabes (uso de `ه` en lugar de `ە`). La partición de desarrollo se mantuvo sin filtrar para permitir una comparación justa. Whisper carece de token de idioma para kurdo, de modo que el autor documenta la decodificación con `language="fa"` y `task="transcribe"`; en la evaluación solo se pliega `ھ`→`ه` durante el cálculo de la métrica. No se indica explícitamente si hubo RLHF o DPO en el proceso.
 
 ## Capacidades
 
-- Reconocimiento automático de voz (ASR) en kurdo central (sorani) con salida en Unicode formal de sorani.
-- Transcripción offline en tres runtimes distintos: `transformers`, `faster-whisper` (CTranslate2 int8) y `transcribe.cpp` / `deng-blood` (GGUF v3).
-- Ejecución en CPU con cuantización int8 mediante `faster-whisper`.
-- Integración en aplicaciones de dictado de escritorio: Deng (Qt 6, CTranslate2 int8) y Deng-Blood (Linux nativo, CTranslate2 int8 y GGUF v3).
-- Decodificación con haz (`beam_size=5` en los ejemplos de la model card).
-- No se documentan capacidades de traducción, diarización, detección de idioma, tool calling, agentes, visión ni audio más allá de la transcripción.
+- Reconocimiento automático del habla en kurdo central (sorani) con audio de entrada a 16 kHz mono, en segmentos de hasta 30 s por ventana (arquitectura Whisper).
+- Transcripción de audio con normalización de etiquetas al Unicode formal sorani.
+- Soporte de decodificación mediante la convención de idioma `fa` y tarea `transcribe`.
+- Distribución en tres formatos: `transformers` (safetensors FP16), `faster-whisper` (CTranslate2 int8) y `transcribe.cpp` (GGUF F16 v3).
+- Integración en aplicaciones de escritorio offline: Deng (Qt 6, CTranslate2 int8) y Deng Blood (Linux nativo, CTranslate2 int8 y GGUF v3).
+- Decodificación estable en CPU int8 (se demuestra en los ejemplos de predicción del autor).
+- Capacidades de tool calling, agentes, visión, audio adicional o modo thinking: no disponibles (modelo específicamente de ASR).
 
 ## Casos de uso
 
-- Dictado de escritorio en kurdo central: usar el bundle `ct2/` con `faster-whisper` en CPU int8 dentro de Deng para transcripción offline en tiempo casi real; el autor reporta 6,7 s por clip de audio cotidiano en CPU int8 con 12,82 % de WER.
-- Subtitulado de vídeo y audio en kurdo central: el CER del 4,56 % sobre Common Voice 28 facilita generar subtítulos con precisión a nivel de carácter razonable, aunque conviene revisión humana por el WER del 19,83 %.
-- Archivado y búsqueda de grabaciones en kurdo: transcripción por lotes con `transformers` en FP16 o con `ct2/` en int8 para indexar audio histórico y hacerlo buscable por texto.
-- Integración en aplicaciones Linux nativas: usar `gguf/` con `transcribe-cli` o Deng-Blood para añadir dictado sin dependencias de Python ni servicios en la nube.
-- Evaluación comparativa de ASR en lenguas de bajos recursos: el repositorio expone la partición de desarrollo sin procesar y las métricas de referencia, lo que permite reproducir la comparación con `whisper-small-ckb` y otros modelos.
-- Prototipado en investigación: cargar el checkpoint FP16 en `transformers` con `language="fa"` y `task="transcribe"` para experimentar con normalización de texto, ajuste adicional o decodificación con haz.
-- Transcripción de voz en entornos sin conectividad: los tres formatos (safetensors, CT2, GGUF) permiten despliegue completamente local, útil en contextos con restricciones de red o de privacidad.
+- Dictado de texto offline para usuarios de sorani: las aplicaciones Deng y Deng Blood empaquetan los pesos CTranslate2 int8 y GGUF v3 para dictado local sin conexión, adecuado para quienes priorizan privacidad y ejecución en CPU.
+- Transcripción de medios o entrevistas en kurdo central: el modelo convierte audio a texto con WER medido del 19,83% sobre 500 clips de evaluación, útil para archivado y subtitulado de contenido en sorani.
+- Atención al ciudadano y servicios públicos en el área kurda: transcripción de llamadas o mensajes de voz en kurdo central con una licencia MIT que permite uso comercial y no restringe la integración en productos.
+- Investigación ASR en idiomas de bajos recursos: el modelo y sus benchmarks reproducibles (CV28, 500 clips disjuntos, SEED 42) sirven como línea base para experimentos de ajuste fino y técnicas como LoRA.
+- Pipelines de accesibilidad: transcripción automática de audios para generar subtítulos en kurdo central mediante `faster-whisper` en servidores sin GPU, usando el paquete int8.
+- Integración en flujos de datos: transcripción por lotes de grabaciones en sorani en pipelines ETL o de análisis con `transformers` como paso de preprocesamiento.
+- Prototipado rápido en notebooks: el repositorio ofrece un `demo.ipynb` en Colab/Kaggle para probar el modelo sin infraestructura propia.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en la model card (no verificados de forma independiente):
+Resultados declarados por el autor (model-index); los valores de WER y CER están normalizados y medidos en FP16 sobre 500 clips de Common Voice 28 en kurdo central (partición disjunta por hablante, `SEED = 42`):
 
-| Modelo | Epocas | WER dev (menor es mejor) | CER dev (menor es mejor) |
+| Modelo | Épocas | WER dev (menor es mejor) | CER dev (menor es mejor) |
 |---|---:|---:|---:|
-| `razhan/whisper-small-ckb` | CV15 | 62,90 % | No disponible |
-| `jwtiyar/whisper-small-ckb` | 3 (CV28) | 20,15 % | 7,59 % |
-| `jwtiyar/whisper-large-v3-turbo-ckb` | 2 (CV28) | 19,83 % (20,05 % en eval del Trainer) | 4,56 % (4,70 % en eval del Trainer) |
+| `razhan/whisper-small-ckb` | CV15 | 62,90% | no disponible |
+| `jwtiyar/whisper-small-ckb` | 3 (CV28) | 20,15% | 7,59% |
+| **`jwtiyar/whisper-large-v3-turbo-ckb`** | **2 (CV28)** | **19,83%** (20,05% eval Trainer) | **4,56%** (4,70% eval Trainer) |
 
-Evaluación sobre 500 clips de desarrollo de Common Voice 28 en kurdo central, sin solapamiento de hablantes (`SEED = 42`, `DEV_SPEAKER_FRACTION = 0.05`), con plegado `ھ`→`ه` solo durante la puntuación y evaluación en FP16.
+En 8 clips de dictado kurdo cotidiano no vistos y evaluados en CPU int8, el autor reporta:
 
-Prueba adicional del autor sobre 8 clips nuevos de dictado cotidiano en kurdo, en CPU int8:
+- `jwtiyar/whisper-small-ckb` (LoRA-83 personal): 25,64% WER (15,38% sin puntuación), 9,18% CER, ~1,9 s por clip.
+- `whisper-large-v3-turbo-ckb`: 12,82% WER (7,69% sin puntuación), 3,57% CER, ~6,7 s por clip.
 
-| Modelo | WER | WER sin puntuación | CER | Tiempo por clip |
-|---|---:|---:|---:|---:|
-| `whisper-small-ckb` (LoRA-83 personal) | 25,64 % | 15,38 % | 9,18 % | 1,9 s |
-| `jwtiyar/whisper-large-v3-turbo-ckb` | 12,82 % | 7,69 % | 3,57 % | 6,7 s |
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible, al tratarse de un modelo de ASR.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; el checkpoint FP16 pesa ~1,54 GB, el int8 CT2 ~782 MB y el GGUF F16 ~1,55 GB. El autor no publica cifras de VRAM, y no deben inferirse del recuento de parámetros sin verificar.
-- GPU recomendadas: no disponibles en la información proporcionada.
-- Ejecución en CPU: confirmada por el autor con `faster-whisper` en int8 (6,7 s por clip en sus pruebas) y con `transcribe-cli` sobre GGUF v3.
-- Opciones de despliegue: `transformers` (safetensors FP16), `faster-whisper` / CTranslate2 int8 (`ct2/`), `transcribe.cpp` y la app Deng-Blood (GGUF v3), y la app Deng (Qt 6, CTranslate2 int8).
-- Latencia y throughput: solo se reporta el dato de 6,7 s por clip en CPU int8 para el modelo grande y 1,9 s para `whisper-small-ckb`; no hay cifras de throughput en GPU.
+- VRAM estimada para inferencia: no disponible como cifra oficial; el repositorio distribuye safetensors FP16 (~1,54 GB), CTranslate2 int8 (~782 MB) y GGUF F16 v3 (~1,55 GB), por lo que el consumo de memoria es proporcional al formato elegido.
+- GPU recomendadas: no disponible en la información; por tamaño de pesos, el formato int8 de ~782 MB puede residir en GPUs consumer (por ejemplo, RTX 4090) junto con el resto del runtime, aunque el autor no aporta cifras de VRAM medidas.
+- Cabida en GPU consumer: no documentada explícitamente; el autor sí demuestra ejecución en CPU con el paquete CTranslate2 int8.
+- Opciones de despliegue: `transformers` (safetensors FP16), `faster-whisper` (CTranslate2 int8), `transcribe.cpp` (GGUF F16 v3) y las aplicaciones de escritorio Deng y Deng Blood.
+- Latencia y throughput estimados: en CPU int8, ~6,7 s por clip para 8 clips de dictado no vistos con el modelo grande, frente a ~1,9 s por clip de `whisper-small-ckb`; no se reportan cifras para GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | WER / CER en kurdo central | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | WER/CER (CV28 dev) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `jwtiyar/whisper-large-v3-turbo-ckb` | No disponible | No disponible (ventana Whisper de 30 s) | 19,83 % / 4,56 % | MIT | Hugging Face, formatos safetensors, CT2 int8 y GGUF v3 |
-| `jwtiyar/whisper-small-ckb` | No disponible | No disponible | 20,15 % / 7,59 % | No disponible | Hugging Face |
-| `razhan/whisper-small-ckb` | No disponible | No disponible | 62,90 % / No disponible | No disponible | Hugging Face |
+| `jwtiyar/whisper-large-v3-turbo-ckb` | no disponible (base large-v3-turbo) | no disponible | 19,83% / 4,56% | MIT | HF + Deng/Deng Blood + GGUF + CTranslate2 |
+| `jwtiyar/whisper-small-ckb` | no disponible (familia small) | no disponible | 20,15% / 7,59% | no disponible | HF |
+| `razhan/whisper-small-ckb` | no disponible (familia small) | no disponible | 62,90% / no disponible | no disponible | HF |
+| `openai/whisper-large-v3-turbo` (base, sin ajuste kurdo) | no disponible | ventana de 30 s (arquitectura Whisper) | no disponible en kurdo central (no tiene token de idioma ckb) | MIT (según modelo base, no explícito en la información) | HF |
 
-Los tres modelos comparables son ajustes de Whisper sobre el mismo idioma; no se han encontrado en la información disponible alternativas fuera de la familia Whisper para kurdo central.
+La comparativa se limita a los modelos con resultados reportados en la información disponible; no se conocen otros modelos de ASR en kurdo central evaluados en el mismo conjunto.
 
 ## Limitaciones y advertencias
 
-- El modelo no tiene token de idioma nativo para kurdo central: es obligatorio decodificar con `language="fa"` y `task="transcribe"`; usar otro valor produce resultados incorrectos.
-- El habla rápida y conectada coloquial y los términos técnicos en inglés mezclados siguen siendo puntos débiles conocidos según el autor.
-- El WER del 19,83 % implica errores frecuentes a nivel de palabra; para producción conviene revisión humana o una capa de normalización posterior.
-- El entrenamiento se basa exclusivamente en habla leída de Common Voice 28, por lo que el dominio de generalización es limitado.
-- El repositorio se actualiza in place: las métricas y el rendimiento pueden cambiar con el tiempo, y no hay versiones fijadas por etiqueta.
-- El checkpoint de la raíz está en FP16 y el `ct2/` en int8; no se documentan cuantizaciones más agresivas (q4, q5, etc.) ni su impacto en el WER.
-- La licencia MIT del modelo hereda la del base model `openai/whisper-large-v3-turbo`; el dataset de entrenamiento es Common Voice 28.0 Central Kurdish (CC0), sin audio personal o privado.
-- Los resultados de benchmarks están declarados por el autor y no han sido verificados de forma independiente.
+- Whisper no dispone de token de idioma nativo para kurdo: hay que decodificar con `language="fa"` y `task="transcribe"`; usar otro idioma puede degradar la transcripción.
+- Los resultados de WER/CER son del autor y aparecen con `verified: false` en el model-index; deben considerarse no verificados de forma independiente.
+- Los ejemplos del modelo no discriminan entre variantes dialectales del sorani; el entrenamiento se limitó a Common Voice 28, lo que puede introducir sesgos de acento, género de locutores y dominio del corpus.
+- Riesgo de alucinación: como cualquier Whisper, puede generar texto plausible en segmentos de silencio o audio ruidoso; conviene usar detección de voz y umbrales de confianza en producción.
+- Limitación de contexto/longitud: Whisper procesa ventanas de 30 s; los audios largos requieren segmentación previa (aunque no se documenta explícitamente la longitud de contexto en la información).
+- El repositorio se actualiza in situ como versión rodante ("rolling"), por lo que los pesos pueden cambiar entre descargas sin cambiar el ID; conviene fijar revisiones concretas en producción.
+- El formato `gguf/` corresponde a `transcribe.cpp` GGUF v3, no al `.bin` legado de `whisper.cpp`; no es directamente interoperable con los runtimes basados en el formato antiguo.
+- No se documentan restricciones adicionales de licencia MIT para uso comercial; sin embargo, conviene revisar la licencia del modelo base (`openai/whisper-large-v3-turbo`) si se redistribuye.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/jwtiyar/whisper-large-v3-turbo-ckb
+- Modelo en Hugging Face: https://huggingface.co/jwtiyar/whisper-large-v3-turbo-ckb
+- Demo notebook: https://huggingface.co/jwtiyar/whisper-large-v3-turbo-ckb/blob/main/demo.ipynb
 - Modelo base: https://huggingface.co/openai/whisper-large-v3-turbo
 - Modelo relacionado (`whisper-small-ckb`): https://huggingface.co/jwtiyar/whisper-small-ckb
-- App de escritorio Deng: https://github.com/jwtiyar/deng
-- App de escritorio Deng-Blood: https://github.com/jwtiyar/deng-blood
+- Aplicación de escritorio Deng: https://github.com/jwtiyar/deng
+- Aplicación de escritorio Deng Blood: https://github.com/jwtiyar/deng-blood

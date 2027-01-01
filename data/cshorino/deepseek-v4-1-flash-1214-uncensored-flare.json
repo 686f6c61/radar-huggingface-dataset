@@ -5,7 +5,7 @@
   "author": "cshorino",
   "url": "https://huggingface.co/cshorino/DeepSeek-V4.1-Flash-1214-Uncensored-FLARE",
   "created_at": "2026-12-28T17:55:28.000Z",
-  "updated_at": "2026-12-28T17:55:31.000Z",
+  "updated_at": "2026-12-31T13:35:57.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 56,
+  "downloads_30d": 59,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

@@ -2,98 +2,95 @@
 
 ## Resumen
 
-`Younicorn/opus-mt-vi-en-ONNX` es un paquete de grafos ONNX del modelo de traduccion automatica `Helsinki-NLP/opus-mt-vi-en`, un sistema neuronal vietnamita-ingles basado en la arquitectura Marian (transformer encoder-decoder) desarrollado originalmente por el grupo Language Technology de la Universidad de Helsinki y distribuido por Younicorn en multiples precisiones cuantizadas. El problema que resuelve es el despliegue de traduccion vi->en en entornos donde no se dispone de PyTorch, como navegadores (WebGPU/WASM con onnxruntime-web 1.30 o superior), aplicaciones C++/C#, moviles y CPUs sin GPU dedicada.
+`Younicorn/opus-mt-vi-en-ONNX` es una coleccion de grafos ONNX cuantizados del modelo de traduccion automatica `Helsinki-NLP/opus-mt-vi-en`, un transformer Marian entrenado para traducir de vietnamita a ingles. Lo publica el usuario Younicorn y su aportacion principal no es el modelo en si, sino empaquetar siete precisiones distintas en un unico repositorio con pesos externos (`*.onnx_data`), de modo que cualquier programa compatible con ONNX Runtime pueda cargarlas directamente, ya sea en Python, C++, C#.
 
-Su relevancia radica en que un unico repositorio cubre desde `fp16` (200 MB) hasta `q8` (101 MB) y `mxfp4` (136 MB), permitiendo escoger entre calidad casi identica al grafo float32 de referencia (fidelidad coseno 0.976-1.000) y huella de memoria minima (305 MB en `q8`). El repositorio ocupa 2,2 GB y usa la licencia Apache 2.0 heredada del modelo base.
+El interes practico esta en la variedad de formatos: desde `fp16` (200 MB) hasta `q8` (101 MB) y `mxfp4` (136 MB), pasando por `int8`, `int16`, `fp8` y una cuantizacion propia llamada `yd-q4sf16` de 4,5 bits de media. La model card reporta fidelidad respecto al grafo float32 de referencia (similitud coseno entre 0,976 y 1,000) y mediciones de velocidad y memoria en una RTX 4070 Ti y un Intel i7-8700K.
+
+Es relevante porque facilita el despliegue en entornos donde no se quiere depender de PyTorch, incluido el navegador mediante onnxruntime-web 1.30 o superior con WebGPU o WASM. El modelo base es pequeno (repo de 2,5 GB por acumular todas las precisiones) y la licencia Apache 2.0 permite uso comercial sin fricciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder Marian (NMT) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer seq2seq Marian (heredada de Helsinki-NLP/opus-mt-vi-en) |
+| Parametros totales | no disponible (no se indica en la model card) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | `fp16`, `fp8` (E4M3 W8A8), `int16` (A16W8), `int8` (W8A8 estatico), `q8` (int8 dinamico), `yd-q4sf16` (Youni Dynamic, 4,5 bits de media), `mxfp4` (FP4 de 4 bits en bloques de 32, OCP Microscaling) |
-| Idiomas soportados | vietnamita (vi), ingles (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (grafos con pesos externos en ficheros `*.onnx_data`) |
+| Tipos de cuantizacion | fp16, fp8 (W8A8), int16 (A16W8), int8 (W8A8 estatico), q8 (int8 dinamico), yd-q4sf16 (4,5 bits medios, computo fp16), mxfp4 (4 bits, bloques de 32) |
+| Idiomas soportados | vietnamita (vi) y ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | ONNX con pesos externos (`*.onnx_data`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `Helsinki-NLP/opus-mt-vi-en` es un traductor neuronal del proyecto OPUS de la Universidad de Helsinki, basado en la arquitectura Marian. Esta implementacion de Younicorn no reentrena nada: convierte los pesos y operaciones del modelo a grafos ONNX de inferencia para traducir sistematicamente entre vietnamita e ingles en ambos sentidos del par (aunque el pipeline declarado es `translation` y el par de idiomas `vi`->`en`).
+El modelo subyacente es `Helsinki-NLP/opus-mt-vi-en`, un sistema de traduccion neuronal seq2seq de la familia Marian, desarrollado en el marco del proyecto OPUS. La model card de este repositorio no aporta detalles sobre el numero de tokens de entrenamiento, la composicion del corpus ni si se aplicaron tecnicas de ajuste como RLHF o DPO; esos datos corresponden a la ficha del modelo base.
 
-La innovacion destacable de este repositorio es la bateria de cuantizaciones listas para cada proveedor de ejecucion: `int16` para NPU, CPU, WebNN y WASM; `int8` estatico para NPU, TensorRT, CPU y WASM; `q8` dinamico para CPU y WASM; `fp8` y `mxfp4` para TensorRT y CUDA; y `yd-q4sf16` (Youni Dynamic, 4,5 bits promedio) para GPU, CPU y WASM. Los grafos float32 son la referencia de calidad pero no se publican. No se ha publicado informacion sobre el numero de tokens de entrenamiento, composicion del dataset ni uso de RLHF/DPO para este modelo.
+La contribucion tecnica de este repositorio es la conversion a ONNX y la cuantizacion a siete precisiones, con una variante propia (`yd-q4sf16`, "Youni Dynamic") que promedia 4,5 bits y ejecuta en float16. Se descartaron las variantes que perdian calidad o no aportaban nada, y los grafos float32 de referencia no se publican. Cada componente se distribuye como `onnx/{component}_{precision}.onnx` con sus pesos en ficheros adyacentes `*.onnx_data`.
 
 ## Capacidades
 
-- Traduccion automatica de vietnamita a ingles (par vi-en).
-- Ejecucion en multiples backends: ONNX Runtime con CUDA, TensorRT, CPU, NPU, WebNN, WebGPU y WASM.
-- Uso en navegador via `onnxruntime-web` (1.30 o superior para WebGPU; WASM funciona con cualquier version).
-- Carga directa desde Python, C++, C# y transformers.js.
-- Variantes cuantizadas con fidelidad coseno declarada de 0.990-1.000 respecto al grafo float32.
-- Soporte de `mxfp4` para GPUs que ejecutan aritmetica de 4 bits en punto flotante (OCP Microscaling).
-- No incluye tool calling, agentes, vision, audio ni modo de razonamiento.
+- Traduccion automatica de vietnamita a ingles, tarea unica del pipeline `translation`.
+- Ejecucion en ONNX Runtime desde Python, C++, C# y transformers.js.
+- Ejecucion en navegador con onnxruntime-web 1.30 o superior: WebGPU (importando `onnxruntime-web/webgpu` y creando la sesion con `executionProviders: ["webgpu"]`) y WASM.
+- Compatibilidad con aceleradores variados segun la precision: CUDA y TensorRT en GPU, CPU, NPU, WebNN y WASM.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni modos de pensamiento.
 
 ## Casos de uso
 
-- Traduccion de documentacion tecnica de vietnamita a ingles en pipelines CI/CD: el grafo `fp16` (200 MB) o `q8` (101 MB) puede cargarse en servidores sin dependencia de PyTorch y procesar lotes de articulos con fidelidad coseno >= 0,99 respecto al float32.
-- Traduccion en el navegador sin backend: `onnxruntime-web` con WebGPU y `fp16` (35,9 runs/s en RTX 4070 Ti) permite ofrecer traduccion vi->en en una SPA sin enviar el texto a un servidor.
-- Aplicaciones de escritorio C++ o C# que necesitan un traductor integrado offline: los ficheros `int8` (402 MB) se ejecutan via ONNX Runtime en CPU con unos 21,3 runs/s, sin necesidad de GPU.
-- Despliegue en dispositivos con NPU: la variante `int16` optimizada para NPU/WebNN/WASM mantiene calidad 1,000 frente al float32 y esta pensada para portatiles o moviles con aceleracion dedicada.
-- Microservicio de traduccion en contenedor ligero: la variante `q8` (101 MB de pesos, 305 MB de memoria pico en carga ligera) cabe en instancias CPU modestas y reduce el coste frente a un modelo float32.
-- Procesado en el edge con GPU integrada o tarjeta de consumo: `yd-q4sf16` (152 MB) con compute float16 aporta alrededor de 37,0 runs/s en GPU con 989 MB de pico, adecuado para aplicar traduccion en tiempo real sobre textos cortos.
+- Traduccion de documentacion tecnica de vietnamita a ingles en pipelines batch: el grafo `int8` (155 MB, 45,6 ejecuciones por segundo en CPU) ofrece un equilibrio razonable entre fidelidad (0,990) y rendimiento para procesar volumenes grandes sin GPU.
+- Traduccion en el navegador de formularios o contenido de usuario: con `fp16` o `q8` y onnxruntime-web 1.30 con WebGPU o WASM, la traduccion ocurre en cliente sin enviar datos a servidores externos.
+- Servicio de traduccion de baja latencia en produccion: el grafo `fp16` alcanza 35,9 ejecuciones por segundo en una RTX 4070 Ti con 1.215 MB de memoria, adecuado para atender peticiones concurrentes.
+- Integracion en aplicaciones de escritorio C# o C++: el formato ONNX con pesos externos se carga directamente desde ONNX Runtime sin necesidad de embeber PyTorch.
+- Procesamiento en dispositivos con NPU: las precisiones `int16` e `int8` estan pensadas para NPU, CPU, WebNN y WASM, lo que permite traducir en portatiles o moviles con acelerador neuronal.
+- Despliegue con TensorRT en GPU de datacenter: `fp8` (W8A8) y `mxfp4` estan orientados a TensorRT y a GPUs que computan FP4, utiles para maximizar throughput en servidores.
+- Evaluacion de calidad de cuantizaciones: el repositorio permite comparar fidelidad (coseno 0,976-1,000) y consumo de memoria entre precisiones con el mismo modelo, como referencia para decidir el formato de despliegue.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks tipo MMLU, HumanEval o BLEU en la informacion disponible. La unica tabla rendimiento publicada por el autor mide fidelidad coseno frente al grafo float32, velocidad y memoria:
+La model card no reporta benchmarks academicos (BLEU, MMLU, etc.). Si publica mediciones propias de fidelidad, velocidad y memoria sobre una RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29:
 
-| Precision | Tamano | Backend | Fidelidad (coseno vs fp32) | Velocidad | Memoria |
+| Precision | Tamano | Ejecuta en | Fidelidad (a float32) | Velocidad | Memoria |
 |---|---|---|---|---|---|
-| `fp16` | 200 MB | GPU, CPU, WebGPU, WASM | 1.000 | 35,9 runs/s (GPU) | 1.215 MB |
-| `fp8` | 154 MB | TensorRT, CUDA | 0.997 | no disponible | no disponible |
-| `int16` | 402 MB | NPU, CPU, WebNN, WASM | 1.000 | no disponible | no disponible |
-| `int8` | 402 MB | NPU, TensorRT, CPU, WebNN, WASM | 0.990 | 21,3 runs/s (CPU) | 677 MB |
-| `q8` | 101 MB | CPU, WASM | 0.990 | 18,0 runs/s | 305 MB |
-| `yd-q4sf16` | 152 MB | GPU, CPU, WASM | 0.991 | 37,0 runs/s (GPU) | 989 MB |
-| `mxfp4` | 136 MB | TensorRT, CPU | 0.976 | no disponible | no disponible |
+| `fp16` | 200 MB | GPU, CPU, WebGPU, WASM | 1,000 | 35,9 ejecuciones/s (GPU) | 1.215 MB |
+| `fp8` | 154 MB | TensorRT, CUDA | 0,997 | no disponible | no disponible |
+| `int16` | 156 MB | NPU, CPU, WebNN, WASM | 1,000 | no disponible | no disponible |
+| `int8` | 155 MB | NPU, TensorRT, CPU, WebNN, WASM | 0,990 | 45,6 ejecuciones/s (CPU) | 635 MB |
+| `q8` | 101 MB | CPU, WASM | 0,990 | 18,0 ejecuciones/s | 305 MB |
+| `yd-q4sf16` | 152 MB | GPU, CPU, WASM | 0,991 | 37,0 ejecuciones/s (GPU) | 989 MB |
+| `mxfp4` | 136 MB | TensorRT, CPU | 0,976 | no disponible | no disponible |
 
-Mediciones realizadas con ONNX Runtime 1.29 sobre una NVIDIA RTX 4070 Ti (12 GB) con CUDA y un Intel i7-8700K para las precisiones destinadas a CPU. Un "run" significa una llamada a cada componente sobre las mismas entradas grabadas. La calidad de `mxfp4` se midio con los pesos decodificados a float16 porque ONNX Runtime 1.29 no tiene kernel de FP4 en la maquina de pruebas.
+Notas de la model card: una "ejecucion" es una llamada a todos los componentes sobre entradas grabadas; la fidelidad es la similitud coseno con el grafo float32; la memoria es la del proceso en carga ligera; el tamano es lo que carga un programa (decoder fusionado o su pareja separada, no ambos). Para `mxfp4`, ONNX Runtime 1.29 no tiene kernel de FP4, por lo que la calidad se midio decodificando los pesos a float16, sin datos de velocidad ni memoria.
 
 ## Requisitos de hardware
 
-- Gamificacion de VRAM: por debajo de 1,3 GB en todos los casos medidos (1.215 MB con `fp16`, 989 MB con `yd-q4sf16`, 677 MB con `int8`, 305 MB con `q8`).
-- GPUs recomendadas: RTX 4070 Ti (12 GB) verificada por el autor con 35,9-37,0 runs/s; cualquier GPU con CUDA, TensorRT o WebGPU compatible; `fp8` y `mxfp4` requieren soporte de FP8/FP4 (TensorRT, CUDA reciente o GPUs con aritmetica FP4).
-- Cabe en GPU de consumo sin problemas: con los tamanos de 100-400 MB de pesos, cualquier GPU con 1-2 GB o integrada con WebGPU es suficiente.
-- Opciones de despliegue: ONNX Runtime (Python, C++, C#, C), `onnxruntime-web` (WASM y WebGPU 1.30+), `onnxruntime-node`, transformers.js, TensorRT y WebNN.
-- Latencia y throughput: alrededor de 36-37 runs/s en GPU RTX 4070 Ti (`fp16`, `yd-q4sf16`) y 18-21 runs/s en CPU i7-8700K (`q8`, `int8`). Un run implica todos los componentes sobre las entradas grabadas.
+- VRAM/memoria estimada: entre 305 MB (`q8`) y 1.215 MB (`fp16`) segun los datos medidos.
+- GPU recomendadas: RTX 4070 Ti es el hardware de referencia; `fp8` y `mxfp4` requieren TensorRT/CUDA o GPUs con computo FP4. No se documentan pruebas en A100 o H100.
+- GPU de consumo: si, cabe ampliamente en cualquier GPU consumer reciente (el grafo mas grande puede ocupar 1.215 MB de memoria); tambien funciona en CPU.
+- Opciones de despliegue: ONNX Runtime (Python, C++, C#), onnxruntime-web 1.30+ con WebGPU o WASM, TensorRT, WebNN, NPU.
+- Latencia y throughput: 35,9 ejecuciones/s en GPU con `fp16`, 37,0/s en GPU con `yd-q4sf16`, 45,6/s en CPU con `int8` y 18,0/s en CPU con `q8` (entorno de prueba: RTX 4070 Ti e i7-8700K, ONNX Runtime 1.29).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Calidad | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `Younicorn/opus-mt-vi-en-ONNX` (este) | no disponible | no disponible | fidelidad coseno >= 0,976 vs fp32 | Apache-2.0 | HF, multiples precisiones ONNX |
-| `Helsinki-NLP/opus-mt-vi-en` (base) | no disponible | no disponible | referencia | Apache-2.0 | HF, formato PyTorch/safetensors |
-| Opus-MT vi-en alternativos de OPUS-MT-tc-big | no disponible | no disponible | no disponible | Apache-2.0 (segun modelo) | HF |
-| Modelos NMT generalistas (NLLB-200, M2M-100) | ~600M-3B | ~512 tokens | no disponible en esta ficha | CC-BY-NC / MIT segun modelo | HF |
+| Modelo | Parametros | Contexto | Idiomas | Formato | Licencia | Notas |
+|---|---|---|---|---|---|---|
+| Younicorn/opus-mt-vi-en-ONNX | no disponible | no disponible | vi, en | ONNX (7 precisiones) | Apache 2.0 | Cuantizado, sin PyTorch |
+| Helsinki-NLP/opus-mt-vi-en | no disponible | no disponible | vi, en | PyTorch | Apache 2.0 | Modelo base original |
+| Otras variantes ONNX de Marian | no disponible | no disponible | segun modelo | ONNX | segun modelo | No se dispone de datos verificados |
 
-Los datos de los modelos alternativos listados no estan confirmados en la informacion proporcionada; se indican como referencia general de categoria. La ventaja concreta de este repositorio es el empaquetado ONNX cuantizado listo para ejecucion fuera de PyTorch, no una mejora de calidad frente al modelo base de Helsinki-NLP.
+No se dispone de informacion sobre otros modelos comparables en la informacion proporcionada mas alla del modelo base; la comparativa con alternativas fuera de la familia OPUS queda como no disponible.
 
 ## Limitaciones y advertencias
 
-- Es un par de traduccion unico (vietnamita-ingles); no soporta otros idiomas ni tareas generativas.
-- No se han publicado evaluaciones con metricas NMT estandar (BLEU, chrF) en el repositorio; la unica medida de calidad es una fidelidad coseno frente al grafo float32.
-- La variante `mxfp4` no tiene velocidad ni memoria medidas y su calidad es de 0,976; el autor la restringe a GPUs con aritmetica FP4.
-- La variante `fp8` y `mxfp4` no pueden ejecutarse en CPU con el runtime estandar; `fp8` solo cubre TensorRT/CUDA.
-- En navegador, WebGPU requiere `onnxruntime-web` 1.30 o superior; la importacion estandar `onnxruntime-web` usa un proveedor WebGPU antiguo que da salidas incorrectas con algunos grafos `fp16`.
-- Los grafos float32 de referencia no se publican, por lo que no se puede reproducir completamente el ajuste de calidad.
-- Descargas y "likes" mostrados en el momento de consulta son 0, lo que indica un paquete reciente sin adopcion verificada.
-- No se detalla el procotolo de revision ni versionado de pesos, lo que introduce riesgo de cambios en ficheros `.onnx_data`.
+- Solo traduce vietnamita a ingles; no soporta direccion inversa ni otros idiomas.
+- No hay datos publicados sobre sesgos, dominios de entrenamiento ni cobertura terminologica.
+- Riesgo de alucinacion y errores de traduccion inherente a los sistemas NMT; no se han documentado evaluaciones de calidad (BLEU, COMET) en esta ficha.
+- La cuantizacion introduce perdida de fidelidad: `mxfp4` baja a 0,976 de similitud coseno y `q8`/`int8` a 0,990; en tareas sensibles conviene validar con `fp16` o `int16`.
+- `mxfp4` no tiene kernel en ONNX Runtime 1.29; su uso requiere una GPU con computo FP4 y su velocidad real no esta medida.
+- En navegador, el import generico `onnxruntime-web` conserva el proveedor WebGPU antiguo y puede producir salidas incorrectas con algunos grafos `fp16`; hay que usar `onnxruntime-web/webgpu` 1.30 o superior.
+- Los grafos float32 de referencia no estan publicados, lo que dificulta reproducir las mediciones de fidelidad.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base Helsinki-NLP/opus-mt-vi-en.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Younicorn/opus-mt-vi-en-ONNX
+- Repositorio: https://huggingface.co/Younicorn/opus-mt-vi-en-ONNX
 - Modelo base: https://huggingface.co/Helsinki-NLP/opus-mt-vi-en
-- ONNX Runtime: https://onnxruntime.ai
-- onnxruntime-web (WebGPU/WASM): https://www.npmjs.com/package/onnxruntime-web
-- Especificacion OCP Microscaling (MXFP4): https://www.opencompute.org/documents/ocp-microscaling-formats-mx-v1-0-spec-final-pdf

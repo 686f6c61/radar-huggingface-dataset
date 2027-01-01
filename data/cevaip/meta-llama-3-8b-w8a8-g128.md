@@ -2,92 +2,99 @@
 
 ## Resumen
 
-CevaIP/Meta-Llama-3-8B-W8A8-g128 es una version cuantizada en INT8 (pesos y activaciones, grupo 128) de meta-llama/Meta-Llama-3-8B, generada con la herramienta CEVA LiteML (formato de checkpoint 2.0) mediante rotacion y GPTQ. El modelo mantiene la arquitectura original de Llama 3 8B (transformer decoder-only denso, 8.030.261.312 parametros) y sirve como punto de entrada al flujo NeuPro-M de CEVA: exportacion a ONNX QDQ y compilacion con el compilador de grafos de CEVA para despliegue en aceleradores de borde.
+CevaIP/Meta-Llama-3-8B-W8A8-g128 es una version cuantizada del modelo meta-llama/Meta-Llama-3-8B, desarrollada por CevaIP con su herramienta CEVA LiteML (version 30.10.0, generada con CEVA GenAI Model Factory 0.18.1). Aplica cuantizacion INT8 tanto a pesos como a activaciones (W8A8) con granularidad de grupo 128, usando GPTQ con rotacion para la calibracion. El objetivo es servir como entrada al flujo de compilacion de hardware NeuPro-M: exportar a grafos QDQ ONNX por etapas y compilar con el compilador de grafos de CEVA.
 
-Su relevancia radica en que demuestra una cuantizacion W8A8 con recuperacion casi total del rendimiento del modelo base: la perplejidad en wikitext-2 pasa de 6,824 a 6,917 (+1,4%) y las tareas de lm-evaluation-harness (arc_easy, hellaswag, piqa, openbookqa, winogrande) se mantienen entre el 99,9% y el 100,9% del original. Es un artefacto orientado a evaluacion en hardware CEVA NeuPro-M, no a uso general en GPU, y requiere la libreria LiteML para cargarse.
+El modelo conserva la arquitectura y los 8.030.261.312 parametros del Llama 3 8B original (no MoE), con contexto de 8K tokens propio de la familia Llama 3. Su relevancia practica radica en la perdida minima de calidad medida: la perplejidad en wikitext-2 pasa de 6,824 a 6,917 (+1,4% relativo) y las tareas de lm-evaluation-harness se mantienen dentro de ±0,5 puntos porcentuales respecto al modelo base en fp16.
 
-El repositorio ocupa 8,8 GB y se distribuye bajo licencia llama3, heredada del modelo base.
+El repositorio ocupa 8,8 GB, contiene 289 capas cuantizadas en formato LiteML 2.0 y se distribuye bajo la licencia llama3 heredada de Meta Llama 3, con el aviso de atribucion incluido. Esta orientado a evaluacion sobre NPU CEVA NeuPro-M y requiere la libreria LiteML para su carga.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (Llama 3), cuantizado W8A8-g128 |
+| Arquitectura | Transformer decoder-only (Llama 3), cuantizacion post-entrenamiento W8A8-g128 |
 | Parametros totales | 8.030.261.312 |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible en la informacion proporcionada (el ejemplo de exportacion usa `--context_len 2048`) |
-| Tipos de cuantizacion | INT8 simetrico grupo 128 en pesos (escalas float32); INT8 simetrico dinamico grupo 128 en activaciones; embeddings, norms y KV cache en float16; `lm_head` INT8 por canal; `matmul_qkt` y `matmul_pv` con pesos sin cuantizar y activaciones INT8 |
-| Idiomas soportados | No disponible |
-| Licencia | llama3 |
-| Formato de pesos | safetensors (checkpoint LiteML formato 2.0); exportable a ONNX QDQ (opset 21) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la model card (el modelo base Llama 3 8B soporta hasta 8192 tokens; los scripts de evaluacion usan seq_len 1024 y la exportacion ONNX permite configurar context_len) |
+| Tipos de cuantizacion | Pesos INT8 simetrico por grupo de 128 con escalas en float32; activaciones INT8 simetricas dinamicas por grupo de 128; lm_head INT8 por canal con activaciones INT8 estaticas por tensor; embeddings, normas y KV cache sin cuantizar (float16); matmul_qkt y matmul_pv con pesos sin cuantizar y activaciones INT8 por cabeza y token / por tensor |
+| Idiomas soportados | No disponible en la model card (heredados del modelo base Llama 3) |
+| Licencia | llama3 (licencia de Llama 3; se incluye LICENSE y NOTICE en el repositorio) |
+| Formato de pesos | safetensors, formato de checkpoint LiteML 2.0; exportable a ONNX QDQ por etapas |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantizacion del checkpoint meta-llama/Meta-Llama-3-8B, un transformer decoder-only denso de 8.030 millones de parametros. La cuantizacion se realizo con CEVA GenAI Model Factory 0.18.1 y LiteML 30.10.0 aplicando rotacion y GPTQ, con calibracion sobre el 10% del split de entrenamiento de wikitext-2-raw-v1 en ventanas de 1024 tokens. Se cuantizaron 289 capas; los pesos usan INT8 simetrico con grupo de 128 y escalas en float32, las activaciones INT8 simetrico dinamico con grupo de 128, y se dejan en float16 los embeddings, las normas y la KV cache. Las matrices de atencion `matmul_qkt` y `matmul_pv` mantienen pesos sin cuantizar con activaciones INT8 (dinamicas por cabeza y token en un caso, estaticas por tensor en el otro), y `lm_head` usa pesos INT8 por canal con activaciones estaticas por tensor.
+La arquitectura subyacente es la de Meta Llama 3 8B: un transformer decoder-only denso de 8.030.261.312 parametros con atencion por cabezas (matmul_qkt, matmul_pv) y RoPE. Sobre este modelo, CevaIP aplica un proceso de cuantizacion post-entrenamiento con metodologia GPTQ combinada con rotacion y calibracion W8A8-g128. Los pesos lineales del decoder se cuantizan a INT8 simetrico con grupos de 128 y escalas en float32; las activaciones se cuantizan dinamicamente en INT8 por grupo de 128. Las proyecciones de atencion qk y pv mantienen pesos sin cuantizar; el lm_head usa cuantizacion por canal con activaciones estaticas. Embeddings, normalizaciones y KV cache permanecen en float16, y el checkpoint resultante incluye 289 capas cuantizadas.
 
-No se proporcionan datos sobre el entrenamiento original del modelo base (tokens, composicion del dataset, RLHF/DPO) en la informacion disponible. La innovacion tecnica destacable es el flujo de exportacion a un unico grafo ONNX QDQ (opset 21) que sirve prefill, decode y perplejidad, con longitud de secuencia simbolica y KV cache estatica dimensionada en `--context_len`, pensado para el compilador de grafos de CEVA NeuPro-M.
+El proceso de calibracion utiliza el 10% del split de entrenamiento de wikitext-2-raw-v1 en ventanas de 1024 tokens, y se reproduce con CEVA GenAI Model Factory 0.18.1 y LiteML 30.10.0 mediante los comandos `genai-quantize` y `genai-evaluate`. No se indica entrenamiento adicional, RLHF ni ajuste fino posterior; el modelo es exclusivamente una transformacion cuantizada del base. Como salida prevista, el flujo exporta tres grafos QDQ ONNX (prompt, decode y lm_head_decode) junto con los datos de pesos en ficheros `.onnx.data`, la tabla de embeddings, las frecuencias RoPE y el tokenizador, destinados al compilador de grafos de CEVA para ejecucion en NeuPro-M.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en ingles (heredadas del modelo base Llama 3 8B; el modelo card no detalla capacidades adicionales).
-- Razonamiento, codigo y matematicas basicas segun las capacidades del modelo base.
-- No se documenta soporte de tool calling ni function calling en la informacion proporcionada.
-- No se documenta soporte de agentes ni razonamiento multi-paso en la informacion proporcionada.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Exportacion a ONNX QDQ para despliegue en aceleradores CEVA NeuPro-M.
+- Generacion de texto autoregresiva heredada de Llama 3 8B.
+- Razonamiento, codigo, matematicas y tareas de conocimiento general propias del modelo base, sin cambios funcionales por cuantizacion.
+- Exportacion a ONNX QDQ en tres etapas (prompt, decode, lm_head_decode) para compilacion y despliegue en NPU CEVA NeuPro-M.
+- Cuantizacion W8A8 con granularidad de grupo 128 y escalas float32 para reducir huella de memoria y ancho de banda en inferencia INT8.
+- Integracion con el ecosistema transformers mediante el import `liteml.ailabs_liteml.hf` previo a `from_pretrained`.
+- Compatibilidad declarada con text-generation-inference y endpoints.
+- Capacidades de tool calling, agentes, multilingue o vision: no disponible en la informacion proporcionada (la model card no las documenta para esta cuantizacion).
 
 ## Casos de uso
 
-- Evaluacion de cuantizacion W8A8 en pipelines de investigacion: el modelo permite medir la perdida de calidad de la cuantizacion (perplejidad y tareas de lm-evaluation-harness) frente al modelo base Llama 3 8B usando los comandos `genai-evaluate` documentados.
-- Despliegue en hardware de borde CEVA NeuPro-M: el flujo `genai-export` genera un grafo ONNX QDQ (opset 21) con KV cache estatica que se compila con el compilador de grafos de CEVA para ejecucion en aceleradores NeuPro-M.
-- Generacion de texto en entornos con restricciones de memoria: al reducir los pesos a INT8 (repositorio de 8,8 GB frente a los ~16 GB en float16 del modelo base), encaja en dispositivos con presupuesto de memoria limitado.
-- Integracion en transformers: mediante `liteml.ailabs_liteml.hf` y `AutoModelForCausalLM.from_pretrained`, el modelo se puede cargar en pipelines existentes de Hugging Face para pruebas de generacion.
-- Referencia para recetas de cuantizacion: el `recipe.yaml` incluido en el repositorio sirve como plantilla reproducible para cuantizar otros modelos con LiteML (rotacion, GPTQ, calibracion al 10%).
-- Validacion de exportacion ONNX: permite verificar que un modelo Llama 3 8B cuantizado se exporta correctamente a ONNX QDQ con `QuantizeLinear`/`DequantizeLinear` en el grafo y pesos INT8 como inicializadores.
+- Evaluacion de precision de cuantizacion en hardware NPU: cargar el checkpoint con LiteML y ejecutar `genai-evaluate` sobre wikitext-2 y las tareas de lm-evaluation-harness para verificar que la degradacion respecto a fp16 se mantiene dentro de los margenes observados (+1,4% de perplejidad y ±0,5 puntos en accuracies).
+- Compilacion de grafos para NeuPro-M: exportar con `genai-export --stages --context_len 1024` y alimentar el compilador de CEVA con los grafos prompt, decode y lm_head_decode para generar un ejecutable de inferencia en el acelerador.
+- Prototipado de despliegue edge en 8 bits: usar el modelo INT8 de 8,8 GB como configuracion de referencia para medir latencia, consumo de memoria y throughput en NeuPro-M frente a una version fp16.
+- Integracion en pipelines de transformers: cargar el modelo con la integracion LiteML y AutoModelForCausalLM para generar texto dentro de un aplicativo Python existente sin reescribir el codigo de inferencia.
+- Banco de pruebas de cuantizacion en la nube: emplear text-generation-inference y endpoints compatibles para comparar la salida del checkpoint INT8 con el base meta-llama/Meta-Llama-3-8B en un servidor de pruebas.
+- Validacion de KPIs de despliegue en produccion: ejecutar `genai-evaluate` con `--run_benchmarks` y `--batch_size 8` sobre arc_easy, hellaswag, piqa, openbookqa y winogrande para documentar la calidad del modelo antes de pasar la compilacion al flujo de producto.
+- Ajuste de recetas de calibracion: modificar recipe.yaml (porcentaje de calibracion, granulacion) y volver a cuantizar con `genai-quantize` para buscar el equilibrio entre calidad y coste de memoria sobre el mismo checkpoint base.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Metrica | meta-llama/Meta-Llama-3-8B | CevaIP/Meta-Llama-3-8B-W8A8-g128 | Recuperacion |
-|---|---|---|---|---|
-| wikitext-2 | perplejidad (menor es mejor) | 6,824 | 6,917 | +1,4% (cambio relativo) |
-| arc_easy | acc_norm | 77,61 | 78,03 | 100,5% |
-| hellaswag | acc_norm | 79,22 | 79,17 | 99,9% |
-| piqa | acc | 78,67 | 78,73 | 100,1% |
-| openbookqa | acc_norm | 44,80 | 45,20 | 100,9% |
-| winogrande | acc | 72,93 | 73,01 | 100,1% |
+Los datos de calidad corresponden a la evaluacion publicada por CevaIP para esta cuantizacion frente a meta-llama/Meta-Llama-3-8B en fp16. La perplejidad se mide en el split de test completo de wikitext-2-raw-v1 en ventanas no solapadas de 1024 tokens, y las accuracies con lm-evaluation-harness a los shots por defecto de cada tarea.
 
-Perplejidad sobre el split de test completo de wikitext-2-raw-v1 en ventanas no solapadas de 1024 tokens. Precisones en %, obtenidas con lm-evaluation-harness con el numero de shots por defecto de cada tarea. La recuperacion es la puntuacion del modelo cuantizado como porcentaje de la del modelo base.
+| Benchmark | Metrica | Meta-Llama-3-8B | CevaIP W8A8-g128 | Cambio |
+|---|---|---|---|---|
+| wikitext-2 | perplejidad (menor es mejor) | 6,824 | 6,917 | +1,4% relativo |
+| arc_easy | acc_norm (%) | 77,61 | 78,03 | +0,42 puntos |
+| hellaswag | acc_norm (%) | 79,22 | 79,17 | -0,05 puntos |
+| piqa | acc (%) | 78,67 | 78,73 | +0,06 puntos |
+| openbookqa | acc_norm (%) | 44,80 | 45,20 | +0,40 puntos |
+| winogrande | acc (%) | 72,93 | 73,01 | +0,08 puntos |
+
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni metricas de latencia o throughput en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. El repositorio ocupa 8,8 GB en disco (pesos INT8 mas componentes en float16).
-- GPU recomendadas: no disponibles. El modelo esta orientado a evaluacion en CEVA NeuPro-M, no a GPU.
-- Compatibilidad con GPU de consumo: no documentada; la carga requiere LiteML instalado, no un runtime estandar de transformers.
-- Opciones de despliegue: transformers con LiteML (`import liteml.ailabs_liteml.hf` antes de `from_pretrained`), exportacion a ONNX QDQ (opset 21) con `genai-export` y compilacion con el compilador de grafos de CEVA. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible en la model card. El repo ocupa 8,8 GB en safetensors INT8 (8.030.261.312 parametros a ~1 byte por peso mas escalas y tensores en float16); la memoria real depende de KV cache, activaciones y del backend de ejecucion.
+- GPU recomendadas: no disponible; el modelo esta orientado a evaluacion en CEVA NeuPro-M y no documenta GPUs compatibles.
+- Compatibilidad con GPU consumer: no disponible. Los scripts de evaluacion usan seq_len 1024 y batch_size 8, lo que permite estimar requisitos concretos solo en tiempo de ejecucion.
+- Opciones de despliegue: transformadores de Hugging Face con LiteML (requiere importar `liteml.ailabs_liteml.hf` antes de `from_pretrained`); exportacion a ONNX QDQ por etapas con `genai-export` para el compilador de CEVA; compatibilidad declarada con text-generation-inference y endpoints; vLLM, llama.cpp, Ollama y TGI no estan documentados en la informacion disponible.
+- Latencia y throughput estimados: no disponible. La model card solo indica que la ejecucion se produce sobre NeuPro-M tras compilar los grafos ONNX.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Formato / cuantizacion | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| CevaIP/Meta-Llama-3-8B-W8A8-g128 | 8.030.261.312 | No disponible | W8A8-g128 (INT8) | llama3 | Hugging Face (0 descargas, 0 likes) |
-| meta-llama/Meta-Llama-3-8B | 8.030.261.312 | 8.192 tokens (modelo base) | float16/bf16 | llama3 | Hugging Face |
-| Otras cuantizaciones de Llama 3 8B (p. ej. GPTQ o AWQ de la comunidad) | 8.030.261.312 | 8.192 tokens | INT4/INT8 | llama3 | Hugging Face |
+| CevaIP/Meta-Llama-3-8B-W8A8-g128 | 8.030.261.312 (denso) | safetensors INT8 W8A8-g128, LiteML 2.0; ONNX QDQ exportable | Base Llama 3: hasta 8192 tokens (no documentado en la card) | llama3 | Hugging Face, 63 descargas, 0 likes; revision v1 |
+| meta-llama/Meta-Llama-3-8B | 8.030.261.312 | safetensors fp16/bf16 | 8192 tokens | llama3 | Hugging Face (modelo base) |
+| meta-llama/Meta-Llama-3-8B-Instruct | 8.030.261.312 (denso) | safetensors fp16/bf16; variantes GGUF/AWQ/GPTQ de terceros | 8192 tokens | llama3 | Hugging Face; incluye chat template |
+| Llama-3.1-8B | ~8.000 millones | safetensors fp16/bf16; variantes cuantizadas | 128K tokens | llama3.1 | Hugging Face |
 
-No se dispone de datos de rendimiento de las alternativas cuantizadas en la informacion proporcionada para comparar mas alla de los benchmarks frente al modelo base incluidos arriba.
+En calidad, la cuantizacion W8A8-g128 mantiene el rendimiento del base en las tareas evaluadas (cambios de -0,05 a +0,42 puntos y +1,4% de perplejidad). Frente a otros modelos Llama 3 8B, la diferencia principal es el flujo de compilacion para NeuPro-M y el requisito de LiteML, no capacidades adicionales.
 
 ## Limitaciones y advertencias
 
-- La carga requiere LiteML instalado y su integracion con Hugging Face importada antes de `from_pretrained`; no funciona con un runtime estandar de transformers.
-- Orientado a evaluacion en CEVA NeuPro-M; el autor indica que se proporciona "as is" y que el soporte se gestiona con un representante de CEVA.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion proporcionada; heredados del modelo base Llama 3 8B.
-- Idiomas soportados no declarados; el modelo base esta orientado principalmente a ingles.
-- Licencia llama3: restricciones de uso comercial segun los terminos de la licencia de Llama 3, incluida en el repositorio como `LICENSE`.
-- La cuantizacion introduce una perdida de perplejidad del +1,4% en wikitext-2; las tareas evaluadas se mantienen dentro del 99,9%-100,9% de recuperacion, pero no se han evaluado tareas generativas ni de codigo.
-- El ejemplo de exportacion usa `--context_len 2048`; la longitud de contexto maxima soportada no esta documentada en la informacion disponible.
-- Repositorio con 0 descargas y 0 likes; sin comunidad ni soporte publico documentado.
+- Sesgos conocidos: heredados de Llama 3 8B; la model card no documenta evaluaciones de sesgo ni de seguridad para esta cuantizacion.
+- Riesgo de alucinacion: no se documenta una evaluacion especifica; el modelo es base, no adjustado a instrucciones ni con RLHF.
+- Limitaciones de contexto e idioma: la card no especifica idiomas ni longitud de contexto; los scripts de evaluacion usan ventanas de 1024 tokens y el exportador ONNX requiere fijar `--context_len`, con lo que el contexto de despliegue puede ser menor que el del modelo base (8192 tokens).
+- Restricciones de licencia: se hereda la licencia llama3 de Meta Llama 3; el uso comercial esta sujeto a los terminos de la licencia de Llama 3, cuyo texto se incluye en `LICENSE` y `NOTICE`. Debe verificarse el cumplimiento antes de uso en produccion.
+- Caveats de produccion: la carga exige LiteML instalado y el import `liteml.ailabs_liteml.hf` antes de `from_pretrained`; los resultados de evaluacion dependen de las versiones (GenAI Model Factory 0.18.1 y LiteML 30.10.0) y la card advierte de que otras versiones pueden dar numeros distintos.
+- Soporte: se distribuye tal cual ("as is") para evaluacion en CEVA NeuPro-M; el soporte requiere contactar con un representante de CEVA.
+- Capas sin cuantizar: embeddings, normas y KV cache permanecen en fp16, por lo que el ahorro total no es equivalente al de una cuantizacion pura de 8 bits.
+- La cuantizacion de activaciones es dinamica por grupo de 128 (y estatica por tensor en lm_head), lo que implica costes de calculo de escalas en tiempo de ejecucion dependientes del backend.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/CevaIP/Meta-Llama-3-8B-W8A8-g128
+- Modelo en Hugging Face: https://huggingface.co/CevaIP/Meta-Llama-3-8B-W8A8-g128
 - Modelo base: https://huggingface.co/meta-llama/Meta-Llama-3-8B
+- Fichero LICENSE de la licencia llama3: incluido en el repositorio https://huggingface.co/CevaIP/Meta-Llama-3-8B-W8A8-g128
+- No se proporcionan en la busqueda web otros enlaces (papers, blogs, repositorios o demos) distintos de los anteriores.

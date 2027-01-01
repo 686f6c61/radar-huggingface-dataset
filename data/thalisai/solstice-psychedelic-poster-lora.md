@@ -1,79 +1,98 @@
 # ThalisAI/solstice-psychedelic-poster-lora
 
 ## Resumen
-Solstice Psychedelic Poster LoRA es un adaptador de bajo rango (LoRA, rank 16, 0,9 M de parámetros) desarrollado por ThalisAI para el modelo de generación de imágenes pixel art Solstice 62M (release d62-1211). El adaptador convierte cualquier caption en una escena de póster psicodélico de los años 60, con olas de arcoíris, rizos, motivos paisley o patrones caleidoscópicos que llenan por completo el lienzo de 32×32 píxeles, manteniendo el sujeto centrado con su forma y coloresoriginales. Se invoca anteponiendo la etiqueta `psychedelic poster` al prompt, con una fuerza recomendada de 0,75 a 1,0, y no se activa si se omite dicha etiqueta, permaneciendo el modelo base. El adaptador se entrenó sobre sprites redibujados por Krea 2 a partir de los propios sprites del modelo base, y se distribuye en formato safetensors bajo licencia Apache 2.0, con variantes fp32 y bf16. Es relevante para quienes trabajan generación de imágenes pixel art de estilo retro controlado mediante prompts y necesitan añadir un estilo de póster sin reentrenar el modelo base.
+
+Solstice Psychedelic Poster LoRA es un adaptador de estilo (LoRA) de rango 4 entrenado sobre el modelo de difusion text-to-image Solstice 62M, desarrollado por ThalisAI (thalismind). Su funcion es transformar cualquier caption en una ilustracion de pixel art de 32x32 con estetica de cartel psicodelico de los anos 60: ondas arcoiris, espirales, patrones de cachemira y explosiones de caleidoscopio en colores contrastados que llenan toda la tesela, manteniendo el sujeto centrado con su forma y colores originales.
+
+El adaptador tiene 0.22M parametros en fp32 (rango 4) y se distribuye en `safetensors`, con una variante adicional en bf16 de la mitad de tamano. La version actual es d62-1224 (2026-12-27), compatible con Solstice 62M 1.0 (release d62-1224); existe tambien una version beta en `d62-1211/` para los pesos beta. Se activa anteponiendo el trigger `psychedelic poster` al caption, con una fuerza recomendada de 0.75 a 1.0 para obtener una escena completa.
+
+Es relevante porque demuestra un flujo de trabajo de destilacion de estilos sobre modelos de difusion pequenos (62M de parametros) que pueden ejecutarse en 1.0-1.4 GB de VRAM, lo que permite generar sprites y tarjetas de escena en hardware de consumo. La licencia Apache 2.0 facilita su uso comercial e integracion en pipelines de generacion de assets.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre modelo base de difusión text-to-image |
-| Parametros totales | 0,9 M (rank 16) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de imagen, no de texto) |
-| Tipos de cuantizacion | fp32 (original) y bf16 (versión reducida a la mitad) |
-| Idiomas soportados | no disponible (prompts en inglés según ejemplos de la model card) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre modelo de difusion text-to-image Solstice 62M |
+| Parametros totales | 0.22M (rango 4, fp32) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | fp32 y bf16 (archivos `psychedelic-poster.safetensors` y `psychedelic-poster.bf16.safetensors`) |
+| Idiomas soportados | no disponible (el pipeline es text-to-image; los prompts de ejemplo estan en ingles) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`psychedelic-poster.safetensors`, `psychedelic-poster.bf16.safetensors`) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
-El adaptador es un LoRA de rango 16 aplicado sobre las capas lineales de cross-attention del modelo base Solstice 62M, además de todas las capas lineales de atención y MLP de las capas de píxel. El entrenamiento se realizó con AdamW a 2e-4, batch de 16, 1.500 pasos, con mirroring activado. El conjunto de datos se generó redibujando sprites existentes del modelo base mediante Krea 2 con un LoRA de pixel art, usando image-to-image a fuerza 0,9 y prompts que describían un póster psicodélico de los años 60 con variantes de olas, círculos, paisley o caleidoscopio. Se retuvieron un 10 % de los pares para validación y ningún sujeto de las imágenes aparece en el conjunto. La mitad de cada batch correspondió al conjunto previo (sprites sin redibujar y sin la etiqueta trigger) para mitigar el olvido catastrófico. El guardado a 750 pasos se elige por llenar el lienzo con menor deriva; el guardado a 1.500 pasos añade poco.
+
+El adaptador es un LoRA de rango 4 con 0.22M parametros que se aplica sobre el modelo base Solstice 62M (release d62-1224, 1.0, variante Regular), un modelo de difusion text-to-image de 62M de parametros que genera sprites de pixel art de 32x32. El LoRA sigue el mismo formato que los LoRA propios del release del modelo base y es compatible tambien con las variantes Turbo, donde el efecto puede ser mas intenso y conviene reducir la fuerza.
+
+El entrenamiento parte de los sprites del propio modelo base: para la version 1.0 se usaron todos los sprites del set publico de referencia de d62-1224 (`ThalisAI/solstice-prior-d62-1224-dataset`), generados por el propio modelo base. Cada sprite se amplio y se redibujo con Krea 2 aplicando un LoRA de pixel art de ThalisAI, en modo image-to-image con fuerza 0.9, usando el caption original precedido de una descripcion de cartel de concierto psicodelico de los anos 60 (ondas arcoiris derretidas, etc.). Los redibujados que perdian o alteraban el sujeto se descartaron manualmente. La version beta se entreno de forma analoga a partir de sprites generados por el modelo beta. No se especifican en la informacion disponible el numero de tokens, el regimen de RLHF/DPO ni detalles de la difusion (pasos, scheduler o tipo de red) del modelo base.
 
 ## Capacidades
-- Generación de imágenes pixel art de 32×32 píxeles con estilo de póster psicodélico de los años 60.
-- Activación explícita mediante la etiqueta `psychedelic poster` antepuesta al caption.
-- Control de intensidad del estilo mediante el parámetro `--lora-strength` (recomendado 0,75 a 1,0; a 1,0 el lienzo queda completamente lleno).
-- Preservación del sujeto centrado, su tamaño y colores originales del modelo base.
-- Variedad de fondos según el sujeto: paisley en remolino, anillos de arcoíris o estallido caleidoscópico.
-- Paleta sesgada a magenta, naranja y lima; se pueden pedir otros colores en el prompt.
-- No existe fondo transparente a fuerza 0,75 o superior: el sprite es un mosaico opaco completo.
-- Prompts sin la etiqueta trigger producen resultados cercanos al modelo base (sin efecto psicodélico).
+
+- Generacion de imagenes text-to-image de 32x32 pixeles en estilo pixel art con estetica de cartel psicodelico de los anos 60.
+- Aplicacion de un estilo de fondo completo: ondas arcoiris, anillos alrededor del sujeto, patrones de cachemira y explosiones de caleidoscopio que llenan toda la tesela.
+- Preservacion del sujeto: el objeto o personaje permanece centrado, con el mismo tamano y colores que sin el LoRA, con los remolinos detras.
+- Control de intensidad del estilo mediante `--lora-strength`: a 0.5 aparecen halos y parches en algunos sujetos; desde 0.75 todos los sujetos quedan rodeados de anillos y remolinos; a 1.0 los remolinos son mas densos y los colores mas duros.
+- Modificacion de paleta mediante prompt: la paleta por defecto tiende a magenta, naranja, rojo y azul, pero se pueden pedir otros colores.
+- Generacion de teselas opacas completas (sin fondo transparente) a partir de fuerza 0.75, utiles como tarjetas de escena o iconos con fondo.
+- Los prompts sin el trigger `psychedelic poster` se mantienen cercanos al modelo base, con sprites transparentes.
+- No dispone de tool calling, razonamiento multi-paso, soporte de agentes ni capacidades multilingues documentadas.
 
 ## Casos de uso
-- Creación de tarjetas de escena y avatares estilizados: al llenar el mosaico de forma opaca, el resultado sirve como ilustración de fondo completo en videojuegos o interfaces con estética retro, sustituyendo sprites transparentes.
-- Generación rápida de fondos para sprites de personajes pixel art: el sujeto conserva su forma y color, y el LoRA añade el fondo psicodélico automáticamente, evitando composición manual en editores de píxeles.
-- Prototipado de estética para proyectos indie: los desarrolladores pueden experimentar con 1.000 combinaciones de prompt y semilla en cuestión de minutos con un modelo de 62M, evaluando paletas y estilos antes de invertir en ilustración profesional.
-- Producción de iconos temáticos para aplicaciones retro: con fuerza 0,75 a 1,0 se obtienen mosaicos de 32×32 listos para escalar con interpolación nearest-neighbor.
-- Investigación sobre control de estilo en modelos pequeños de difusión: el LoRA documenta su receta (rank 16, 1.500 pasos, preservación con datos previos) y sirve como referencia reproducible para adaptar el modelo base a otros estilos.
-- Generación de material para juegos educativos de pixel art con temática de los años 60: las olas de arcoíris y mosaicos caleidoscópicos encajan con temáticas de cultura visual retro.
-- Pruebas de integración con ComfyUI: el LoRA se carga mediante el nodo de LoRA de Pixel Art Nodes, permitiendo flujos visuales para artistas sin conocimientos de programación.
+
+- Generacion de tarjetas de escena para videojuegos: con fuerza 0.75 o superior el LoRA produce teselas opacas de 32x32 con fondo psicodelico completo, adecuadas como escenarios o iconos de nivel en juegos retro.
+- Creacion de sprites tematicos para eventos: se puede generar un catalogo coherente de personajes y objetos (gatos, setas, magos) con la misma estetica de cartel de concierto de los anos 60 para promociones o merchandising.
+- Prototipado rapido de assets en hardware de consumo: el modelo base de 62M y el LoRA caben en 1.0-1.4 GB de VRAM usando el text encoder Solstice Prism 60M, lo que permite iterar en portatiles o GPU consumer.
+- Exploracion de estilos en investigacion: el LoRA sirve como caso de estudio de destilacion de estilo mediante image-to-image con un modelo externo (Krea 2) sobre un modelo de difusion pequeno.
+- Generacion de fondos decorativos para interfaces o avatares: las teselas opacas con anillos arcoiris funcionan como iconos con fondo para apps o perfiles, ajustando la paleta mediante el prompt.
+- Integracion en ComfyUI: mediante el nodo LoRA de Pixel Art Nodes se puede encadenar la generacion con otros nodos de postprocesado o upscaling dentro de un flujo visual.
+- Experimentacion con fuerza del estilo: la variacion entre 0.5, 0.75 y 1.0 permite generar variantes mas sutiles (halos) o mas agresivas (remolinos densos) del mismo sujeto con la misma semilla.
 
 ## Benchmarks y rendimiento
+
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- El modelo base Solstice 62M es un modelo de 62 M de parámetros y el LoRA añade 0,9 M, por lo que la huella de memoria es muy baja.
-- Con el text encoder `prism-60m` (modelo Prism 60M, sin gate) el conjunto de la inferencia cabe en 1,0 a 1,4 GB de GPU, según indica la model card.
-- Con el text encoder por defecto cerrado (gated), el requisito de VRAM es mayor, aunque no se especifica el valor exacto en la información proporcionada.
-- Cabe en cualquier GPU de consumo: GTX 1650, RTX 3050, RTX 4060, RTX 4090, etc.; dado el tamaño reducido, también es viable en CPU.
-- Despliegue: el propio `generate.py` del repositorio base, y en ComfyUI con el nodo de LoRA de Pixel Art Nodes; no se mencionan vLLM, llama.cpp ni Ollama porque es un modelo de imagen, no de texto.
-- Latencia y throughput: no disponibles en la información proporcionada.
+
+- VRAM estimada para inferencia: 1.0-1.4 GB de GPU usando el text encoder Solstice Prism 60M (`--text-encoder prism-60m`); con el text encoder por defecto (gated) el requisito es mayor y no se especifica.
+- GPU recomendadas: no se indican modelos concretos; por el rango de memoria, cabe en cualquier GPU consumer con 2 GB o mas de VRAM.
+- Cabe en GPU consumer: si, gracias al modelo base de 62M y al uso del text encoder Prism 60M.
+- Opciones de despliegue: script `generate.py` del repositorio de Solstice 62M; nodo LoRA de Pixel Art Nodes para ComfyUI. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de difusion de este tipo).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
-No se pueden realizar comparativas numéricas con alternativas como porque no se dispone de datos de benchmarks ni de modelos comparables de pixel art con LoRA de póster psicodélico en la información proporcionada. La principal alternativa documentada es el LoRA de pixel art empleado durante el entrenamiento (Krea 2 Pixel Art LoRAs), pero pertenece a otro modelo base y no se compara numéricamente.
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Solstice Psychedelic Poster LoRA | 0,9 M (LoRA) | no disponible | sin benchmarks | Apache 2.0 | Hugging Face (0 descargas, 0 likes a 2026-12-24) |
-| Alternativas de LoRA de estilo | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Solstice Psychedelic Poster LoRA | LoRA de estilo sobre difusion 62M | 0.22M (rango 4) | no disponible | Apache 2.0 | Hugging Face |
+| Solstice 62M (base) | Modelo de difusion text-to-image | 62M | no disponible | no disponible en la informacion | Hugging Face |
+| LoRA de pixel art de Krea 2 (ThalisAI) | LoRA de estilo sobre Krea 2 | no disponible | no disponible | no disponible en la informacion | Hugging Face |
+| Otros LoRA de Solstice 62M | LoRA de estilo sobre difusion 62M | no disponible | no disponible | no disponible en la informacion | Hugging Face (coleccion de adaptadores) |
+
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-- Solo es compatible con los pesos d62-1211 del modelo base Solstice 62M; aunque funciona en las variantes Turbo, en estas el efecto puede ser más fuerte y conviene reducir la fuerza.
-- La paleta por defecto sesga hacia magenta, naranja y lima; sin especificar otros colores en el prompt, los resultados son predecibles en tono.
-- No produce fondos transparentes a fuerza 0,75 o superior, lo que impide usarlo como sprite recortable.
-- El entrenamiento usa prompts y captions en inglés; no hay datos sobre su comportamiento con prompts en castellano u otros idiomas.
-- No se han publicado benchmarks cuantitativos ni evaluaciones de fidelidad estructural del sujeto.
-- Los prompts sin la etiqueta `psychedelic poster` no activan el estilo, lo que puede confundir si se olvida la etiqueta.
-- Aunque la licencia es Apache 2.0, el modelo base puede tener restricciones adicionales; conviene revisar la licencia del repositorio base antes de uso comercial.
-- El repositorio tenía 0 descargas y 0 likes en la fecha de consulta, por lo que la comunidad de usuarios es incipiente y el soporte podría ser limitado.
+
+- A fuerza 0.75 o superior el resultado es una tesela opaca completa: no hay fondo transparente, por lo que no sirve como sprite recortable en esos rangos.
+- A fuerza 0.5 algunos sujetos solo reciben un halo de color o quedan sin fondo (se citan manzana, arbol y mago en la semilla 42).
+- La paleta por defecto tiende a magenta, naranja, rojo y azul; para otros colores hay que especificarlos en el prompt.
+- Los archivos de esta version solo son compatibles con los pesos d62-1224 (1.0); la version beta requiere los archivos de `d62-1211/`.
+- En los modelos Turbo el efecto puede ser mas fuerte y superar la intensidad deseada; se recomienda bajar la fuerza.
+- Sin el trigger `psychedelic poster` el LoRA tiene poco efecto y el resultado se parece al modelo base.
+- Los prompts sin trigger pueden introducir pequenos patrones no deseados (se menciona un patron azul en la tetera y un caballero algo mas lleno en las pruebas del autor).
+- El text encoder por defecto es gated; para evitar esa descarga hay que usar `--text-encoder prism-60m`, lo que puede cambiar la calidad de la generacion.
+- Riesgo de alucinacion y sesgos: no hay datos especificos en la informacion disponible; al ser un modelo de difusion pequeno de 62M entrenado con un dataset propio, se espera menor fidelidad a prompts complejos que modelos de mayor tamano.
+- Licencia Apache 2.0, sin restricciones conocidas para uso comercial.
 
 ## Enlaces
-- Repositorio Hugging Face del LoRA: https://huggingface.co/ThalisAI/solstice-psychedelic-poster-lora
-- Modelo base Solstice 62M: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
-- Modelo de encoder de texto Prism 60M: https://huggingface.co/ThalisAI/solstice-prism-60m-t5gemma2b
-- LoRA de pixel art de Krea 2: https://huggingface.co/ThalisAI/Krea-2-Pixel-Art-LoRAs
-- Solstice LoRA Atlas: https://thalismind.github.io/solstice-lora-atlas/#lora=psychedelic-poster
-- Solstice Embedding Atlas: https://thalismind.github.io/solstice-embedding-atlas/
-- Repositorio de GitHub: https://github.com/thalismind
+
+- Modelo en Hugging Face: https://huggingface.co/ThalisAI/solstice-psychedelic-poster-lora
+- Modelo base: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
+- Dataset de referencia: https://huggingface.co/datasets/ThalisAI/solstice-prior-d62-1224-dataset
+- LoRA de pixel art para Krea 2: https://huggingface.co/ThalisAI/Krea-2-Pixel-Art-LoRAs
+- Text encoder Solstice Prism 60M: https://huggingface.co/ThalisAI/solstice-prism-60m-t5gemma2b
+- Atlas de LoRA de Solstice: https://thalismind.github.io/solstice-lora-atlas/#lora=psychedelic-poster
+- Atlas de embeddings de Solstice: https://thalismind.github.io/solstice-embedding-atlas/
 - Nodos de ComfyUI: https://github.com/thalismind/comfyui-pixel-art-nodes
-- Todos los LoRA de Solstice 62M: https://huggingface.co/models?other=base_model:adapter:ThalisAI/solstice-62m-pixel-art
+- Perfil del autor: https://github.com/thalismind
+- Otros LoRA para Solstice 62M: https://huggingface.co/models?other=base_model:adapter:ThalisAI/solstice-62m-pixel-art

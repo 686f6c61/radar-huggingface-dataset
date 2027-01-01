@@ -5,7 +5,7 @@
   "author": "Spagyria",
   "url": "https://huggingface.co/Spagyria/Qwen3-Coder-Next-80B-A3B-20GB-HEALED",
   "created_at": "2026-12-30T22:29:43.000Z",
-  "updated_at": "2026-12-30T23:02:00.000Z",
+  "updated_at": "2026-12-31T14:12:22.000Z",
   "license": "apache-2.0-upstream-with-the-process-scale-v3.4-traveling-runtime",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -40,7 +40,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 0,
+  "downloads_30d": 10,
   "trending_score": 0,
   "parameters": 16927747200,
   "parameters_human": "16.93B",

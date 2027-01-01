@@ -2,96 +2,93 @@
 
 ## Resumen
 
-Mistral-7B-m7px-TN-100k es un checkpoint de referencia publicado por el autor anónimo `matched-ports-anon` como parte del benchmark del artículo "Matched Native References for Evaluating Chat-Vector Ports: A Benchmark of 36 Continually Pretrained Models". No es un modelo de producto: es la referencia entrenada (T_N) que se obtiene al aplicar la receta completa de instruction tuning del benchmark (100.000 ejemplos) sobre el modelo objetivo `gair-prox/Mistral-7B-ProXMath`, un Mistral-7B-v0.1 continuamente preentrenado en matemáticas.
+Mistral-7B-m7px-TN-100k es un checkpoint de referencia publicado por el usuario anónimo `matched-ports-anon` para el benchmark del artículo "Did the Tuning Arrive? Matched Native References for Chat Vectors on 36 Continually Pretrained Models". Se trata del modelo objetivo `gair-prox/Mistral-7B-ProXMath` (una variante de Mistral-7B-v0.1 orientada a matemáticas) tras aplicar la receta completa de ajuste por instrucciones del benchmark sobre 100.000 conversaciones del mixture SFT de Tulu 3 (versión OLMo 2).
 
-El modelo parte de la familia `mistralai/Mistral-7B-v0.1` (7.241.732.096 parámetros, transformer decoder-only denso) y se afina con supervisión completa (full fine-tuning) sobre la mezcla Tulu 3 SFT de OLMo 2. Su propósito es servir como puntuación de referencia canónica para evaluar métodos de "porting" de vectores de chat entre modelos emparentados, de modo que las puntuaciones de un método puedan compararse contra el modelo que realmente se entrenó con la receta.
+El modelo tiene 7.241.732.096 parámetros en precisión completa, una arquitectura transformer densa derivada de Mistral-7B-v0.1 y se distribuye como safetensors en bfloat16 (copia redondeada de los pesos float32 de entrenamiento). Su relevancia es metodológica: permite reproducir las puntuaciones de referencia del benchmark y comparar métodos de portado de ajuste entre modelos emparentados contra el modelo realmente entrenado.
 
-Es relevante ahora porque permite reproducir los resultados del benchmark y analizar diferencias de pesos entre ejecuciones emparejadas (matched training). Se distribuye en safetensors en bfloat16 bajo licencia Apache 2.0, con 14,5 GB de tamaño de repositorio.
+No es un producto de chat: se publica exclusivamente como referencia de benchmark para análisis de diferencias de pesos entre ejecuciones emparejadas y para evaluar métodos de transferencia de instrucciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (familia Mistral-7B-v0.1) |
+| Arquitectura | Transformer denso (familia Mistral-7B-v0.1) |
 | Parametros totales | 7.241.732.096 |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 1.024 tokens en entrenamiento (truncado); longitud nativa de Mistral-7B-v0.1 no indicada en la información disponible |
-| Tipos de cuantizacion | No disponible (pesos publicados en bfloat16) |
-| Idiomas soportados | No disponible; los datos de entrenamiento son mayoritariamente en inglés |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el entrenamiento truncó secuencias a 1.024 tokens) |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada (pesos publicados en bfloat16) |
+| Idiomas soportados | no disponible (los datos de entrenamiento son mayoritariamente en inglés) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (sharded), más `config.json`, `generation_config.json`, tokenizer, `chat_template.jinja` y `SHA256SUMS` |
+| Formato de pesos | safetensors (sharded), con `config.json`, `generation_config.json`, tokenizer, `chat_template.jinja` y `SHA256SUMS` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de Mistral-7B-v0.1: transformer decoder-only denso con 7.241.732.096 parámetros. El modelo base inmediato es `gair-prox/Mistral-7B-ProXMath` (commit `36168dfaa5e081052a7a24956eb21643b6ae7c39`), un modelo continuamente preentrenado en matemáticas dentro de la familia Mistral-7B-v0.1 (`27d67f1b5f57dc0953326b2601d68371d40ea8da`). El modelo "donor" de la familia, entrenado con la misma receta y semilla 0, es `matched-ports-anon/Mistral-7B-donor-B-100k`.
+Arquitectura transformer densa de la familia Mistral-7B, inicializada desde `gair-prox/Mistral-7B-ProXMath` (commit `36168dfaa5e081052a7a24956eb21643b6ae7c39`), cuyo origen último es `mistralai/Mistral-7B-v0.1` (commit `27d67f1b5f57dc0953326b2601d68371d40ea8da`). El entrenamiento es un ajuste supervisado completo (full-parameter SFT) con TRL `SFTTrainer` y transformers 5.17.0: una época, 3.123 pasos de optimizador, batch efectivo de 32 (4 por dispositivo × 8 pasos de acumulación), AdamW con valores por defecto (betas 0,9/0,999, epsilon 1e-8, sin weight decay, clipping de gradiente a 1,0), learning rate máximo de 5e-6 con 10 pasos de calentamiento y decaimiento lineal hasta cero. Pesos en float32 con autocast en bfloat16, gradient checkpointing, semilla de entrenamiento 0 y semilla de datos 0. El coste computacional fue de unas 3,6 GPU-horas en una NVIDIA H200 por ejecución completa.
 
-El entrenamiento consiste en un fine-tuning supervisado de todos los parámetros (TRL `SFTTrainer`, transformers 5.17.0) durante una época, 3.123 pasos de optimizador, batch efectivo 32 (4 por dispositivo × 8 pasos de acumulación), AdamW con betas 0,9/0,999, epsilon 1e-8, sin weight decay, clipping de gradiente 1,0, LR máximo 5e-6, 10 pasos de warmup y decaimiento lineal a cero. Los pesos se mantienen en float32 con autocast en bfloat16 y gradient checkpointing; semilla de entrenamiento 0 y semilla de datos 0. El coste computacional fue de unas 3,6 GPU-horas en una NVIDIA H200 por ejecución completa (0,2 GPU-horas para los primeros 156 pasos).
-
-Los datos son la mezcla Tulu 3 SFT de OLMo 2 (`allenai/tulu-3-sft-olmo-2-mixture-0225`, split train), mezclada con semilla 0, tomando las primeras 100.000 conversaciones que terminan en turno de asistente y tienen como máximo 6.000 caracteres. Se usó la plantilla de chat de `mistralai/Mistral-7B-Instruct-v0.1` (sin turno de sistema: este se pliega en el primer turno de usuario; se descartan conversaciones no alternantes o con turnos vacíos, de ahí 3.123 pasos en lugar de 3.125). La pérdida se aplica sobre tokens de prompt y de respuesta, con secuencias truncadas a 1.024 tokens. No hubo optimización de preferencias (RLHF/DPO) ni ajuste de seguridad. Los pesos publicados son una copia en bfloat16 (redondeo round-to-nearest-even) de los pesos de entrenamiento en float32; estos últimos no se publican.
+Los datos provienen de `allenai/tulu-3-sft-olmo-2-mixture-0225` (split de entrenamiento), mezclados con semilla 0, tomando las primeras 100.000 conversaciones que terminan en turno de asistente y tienen como máximo 6.000 caracteres. Se empleó la plantilla de chat de `mistralai/Mistral-7B-Instruct-v0.1` (que no tiene turno de sistema: el turno de sistema se pliega en el primer turno de usuario) y se descartaron las conversaciones rechazadas por la plantilla, resultando en algo menos de 100.000 ejemplos (3.123 pasos en lugar de 3.125). La pérdida se calcula sobre tokens de prompt y respuesta, truncando secuencias a 1.024 tokens. No hubo optimización por preferencias, ni ajuste de seguridad, ni evaluación de seguridad.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés tras el ajuste supervisado con la plantilla de chat de Mistral-7B-Instruct-v0.1.
-- Instrucciones con restricciones verificables: el modelo obtiene 55,6% en IFEval (prompt-level strict, 541 prompts, greedy, respuestas cortadas en el primer token de fin de turno, semilla 0), frente al 9,2% del objetivo sin ajustar y el 40,1% de la referencia de su primer 5% de entrenamiento (T5).
-- Razonamiento matemático heredado del preentrenamiento continuo de `gair-prox/Mistral-7B-ProXMath` (no se reportan métricas específicas de matemáticas en la información disponible).
-- Soporte de tool calling / function calling: no disponible (no se documenta).
-- Soporte de agentes y razonamiento multi-paso: no disponible (no se documenta).
-- Capacidades multilingües: no disponibles; los datos de entrenamiento son mayoritariamente en inglés y no se midió calidad en otros idiomas.
-- Capacidades especiales (modo thinking, visión, audio): no disponibles.
+- Generación de texto conversacional en formato de chat compatible con la plantilla de Mistral-7B-Instruct-v0.1.
+- Sigue instrucciones con restricciones verificables: la evaluación de referencia con IFEval (prompt-level strict) reporta un 55,6%, frente al 9,2% del objetivo sin ajustar y el 40,1% de la referencia propia del primer 5% (T5).
+- Ajuste por instrucciones en el dominio de matemáticas heredado del modelo base ProXMath, aunque no se han medido métricas específicas de matemáticas en la ficha.
+- No se documentan en la información disponible capacidades de visión, audio, tool calling, function calling ni comportamiento de agentes.
+- No se documenta modo de razonamiento (thinking mode) ni etiquetas think.
 
 ## Casos de uso
 
-- Reproducción de las puntuaciones de referencia del benchmark: cargar el modelo con transformers 5.x o vLLM y ejecutar los scorers del benchmark para obtener la referencia T_N con la que se compara cualquier método de porting de vectores de chat.
-- Evaluación de métodos de porting: calcular la "share" de un método como (método − sin ajustar) / (este modelo − sin ajustar) usando IFEval prompt-level strict, de modo que el método se mida contra el modelo realmente entrenado con la receta.
-- Análisis de diferencias de pesos en ejecuciones emparejadas: comparar los tensores de este checkpoint con los del donor `Mistral-7B-donor-B-100k` (misma receta, semilla 0, misma familia) para estudiar cómo se propagan los cambios de pesos entre modelos emparentados.
-- Referencia de "primer 5%" (T5): el mismo linaje de checkpoints permite construir la referencia parcial de los primeros 156 pasos y analizar la curva de aprendizaje de la receta.
-- Validación de infraestructura de evaluación: servir el modelo con vLLM 0.31.0 y lm-evaluation-harness 0.4.13 en bfloat16 con decodificación greedy para verificar que el pipeline de scoring reproduce los números publicados (55,6% en IFEval).
-- Estudio de la receta de instruction tuning: al ser un full fine-tune de 7B sobre la mezcla Tulu 3 SFT con hiperparámetros documentados (LR 5e-6, batch 32, 1 época), sirve como punto de partida reproducible para experimentos controlados de SFT.
-- Análisis de sensibilidad a la plantilla de chat: comparar `chat_template.jinja` (guardada con el tokenizer en entrenamiento) frente a la plantilla fijada de `Mistral-7B-Instruct-v0.1` usada por el benchmark para puntuar toda la familia.
+- Reproducción de puntuaciones de referencia del benchmark: cargar el checkpoint con transformers 5.x o vLLM y ejecutar los scorers del benchmark (evaluación greedily en bfloat16 con vLLM 0.31.0 y lm-evaluation-harness 0.4.13) para validar cifras publicadas.
+- Comparación de métodos de portado de ajuste fino entre modelos emparentados: usar este checkpoint como referencia T_N (target entrenado de verdad) contra el que se mide cualquier método de transferencia de chat vectors.
+- Análisis de diferencias de pesos entre ejecuciones emparejadas: comparar tensor a tensor los pesos de T_N con los del target sin ajustar y con los del donante (`Mistral-7B-donor-B-100k`) para estudiar cómo se mueven los parámetros bajo la misma receta.
+- Estudio de recetas de SFT: base comparable para aislar el efecto de datos, semilla o hiperparámetros manteniendo la alineación de batches y el orden de datos del benchmark.
+- Investigación sobre donantes y vectores de chat: al compartirse la misma receta y semilla, permite medir cuánto del ajuste de instrucciones "arraiga" en modelos preentrenados de forma continua.
+- Validación de pipelines de evaluación de IFEval: servir como punto de calibración conocido (55,6%) en el arnés de evaluación.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Métrica | Este modelo (T_N) | Objetivo sin ajustar | Referencia T5 (primer 5%) |
+| Benchmark | Configuracion | Target sin ajustar | T5 (primer 5%) | Este modelo (T_N) |
 |---|---|---|---|---|
-| IFEval | prompt-level strict, 541 prompts, greedy, corte en primer token de fin de turno, semilla 0 | 55,6% | 9,2% | 40,1% |
+| IFEval (prompt-level strict) | 541 prompts, greedy, corte en primer end-of-turn, bfloat16, seed 0 | 9,2% | 40,1% | 55,6% |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+No se han publicado resultados de otros benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; los pesos se publican en bfloat16 (7.241.732.096 parámetros ≈ 14,5 GB de pesos) y el tamaño del repositorio es de 14,5 GB, por lo que se necesita al menos esa cantidad más la caché KV.
-- GPU recomendadas: no se indica una lista; el entrenamiento se realizó en una NVIDIA H200 (3,6 GPU-horas) y la evaluación del benchmark se hizo en GPUs del tipo A40 (referencia `reference/a40_cut`).
-- Cabe en GPU de consumo: no disponible (no se documenta; con 14,5 GB en bfloat16 no cabe en GPUs de consumo de 8-12 GB sin cuantización, y no se publican pesos cuantizados).
-- Opciones de despliegue: transformers 5.x (el config usa `rope_parameters` y `dtype`) y vLLM (la evaluación usó vLLM 0.31.0 con lm-evaluation-harness 0.4.13). No se documenta soporte de llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible de forma explícita en la ficha; con 7,24 mil millones de parámetros, en bfloat16 son aproximadamente 14,5 GB de pesos (tamaño del repositorio 14,5 GB), más memoria de activaciones y caché KV.
+- GPU recomendadas: no especificadas; el entrenamiento se realizó en una NVIDIA H200 (3,6 GPU-horas por ejecución).
+- Cabe en GPU de consumo con cuantización (no se documentan formatos GGUF ni cuantizaciones publicadas para este checkpoint).
+- Opciones de despliegue: transformers 5.x (el `config.json` usa `rope_parameters` y `dtype`) y vLLM; la librería indicada en el Hub es transformers, con tag `text-generation-inference` y `endpoints_compatible`.
+- Latencia y throughput: no disponibles; la evaluación se hizo con vLLM 0.31.0 en modo greedy, pero no se reportan cifras de rendimiento.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Mistral-7B-m7px-TN-100k (este) | 7,24 B | 1.024 tokens en entrenamiento | IFEval 55,6% | Apache 2.0 | Hugging Face, safetensors bfloat16 |
-| `gair-prox/Mistral-7B-ProXMath` (objetivo sin ajustar) | 7,24 B (misma familia) | No disponible | IFEval 9,2% | No disponible | Hugging Face |
-| `matched-ports-anon/Mistral-7B-donor-B-100k` (donor de la familia) | 7,24 B (misma familia) | No disponible | No disponible | No disponible | Hugging Face |
-| `mistralai/Mistral-7B-v0.1` (base de la familia) | 7,24 B | No disponible | No disponible | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Relacion | Proposito | Licencia |
+|---|---|---|---|---|
+| Mistral-7B-m7px-TN-100k | 7.241.732.096 | Este modelo | Referencia de benchmark, referencia T_N | Apache 2.0 |
+| gair-prox/Mistral-7B-ProXMath | no disponible | Modelo base del ajuste | Modelo de matemáticas preentrenado (target sin ajustar) | no disponible |
+| matched-ports-anon/Mistral-7B-donor-B-100k | no disponible | Donante de la familia | Base entrenada con la misma receta, semilla 0 | no disponible |
+| mistralai/Mistral-7B-v0.1 | 7.242.227.712 (según documentación pública, no disponible en esta ficha) | Base de la familia | Modelo base generalista | Apache 2.0 |
+
+Comparativa de contexto y rendimiento: no disponible en la información proporcionada. Sobre IFEval, el benchmark compara el target sin ajustar (9,2%), la referencia T5 (40,1%) y este modelo (55,6%) dentro de la misma familia.
 
 ## Limitaciones y advertencias
 
-- Uso previsto exclusivamente como referencia de benchmark; está fuera de alcance usarlo como asistente o en cualquier producto, así como en aplicaciones médicas, legales o financieras.
-- Solo se aplicó ajuste supervisado: sin optimización de preferencias, sin ajuste de seguridad y sin evaluación de seguridad. Puede generar texto falso, dañino u ofensivo.
-- Una sola receta y una sola semilla de entrenamiento: en el artículo, repetir con otra semilla movió IFEval hasta 3,2 puntos.
-- Volatilidad de la evaluación: puntuar el mismo modelo en otro job movió IFEval entre 1,7 y 2,2 puntos en el mismo tipo de GPU y hasta 3,0 entre tipos; los métodos solo deben compararse dentro de un mismo job de scoring.
-- La receta incluye Persona-IF, escrita para los tipos de restricción que evalúa IFEval, por lo que la mejora en IFEval es esperable; se desconoce el solapamiento entre los datos de preentrenamiento del objetivo e IFEval.
-- Los datos de entrenamiento son mayoritariamente en inglés; no se midió la calidad en el idioma o campo del objetivo más allá de las tareas reportadas.
-- El benchmark puntuó toda la familia con la plantilla de chat de `mistralai/Mistral-7B-Instruct-v0.1` en un commit fijado; el `chat_template.jinja` incluido aquí es la plantilla guardada con el tokenizer en entrenamiento.
-- Es una copia en bfloat16; los pesos en float32 no se publican y las diferencias con ellos son del orden del redondeo de bfloat16.
-- Riesgo de alucinación: no evaluado en la información disponible.
-- Licencia de los datos: la mezcla Tulu 3 SFT de OLMo 2 tiene partes bajo ODC-BY, la model card no declara una licencia única y algunos subconjuntos fueron generados por modelos de terceros cuyos términos aplican.
+- Uso fuera de alcance: no es un asistente ni debe usarse en productos, ni en aplicaciones médicas, legales o financieras, ni en usos prohibidos por las licencias o por los términos de uso aceptable del modelo base.
+- Solo lleva ajuste supervisado: sin optimización por preferencias, sin ajuste de seguridad y sin evaluación de seguridad. Puede generar texto falso, dañino u ofensivo.
+- Variabilidad de semilla: una sola receta y una sola semilla; en los pares de semillas del artículo, reevaluar con otra semilla desplazó IFEval hasta 3,2 puntos.
+- Variabilidad de evaluación: volver a puntuar el mismo modelo en otro trabajo desplazó IFEval entre 1,7 y 2,2 puntos en el mismo tipo de GPU y hasta 3,0 entre tipos de GPU; solo deben compararse métodos dentro de una misma ejecución de puntuación.
+- Contaminación potencial: la receta incluye Persona-IF, escrita para los tipos de restricción que evalúa IFEval, por lo que la ganancia en IFEval es esperable; se desconoce el solapamiento entre los datos de preentrenamiento del target y IFEval.
+- Idiomas: los datos de entrenamiento son mayoritariamente en inglés; la calidad en otros idiomas no se ha medido.
+- Plantilla de chat: el benchmark puntuó todos los modelos de la familia con la plantilla de `mistralai/Mistral-7B-Instruct-v0.1` en un commit fijado; `chat_template.jinja` en este repositorio es la plantilla guardada con el tokenizer en el momento del entrenamiento.
+- Precisión: es una copia en bfloat16; los pesos float32 originales no se han publicado, con diferencias a nivel de redondeo bfloat16.
+- Licencia de datos: el mixture SFT de Tulu 3 (versión OLMo 2) tiene partes ODC-BY y algunos subconjuntos fueron generados por modelos de terceros cuyos términos pueden aplicar, aunque la ficha se corta en ese punto y no detalla más.
+- Metadatos del Hub: cuenta con 56 descargas y 0 likes; los idiomas no están declarados en el Hub.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/matched-ports-anon/Mistral-7B-m7px-TN-100k
-- Modelo objetivo: https://huggingface.co/gair-prox/Mistral-7B-ProXMath
-- Modelo donor de la familia: https://huggingface.co/matched-ports-anon/Mistral-7B-donor-B-100k
-- Base de la familia: https://huggingface.co/mistralai/Mistral-7B-v0.1
-- Plantilla de chat de referencia: https://huggingface.co/mistralai/Mistral-7B-Instruct-v0.1
+- Modelo base del ajuste: https://huggingface.co/gair-prox/Mistral-7B-ProXMath
+- Modelo base de la familia: https://huggingface.co/mistralai/Mistral-7B-v0.1
+- Donante de la familia: https://huggingface.co/matched-ports-anon/Mistral-7B-donor-B-100k
 - Dataset de entrenamiento: https://huggingface.co/datasets/allenai/tulu-3-sft-olmo-2-mixture-0225
+- Artículo y protocolo del benchmark: el README cita "Did the Tuning Arrive? Matched Native References for Chat Vectors on 36 Continually Pretrained Models" (anónimo, en revisión) y su README con la sección "Protocol", pero no se proporciona URL.

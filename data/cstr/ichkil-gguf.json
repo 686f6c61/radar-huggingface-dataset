@@ -5,7 +5,7 @@
   "author": "cstr",
   "url": "https://huggingface.co/cstr/ichkil-GGUF",
   "created_at": "2026-12-24T10:34:22.000Z",
-  "updated_at": "2026-12-31T08:41:03.000Z",
+  "updated_at": "2026-12-31T11:27:02.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "token-classification",
@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 155,
+  "downloads_30d": 166,
   "trending_score": 0,
   "parameters": 5557296,
   "parameters_human": "5.6M",

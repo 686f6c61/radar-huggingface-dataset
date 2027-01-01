@@ -2,102 +2,116 @@
 
 ## Resumen
 
-xvla-base-p150 es un paquete de inferencia para el checkpoint base X-VLA, un modelo vision-language-action (VLA) de 0,88 mil millones de parámetros desarrollado originalmente por el equipo de LeRobot (Hugging Face) y publicado en el paper arXiv:2510.10274. El modelo resuelve el problema de generar secuencias de acciones motoras a partir de observaciones visuales y una instrucción en lenguaje natural, lo que lo sitúa en el ámbito de la robótica de manipulación y la política de control cross-embodiment. Este paquete concreto, publicado por el usuario changh95, adapta los pesos originales sin modificarlos para ejecutarse sobre hardware Tenstorrent p150 mediante el servidor HTTP propio del modelo.
+`xvla-base-p150` es un paquete de ejecución para Tenstorrent Blackhole del modelo X-VLA (`lerobot/xvla-base`), un modelo de visión-lenguaje-acción (VLA) orientado a robótica. Lo publica el usuario `changh95` como port del modelo original de LeRobot, con un megakernel persistente de tres etapas que ejecuta el 100 % del pipeline en el dispositivo: visión (Florence-2 DaViT), prefijo BART y bucle de acciones por flow-matching.
 
-La arquitectura combina un encoder Florence-2 (0,57B parámetros, con encoder de imagen DaViT y encoder de texto BART) que alimenta un transformer de flow-matching con soft prompts de 24 bloques (0,31B parámetros). La entrada consiste en tres vistas de cámara, una instrucción en lenguaje natural, un estado propioceptivo de hasta 20 flotantes y un identificador de dominio de embodiment; la salida es un chunk de 30 acciones futuras de 20 valores cada una en el layout `ee6d` de LeRobot.
+El modelo subyacente tiene 0,88 B de parámetros y combina un codificador visual DaViT de Florence-2, un encoder BART de 12 capas y un `SoftPromptedTransformer` de 24 capas que genera acciones mediante integración de Euler. La particularidad de este repositorio no es el modelo en sí, sino su portabilidad a hardware Tenstorrent: en lugar de pesos para GPU, distribuye kernels compilados (`ttnn`/`tt-metal`), una imagen OCI y un servidor HTTP compatible con el pipeline `robotics` de Hugging Face.
 
-Es relevante ahora porque demuestra la portabilidad de modelos VLA a aceleradores alternativos (Tenstorrent) y porque expone una API HTTP específica del modelo, no compatible con OpenAI, pensada para investigación e inspección del checkpoint base antes de un fine-tuning específico de tarea.
+Es relevante porque demuestra inferencia VLA en tiempo real sobre silicio no-GPU: 63,62 ms por paso en SimplerEnv Bridge WidowX con éxito del 60,0 % (12/20) y 79,84 ms en LIBERO-Spatial con éxito del 100 % (20/20), todo en un único chip Blackhole `11×10`. El repositorio ocupa 12,8 GB y se publica bajo licencia Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language-action: encoder Florence-2 (DaViT + BART) + transformer de flow-matching con soft prompts de 24 bloques |
-| Parametros totales | 0,88B (0,57B encoder Florence-2 + 0,31B transformer de acciones) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (instrucción tokenizada a 32 tokens con tokenizador BART) |
-| Tipos de cuantizacion | no disponible |
+| Arquitectura | VLM/VLA híbrida: Florence-2 DaViT (visión) + BART encoder (12 capas) + `SoftPromptedTransformer` (24 capas) con flow-matching y pasos de Euler; port como megakernel persistente de 3 etapas `ttnn.generic_op` |
+| Parametros totales | 0,88 B (según model card: Florence-2 DaViT + BART + 24L SoftPromptedTransformer) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible (buckets de prompt compilados de 32, 50 y 64 tokens) |
+| Tipos de cuantizacion | `bfp8` (bancos de 8 bits en la etapa de visión); el resto de precisión interna no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (pesos descargados desde `lerobot/xvla-base` en el commit `cdb7964e`; el paquete se distribuye como imagen Docker) |
+| Licencia | apache-2.0 |
+| Formato de pesos | no disponible (se distribuyen kernels compilados, manifiesto de kernel e imagen OCI; los pesos se descargan de `lerobot/xvla-base`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un VLA cross-embodiment. El encoder visual es Florence-2 con un image encoder DaViT y un text encoder BART (0,57B parámetros en total); sus convoluciones se ejecutan en la CPU del host, mientras que los bloques de atención y MLP del encoder visual, el encoder de texto y el transformer de acciones se ejecutan en el dispositivo Tenstorrent p150. El transformer de acciones es un modelo de flow-matching con soft prompts de 24 bloques y 0,31B parámetros, que genera un chunk de 30 acciones de 20 valores en el layout `ee6d` (dos slots de efector final de 10 valores cada uno: xyz de 3, rotación 6D de 6 y gripper de 1, más relleno de ceros).
+El pipeline de inferencia se divide en tres etapas persistentes ejecutadas íntegramente en el chip Blackhole: `XVLA_VISION` ejecuta un DaViT de Florence-2 de cuatro etapas (`56→28→14→7`) con convolution depthwise 3×3 y downsamplers `s2` implementados con desplazamiento asociativo en FPU, atención de ventana y canal en una sola pasada, y ocho bancos `bfp8`, más un `MultiModalProjector`; su coste medido es de 28,91 ms. `XVLA_PREFIX` ejecuta un encoder BART de 12 capas post-LN sin barreras, con `vlm_proj`, `aux_visual_proj` y `pos_emb` fusionados, en 1,22 ms. `XVLA_ACTION_LOOP` ejecuta el `SoftPromptedTransformer` de 24 capas con `N=1..16` pasos de Euler controlados en tiempo de ejecución mediante un `ctrl_buf` de 256 B en DRAM, sin recaptura de trazas; a `N=10` cuesta 49,53 ms.
 
-La entrada incluye tres vistas de cámara (dos terceras personas y una de muñeca), una instrucción en lenguaje natural tokenizada a 32 tokens, un estado propioceptivo de 1 a 20 flotantes (con relleno a 20) y un `domain_id` de embodiment entre 0 y 29. El servidor incorpora el preprocesado de imágenes de LeRobot (normalización ImageNet y redimensionado con padding a 224x224). El número de pasos de denoising del flow-matching es configurable entre 1 y 50, con valor por defecto 1. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO en la información proporcionada; la model card remite a la model card original de `lerobot/xvla-base` para los detalles de entrenamiento.
+Los parámetros de compilación incluyen `worker_grid` (`11×10` en modo `tensix` o `12×10` en `eth`), `num_cameras` (1..4), `num_views` (`num_cameras..4`) y `prompt_buckets` `(32, 50, 64)`. En tiempo de ejecución se pueden cambiar `num_steps` (1..16) y `domain_id` (0..29, dominio de embodiment). El kernel tiene digest `aefe824828e8982c`, con anillos ELF de 5 RISC de 61,5 / 52,1 / 77,5 KiB (por debajo de 128 KiB).
+
+No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron RLHF o DPO al modelo base `lerobot/xvla-base`. Los checkpoints de demostración son `lerobot/xvla-widowx` (SimplerEnv Bridge WidowX) y `lerobot/xvla-libero` (LIBERO-Spatial).
 
 ## Capacidades
 
-- Generación de chunks de acciones motoras: produce 30 pasos futuros de 20 valores en layout `ee6d` a partir de observaciones visuales e instrucción.
-- Entrada multimodal: acepta 1 o 3 vistas de cámara en PNG o JPEG de cualquier tamaño (mínimo 8x8), con una vista replicada a los tres slots si solo se envía una.
-- Condicionamiento por lenguaje natural: la instrucción (campo `instruction` o `task`) es obligatoria y se tokeniza a 32 tokens.
-- Condicionamiento por estado propioceptivo: acepta de 1 a 20 flotantes, con relleno a 20 y valor por defecto de 8 ceros.
-- Soporte cross-embodiment: el campo `domain_id` (0 a 29) selecciona el dominio de embodiment.
-- Control de estocasticidad: el campo `seed` permite reproducibilidad exacta del chunk con la misma petición.
-- Control de calidad/coste: `num_denoising_steps` entre 1 y 50 permite ajustar el compromiso entre latencia y calidad de la muestra.
-- Servidor HTTP propio: endpoints `POST /predict`, `GET /health`, `GET /info`, `POST /reset` y `GET /v1/models` (stub, no es una API de chat).
-- No soporta tool calling, function calling, agentes multi-paso ni API compatible con OpenAI según la información disponible.
-- Capacidades multilingües: no disponible.
+- Generación de acciones robóticas a partir de observaciones visuales y un prompt de tarea (pipeline `robotics`, no generación de texto libre).
+- Percepción visual multi-cámara y multi-vista: `num_cameras` de 1 a 4 y `num_views` hasta 4.
+- Control por flow-matching con integración de Euler configurable entre 1 y 16 pasos.
+- Condicionamiento por dominio de embodiment (`domain_id` de 0 a 29) para adaptarse a distintos robots y entornos.
+- Prompts de tarea con `prompt_buckets` de 32, 50 y 64 tokens.
+- Ejecución 100 % en dispositivo sobre Tenstorrent Blackhole, con servidor HTTP local (`/health`, `/info`) y contenedor OCI.
+- No dispone de tool calling, función de agentes, modo de razonamiento extendido ni capacidades de audio según la información disponible.
 
 ## Casos de uso
 
-- Inspección del checkpoint base: enviar observaciones sintéticas o reales al endpoint `/predict` para verificar que la política preentrenada produce chunks coherentes antes de invertir en fine-tuning.
-- Comparación de implementaciones: usar el mismo `seed` y la misma petición para contrastar la salida del paquete Tenstorrent con la implementación de referencia de `2toinf/X-VLA` y detectar divergencias numéricas.
-- Pruebas de humo en CI: el repositorio incluye `smoke_test.py` (solo biblioteca estándar de Python 3) que valida la respuesta, la repetibilidad con la misma semilla, la petición de una sola vista y `/reset`, adecuado para pipelines de integración.
-- Evaluación de robustez cross-embodiment: variar `domain_id` entre 0 y 29 con la misma observación para estudiar cómo cambia la distribución de acciones según el dominio.
-- Estudio del efecto del número de pasos de denoising: comparar chunks generados con 1, 10 o 50 pasos para medir la relación entre coste computacional y calidad de la acción.
-- Prototipado de políticas de manipulación en investigación: generar chunks de 30 acciones para tareas como empujar un objeto en un entorno tipo PushT, usando las tres vistas de cámara y una instrucción corta.
-- Benchmarking de hardware: medir latencia de inferencia (aproximadamente 5 s por petición según la model card) en Tenstorrent p150 para comparar con aceleradores alternativos.
+- Manipulación robótica real con brazos WidowX: el modelo genera acciones de forma continua a 63,62 ms por paso en dispositivo, lo que permite bucles de control cerrados a frecuencia de decenas de hercios sin depender de GPU.
+- Evaluación en simulador SimplerEnv (SAPIEN 2.2): se usa como política cerrada en tareas de la mesa `bridge_table_1_v1` (cuchara sobre toalla, zanahoria sobre plato, apilado de cubos), con 12/15 de éxito en esas tres tareas.
+- Benchmark de manipulación LIBERO-Spatial: 20/20 en 10 tareas con dos episodios cada una, útil como línea base reproducible para comparar políticas VLA sobre hardware Tenstorrent.
+- Integración en entornos de laboratorio con QuietBox 2 / `p300c`: la imagen OCI `tt-model/xvla-base-p150:aeefd575a2cb` permite levantar el servicio con `docker run` sobre `/dev/tenstorrent/0`, sin instalar drivers de GPU.
+- Servicio de inferencia local de bajo consumo: el servidor HTTP expone `/health` e `/info` y se gestiona con `tt-model serve changh95/xvla-base-p150`, adecuado para despliegues en borde con cache local de pesos.
+- Investigación en portabilidad de modelos VLA: los parámetros de compilación (`prompt_buckets`, `num_views`, `worker_grid`) permiten caracterizar el compromiso entre latencia y configuración de entrada, con medianas trazadas de 34,46 ms (`l32_n1`) a 79,67 ms (`l64_n10`).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Benchmark | Modo | Checkpoint | Tasa de éxito | Latencia dispositivo / E2E | Paridad PCC (vs FP32) |
+|---|---|---|---|---|---|
+| SimplerEnv Bridge WidowX (SAPIEN 2.2) | Sim cerrado | `lerobot/xvla-widowx` | 12/20 (60,0 %) · `table_1`: 12/15 (80,0 %) | 63,62 ms / 69,08 ms | 0,999950 |
+| LIBERO-Spatial (MuJoCo, 10 tareas × 2 episodios) | Sim cerrado | `lerobot/xvla-libero` | 20/20 (100,0 %); IC Wilson 95 % [83,9 %, 100,0 %] | 79,84 ms / 82,76 ms | 0,999990 |
 
-La model card únicamente reporta datos de latencia de una petición de ejemplo: `preprocess` 9,4 ms, `inference` 4935,66 ms y `total` 4945,05 ms, con 1 paso de denoising. No se proporcionan métricas de éxito en tareas, MMLU, HumanEval, GSM8K ni comparaciones numéricas con otros modelos.
+Medianas de replay por preset en un chip Blackhole `11×10`:
+
+| Preset (`c2_v4`, `tensix`) | Mediana | p10 | p90 |
+|---|---|---|---|
+| `c2_v4_l32_n1` | 34,46 ms | 34,43 ms | 34,49 ms |
+| `c2_v4_l50_n1` | 35,10 ms | 35,09 ms | 35,13 ms |
+| `c2_v4_l64_n1` | 35,11 ms | 35,08 ms | 35,13 ms |
+| `c2_v4_l32_n5` | 52,63 ms | 52,60 ms | 52,67 ms |
+| `c2_v4_l50_n5` | 54,92 ms | 54,89 ms | 54,94 ms |
+| `c2_v4_l32_n10` | 75,37 ms | 75,35 ms | 75,40 ms |
+| `c2_v4_l50_n10` | 79,67 ms | 79,63 ms | 79,71 ms |
+| `c2_v4_l64_n10` | 79,67 ms | 79,65 ms | 79,70 ms |
+
+Prueba de humo en silicio Blackhole: arranque en frío más tres trazas de Metal en 20,36 s; 75,93 ms en dispositivo (79,23 ms en servidor) a `N=10` y 34,24 ms en dispositivo (37,02 ms en servidor) a `N=1`.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: Tenstorrent p150 (mesh `P150`); no se contempla ejecución en GPU convencional en este paquete.
-- VRAM estimada: no disponible; el paquete está diseñado para el acelerador Tenstorrent, no para GPU NVIDIA o AMD.
-- GPU recomendadas: no aplica; el requisito es una tarjeta Tenstorrent p150.
-- Compatibilidad con GPU de consumo: no disponible; el paquete no soporta GPU de consumo según la información proporcionada.
-- Software necesario: Tenstorrent CLI (`tt`, instalable con `uv tool install tenstorrent`), Docker y hardware p150. Alternativamente, `tt-model serve`.
-- Despliegue: `tt serve changh95/xvla-base-p150` descarga la imagen Docker y los pesos de `lerobot/xvla-base` en el commit `cdb7964e4fe842935d671bfab5a5ebe00a96648c`, y arranca el servidor HTTP del modelo en el puerto 20000 (o el siguiente libre). El primer arranque compila kernels para el dispositivo y tarda varios minutos.
-- Latencia: aproximadamente 5 s por petición con 1 paso de denoising (4935,66 ms de inferencia y 9,4 ms de preprocesado en la medición reportada).
-- Throughput: no disponible; la model card indica que el uso previsto es de una petición a la vez.
+- Inferencia exclusivamente sobre Tenstorrent Blackhole: chip `p150` o QuietBox 2 (`p300c`), con rejilla `11×10` en modo `tensix` o `12×10` en modo `eth`.
+- VRAM de GPU: no aplica; el modelo se ejecuta en memoria del dispositivo Tenstorrent. Tamaño del repositorio con kernels, contenedor y pesos: 12,8 GB.
+- No cabe en GPU de consumo: no hay soporte CUDA, ROCm ni Metal documentado en este repositorio.
+- Despliegue mediante contenedor OCI `tt-model/xvla-base-p150:aeefd575a2cb`, que requiere exponer `/dev/tenstorrent/0`, montar `/dev/hugepages-1G` y usar `--ipc host`; variables relevantes `TT_METAL_PINNED_MEMORY_CACHE_LIMIT_BYTES=0`, `PI05_DISPATCH=tensix` y `HF_MODEL`.
+- Alternativa gestionada: `tt-model serve changh95/xvla-base-p150` con descarga automática de pesos al cache local de Hugging Face.
+- Latencia medida por paso: entre 34,46 y 79,67 ms según buckets de prompt y número de pasos de Euler; E2E HTTP añade del orden de 3 a 5 ms.
+- La model card no documenta vLLM, llama.cpp, Ollama ni TGI como opciones de despliegue.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Hardware objetivo | Licencia | API |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| xvla-base-p150 | 0,88B | no disponible | Tenstorrent p150 | Apache 2.0 | HTTP propia (`/predict`) |
-| lerobot/xvla-base | 0,88B | no disponible | GPU (implementación de referencia) | no disponible en la información proporcionada | no disponible |
-| 2toinf/X-VLA (código upstream) | 0,88B | no disponible | GPU | no disponible en la información proporcionada | no disponible |
+| `xvla-base-p150` (este) | 0,88 B | no disponible (buckets de 32/50/64) | 60,0 % SimplerEnv Bridge WidowX; 100 % LIBERO-Spatial | Apache-2.0 | Contenedor OCI y kernels para Tenstorrent Blackhole |
+| `lerobot/xvla-base` | 0,88 B | no disponible | no disponible en esta información | no disponible en esta información | Pesos de referencia en Hugging Face |
+| `lerobot/xvla-widowx` | no disponible | no disponible | 12/20 (60,0 %) en SimplerEnv Bridge WidowX | no disponible en esta información | Checkpoint de demostración |
+| `lerobot/xvla-libero` | no disponible | no disponible | 20/20 (100,0 %) en LIBERO-Spatial | no disponible en esta información | Checkpoint de demostración |
 
-No se dispone de datos de benchmarks ni de otros modelos VLA comparables en la información proporcionada, por lo que no es posible establecer una comparación cuantitativa de rendimiento.
+No se dispone de datos de otros modelos VLA (por ejemplo, familias π0 o RT-2) en la información proporcionada, por lo que no se incluye comparación adicional.
 
 ## Limitaciones y advertencias
 
-- El checkpoint es la versión base y está pensado para ser fine-tuneado antes de controlar un robot real; la model card indica explícitamente que este paquete solo sirve los pesos base.
-- Uso previsto limitado a inferencia de investigación, una petición a la vez; no está diseñado para producción de alta concurrencia.
-- La API no es compatible con OpenAI: los formatos de petición y respuesta son propios del modelo, lo que impide reutilizar clientes de chat estándar.
-- Las acciones devueltas están en espacio de modelo sin normalizar (`normalized: false`) y en layout `ee6d`; requieren postprocesado específico del robot antes de su ejecución.
-- La instrucción se trunca a 32 tokens con el tokenizador BART, lo que limita la complejidad de las órdenes en lenguaje natural.
-- El estado propioceptivo se rellena a 20 flotantes; estados con dimensionalidad distinta pueden degradar la calidad de la predicción.
-- El primer arranque requiere compilación de kernels para el dispositivo, con varios minutos de espera.
-- Dependencia de hardware propietario Tenstorrent p150 y de Docker; no hay ruta de despliegue documentada en GPU convencional.
-- No se dispone de información sobre sesgos, riesgo de alucinación en el sentido lingüístico ni evaluación de seguridad física del modelo.
-- La licencia Apache 2.0 permite uso comercial, pero la idoneidad del checkpoint base para aplicaciones comerciales no está validada por el autor.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación comunitaria.
+- El modelo está especializado en generación de acciones robóticas: no es un modelo de chat ni de generación de texto general.
+- Los resultados de éxito provienen de simuladores (SAPIEN 2.2 y MuJoCo) con 20 episodios por benchmark; la varianza estadística es alta, especialmente en SimplerEnv (60,0 % con IC amplio).
+- Dependencia total de hardware Tenstorrent Blackhole: no hay ruta de ejecución en CUDA, ROCm ni CPU descrita, lo que restringe la portabilidad y la evaluación fuera de ese silicio.
+- Uso de `bfp8` en la etapa visual: la cuantización a 8 bits puede degradar precisión fuera de las condiciones de los benchmarks; la paridad medida es PCC 0,999950–0,999990 pero solo cubre los ecosistemas evaluados.
+- `domain_id` y `num_cameras`/`num_views` están limitados a 0..29 y 1..4 respectivamente; configuraciones de robot fuera de esos rangos requieren recompilación.
+- Los parámetros compilados (`worker_grid`, `prompt_buckets`, `num_cameras`) no se pueden cambiar en tiempo de ejecución; solo `num_steps` y `domain_id` son dinámicos.
+- No se documentan sesgos, idiomas soportados ni riesgos de alucinación para este modelo en la información disponible.
+- La licencia Apache-2.0 del port cubre el paquete, pero las condiciones del modelo base `lerobot/xvla-base` no se detallan aquí y conviene verificarlas antes de uso comercial.
+- Advertencia de despliegue: el contenedor requiere acceso a `/dev/hugepages-1G` y `--ipc host`; sin esos privilegios fallará en entornos restringidos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/changh95/xvla-base-p150
+- Repositorio en Hugging Face: https://huggingface.co/changh95/xvla-base-p150
 - Modelo base: https://huggingface.co/lerobot/xvla-base
+- Checkpoint de demostración WidowX: https://huggingface.co/lerobot/xvla-widowx
+- Checkpoint de demostración LIBERO: https://huggingface.co/lerobot/xvla-libero
 - Paper: https://arxiv.org/abs/2510.10274
-- Código upstream: https://github.com/2toinf/X-VLA
-- Herramienta de empaquetado: https://github.com/tenstorrent/tt-model-manager
-- Prerrequisitos de Tenstorrent CLI: https://github.com/tenstorrent/tt-cli/blob/main/docs/prerequisites.md
-- Imagen de ejemplo: https://huggingface.co/changh95/xvla-base-p150/resolve/main/media/pusht_synthetic.png
-- Script de prueba de humo: https://huggingface.co/changh95/xvla-base-p150/resolve/main/code/tt/server/smoke_test.py
+- Port en GitHub: https://github.com/changh95/tt-lerobot
+- Vídeo de demostración SimplerEnv: https://huggingface.co/changh95/xvla-base-p150/resolve/main/demo/simplerenv/xvla_simplerenv_bridge.mp4
+- Vídeo de demostración LIBERO-Spatial: https://huggingface.co/changh95/xvla-base-p150/resolve/main/demo/xvla_libero_spatial.mp4
+- Informe de prueba de humo: `smoke_result.json` (en el repositorio)
+- Manifiesto de kernel: `tt_kernel_manifest.json` (en el repositorio)

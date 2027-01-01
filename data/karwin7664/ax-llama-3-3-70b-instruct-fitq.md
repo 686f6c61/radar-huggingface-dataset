@@ -1,105 +1,101 @@
 # karwin7664/AX-Llama-3.3-70B-Instruct-FITQ
 
 ## Resumen
+AX-Llama-3.3-70B-Instruct-FITQ es una conversión cuantizada en formato GGUF del modelo denso Llama-3.3-70B-Instruct de Meta, publicada por el usuario karwin7664 y orientada a su motor de inferencia propio, AmpereXceed-Dense (librería `amperexceed-dense`). Se distribuye con dos variantes de cuantización FITQ (T3 y T3P5/T4) del modelo de 70.000 millones de parámetros, más un draft companion de Llama-3.2-1B-Instruct cuantizado para decodificación especulativa.
 
-AX-Llama-3.3-70B-Instruct-FITQ es una cuantización nativa en formato GGUF del modelo Llama-3.3-70B-Instruct (en su variante publicada por unsloth), distribuida por el usuario karwin7664 para su uso con el motor de inferencia AmpereXceed-Dense (`axd`), parte del ecosistema CUDAXceed. El paquete no es un simple reempaquetado: incluye dos variantes cuantizadas del modelo de 70.000 millones de parámetros (FITQ_T3 y FITQ_T3P5/T4) y un modelo borrador companion, Llama-3.2-1B-Instruct cuantizado en FITQ_T4, pensado para decodificación especulativa.
+El interés práctico del repositorio radica en que empaqueta pesos ya cuantizados y verificados con sumas SHA256 para ejecutarse a través del ecosistema CUDAXceed (forks por arquitectura de GPU: Ampere, Volta, Turing, Ada, Hopper y Blackwell), en lugar de requerir que el usuario ejecute el pipeline de conversión. No añade datos nuevos de entrenamiento: hereda íntegramente las capacidades y limitaciones del modelo base.
 
-El problema que aborda es el despliegue de un modelo denso de 70B en GPUs de 24 a 80 GB con un formato cuantizado propietario (FITQ, desarrollado junto al cuantizador fitq-Volta) y kernels CUDA nativos por arquitectura (Volta, Turing, Ampere, Ada, Hopper, Blackwell). Su relevancia actual radica en que combina cuantización de precisión mixta por bloques de la red (FFN, atención y cabeza de salida con niveles distintos) con decodificación especulativa verificada sin pérdida, lo que permite ejecutar el 70B con throughput medido en hardware real.
-
-El repositorio ocupa 62,1 GB, tiene licencia Llama 3.3 y, en la información disponible, no se especifican los idiomas soportados ni los resultados de benchmarks estándar (MMLU, HumanEval, etc.).
+La model card no aporta detalle sobre arquitectura interna, tokenizador, idiomas soportados ni longitud de contexto más allá de lo intrínseco a la familia Llama 3.3. El tamaño total del repositorio es de 62,1 GB y el modelo base declarado es `unsloth/Llama-3.3-70B-Instruct`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Llama 3.3), inferencia mediante `amperexceed-dense` / CUDAXceed |
-| Parametros totales | 70B (según el modelo base Llama-3.3-70B-Instruct; recuento no verificado por la plataforma) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible en la información proporcionada |
-| Tipos de cuantizacion | FITQ_T3 (FFN) + FITQ_T3P5 (atención) + FITQ_T4 (cabeza); variante FITQ_T3P5 (FFN) + FITQ_T4 (atención/cabeza); borrador en FITQ_T4 |
-| Idiomas soportados | No disponibles (la model card cita generación coherente verificada en inglés y coreano) |
-| Licencia | Llama 3.3 |
-| Formato de pesos | GGUF cuantizado (ficheros `llama3_3_70b_instruct_fitq_t3.gguf`, `llama3_3_70b_instruct_fitq_t3p5_t4.gguf` y `llama3_2_1b_instruct_fitq_t4.gguf`) |
+| Arquitectura | Transformer denso (heredada de Llama-3.3-70B-Instruct; sin detalles adicionales en la model card) |
+| Parametros totales | 70B (según el nombre del modelo base; alcance declarado como no verificado) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible (no se especifica en la model card) |
+| Tipos de cuantizacion | FITQ: variante `fitq_t3` (FFN T3, atención T3P5, cabeza T4) y variante `fitq_t3p5_t4` (FFN T3P5, atención y cabeza T4) |
+| Idiomas soportados | No disponible (la verificación de integridad menciona generación coherente en inglés y coreano) |
+| Licencia | llama3.3 (Llama 3.3 Community License) |
+| Formato de pesos | GGUF |
+
+Detalle de ficheros incluidos en el repositorio:
+
+| Fichero | Formato / precision | Tamano | GPU recomendada (segun la model card) |
+|---|---|---:|---|
+| `llama3_3_70b_instruct_fitq_t3.gguf` | FITQ_T3 FFN + FITQ_T3P5 Attn + FITQ_T4 Head | 26,63 GiB | 1× 32 GB en VRAM completa o RTX 3090 24 GB en modo híbrido 3-Way |
+| `llama3_3_70b_instruct_fitq_t3p5_t4.gguf` | FITQ_T3P5 FFN + FITQ_T4 Attn/Head | 30,61 GiB | A6000 48 GB o A100 80 GB en VRAM completa con companion |
+| `llama3_2_1b_instruct_fitq_t4.gguf` | Llama-3.2-1B-Instruct companion, FITQ_T4 | 615 MiB | Borrador (drafter) incluido para decodificación especulativa |
 
 ## Arquitectura y entrenamiento
+La model card describe este repositorio como una conversión directa de `unsloth/Llama-3.3-70B-Instruct` a pesos GGUF nativos de AmpereXceed-Dense (`axd`), mediante un esquema de cuantización denominado FITQ (referenciado también como "FITQ 1.0 / FITQ-128 trellis quantizer & verifier" en el repositorio de herramientas `fitq-Volta`). La cuantización aplica precisi­ones distintas por bloque funcional: el feed-forward (FFN) usa T3 o T3P5, la atención T3P5 o T4 y la cabeza de salida T4, lo que explica las diferentes huellas de 26,63 GiB y 30,61 GiB.
 
-El modelo hereda la arquitectura transformer densa de Llama-3.3-70B-Instruct, sin cambios en la estructura de la red: este repositorio no es un reentrenamiento, sino una conversión cuantizada realizada con el cuantizador FITQ 1.0 / FITQ-128 (trellis) del ecosistema fitq-Volta. La cuantización es granular por componentes: los bloques FFN, los bloques de atención y la cabeza de salida reciben niveles de precisión FITQ distintos (T3, T3P5 y T4), en lugar de aplicar un único esquema uniforme a toda la red. La model card no detalla el dataset de entrenamiento ni si hubo etapas de RLHF o DPO, ya que el entrenamiento corresponde íntegramente al modelo base.
-
-La innovación destacable es el soporte de decodificación especulativa con un borrador autoregresivo Llama-3.2-1B-Instruct cuantizado en FITQ_T4 (615 MiB), verificado sin pérdida mediante checksums en `SHA256SUMS.txt`. Los kernels están compilados de forma nativa por arquitectura GPU (sm_70 a sm_121a), y la integridad de los artefactos se comprobó en hardware físico con generación coherente en inglés y coreano.
+No hay datos publicados en la información disponible sobre tokens de entrenamiento, composición del dataset, etapas de RLHF/DPO ni innovaciones de atención; esas características pertenecen al modelo upstream y no se detallan aquí. La única innovación específica documentada es el emparejamiento con un borrador Llama-3.2-1B-Instruct cuantizado para decodificación especulativa con verificación sin pérdida (lossless), lo que puede reducir las decodificaciones del modelo 70B por token generado. Todos los artefactos incluyen sumas de verificación en `SHA256SUMS.txt` y la model card afirma una verificación de extremo a extremo en GPU física.
 
 ## Capacidades
-
-- Generación de texto general en inglés y coreano (verificado en la model card); otros idiomas no documentados.
-- Razonamiento, código y matemáticas heredados del modelo base Llama-3.3-70B-Instruct (sin benchmarks propios publicados).
-- Decodificación especulativa sin pérdida con el borrador Llama-3.2-1B-Instruct: el resultado de verificación se describe como lossless, con tasas de aceptación medias (E[τ]) de 5,50 en código y 3,36 en prosa coreana.
-- Inferencia acelerada con Tensor Cores nativos en GPUs Volta, Turing, Ampere, Ada, Hopper y Blackwell mediante los distintos repositorios del ecosistema (CUDAXceed hub y forks por arquitectura).
-- Precisión mixta por bloques: elección entre dos configuraciones cuantizadas según la memoria disponible (T3, 26,63 GiB, o T3P5/T4, 30,61 GiB).
-- Soporte de ejecución híbrida GPU+VRAM para GPUs de 24 GB (modo "3-Way Hybrid" documentado para RTX 3090).
-- El pipeline de texto de Hugging Face aparece como no disponible; la ejecución prevista es mediante el motor `axd`/CUDAXceed, no mediante librerías estándar.
-- No se documentan capacidades de visión, audio, tool calling ni agentes en la información disponible.
+- Generación de texto autoregresiva en inglés y coreano (idiomas verificados en el proceso de integridad documentado; el resto de idiomas de Llama 3.3 no se detalla).
+- Razonamiento, generación de código y matemáticas heredados de Llama-3.3-70B-Instruct (la model card no incluye evaluación específica).
+- Decodificación especulativa mediante el borrador Llama-3.2-1B-Instruct incluido.
+- Ejecución nativa o portátil en CUDA sobre arquitecturas NVIDIA de Volta a Blackwell según el fork de CUDAXceed elegido (`sm_61..sm_121a` en el hub unificado).
+- Compatibilidad declarada con endpoints (tag `endpoints_compatible`).
+- Soporte de tool calling, modo thinking o capacidades multimodales: no documentado en la información disponible para esta conversión.
 
 ## Casos de uso
-
-- Generación de código asistida en entornos de desarrollo: el modelo base Llama-3.3-70B-Instruct es fuerte en código, y la configuración T3 con borrador de 1B alcanza 37,16 tok/s medidos en V100 32GB, suficiente para autocompletado interactivo o generación de funciones en un IDE.
-- Servicio de chat multi-turno de largo alcance: un 70B cuantizado a 26,63 GiB cabe completo en una GPU de 32 GB (V100 32GB) o en un A100 80GB, permitiendo atender conversaciones con peticiones concurrentes con vLLM-like batching del motor axd (la latencia exacta no está documentada).
-- Inferencia en hardware Volta/Turing sin Tensor Cores de BF16: el repositorio ofrece kernels nativos sm_70 y sm_75, lo que permite aprovechar V100, T4 o RTX 2080 Ti en lugar de descartarlos para modelos de 70B.
-- Procesamiento de texto en coreano: la model card reporta generación coherente verificada en coreano con 21,46 tok/s en V100 32GB con decodificación especulativa, lo adecuado para traducción o redacción asistida en ese idioma.
-- Prototipado de investigación sobre cuantización no uniforme: comparar la variante T3 (26,63 GiB) frente a T3P5/T4 (30,61 GiB) permite medir el compromiso entre calidad y memoria en tareas propias sin reentrenar.
-- Despliegue en estación de trabajo con RTX 3090 de 24 GB: el modo 3-Way Hybrid documentado permite ejecutar el 70B repartiendo capas entre VRAM y memoria del sistema, útil para evaluación offline y desarrollo local.
-- Evaluación reproducible de decodificación especulativa: el par 70B + borrador 1B con checksums verificables sirve para experimentos de aceptación especulativa (E[τ]) en distintos dominios (código frente a prosa).
+- Despliegue en infraestructura Ampere o Volta existente: el repositorio ofrece ejecución nativa en `sm_80/86` (A100, RTX 30) y `sm_70` (V100) sin portar pesos, útil para centros con parques GPU heterogéneos.
+- Inferencia local en una RTX 3090 de 24 GB: la variante `fitq_t3` de 26,63 GiB admite el modo "3-Way Hybrid" descrito por el autor, que permite repartir el modelo entre VRAM y memoria del sistema.
+- Servicio de baja latencia en A100 80 GB o A6000 48 GB: la variante `fitq_t3p5_t4` (30,61 GiB) junto con el borrador de 1B permite decodificación especulativa en VRAM completa.
+- Evaluación de cuantización: los dos niveles FITQ permiten comparar calidad frente a tamaño en un mismo despliegue, con sumas SHA256 para garantizar la reproducibilidad de los artefactos.
+- Generación de código asistida en pipelines internos: el modelo hereda las capacidades de código de Llama-3.3-70B-Instruct, siempre que se ejecute con el runtime CUDAXceed o una conversión compatible.
+- Prototipado de agentes y asistentes conversacionales en entornos con GPUs NVIDIA de generación Volta a Hopper, aprovechando la matriz de forks por arquitectura.
+- Investigación sobre decodificación especulativa: el par 70B + drafter de 1B con verificación lossless sirve como banco de pruebas para medir ganancias de throughput.
 
 ## Benchmarks y rendimiento
-
-La información disponible incluye únicamente mediciones de throughput del autor en V100 32GB con decodificación especulativa (mejor de 3 ejecuciones):
-
-| Configuracion | Suite | Temp | Throughput (tok/s) | E[tau] / Notas |
-|---|---|---:|---:|---|
-| V100 32GB, FITQ_T3 + borrador Llama-3.2-1B | sparkDash EN Code | 0,0 | 37,16 | E[τ]=5,50, lossless |
-| V100 32GB, FITQ_T3 + borrador Llama-3.2-1B | sparkDash-KO Prose | 0,0 | 21,46 | E[τ]=3,36, lossless |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+La model card menciona "Verified Real-Silicon Benchmarks (Standard" que no están presentes en la información proporcionada. No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la información disponible. Tampoco se incluyen cifras verificables de latencia o throughput.
 
 ## Requisitos de hardware
-
-- Tamaño de pesos: 26,63 GiB para la variante FITQ_T3 y 30,61 GiB para FITQ_T3P5/T4; el borrador de 1B ocupa 615 MiB. Sumando overhead de KV cache y runtime, la variante T3 encaja en 32 GB de VRAM y la T3P5/T4 en 48 GB (A6000) u 80 GB (A100).
-- GPU recomendadas según la model card: V100 32GB (verificado), RTX 3090 24GB en modo 3-Way Hybrid, A6000 48GB y A100 80GB en VRAM completa.
-- GPUs consumer: cabe completo en ninguna GPU consumer actual (24 GB máximos en RTX 3090/4090); en RTX 3090 solo mediante el modo híbrido documentado. La presencia de forks para Ada, Hopper y Blackwell indica soporte nativo en RTX 40/50, L40S, H100, H200 y B200, aunque la variante cuantizada no cabe íntegra en 24 GB.
-- Opciones de despliegue: motor AmpereXceed-Dense (`axd`), hub CUDAXceed y forks por arquitectura (VoltaXceed-Dense, TuringXceed-Dense, AdaXceed-Dense, HopperXceed-Dense, BlackwellXceed-Dense); no se indica compatibilidad con llama.cpp, vLLM, TGI ni Ollama, y el formato GGUF es propio (no necesariamente estándar).
-- Latencia y throughput: 37,16 tok/s en código y 21,46 tok/s en prosa coreana en V100 32GB con decodificación especulativa; para otras GPU no hay datos publicados.
+- VRAM para la variante `fitq_t3`: 26,63 GiB de pesos; cabe en GPU de 32 GB en VRAM completa y en RTX 3090 (24 GB) solo con el modo híbrido 3-Way descrito por el autor.
+- VRAM para la variante `fitq_t3p5_t4`: 30,61 GiB de pesos; el autor recomienda A6000 (48 GB) o A100 (80 GB) en VRAM completa con el companion.
+- Borrador especulativo: 615 MiB adicionales (`llama3_2_1b_instruct_fitq_t4.gguf`).
+- GPUs soportadas por el ecosistema: Volta (`sm_70`: V100, Titan V), Turing (`sm_75`: T4, 2080 Ti, Quadro RTX), Ampere (`sm_80/86`: A100, RTX 30, CMP 170HX), Ada (`sm_89`: RTX 40, L40S), Hopper (`sm_90a`: H100, H200, GH200) y Blackwell (`sm_100a/103a/120a/121a`: B200, RTX 50, DGX Spark).
+- Opciones de despliegue: los motores CUDAXceed y sus forks (AmpereXceed-Dense, VoltaXceed-Dense, TuringXceed-Dense, AdaXceed-Dense, HopperXceed-Dense, BlackwellXceed-Dense) son el objetivo principal; la model card no confirma compatibilidad con vLLM, llama.cpp, Ollama ni TGI, por lo que su uso en esos runtimes es no disponible.
+- Latencia y throughput: no disponibles en la información proporcionada.
+- Computación en la nube: se ofrecen enlaces de plantilla para Vast.ai y RunPod.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formatos | Licencia | Notas de disponibilidad |
 |---|---|---|---|---|---|
-| AX-Llama-3.3-70B-Instruct-FITQ | 70B denso | No disponible | FITQ_T3 / FITQ_T3P5+T4 (GGUF propietario) | Llama 3.3 | Hugging Face, motor axd/CUDAXceed |
-| unsloth/Llama-3.3-70B-Instruct (base) | 70B denso | No disponible en la información | Safetensors FP16/BF16 (original) | Llama 3.3 | Hugging Face |
-| Llama-3.2-1B-Instruct (borrador incluido) | 1B denso | No disponible en la información | FITQ_T4 | Llama 3.2 | Incluido en el repositorio |
-| Otras cuantizaciones GGUF estándar de Llama-3.3-70B | 70B denso | No disponible en la información | Q4/Q5/Q8 estándar | Llama 3.3 | Ecosistema llama.cpp (no verificado para este repo) |
+| AX-Llama-3.3-70B-Instruct-FITQ | 70B (denso) | No disponible | GGUF (FITQ T3/T3P5/T4 + drafter 1B) | Llama 3.3 Community License | Hugging Face, carrera CUDAXceed, 2.513 descargas |
+| unsloth/Llama-3.3-70B-Instruct | 70B (denso) | No disponible en esta ficha | Safetensors / GGUF Unsloth (no detallado aquí) | Llama 3.3 Community License | Modelo base declarado de esta conversión |
+| Meta-Llama-3.3-70B-Instruct | 70B (denso) | No disponible en esta ficha | Safetensors originales | Llama 3.3 Community License | Referencia upstream; esta conversión deriva de la variante de Unsloth |
 
-No hay comparativas de calidad (benchmarks) frente a los modelos anteriores en la información disponible; la única ventaja documentada es el throughput con decodificación especulativa verificada en V100.
+No se dispone de datos de rendimiento de ninguna de las alternativas en la información proporcionada, por lo que la comparativa cuantitativa de calidad queda como no disponible.
 
 ## Limitaciones y advertencias
-
-- La licencia Llama 3.3 impone restricciones de uso comercial (política de uso aceptable y umbrales de usuarios activos mensuales); es necesario revisar la licencia del modelo base antes de desplegarlo en producción.
-- La cuantización FITQ_T3/T3P5 puede degradar la calidad frente al modelo base en FP16/BF16; no hay evaluación publicada de la pérdida de calidad en benchmarks.
-- El formato GGUF es específico del ecosistema CUDAXceed/AmpereXceed-Dense y puede no ser compatible con llama.cpp, Ollama o vLLM estándar; la portabilidad queda limitada a los repositorios del ecosistema.
-- La ejecución está restringida a GPUs NVIDIA con arquitectura soportada (sm_60 hasta sm_121a según el hub; sm_80/86 nativo en AmpereXceed-Dense); no se documenta soporte para AMD, Apple Silicon ni CPU.
-- En RTX 3090 (24 GB) la ejecución depende del modo híbrido 3-Way, con la penalización de latencia que implica el tráfico entre VRAM y memoria del sistema.
-- El autor del repositorio es un usuario individual (karwin7664) con 0 likes y metadatos incompletos (pipeline no disponible, idiomas no disponibles); la madurez del proyecto no está garantizada.
-- Los datos de throughput son del autor, con temperatura 0 y suites propias (sparkDash), no reproducidos de forma independiente.
-- Riesgo de alucinación inherente a Llama-3.3-70B-Instruct; no se han caracterizado sesgos específicos en la información disponible.
-- La naming de la cabecera ("lanzar a velocidad nativa de Tensor Cores") corresponde a marketing del propio proyecto; la verificación de integridad por checksums no equivale a una auditoría de terceros.
+- No hay evaluación publicada de degradación de calidad tras la cuantización FITQ: el impacto sobre MMLU, código o matemáticas es no disponible.
+- La información sobre idiomas es mínima: solo se documenta verificación de generación coherente en inglés y coreano; el soporte real para otros idiomas no está confirmado.
+- La longitud de contexto no figura en la model card y debe verificarse en el modelo base o en el runtime.
+- La cuantización con precisiones distintas por bloque (T3/T3P5/T4) puede introducir errores acumulados difíciles de diagnosticar; conviene validar en el caso de uso concreto.
+- La ejecución está atada al ecosistema CUDAXceed y sus forks; no se confirma soporte en runtimes habituales como llama.cpp, vLLM u Ollama.
+- Licencia llama3.3: se aplica la Llama 3.3 Community License con su política de uso aceptable y sus umbrales de usuarios mensuales; revisar antes de uso comercial.
+- Los parámetros no están verificados según la propia ficha de Hugging Face ("Alcance del recuento de parámetros sin verificar").
+- El repositorio tiene 0 likes y documentación fuertemente promocional (enlaces de afiliado a Vast.ai y RunPod), lo que no garantiza calidad ni soporte mantenido.
+- Riesgo de alucinación inherente a Llama-3.3-70B-Instruct: no se documenta ningún ajuste adicional para mitigarlo.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/karwin7664/AX-Llama-3.3-70B-Instruct-FITQ
+- Modelo en Hugging Face: https://huggingface.co/karwin7664/AX-Llama-3.3-70B-Instruct-FITQ
 - Modelo base: https://huggingface.co/unsloth/Llama-3.3-70B-Instruct
-- Borrador especulativo: https://huggingface.co/unsloth/Llama-3.2-1B-Instruct
+- Drafter companion: https://huggingface.co/unsloth/Llama-3.2-1B-Instruct
 - Hub CUDAXceed: https://github.com/wjsghk7664/CUDAXceed
 - AmpereXceed-Dense: https://github.com/wjsghk7664/AmpereXceed-Dense
-- Cuantizador fitq-Volta: https://github.com/wjsghk7664/fitq-Volta
-- Simulador de configuración GPU: https://wjsghk7664.github.io/CUDAXceed/
+- VoltaXceed-Dense: https://github.com/wjsghk7664/VoltaXceed-Dense
+- TuringXceed-Dense: https://github.com/wjsghk7664/TuringXceed-Dense
+- AdaXceed-Dense: https://github.com/wjsghk7664/AdaXceed-Dense
+- HopperXceed-Dense: https://github.com/wjsghk7664/HopperXceed-Dense
+- BlackwellXceed-Dense: https://github.com/wjsghk7664/BlackwellXceed-Dense
+- Cuantizador FITQ: https://github.com/wjsghk7664/fitq-Volta
+- Simulador y configuración GPU: https://wjsghk7664.github.io/CUDAXceed/
 - Discusiones y benchmarks: https://github.com/wjsghk7664/CUDAXceed/discussions
-- Forks por arquitectura: https://github.com/wjsghk7664/VoltaXceed-Dense, https://github.com/wjsghk7664/TuringXceed-Dense, https://github.com/wjsghk7664/AdaXceed-Dense, https://github.com/wjsghk7664/HopperXceed-Dense, https://github.com/wjsghk7664/BlackwellXceed-Dense
-- Red social del proyecto: https://x.com/CudaXceed
-- Patrocinio: https://github.com/sponsors/wjsghk7664
+- Plantilla de despliegue en la nube: https://github.com/wjsghk7664/cudaxceed-cloud
+- X (CudaXceed): https://x.com/CudaXceed

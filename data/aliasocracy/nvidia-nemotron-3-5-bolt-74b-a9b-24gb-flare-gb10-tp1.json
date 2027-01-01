@@ -9,7 +9,7 @@
   "license": "openmdw-1.1",
   "license_family": "oss",
   "pipeline_tag": null,
-  "library": null,
+  "library": "hyperflare",
   "languages": [],
   "tags": [
     "hyperflare",

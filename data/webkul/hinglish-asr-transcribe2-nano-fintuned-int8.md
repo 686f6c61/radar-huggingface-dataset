@@ -1,82 +1,91 @@
 # webkul/hinglish-asr-transcribe2-nano-fintuned-int8
 
 ## Resumen
+`webkul/hinglish-asr-transcribe2-nano-fintuned-int8` es un checkpoint de reconocimiento automático de voz (ASR) para audio "Hinglish" (code-switching hindi-inglés), derivado de `CohereLabs/cohere-transcribe-2.0-nano` mediante un fine-tune de parametros completos y posteriormente cuantizado a INT8 con bitsandbytes. El objetivo concreto es resolver un problema especifico y afin: transcribir conversaciones en las que hablantes alternan hindi e inglés dentro de la misma frase, produciendo salidas en hindi romanizado y en inglés, tal como aparece en los datos de entrenamiento. La particularidad clave es que el modelo no transcribe en el alfabeto devanagari, sino en el estilo romanizado que muestra el conjunto de entrenamiento.
 
-El modelo `webkul/hinglish-asr-transcribe2-nano-fintuned-int8` es un modelo de reconocimiento automático del habla (ASR) publicado por Webkul en Hugging Face, aparentemente derivado de un modelo base denominado "transcribe2-nano" y ajustado (fine-tuned) para transcripción de audio en contexto Hinglish (mezcla de hindi e inglés), con una variante cuantizada a int8. El repositorio ocupa aproximadamente 0,6 GB y se distribuye en formato safetensors bajo licencia Apache 2.0.
+El checkpoint ocupa aproximadamente 561 MB (el repo pesa 0,6 GB), lo que facilita el despliegue en GPUs CUDA modestas. El autor publica resultados internos sobre un conjunto congelado de 321 ejemplos (unos 100,2 minutos de audio): 7,04 % WER con normalización ITN (inverse text normalization) y 4,72 % CER con ITN; en modo bruto, 7,07 % WER y 4,76 % CER. Se trata de cifras del propio proyecto, no de benchmarks verificados de forma independiente.
 
-La información pública disponible es muy limitada: la model card no incluye descripción técnica, arquitectura, datos de entrenamiento ni métricas. Todos los campos no documentados en la información proporcionada se marcan como "no disponible" en esta ficha. El modelo es relevante para desarrolladores que necesiten transcripción de voz bilingüe hindi-inglés en entornos con recursos de memoria reducidos, aunque su escasa documentación obliga a validarlo empíricamente antes de usarlo en producción.
+La arquitectura base se mantiene intacta respecto al modelo original: un encoder FastConformer de 24 capas y un decoder Transformer de 4 capas. La cuantización INT8 solo afecta a las capas lineales del checkpoint ya afinado, sin cambios estructurales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de reconocimiento automático del habla, según el nombre del repositorio) |
+| Arquitectura | Encoder-decoder: FastConformer (24 capas) + Transformer (4 capas) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Parametros activos | no aplica (arquitectura densa) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int8 (según el nombre del repositorio) |
-| Idiomas soportados | no disponible (el nombre sugiere Hinglish: hindi e inglés) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Tipos de cuantizacion | INT8 (bitsandbytes, `llm_int8_threshold=6.0`) |
+| Idiomas soportados | Hindi, inglés e Hinglish (code-switching) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (quantizado en 8 bits), acompañado de `config.json`, `generation_config.json`, `processor_config.json`, `tokenizer.json`, `tokenizer_config.json`, `chat_template.jinja` y `alignment_tokenizer/` |
+| Tarea (pipeline) | Automatic speech recognition |
+| Tamano del repo | 0,6 GB |
+| Entrada de audio | Mono, 16 kHz |
+| Modelo base | `CohereLabs/cohere-transcribe-2.0-nano` |
 
 ## Arquitectura y entrenamiento
+El modelo es un encoder-decoder de speech-to-text sin cambios respecto al Cohere Transcribe 2 Nano: un encoder FastConformer de 24 capas que convierte la forma de onda mono de 16 kHz en representaciones acústicas, y un decoder Transformer de 4 capas que genera los tokens de la transcripción. La cuantización aplicada es bitsandbytes 8-bit sobre capas lineales (`llm_int8_threshold=6.0`); el autor no describe ningún cambio arquitectónico en la versión INT8.
 
-No se ha publicado información sobre la arquitectura en la model card. El nombre del repositorio indica que se trata de un modelo de transcripción de voz ("asr-transcribe2-nano") con ajuste fino ("fintuned") y cuantización a int8, pero no se detalla si emplea un encoder de audio tipo Whisper, Conformer, wav2vec 2.0 u otra familia, ni el número de parámetros del modelo base.
-
-Tampoco se documentan el volumen de datos de entrenamiento, la composición del dataset Hinglish utilizado en el ajuste fino, ni si se aplicaron técnicas de alineación o destilación. La única información verificable del repositorio es el tamaño aproximado (0,6 GB) y el formato de pesos safetensors.
+El entrenamiento consistió en un fine-tuning supervisado de parametros completos sobre el modelo base (incluyendo capacidades propias de vocabulario Hinglish romanizado) y, después, cuantización para reducir el tamaño. Los datos de entrenamiento no se detallan en la model card (composición, número de tokens, si hubo RLHF o DPO no aparecen). El autor menciona un conjunto de evaluación congelado de 321 ejemplos y 100,2 minutos de audio, con métricas WER y CER calculadas bajo la normalización y tokenización del proyecto, incluyendo una variante con ITN.
 
 ## Capacidades
-
-- Transcripción de audio a texto, según se deduce del nombre del repositorio y de la tarea ASR.
-- Soporte para audio en Hinglish (hindi e inglés mezclados), inferido del nombre; no confirmado en la documentación.
-- Capacidades de generación de texto, razonamiento, código, matemáticas o visión: no disponibles.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües más allá del Hinglish: no disponible.
-- Modo de razonamiento (etiquetas think), visión o audio adicional: no disponible.
+- Transcripción de voz a texto en escenarios de code-switching hindi-inglés.
+- Salida en hindi romanizado e inglés, coherente con el estilo presente en los datos de entrenamiento.
+- Salida en modo verbo (verbatim) mediante `transcript_mode="verbatim"`.
+- Detección automática del idioma (`language=None`) al construir la petición de transcripción.
+- Soporte de audio mono a 16 kHz con preprocesado integrado a través de `AutoProcessor`.
+- Componentes de alineación (archivo `alignment_tokenizer/`) previstos para tareas de alineación temporal.
+- Uso mediante la API `apply_transcription_request` de Transformers, no solo ASR convencional.
+- No se documentan capacidades de visión, audio nativo adicional (más allá del propio audio de entrada en ASR), agentes o tool calling.
 
 ## Casos de uso
-
-- Transcripción de llamadas de atención al cliente en Hinglish: el modelo puede convertir grabaciones de conversaciones bilingües hindi-inglés en texto para su posterior análisis, siempre que se valide su precisión en el dominio concreto.
-- Subtitulado de contenido audiovisual para audiencias del norte de la India: útil para generar subtítulos automáticos en vídeos donde los hablantes alternan hindi e inglés.
-- Generación de actas de reuniones internas: transcripción de reuniones de equipos con personal bilingüe, integrada en pipelines de post-procesado de texto.
-- Análisis de encuestas de voz: conversión a texto de respuestas abiertas grabadas para su clasificación y análisis de sentimiento.
-- Accesibilidad en aplicaciones móviles: transcripción de voz a texto en tiempo real en aplicaciones para usuarios con discapacidad auditiva, desplegando el modelo cuantizado a int8 en dispositivos con memoria limitada.
-- Indexación y búsqueda de archivos de audio: transcripción masiva de grabaciones de archivo para habilitar búsqueda por palabras clave sobre el contenido hablado.
-- Investigación en lingüística computacional: generación de corpus transcritos de Hinglish para estudios de code-switching, con la advertencia de que la calidad debe evaluarse manualmente.
+- Transcripción de llamadas de atención al cliente en la India: conversaciones reales entre clientes y agentes suelen mezclar hindi e inglés en la misma frase. El modelo produce la transcripción completa en formato romanizado, que es el que suelen manejar los equipos de operaciones. Al ser un modelo de 561 MB, se puede servir en GPUs CUDA modestas.
+- Subtitulado o actas de reuniones internas con言语 mixto hindi-inglés, con el ajuste de la salida verbo (`transcript_mode="verbatim"`) para no perder muletillas ni términos técnicos en inglés.
+- Generación de datos de entrenamiento para modelos de NLP: transcripciones de horas de audio en code-switching etiquetadas como hindi romanizado e inglés, útiles para crear datasets de texto entremezclado.
+- Análisis de contenido de podcasts, vídeos o entrevistas de creadores indios que hablan en Hinglish, para indexación y búsqueda por texto.
+- Accesibilidad en aplicaciones móviles: transcripción en tiempo casi real (según la GPU) de mensajes de voz en apps de mensajería para usuarios que alternan idiomas.
+- Sistemas de búsqueda en archivos de audio de medios sociales: convertit el audio en texto romanizado de bajo coste computacional para construir un índice invertido y habilitar búsquedas semánticas sobre horas de contenido.
+- Investigación sobre ASR code-switching: base de comparación reproducible (junto con las métricas del autor y el conjunto congelado de 321 ejemplos) para evaluar técnicas de cuantización INT8 en modelos ASR nano.
 
 ## Benchmarks y rendimiento
+El autor publica resultados internos sobre un conjunto congelado de 321 ejemplos (aprox. 100,2 minutos de audio), con normalización y tokenización propias. Se muestran a continuación:
 
-No se han publicado resultados de benchmarks en la información disponible.
+| Configuracion | ITN WER | ITN CER | Raw WER | Raw CER |
+|---|---|---|---|---|
+| Checkpoint INT8 (este modelo) | 7,04 % | 4,72 % | 7,07 % | 4,76 % |
+
+No se han publicado resultados de benchmarks en la informacion disponible para comparar con modelos externos (MMLU, HumanEval, etc. no aplican a ASR). Las cifras anteriores son del propio proyecto y no estan verificadas de forma independiente.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible de forma exacta; el repositorio ocupa 0,6 GB en disco, por lo que la huella en memoria será del orden de ese tamaño más el overhead del runtime, pero no se confirma.
-- GPU recomendadas: no disponibles; por el tamaño del repositorio, cualquier GPU con al menos 1-2 GB de VRAM libre debería poder cargar los pesos, aunque no hay datos oficiales.
-- Cabe en GPU de consumo: probablemente sí, dado el tamaño reducido del repositorio, pero no está confirmado.
-- Opciones de despliegue: no documentadas. Al distribuirse en safetensors, sería compatible con runtimes de inferencia de ASR que acepten ese formato, pero el autor no especifica ninguno.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma exacta; el checkpoint pesa unos 561 MB en disco, lo que en inferencia con activaciones y buffers de audio debería mantenerse en un rango de pocos gigabytes en GPUs CUDA. El autor no ofrece cifras de VRAM medidas.
+- GPU recomendadas: cualquier GPU CUDA compatible con PyTorch, Transformers, Accelerate y bitsandbytes (p. ej., RTX 3090/4090, A100, H100, L4). El autor no especifica recomendaciones concretas.
+- Cabe en GPUs de consumo: sí previsiblemente en cualquier GPU CUDA con al menos unos pocos GB de VRAM (p. ej., RTX 3060 12 GB, RTX 4060 Ti 16 GB), dado el pequeño tamaño del checkpoint INT8. No obstante, no se han publicado pruebas concretas por modelo de GPU.
+- Opciones de despliegue: Transformers con `AutoModelForSpeechSeq2Seq` y `AutoProcessor`, Accelerate y bitsandbytes. El autor indica que es una configuración destinada a CUDA y que la carga en CPU no está soportada por esta release; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI para este checkpoint (no aplicable en ASR con bitsandbytes INT8).
+- Latencia y throughput: no disponible; no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para comparar este modelo con alternativas concretas: la model card no especifica arquitectura, parámetros ni métricas, y no se han encontrado referencias en la información proporcionada. Los modelos comparables de ASR multilingüe (como las variantes de Whisper) no pueden contrastarse con datos verificables en esta ficha.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Arquitectura | Parametros | Contexto | Licencia | ASR Hinglish |
 |---|---|---|---|---|---|
-| webkul/hinglish-asr-transcribe2-nano-fintuned-int8 | no disponible | no disponible | no disponible | Apache 2.0 | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| `webkul/hinglish-asr-transcribe2-nano-fintuned-int8` | FastConformer 24L + Transformer 4L, INT8 | no disponible | no disponible | Apache-2.0 | Sí, salida romanizada |
+| `CohereLabs/cohere-transcribe-2.0-nano` (base) | FastConformer 24L + Transformer 4L | no disponible | no disponible | no disponible | No específico; base general |
+| Otros modelos ASR Hinglish (p. ej., Whisper fine-tunes) | Whisper encoder-decoder | no disponible | no disponible | variable | variable; no confirmado |
+
+Comparativa detallada con alternativas concretas: no disponible. Las cifras de rendimiento comparativo entre este modelo y los de la tabla no se han publicado.
 
 ## Limitaciones y advertencias
-
-- La model card no contiene descripción técnica, datos de entrenamiento ni métricas de evaluación; el comportamiento real del modelo es desconocido.
-- Riesgo de alucinación en transcripción: no hay datos sobre la tasa de errores de palabra (WER) ni sobre el comportamiento ante audio con ruido o acentos no vistos.
-- Sesgos conocidos: no documentados; al estar ajustado para Hinglish, el rendimiento en otros idiomas o variedades dialectales es incierto.
-- La cuantización int8 puede degradar la precisión respecto al modelo original; no se publica comparativa entre versiones.
-- Licencia Apache 2.0: permite uso comercial con atribución y sin restricciones copyleft, pero el autor no ofrece garantías ni soporte.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que sugiere que no ha sido validado por la comunidad.
-- Fecha de creación y actualización en 2026: conviene verificar la vigencia y posibles actualizaciones del repositorio antes de integrarlo.
+- Sesgos conocidos: no documentados por el autor. Al haberse afinado sobre un corpus concreto con estilo romanizado, es probable que reproduzca las particularidades dialectales y de registro de ese corpus, pero no hay análisis de sesgo publicado.
+- Riesgo de alucinación: como todo modelo generativo ASR, puede producir texto plausible en pasajes inaudibles o con ruido; no se han publicado tasas de alucinación concretas.
+- Limitaciones de contexto e idioma: soporte enfosado en hindi, inglés e Hinglish; no se ha documentado rendimiento en otras lenguas o en variantes dialectales del hindi. El estilo de salida es romanizado, no devanagari.
+- Restricciones de licencia: Apache-2.0, uso comercial permitido con las obligaciones de atribución y conservación de avisos de licencia. Se debe revisar la licencia del modelo base `CohereLabs/cohere-transcribe-2.0-nano` (no disponible en la información proporcionada) para confirmar compatibilidad de redistribución.
+- Caveats para producción: la cuantización bitsandbytes INT8 depende de CUDA y de versiones compatibles de PyTorch, Transformers, Accelerate y bitsandbytes; no hay soporte de carga en CPU documentado. Los resultados publicados (7,04 % WER con ITN, 4,72 % CER con ITN) son internos y no verificados de forma independiente; no hay benchmarks externos.
+- El conjunto de evaluación (321 ejemplos, 100,2 min) es pequeño, por lo que las métricas tienen margen de variación alto en dominios distintos.
+- La salida depende del `transcript_mode` y del estilo de los datos de entrenamiento; en entornos con convenciones de transcripción distintas (por ejemplo, con puntuación o capitalización fija) puede requerir postprocesado.
+- No se documentan capacidades de agentes, tool calling ni razonamiento multi-paso; es un modelo ASR puro.
 
 ## Enlaces
-
-- Repositorio en Hugging Face: https://huggingface.co/webkul/hinglish-asr-transcribe2-nano-fintuned-int8
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información proporcionada.
+- Hugging Face: https://huggingface.co/webkul/hinglish-asr-transcribe2-nano-fintuned-int8
+- Modelo base: https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano
+- Repo de ejemplo/salida del fine-tune (citado en la model card): https://huggingface.co/webkul/hinglish-asr-transcribe2-nano-finetuned
+- Repositorios y documentación adicionales: no disponibles en la información proporcionada.

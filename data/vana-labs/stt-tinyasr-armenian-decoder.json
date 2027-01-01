@@ -9,7 +9,7 @@
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
-  "library": null,
+  "library": "tinyasr",
   "languages": [
     "hy",
     "ka",
@@ -18,8 +18,8 @@
     "uk"
   ],
   "tags": [
-    "automatic-speech-recognition",
     "tinyasr",
+    "automatic-speech-recognition",
     "armenian",
     "rust",
     "on-device",

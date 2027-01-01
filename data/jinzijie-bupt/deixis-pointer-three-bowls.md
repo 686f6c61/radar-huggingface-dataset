@@ -2,105 +2,97 @@
 
 ## Resumen
 
-Deixis pointer three-bowls es un modelo de visión-lenguaje especializado en "deixis" robótica: dado un frame RGB frontal y una instrucción en inglés, devuelve un punto `(x, y)` en coordenadas normalizadas 0-1000 que señala el objeto a recoger o el lugar donde colocarlo. Es un ajuste fino completo de Qwen3-VL-4B-Instruct desarrollado por el autor jinzijie-bupt, con 4.437.815.808 parámetros y licencia Apache 2.0.
+Deixis pointer three-bowls es un modelo de vision-lenguaje especializado en *deixis* visual para robótica: recibe una instrucción en inglés y una imagen RGB frontal, y devuelve las coordenadas normalizadas (0-1000) del punto que hay que coger y del punto donde hay que dejar el objeto. Es un *full fine-tune* de Qwen/Qwen3-VL-4B-Instruct desarrollado por jinzijie-bupt (Zijie Jin y colaboradores) y publicado con licencia Apache 2.0.
 
-El modelo resuelve un problema concreto de manipulación robótica: cuando hay varios objetos visualmente idénticos (en este caso, tres cuencos negros indistinguibles), el puntero debe elegir el correcto aplicando relaciones espaciales extraídas de la instrucción. La salida son dos puntos independientes (pick y place) que luego consume una política LIBERO separada para generar las acciones del robot.
+El modelo resuelve un problema concreto de los benchmarks robóticos tipo LIBERO: instrucciones con negaciones y relaciones espaciales ("coge el cuenco negro que no está a la vez en R1 y R2") sobre escenas con objetos visualmente idénticos. El pointer no genera acciones motoras; un policy independiente (X-VLA, π0.5) convierte los puntos en trayectorias. Está pensado como módulo desacoplado para evaluar grounding visual y planificación de puntos en entornos simulados.
 
-Su relevancia radica en el enfoque de descomposición: separar la localización visual (este modelo) de la planificación motora (política externa), lo que permite reutilizar el puntero con distintas políticas y evaluar la comprensión de instrucciones con negaciones y conjunciones de forma aislada.
+Con 4.437.815.808 parámetros y pesos en safetensors (repo de 8,9 GB), su contexto y cuantizaciones no están documentados en la información disponible. Su relevancia radica en que demuestra que un VLM de 4B fine-tuneado con ~115K consultas etiquetadas puede mejorar el rendimiento de políticas robóticas existentes en tareas de pick-and-place con lenguaje composicional.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (base Qwen3-VL-4B-Instruct, vision-language) |
+| Arquitectura | Qwen3-VL (transformer vision-lenguaje, fine-tune completo de Qwen/Qwen3-VL-4B-Instruct) |
 | Parametros totales | 4.437.815.808 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; el ajuste usa bf16 con pesos maestros fp32) |
-| Idiomas soportados | inglés (en) |
+| Tipos de cuantizacion | no disponible (repo en safetensors, sin GGUF publicado) |
+| Idiomas soportados | inglés (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (tamaño del repo: 8,9 GB) |
+| Formato de pesos | safetensors (transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-VL-4B-Instruct y se somete a un ajuste fino completo de sus aproximadamente 4,4B parámetros durante 3.000 pasos con AdamW (β = 0,9 y 0,95), batch size 32, cálculo en bf16 con pesos maestros en fp32 y una tasa de aprendizaje con warmup de 100 pasos hasta 1e-5 seguida de un decaimiento coseno hasta cero. El codificador de visión usa 0,2 veces esa tasa de aprendizaje.
+El modelo parte de Qwen3-VL-4B-Instruct, un VLM de tipo transformer que procesa una imagen de 512 × 512 seguida de texto en un único mensaje de usuario, y produce una pareja de enteros `(x, y)` en rejilla 0-1000. El ajuste actualiza los 4.4B parámetros durante 3.000 pasos con AdamW (β = 0,9 y 0,95), batch size 32, cómputo bf16 con pesos maestros fp32, warmup de 100 pasos hasta 1e-5 y decodificación coseno hasta cero; el encoder visual usa 0,2 veces esa tasa de aprendizaje.
 
-El conjunto de entrenamiento contiene 114.766 consultas etiquetadas. La mezcla asigna un 82 % a la mezcla inglesa de negaciones antes de reformular (filtrada por relación y landmark), un 15 % a picks sobre la escena de tres cuencos y un 3 % a las etiquetas de place correspondientes. Además, 2.412 escenas adicionales usan relaciones simples. Las etiquetas de LIBERO se obtienen como centroides de las máscaras del simulador, desplazándolas sobre la máscara si es necesario.
-
-El contrato de entrada es estricto: el procesador recibe una imagen de 512 × 512 antes del texto en un único mensaje de usuario, y las consultas de pick y place se envían por separado. La primera coordenada crece hacia la derecha y la segunda hacia abajo; para convertir el entero `n` a centro de píxel se aplica `n / 1000 * side - 0.5`. La inferencia de referencia usa decodificación voraz con un límite de 24 tokens nuevos por rol. En LIBERO es necesario rotar 180 grados la imagen cruda del simulador antes de usarla, y aplicar la regla de los tres cuencos del repositorio en la evaluación reformulada, que transforma una conjunción negada en "el cuenco negro que no es R1 y R2 a la vez".
+El pool de entrenamiento contiene 114.766 consultas etiquetadas. La mezcla asigna un 82 % a la mezcla inglesa de negaciones antes de reescribir (filtrada por relación y *landmark*), un 15 % a *picks* del test de tres cuencos y un 3 % a sus etiquetas de *place*; además hay 2.412 escenas extra con relaciones simples. Las etiquetas de LIBERO usan centroides de máscara del simulador, desplazados a la máscara si es necesario. La inferencia oficial usa decodificación greedy con un límite de 24 tokens nuevos por rol.
 
 ## Capacidades
 
-- Generación de texto multimodal orientada a grounding visual: devuelve coordenadas `(x, y)` sobre la imagen en una rejilla 0-1000.
-- Localización de objetos a recoger (pick) según una instrucción en inglés.
-- Localización de destinos (place) donde debe colocarse el objeto recogido.
-- Comprensión de relaciones espaciales y de combinaciones de dos relaciones (aunque con limitaciones, ver advertencias).
-- Resolución de referencias ambiguas entre objetos visualmente idénticos mediante descripciones de relación.
-- Formato de salida altamente restringido: un único par de enteros, apto para parseo directo por un pipeline de robótica.
-- No incluye tool calling, function calling ni razonamiento agente multistep formal; es un puntero de propósito único.
-- Capacidades multilingües: solo inglés.
+- Grounding visual: devuelve un punto `(x, y)` normalizado 0-1000 sobre una imagen RGB frontal de 512 × 512.
+- Selección de objeto a coger (*pick*) y de zona de colocación (*place*) a partir de instrucciones en inglés.
+- Resolución de instrucciones con negación y conjunción espacial (por ejemplo, "el cuenco negro que no está a la vez en R1 y R2"), especialmente tras aplicar la regla de reescritura del repositorio.
+- Desambiguación entre objetos visualmente idénticos mediante relaciones espaciales.
+- Salida estrictamente conversacional en formato `(x, y)`; no genera acciones motoras ni trayectorias.
+- No hay soporte documentado de tool calling, agentes multi-paso, visión de vídeo, audio ni modo *thinking*.
 
 ## Casos de uso
 
-- Selección de objeto en escenas con ambigüedad visual: cuando varios objetos son idénticos, el modelo aplica las relaciones espaciales de la instrucción ("el cuenco negro que no es ni el izquierdo ni el central") para devolver el punto de recogida.
-- Integración como módulo perceptivo en una pila de manipulación robótica: en LIBERO, el punto de pick se pasa a una política (X-VLA o π0.5) que genera las acciones; la separación permite sustituir la política sin reentrenar el puntero.
-- Etiquetado automático de demostraciones: dado un dataset de episodios simulados con instrucciones en inglés, el modelo puede generar pseudo-etiquetas de punto para entrenar o filtrar trayectorias.
-- Evaluación aislada de comprensión de negaciones: los experimentos de tres cuencos comparan "as written" frente a "restating", permitiendo medir cuánto degrada la comprensión cuando la instrucción contiene negaciones complejas.
-- Aplicaciones de pick-and-place con drones o brazos en entornos simulados: el pipeline completo permite ejecutar tareas de manipulación con instrucciones en lenguaje natural en el orden de decenas de segundos por episodio simulado.
-- Investigación sobre descomposición de tareas: servir como línea base para comparar punteros especializados frente a modelos generalistas de visión-lenguaje en tareas de grounding.
+- Pick-and-place en LIBERO simulado: el modelo recibe un fotograma frontal (rotado 180° respecto a la imagen cruda del simulador) y la instrucción de la tarea, y devuelve el punto de agarre y el punto de colocación que el policy (X-VLA, π0.5) convierte en acciones.
+- Evaluación de *grounding* composicional: como *pointer* fijo en experimentos controlados, permite medir la tasa de acierto del primer punto sobre instrucciones con negaciones y dos relaciones espaciales (59,4 % con reescritura en 1.080 instrucciones).
+- Selección de objetos indistinguibles por color o forma: útil en escenas donde hay tres objetos idénticos y la única referencia es la relación espacial respecto a otros o al entorno.
+- Generación de etiquetas sintéticas en bucle: el pointer puede predecir puntos candidatos sobre fotogramas de un simulador para filtrar demos o generar datos de entrenamiento para políticas robóticas.
+- Prototipado de módulos de percepción en robótica: separa la tarea de localización semántica de la de control, permitiendo cambiar el policy sin reentrenar el *pointer*.
+- Investigación en *visual grounding*: benchmark reproducible con el dataset Deixis para comparar VLMs en instrucciones con negación y conjunción.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor en el test de tres cuencos (1.080 instrucciones sobre 270 estados de test):
+Los datos publicados se centran en el test de tres cuencos (1.080 instrucciones sobre 270 estados de test) y en la integración en bucle cerrado con dos policies, aplicando la regla de reescritura:
 
-| Metrica | Resultado |
-|---|---|
-| Primer pick correcto, con restating | 59,4 % |
-| Primer pick correcto, as written | 50,2 % |
+| Prueba | Éxito en semillas 0 | Pooled |
+|---|---:|---:|
+| First pick correcto (con reescritura) | 59,4 % | no disponible |
+| First pick correcto (texto original) | 50,2 % | no disponible |
+| Con X-VLA | 83/360 (23,1 %) | 222/1.080 (20,6 %) |
+| Con π0.5 | 101/360 (28,1 %) | 274/1.080 (25,4 %) |
 
-Rendimiento en bucle cerrado con la evaluación reformulada (cada semilla de política ejecuta los mismos 360 episodios sobre 90 estados):
-
-| Test | Ambas semillas (semilla 0) | Agrupado |
-|---|---|---|
-| X-VLA | 83/360 (23,1 %) | 222/1.080 (20,6 %) |
-| π0.5 | 101/360 (28,1 %) | 274/1.080 (25,4 %) |
-
-Las fracciones cuentan éxitos sobre episodios salvo que la fila especifique acierto de punto. La columna de semilla empareja este puntero con la semilla 0 de la política; la agrupación del artículo mantiene el puntero fijo y combina tres semillas de política. No se han publicado resultados de benchmarks generalistas (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con pesos bf16, aproximadamente 8,9 GB de pesos más overhead del procesador de imagen; en torno a 10-12 GB. La cuantización a 8 bits o 4 bits reduciría el requisito a ~5 y ~3 GB respectivamente, aunque el autor no publica versiones cuantizadas.
-- GPU recomendadas: A100, H100 o cualquier GPU con ≥12 GB de VRAM para bf16; RTX 4090 (24 GB) cabe con holgura en bf16.
-- ¿Cabe en consumer GPU?: sí, en tarjetas con 12 GB o más en bf16; en GPUs de 8 GB no está garantizado y no se ofrecen cuantizaciones oficiales.
-- Opciones de despliegue: inferencia con Transformers y CUDA mediante el script de referencia del repositorio (`scripts/point.py`); el tag `endpoints_compatible` del Hub permite uso vía Inference API de Hugging Face. Los datos sobre vLLM, llama.cpp, Ollama o TGI no están disponibles en la información proporcionada.
-- Latencia y throughput: no disponibles; la model card menciona decodificación voraz con límite de 24 tokens nuevos, pero no publica tiempos por consulta.
+- VRAM estimada: no disponible de forma explícita; con 4,4B parámetros en bf16 los pesos ocupan ~8,9 GB, por lo que se necesita al menos ~10-12 GB de VRAM con overhead de activaciones y KV cache.
+- GPU recomendadas: no disponibles en la información; por tamaño, encaja en GPUs con 12-16 GB o más (RTX 3090/4090, A10, L4); para despliegue en servidor, A100 o H100 son opciones seguras.
+- Cabe en GPU de consumo: previsiblemente sí en RTX 3090 (24 GB) y RTX 4090 (24 GB) en bf16; en GPUs de 8-12 GB habría que recurrir a cuantización, no publicada en el repo.
+- Despliegue: transformers con CUDA (script oficial `scripts/point.py` del repositorio Deixis). vLLM, llama.cpp, Ollama y TGI no están documentados.
+- Latencia y throughput: no disponibles; el script oficial limita la generación a 24 tokens nuevos en decodificación greedy.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento en tres cuencos | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Deixis pointer three-bowls | 4,44B | no disponible | 59,4 % pick correcto (restating) | Apache 2.0 | Hugging Face, 0 descargas |
-| Qwen3-VL-4B-Instruct (base) | ~4,4B | no disponible | no evaluado en la tarea de tres cuencos | Apache 2.0 | Hugging Face |
-| X-VLA (política LIBERO) | no disponible | no disponible | 23,1 % episodios (semilla 0) | no disponible | no disponible |
-| π0.5 (política LIBERO) | no disponible | no disponible | 28,1 % episodios (semilla 0) | no disponible | no disponible |
+| Deixis pointer three-bowls | 4,4B | no disponible | 59,4 % con reescritura, 50,2 % sin ella | Apache 2.0 | Hugging Face vía transformers |
+| Qwen/Qwen3-VL-4B-Instruct (base) | ~4B | no disponible | no disponible para esta tarea | Apache 2.0 | Hugging Face |
+| X-VLA (policy) | no disponible | no disponible | 23,1 % / 20,6 % en bucle cerrado con este pointer | no disponible | integrado en la eval |
+| π0.5 (policy) | no disponible | no disponible | 28,1 % / 25,4 % en bucle cerrado con este pointer | no disponible | integrado en la eval |
 
-X-VLA y π0.5 se incluyen porque son las políticas evaluadas en el artículo junto a este puntero; no son alternativas directas al puntero sino consumidores de su salida. No se dispone de datos sobre otros modelos de grounding con la misma especialización.
+Nota: X-VLA y π0.5 no son *pointers* comparables, sino los policies con los que se integra este modelo en las pruebas de bucle cerrado.
 
 ## Limitaciones y advertencias
 
-- Las instrucciones que combinan dos relaciones siguen siendo difíciles; incluso con restating, el pick correcto solo llega al 59,4 %.
-- Un primer punto correcto no garantiza que la política consiga el agarre o la colocación: el éxito end-to-end en simulación está entre el 20 % y el 28 %.
-- Los experimentos se limitan a escenas simuladas de pick-and-place; no hay evidencia de transferencia a robots reales.
-- La salida son solo dos puntos: no describe ángulo de agarre, secuencia de movimiento ni trayectoria.
-- Requiere imagen rotada 180 grados en LIBERO y la regla de reformulación de negaciones para replicar los resultados; sin esos preprocesamientos el comportamiento cambia.
-- Idioma limitado a inglés; posibles sesgos heredados de los datos de simulación y de Qwen3-VL-4B-Instruct (composición de escenas, iluminación sintética, vocabulario robótico acotado).
-- Riesgo de alucinación de coordenadas plausible: el modelo puede devolver un punto bien formado pero fuera del objeto, especialmente con instrucciones ambiguas o sin landing landmarks.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo se ha entrenado sobre escenas y etiquetas derivadas de LIBERO; los activos del simulador y las demostraciones originales se distribuyen por separado y conviene revisar sus licencias antes de reutilizarlos.
-- Modelo con 0 descargas y 0 likes en el Hub: no hay validación comunitaria ni issues publicados.
+- Las instrucciones que unen dos relaciones espaciales siguen siendo difíciles; la tasa de acierto del primer punto con reescritura es del 59,4 % (50,2 % sin ella).
+- Un primer punto correcto no garantiza un agarre o una colocación exitosos en bucle cerrado.
+- Los experimentos se restringen a escenas simuladas de pick-and-place; la transferencia a robots reales no está validada.
+- La salida son solo dos puntos: no describe ángulo de agarre, orientación ni secuencia de movimiento.
+- El modelo solo está documentado en inglés; su comportamiento en otros idiomas es desconocido.
+- Depende de la regla de reescritura del repositorio para el mejor rendimiento en instrucciones negadas; no aplicarla degrada los resultados.
+- Requiere rotar 180° las imágenes crudas de LIBERO antes de la inferencia y preprocesar a 512 × 512, lo que introduce riesgo de errores de integración.
+- Licencia Apache 2.0: uso comercial permitido con atribución y las condiciones estándar; el simulador y las demos originales del robot se distribuyen aparte y pueden tener otras restricciones.
+- Riesgo de alucinación de coordenadas en objetos fuera de escena o no presentes; conviene inspeccionar la superposición generada por el script antes de usar los puntos con un policy.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/jinzijie-bupt/deixis-pointer-three-bowls
-- Modelo base: https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct
+- Repositorio de código Deixis: https://github.com/jinzijie-bupt/Deixis
+- Paper: https://arxiv.org/abs/2612.46275
 - Dataset Deixis: https://huggingface.co/datasets/jinzijie-bupt/Deixis
-- Repositorio de código: https://github.com/jinzijie-bupt/Deixis
+- Modelo base Qwen3-VL-4B-Instruct: https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct

@@ -2,85 +2,95 @@
 
 ## Resumen
 
-Solstice Outline LoRA es un adaptador de bajo rango (LoRA) de tipo estilo para el modelo de generacion de imagenes Solstice 62M, desarrollado por ThalisAI (thalismind). Su funcion es convertir cualquier prompt de texto a imagen en un dibujo de contorno: lineas oscuras de un pixel sobre fondo transparente, sin rellenos de color, con algunas lineas interiores. Se activa anteponiendo la etiqueta "outline only" al caption.
+Solstice Outline LoRA es un adaptador de bajo rango (LoRA) para el modelo de generación de imágenes Solstice 62M Pixel Art, desarrollado por ThalisAI (thalismind). Su función es transformar cualquier indicación textual en un dibujo de contorno: una única línea oscura de un píxel de grosor con interior transparente y algunas líneas interiores, sin colores de relleno. El adaptador se activa anteponiendo la frase `outline only` a la descripción de la imagen.
 
-El adaptador tiene rango 16, 2,5 millones de parametros y se distribuye en safetensors en fp32 (con variante bf16). Esta pensado para el modelo base Solstice 62M (release d62-1211), un modelo de difusion text-to-image de 62 millones de parametros orientado a pixel art de 32 px. La relevancia practica es que permite generar sprites de contorno limpios y transparentes para pipelines de arte pixelado sin reentrenar el modelo base.
+El modelo base tiene 62 millones de parámetros y está especializado en pixel art de 32 píxeles. El LoRA tiene rango 4 y 0,63 millones de parámetros, lo que lo hace muy ligero (0,63 MB en fp32 y la mitad en bf16). Es relevante para desarrolladores que necesitan generar sprites en estilo de línea para videojuegos, prototipado o pipelines de arte procedural, sin tener que entrenar un modelo desde cero.
 
-La licencia es Apache 2.0, lo que facilita su uso comercial y su integracion en herramientas como ComfyUI mediante el nodo LoRA de Pixel Art Nodes.
+La versión publicada es la 1.0 (d62-1224), compatible con los pesos d62-1224 de Solstice 62M 1.0. También funciona sobre las variantes Turbo, aunque el efecto puede ser más intenso y conviene reducir la fuerza. No se dispone de datos de benchmarks ni de idiomas soportados en la información proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre modelo de difusion text-to-image Solstice 62M |
-| Parametros totales | 2,5 millones (rango 16) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (modelo de imagen, no de texto) |
-| Tipos de cuantizacion | fp32 (principal) y bf16 (variante `outline.bf16.safetensors`) |
-| Idiomas soportados | no disponible (prompts en ingles en los ejemplos) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre un modelo de difusión text-to-image de 62M parámetros |
+| Parametros totales | 0,63M (rango 4) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (fp32 y bf16) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador aplica rango 16 sobre todas las capas lineales de atencion y MLP, ademas de las capas de pixel del modelo base. Se entreno con AdamW a 2e-4, batch de 16, 1.500 pasos y mirroring activado. El conjunto de datos se genero a partir de sprites del propio modelo base: 253 sujetos dibujados desde captions simples, a los que se aplico una edicion de imagen exacta que conservaba el contorno y las lineas oscuras mas fuertes como tinta y limpiaba el resto a transparente. Se retuvieron 239 pares para entrenamiento y 24 para validacion.
+El adaptador es un LoRA de rango 4 con 0,63 millones de parámetros, pensado para inyectarse en el modelo base Solstice 62M. Los pesos se distribuyen en dos ficheros: `outline.safetensors` en fp32 (0,63 MB) y `outline.bf16.safetensors` en bf16 (la mitad de tamaño). El modelo base es un text-to-image de 62 millones de parámetros especializado en pixel art de 32 píxeles, con un codificador de texto opcional (Solstice Prism 60M) que permite ejecutar la inferencia en 1,0 a 1,4 GB de VRAM.
 
-Cada batch mezclaba al 50 % el conjunto de entrenamiento (sprites de contorno con la etiqueta "outline only") y un conjunto previo de 239 sprites planos sin la etiqueta, para preservar el comportamiento del modelo base cuando el trigger no esta presente. La perdida de validacion bajo de 0,2231 en el modelo base a 0,1482 a los 1.500 pasos; el checkpoint de 750 pasos es cercano, pero el de 1.500 borra los rellenos de forma mas completa. Las imagenes de muestra se generaron con 30 pasos Heun, guidance 4.0 y semillas 42 y 43.
+El entrenamiento se realizó sobre los propios sprites del modelo base (conjunto de datos público `ThalisAI/solstice-prior-d62-1224-dataset`), a los que se aplicó una edición de imagen exacta: se conservó el contorno y las líneas oscuras más intensas como tinta y se limpió el resto de píxeles a transparente. El LoRA se entrenó con la copia de contorno bajo la descripción original del sprite, anteponiendo la palabra de activación `outline only`. No se menciona el uso de RLHF o DPO en la información disponible. La versión 1.0 corrige problemas de la beta (d62-1211), como el relleno de ruido en la espada y la pérdida de forma en figuras como el caballero, el arquero y el mago.
 
 ## Capacidades
 
-- Generacion de sprites de contorno a partir de texto: lineas oscuras de un pixel con interior transparente y algunas lineas interiores.
-- Control mediante etiqueta trigger: "outline only" al inicio del prompt activa el estilo; sin ella, el modelo base apenas cambia.
-- Compatibilidad con el modelo base Solstice 62M (release d62-1211) y con las variantes Turbo, donde el efecto puede ser mas fuerte.
-- Integracion en ComfyUI mediante el nodo LoRA de Pixel Art Nodes.
-- Preservacion del comportamiento del modelo base para otros sprites cuando el trigger no se usa.
-- No dispone de tool calling, agentes, vision ni capacidades multilingues documentadas (es un adaptador de estilo para generacion de imagenes).
+- Generación de imágenes de contorno a partir de texto: produce una línea oscura de un píxel con interior transparente y líneas interiores.
+- Estilo de línea puro: sin colores de relleno, con tinta oscura sobre fondo transparente.
+- Control por palabra de activación: `outline only` al inicio de la descripción activa el efecto; sin ella, el modelo base actúa con cambios mínimos.
+- Ajuste de intensidad: fuerza recomendada entre 0,75 y 1,0; a 0,5 el resultado depende de la semilla.
+- Compatibilidad con los modelos Turbo: el efecto puede ser más fuerte y requiere reducir la fuerza.
+- Integración con ComfyUI mediante el nodo LoRA de Pixel Art Nodes.
+- No se dispone de información sobre soporte de tool calling, agentes, capacidades multilingües, visión, audio ni modo de razonamiento.
 
 ## Casos de uso
 
-- Generacion de sprites de contorno para videojuegos 2D: anteponiendo "outline only" a captions de objetos (tetera, seta, silla) se obtienen contornos limpios y transparentes listos para usar como capa de linea en pipelines de arte pixelado.
-- Creacion de assets para colorear o rellenar en herramientas de edicion: el interior transparente permite aplicar colorizacion posterior por capas sin tener que recortar.
-- Prototipado rapido de iconos y objetos de 32 px: el modelo base esta orientado a pixel art de 32 px y el LoRA reduce el coste de producir variantes de contorno para revision de estilo.
-- Integracion en ComfyUI para artistas: cargando el LoRA con el nodo de Pixel Art Nodes se puede mantener cargado y activar el estilo solo cuando el prompt incluye el trigger, sin cambiar de modelo.
-- Generacion de conjuntos de lineas interiores (hojas, cuencas, tapas, listones): util para documentar o comparar variantes de un mismo objeto con distintas semillas.
-- Evaluacion de estilos en investigacion: al ser un LoRA pequeno (2,5 M de parametros) y con receta reproducible, sirve como caso de estudio para tecnicas de adaptacion de bajo rango en modelos de difusion pequenos.
+- Generación de sprites para videojuegos: el LoRA produce contornos limpios y transparentes, listos para colorear o usar como base en pipelines de arte 2D con estilo pixel art de 32 píxeles.
+- Prototipado rápido de personajes: figuras como caballeros, arqueros y magos conservan su forma con líneas interiores, lo que permite iterar sobre siluetas antes de añadir color.
+- Creación de iconos y objetos de inventario: objetos sencillos (tetera, manzana, silla) salen como contornos cerrados con detalles interiores, adecuados para interfaces de juego.
+- Automatización de arte procedural: al mantener el LoRA cargado, las descripciones sin `outline only` conservan el comportamiento del modelo base, lo que permite mezclar sprites coloreados y de contorno en un mismo lote.
+- Educación y demostraciones de dibujo: los contornos generados sirven como plantillas para practicar line art o como ejemplos de estructura de objetos.
+- Integración en ComfyUI: mediante Pixel Art Nodes se puede encadenar el LoRA con otros nodos de postprocesado para flujos de trabajo de arte generativo.
+- Exploración de variaciones de estilo: con fuerza 0,75 se obtienen contornos con algún resto de color (por ejemplo, un punto rosa en la manzana), útil para efectos intermedios.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El unico dato cuantitativo de rendimiento es la perdida de validacion: 0,2231 para el modelo base frente a 0,1482 a los 1.500 pasos del LoRA, sobre 24 pares retenidos.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 1,0 a 1,4 GB de memoria GPU si se usa el text encoder `prism-60m` (Solstice Prism 60M) en lugar del encoder por defecto, que es gated.
-- GPU recomendadas: no se especifican modelos concretos; por el rango de memoria, cabe en GPUs consumer de gama media y en GPUs de datacenter (A100, H100) sin problema.
-- Cabe en GPU consumer: si, con el text encoder `prism-60m` el requisito es de 1,0 a 1,4 GB de VRAM.
-- Opciones de despliegue: script `generate.py` del modelo base, integracion en ComfyUI mediante Pixel Art Nodes; no se documentan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de difusion de imagen).
-- Latencia y throughput estimados: no disponibles.
-- Nota de compatibilidad: el LoRA solo encaja con los pesos d62-1211 del modelo base.
+- VRAM estimada para inferencia: 1,0 a 1,4 GB de GPU con el codificador de texto Solstice Prism 60M (`--text-encoder prism-60m`); el codificador por defecto está restringido y requiere descarga con control de acceso.
+- GPU recomendadas: no se especifican modelos concretos; por el tamaño (62M de parámetros y LoRA de 0,63M), cabe en cualquier GPU consumer con al menos 2 GB de VRAM.
+- Cabe en GPU consumer: sí, en tarjetas como GTX 1650, RTX 3050 o superiores, siempre que se use el codificador Prism 60M.
+- Opciones de despliegue: `generate.py` del repositorio de Solstice 62M; integración con ComfyUI mediante Pixel Art Nodes; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de difusión).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han proporcionado datos de otros LoRA de estilo ni de modelos comparables en la informacion disponible.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Solstice Outline LoRA | 0,63M (LoRA sobre 62M) | no disponible | no disponible | Apache 2.0 | Hugging Face |
+| Solstice 62M Pixel Art (base) | 62M | no disponible | no disponible | no disponible | Hugging Face |
+| Otros LoRA de estilo para Solstice 62M | no disponible | no disponible | no disponible | no disponible | Hugging Face (listado de LoRA) |
+
+No se dispone de información sobre modelos comparables de otras familias en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El LoRA funciona como interruptor, no como dial: a fuerza 0,5 aproximadamente la mitad de los sujetos salen como contorno y el resto conserva color; a 0,75 algunos aun tienen color residual. Se recomienda fuerza 1,0.
-- Los objetos funcionan mejor que las figuras: el caballero y el arquero se fragmentan.
-- Pueden quedar restos pequenos a fuerza 1,0, como el pico naranja de un pato, pixeles blancos o un punto de tinta suelto junto a la figura.
-- El resultado es tinta oscura sobre fondo transparente; debe visualizarse sobre fondo claro.
-- Los prompts sin "outline only" se dejan casi intactos, pero no estan garantizados al 100 %: en las pruebas se observan cambios pequenos en algunos sprites.
-- El LoRA solo es compatible con los pesos d62-1211 del modelo base; en las variantes Turbo el efecto puede ser mas fuerte y conviene bajar la fuerza.
-- El encoder de texto por defecto es gated; para evitar la descarga restringida hay que usar `prism-60m`.
-- No hay datos sobre sesgos, alucinaciones, idiomas soportados ni evaluaciones formales de calidad mas alla de la perdida de validacion.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base y el encoder gated tienen sus propias condiciones que deben revisarse.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinación: no disponible; al ser un modelo de difusión, puede generar detalles incoherentes en sujetos complejos.
+- Limitaciones de contexto o idioma: no se especifican idiomas soportados; las descripciones deben escribirse en el idioma que entienda el codificador de texto del modelo base.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base y el codificador de texto pueden tener condiciones adicionales (el codificador por defecto está restringido).
+- Advertencias para producción:
+  - A fuerza 0,5 el resultado depende de la semilla; usar 0,75 a 1,0 para obtener contornos consistentes.
+  - Los sujetos con muchos detalles (petrolero, enano con pieles, barcos grandes) pueden convertirse en un amasijo de líneas.
+  - Las zonas oscuras, como el pelo negro, pueden quedar sólidas en lugar de transparentes.
+  - El resultado es tinta oscura sobre fondo transparente; debe visualizarse sobre fondo claro.
+  - Los ficheros de la versión 1.0 solo son compatibles con los pesos d62-1224 (1.0); la beta está en `d62-1211/`.
+  - En los modelos Turbo el efecto puede ser más intenso y requiere reducir la fuerza.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ThalisAI/solstice-outline-lora
 - Modelo base: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
-- Text encoder Solstice Prism 60M: https://huggingface.co/ThalisAI/solstice-prism-60m-t5gemma2b
+- Codificador de texto Solstice Prism 60M: https://huggingface.co/ThalisAI/solstice-prism-60m-t5gemma2b
+- Conjunto de datos de entrenamiento: https://huggingface.co/datasets/ThalisAI/solstice-prior-d62-1224-dataset
 - LoRA Atlas: https://thalismind.github.io/solstice-lora-atlas/#lora=outline
 - Embedding Atlas: https://thalismind.github.io/solstice-embedding-atlas/
-- Repositorio de nodos para ComfyUI: https://github.com/thalismind/comfyui-pixel-art-nodes
+- Repositorio ComfyUI Pixel Art Nodes: https://github.com/thalismind/comfyui-pixel-art-nodes
 - Perfil del autor: https://github.com/thalismind
 - Listado de LoRA para Solstice 62M: https://huggingface.co/models?other=base_model:adapter:ThalisAI/solstice-62m-pixel-art

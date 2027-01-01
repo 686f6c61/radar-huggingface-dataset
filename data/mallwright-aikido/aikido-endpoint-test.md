@@ -1,78 +1,74 @@
 # mallwright-aikido/aikido-endpoint-test
 
 ## Resumen
+`aikido-endpoint-test`, publicado por el usuario `mallwright-aikido` en Hugging Face, no es un modelo de inteligencia artificial. La propia model card lo describe como un paquete inofensivo disenado para probar si la proteccion de endpoints de Aikido detecta y bloquea paquetes maliciosos. Segun el autor, no contiene ningun modelo funcional, no recopila datos, no realiza conexiones de red ni modifica el sistema del usuario.
 
-`mallwright-aikido/aikido-endpoint-test` es un paquete de prueba publicado en Hugging Face por Aikido Security con el identificador `mallwright-aikido`. No es un modelo de IA: la propia model card indica explicitamente que no contiene ningun modelo funcional, no recopila datos, no realiza conexiones de red y no modifica el sistema.
-
-Su proposito es servir como senuelo (canary) para verificar si las herramientas de seguridad de endpoint de Aikido detectan y bloquean la descarga de paquetes potencialmente maliciosos. La model card indica que el resultado esperado al ejecutar `hf download mallwright-aikido/aikido-endpoint-test` es que Aikido bloquee la descarga.
-
-Es relevante en el contexto de evaluacion de herramientas de seguridad de la cadena de suministro de software, ya que permite validar controles de deteccion sobre repositorios publicos de modelos sin exponer a riesgos reales. No debe considerarse un modelo utilizable para inferencia, generacion de texto ni ninguna tarea de IA.
+El repositorio se distribuye bajo licencia Apache 2.0 y lleva las etiquetas `security-testing` y `harmless`, ademas de `region:us`. En el momento de la consulta registra 0 descargas y 0 "likes", y no declara pipeline, idiomas ni artefactos de pesos. Su relevancia es, por tanto, exclusivamente como prueba de deteccion de seguridad, no como recurso de inferencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no es un modelo de IA) |
+| Arquitectura | no disponible (el autor indica que no contiene ningun modelo funcional) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
-| Formato de pesos | no disponible (el repositorio no contiene pesos) |
+| Formato de pesos | no disponible |
 
 ## Arquitectura y entrenamiento
+No hay arquitectura que describir: la model card afirma explicitamente que el paquete "no contiene ningun modelo funcional". No se documentan datos de entrenamiento, numero de tokens, composicion del dataset ni fases de RLHF o DPO, porque no existe un proceso de entrenamiento asociado.
 
-No aplica. El repositorio no contiene una arquitectura de red neuronal ni un proceso de entrenamiento. La model card describe el contenido como un paquete inofensivo destinado a pruebas de deteccion de seguridad de endpoint, sin modelo funcional, sin recogida de datos, sin conexiones de red y sin cambios en el sistema.
-
-No se dispone de informacion sobre datos de entrenamiento, tecnicas de alineacion (RLHF, DPO) ni innovaciones tecnicas, porque el artefacto no es un modelo entrenado.
+El unico proposito tecnico declarado es servir de senuelo controlado para validar que un endpoint protegido por Aikido intercepta la descarga. El comando sugerido en la model card es `hf download AikidoSecurity/aikido-endpoint-test`, con el resultado esperado de que Aikido bloquee la descarga. Conviene senalar que el identificador de repositorio que aparece en ese comando (`AikidoSecurity/aikido-endpoint-test`) no coincide con el ID de Hugging Face proporcionado (`mallwright-aikido/aikido-endpoint-test`).
 
 ## Capacidades
-
-- No es un modelo de lenguaje: no genera texto, codigo, matematicas ni razonamiento.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No tiene capacidades multilingues.
-- No dispone de modo de pensamiento, vision ni audio.
-- Su unica funcion declarada es actuar como paquete de prueba para que Aikido Security evalue si bloquea la descarga.
+- No genera texto, codigo, matematicas ni vision: no es un modelo.
+- No hay soporte de tool calling ni de function calling.
+- No hay soporte de agentes ni de razonamiento multi-paso.
+- No hay capacidades multilingues declaradas.
+- No hay modo de razonamiento ni etiquetas think.
+- Su unica funcion es servir como artefacto de prueba para la deteccion de paquetes maliciosos en endpoints.
 
 ## Casos de uso
-
-- Validacion de deteccion de paquetes maliciosos en Hugging Face: un equipo de seguridad ejecuta `hf download mallwright-aikido/aikido-endpoint-test` en un dispositivo autorizado y comprueba si el agente de Aikido bloquea la descarga, tal como indica la model card.
-- Pruebas de regresion de politicas de endpoint: integrar este repositorio en una bateria periodica que verifique que las reglas de bloqueo de descargas siguen activas tras actualizaciones del agente.
-- Demostracion comercial de Aikido Security: usar el paquete en entornos controlados para mostrar a clientes potenciales como se comporta la proteccion frente a artefactos sospechosos.
-- Formacion de equipos de seguridad: emplear el repositorio como ejemplo practico de senuelo inofensivo para explicar la diferencia entre un paquete malicioso real y un canary de prueba.
-- Auditoria de configuraciones de proxy o filtrado: comprobar si un proxy corporativo o una politica de red bloquea la descarga de repositorios marcados con la etiqueta `security-testing`.
-- Verificacion de aislamiento en entornos de analisis: descargar el paquete en una maquina virtual o contenedor desechable para confirmar que no se producen conexiones de red ni cambios en el sistema, tal como declara la model card.
+- Validacion de un EDR o agente de endpoint: se intenta la descarga desde un equipo autorizado para comprobar que la solucion de seguridad la intercepta y bloquea, tal como espera el autor.
+- Pruebas de integracion en pipelines de seguridad: incluir el intento de descarga en un job de CI para verificar que las politicas de bloqueo de paquetes siguen activas tras un cambio de configuracion.
+- Formacion de equipos de seguridad: usar el paquete como ejemplo inofensivo de senuelo para explicar como se detectan y bloquean artefactos sospechosos sin exponer malware real.
+- Comprobacion de politicas de filtrado en espejos internos: verificar que un proxy o registro corporativo aplica las reglas esperadas ante descargas marcadas como sospechosas.
+- Auditoria de configuracion de allowlists y denylists: confirmar que el repositorio esta clasificado correctamente en los sistemas de control de artefactos.
+- Demostracion comercial o informes de evaluacion: reproducir de forma controlada el flujo de bloqueo descrito en la model card ante un cliente o un auditor.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. El artefacto no es un modelo de IA y no tiene metricas de rendimiento asociadas.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no aplica; no hay pesos ni modelo que cargar.
-- GPU recomendadas: no aplica.
-- Cabe en consumer GPU: no aplica.
-- Opciones de despliegue: no aplica (no hay servidor de inferencia, ni vLLM, llama.cpp, Ollama o TGI).
-- Latencia y throughput: no disponible.
-- Requisito operativo: la model card indica que debe usarse unicamente en dispositivos propios o autorizados para pruebas, y que el resultado esperado es que Aikido bloquee la descarga.
+- VRAM estimada: no aplica; el autor indica que no hay modelo funcional que cargar.
+- GPU recomendadas: no disponible; no se requiere GPU para el proposito declarado.
+- Compatibilidad con GPU de consumo: no aplica.
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponibles; el unico procedimiento documentado es la descarga mediante `hf download`.
+- Latencia y throughput: no disponibles; no hay inferencia que medir.
 
 ## Comparativa con modelos similares
+No procede comparar con modelos de lenguaje, ya que el artefacto no es un modelo. Como referencia de categoria (paquetes senuelo para pruebas de seguridad), no se dispone de datos de alternativas en la informacion proporcionada.
 
-No disponible. No se han identificado modelos comparables en la informacion proporcionada, ya que el artefacto no es un modelo de IA sino un paquete de prueba de seguridad.
+| Aspecto | aikido-endpoint-test | Alternativas de la misma categoria |
+|---|---|---|
+| Tipo de artefacto | Paquete de prueba de seguridad | no disponible |
+| Parametros | no disponible (sin modelo) | no disponible |
+| Contexto | no disponible | no disponible |
+| Licencia | apache-2.0 | no disponible |
+| Disponibilidad | 0 descargas, 0 likes en Hugging Face | no disponible |
 
 ## Limitaciones y advertencias
-
-- No es un modelo de IA utilizable: no contiene pesos, arquitectura ni capacidad de inferencia.
-- Aunque la model card lo declara inofensivo, debe tratarse con cautela y ejecutarse solo en dispositivos propios o autorizados, tal como indica el propio autor.
-- El resultado esperado es que Aikido bloquee la descarga; si no lo hace, puede indicar una configuracion incorrecta del agente o una politica de seguridad no aplicada.
-- Sin datos de idiomas ni de pipeline; no hay informacion sobre sesgos, alucinacion o limitaciones de contexto porque no aplica.
-- Licencia Apache 2.0: permite uso comercial y modificacion, pero el uso debe respetar las condiciones de la licencia y la advertencia de uso autorizado de la model card.
-- No debe desplegarse en produccion como si fuera un modelo funcional.
+- No es un modelo: no debe evaluarse ni desplegarse como tal; cualquier intento de usarlo para inferencia fallara por ausencia de pesos.
+- Riesgo de confusion: pese a estar alojado en Hugging Face y tener apariencia de model card, el autor advierte que el nombre puede sonar a malware; se trata de un paquete inofensivo segun su descripcion, pero conviene tratarlo con la cautela habitual ante artefactos de seguridad.
+- Uso restringido: la model card indica usarlo solo en dispositivos propios o en equipos sobre los que se tenga autorizacion explicita de prueba.
+- Inconsistencia de identificador: el comando de descarga de la model card apunta a `AikidoSecurity/aikido-endpoint-test`, distinto del ID del repositorio consultado.
+- Licencia Apache 2.0: permite uso comercial con las obligaciones habituales de atribucion y aviso de cambios; no obstante, no hay modelo que explotar comercialmente.
+- Metadatos incompletos: no se declaran pipeline, idiomas ni tamanos; 0 descargas y 0 likes y actualizacion el 2026-12-30.
 
 ## Enlaces
-
 - Repositorio en Hugging Face: https://huggingface.co/mallwright-aikido/aikido-endpoint-test
-- Contacto del autor (Aikido Security): hello@aikido.dev
-- No se han encontrado otros enlaces (papers, blogs, repos o demos) en la informacion proporcionada.
+- Contacto indicado en la model card: hello@aikido.dev
+- No se han encontrado en la informacion proporcionada papers, blogs, repositorios de codigo ni demos adicionales.

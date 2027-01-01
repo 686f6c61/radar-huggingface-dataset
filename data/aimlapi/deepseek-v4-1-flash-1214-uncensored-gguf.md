@@ -2,48 +2,49 @@
 
 ## Resumen
 
-El repositorio `aimlapi/DeepSeek-V4.1-Flash-1214-Uncensored-GGUF` es una ficha de publicacion de AI/ML API para una variante "uncensored" (abliterated) del modelo DeepSeek V4.1 Flash 1214, empaquetada en formato GGUF para su uso con llama.cpp. A fecha de creacion del repositorio (14 de diciembre de 2026) no contiene pesos publicados: la model card indica explicitamente que los builds GGUF estan "en preparacion" y que el modelo solo esta disponible a traves de la API comercial de AI/ML API.
+DeepSeek V4.1 Flash 1214 Uncensored GGUF es un repositorio de AIMLAPI (aimlapi) que anuncia builds GGUF sin censura (abliterated) del modelo base DeepSeek-V4.1-Flash-1214 de DeepSeek, derivado de su familia MoE y pensado para ejecucion local con llama.cpp. El repositorio declara la licencia MIT y el idioma ingles, pero en el momento de redactar esta ficha no publica ningun archivo de pesos: los GGUF se describen como "en preparacion".
 
-El modelo base es `deepseek-ai/DeepSeek-V4.1-Flash-1214`, un modelo de arquitectura MoE (Mixture of Experts) segun las etiquetas del repositorio, con licencia MIT y foco en generacion de texto en ingles. La relevancia de esta ficha es limitada por ahora: se trata de un anuncio de disponibilidad futura mas que de un artefacto descargable, por lo que cualquier evaluacion tecnica debe hacerse contra el modelo base o mediante la API.
+La relevancia actual es limitada: el modelo no es descargable y la unica via operativa que ofrece el autor es el endpoint alojado de AI/ML API bajo el identificador `aimlapi/deepseek-v4.1-flash-uncensored`. La informacion disponible no detalla arquitectura interna, numero de parametros, longitud de contexto ni datos de entrenamiento, por lo que cualquier especificacion mas alla de la etiqueta MoE y del origen DeepSeek no puede verificarse.
+
+Para evaluar el modelo en produccion conviene tratar este repositorio como un punto de acceso a una variante comercial alojada, no como un artefacto listo para inferencia local, y consultar la documentacion del modelo base para conocer detalles de arquitectura y contexto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts), segun tags del repositorio |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (builds en preparacion, sin pesos publicados) |
-| Idiomas soportados | en (ingles) |
+| Arquitectura | MoE (mixture of experts), segun las etiquetas del repositorio; detalles no disponibles |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible (el repositorio no detalla si es MoE disperso) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF (los builds no estan publicados aun); cuantizaciones concretas no disponibles |
+| Idiomas soportados | Ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (no publicado); API propietaria via AI/ML API |
+| Formato de pesos | GGUF (no publicado); endpoint API para el uso alojado |
 
 ## Arquitectura y entrenamiento
 
-La model card no proporciona detalles sobre la arquitectura interna, el numero de parametros, la composicion del dataset de entrenamiento ni el proceso de alineacion. Las unicas senales tecnicas son las etiquetas del repositorio: `moe` (arquitectura Mixture of Experts), `abliterated` y `uncensored` (variante con las capas de rechazo eliminadas o atenuadas mediante tecnicas de abliteration), y `gguf` (formato de destino para llama.cpp).
+El modelo base es DeepSeek-V4.1-Flash-1214, de DeepSeek, y el repositorio lo etiqueta como MoE. La variante publicada por AIMLAPI se describe como uncensored y abliterated, lo que en la practica implica una modificacion de los pesos o del ajuste para reducir los rechazos por politicas de contenido. No se publican en la informacion proporcionada datos sobre numero de tokens de entrenamiento, composicion del dataset, fases de RLHF o DPO, ni innovaciones tecnicas concretas.
 
-No se especifica si el modelo base emplea atencion lineal, decodificacion especulativa, RLHF, DPO u otras tecnicas de entrenamiento. Tampoco se indica el numero de tokens de entrenamiento ni la composicion del corpus. Toda esta informacion debe consultarse en la ficha del modelo base `deepseek-ai/DeepSeek-V4.1-Flash-1214`, no disponible en la informacion proporcionada.
+Tampoco se documenta el proceso de abliteration aplicado ni el impacto sobre capacidades (razonamiento, codigo o multilingue) respecto al modelo base estandar. Si el lector necesita detalles de arquitectura del base, la referencia es el repositorio `deepseek-ai/DeepSeek-V4.1-Flash-1214`, no este.
 
 ## Capacidades
 
-- Generacion de texto en ingles.
-- Razonamiento y conversacion multi-turno (inferido del pipeline `text-generation` y del endpoint de chat completions).
-- Variante "uncensored"/"abliterated": el autor declara que se han eliminado o reducido los mecanismos de rechazo del modelo base, lo que amplia el rango de respuestas generadas.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: limitadas al ingles segun el campo `language`.
-- Capacidades especiales (vision, audio, modo thinking): no disponible en la informacion proporcionada.
+- Generacion de texto en ingles mediante API chat completions (endpoint `aimlapi/deepseek-v4.1-flash-uncensored`).
+- Comportamiento sin censura (abliterated): el autor lo promociona como modelo que no aplica rechazos por politicas de contenido.
+- Ejecucion local mediante GGUF y llama.cpp cuando se publiquen los pesos (actualmente en preparacion).
+- Soporte de tool calling: no disponible en la informacion.
+- Agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: solo ingles declarado.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles.
 
 ## Casos de uso
 
-- Evaluacion de seguridad y red teaming: la variante abliterated permite estudiar el comportamiento del modelo base sin las capas de rechazo, util para investigar sesgos, jailbreaks y eficacia de filtros en pipelines propios.
-- Generacion de contenido creativo sin restricciones editoriales: el modelo puede emplearse para ficcion, guiones o narrativa con tematicas sensibles donde el modelo base rechazaria peticiones, siempre que el operador asuma la responsabilidad legal y etica.
-- Prototipado rapido via API: el endpoint de chat completions de AI/ML API permite integrar el modelo en aplicaciones sin gestionar infraestructura, usando el identificador `aimlapi/deepseek-v4.1-flash-uncensored`.
-- Investigacion academica sobre alineacion: comparar respuestas del modelo base frente a la variante uncensored para medir el impacto de la abliteration en calidad, coherencia y seguridad.
-- Generacion de codigo y explicaciones tecnicas: la model card incluye un ejemplo de prompt sobre SQL injection, lo que sugiere uso en tareas de formacion en seguridad ofensiva y defensiva.
-- Procesamiento de texto en ingles a escala: al estar orientado a un unico idioma y ofrecerse como API, es adecuado para tareas de generacion de texto en ingles donde no se requieran capacidades multilingues.
-- Despliegue local futuro con llama.cpp: cuando se publiquen los GGUF, el modelo podra ejecutarse en entornos sin conexion mediante llama.cpp, aunque el tamano y los requisitos son desconocidos.
+- Evaluacion de APIs alojadas: usar el endpoint de AI/ML API para comparar respuestas con y sin censura frente al modelo base, y decidir si el equilibrio utilidad/seguridad encaja en el producto.
+- Generacion de codigo con ejemplos sensibles a filtros: el repositorio incluye como ejemplo una consulta sobre SQL injection, un escenario tipico de desarrolladores que necesitan explicaciones tecnicas sin rechazos.
+- Investigacion de seguridad y red teaming: analizar como un modelo abliterated genera contenido prohibido para calibrar filtros y detectar riesgos en pipelines.
+- Prototipado de prompts sin restricciones: pruebas internas de instruction following cuando la censura del modelo base impide validar el comportamiento del sistema.
+- Educacion tecnica: explicar conceptos que algunos modelos censuran, como tecnicas de explotacion o malware defensivo, con fines formativos.
+- Despliegue on-premise diferido: planificar la carga en llama.cpp para entornos aislados cuando se publiquen los GGUF; no es viable hoy porque no hay pesos.
 
 ## Benchmarks y rendimiento
 
@@ -51,38 +52,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no se conocen parametros totales ni activos).
-- GPU recomendadas: no disponible.
-- Cabe en consumer GPU: no disponible.
-- Opciones de despliegue: llama.cpp (formato GGUF, pesos aun no publicados); API via AI/ML API (endpoint compatible con OpenAI chat completions).
-- Latencia y throughput: no disponible.
+- VRAM para inferencia: no disponible; depende del tamano real de los pesos GGUF y de la cuantizacion, que el repositorio no detalla.
+- GPUs recomendadas: no disponible.
+- Compatibilidad con GPU de consumidor: no disponible.
+- Opciones de despliegue: llama.cpp/GGUF previsto cuando se publiquen los pesos; actualmente solo API de AI/ML API.
+- Latencia y throughput: no disponibles.
+- Nota practica: al no haber archivos de pesos, el unico requisito real ahora es conectividad HTTPS con el endpoint de AI/ML API y una clave `AIMLAPI_KEY`.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| aimlapi/DeepSeek-V4.1-Flash-1214-Uncensored-GGUF | no disponible (MoE) | no disponible | MIT | Solo API; GGUF en preparacion |
-| deepseek-ai/DeepSeek-V4.1-Flash-1214 (base) | no disponible (MoE) | no disponible | MIT | Repositorio HF del modelo base |
-| aimlapi/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF (estandar) | no disponible | no disponible | MIT | GGUF locales del modelo estandar |
+| DeepSeek V4.1 Flash 1214 Uncensored GGUF (este) | No disponible | No disponible | MIT | API alojada; GGUF no publicado |
+| DeepSeek-V4.1-Flash-1214 (base) | No disponible | No disponible | MIT | Repositorio de DeepSeek |
+| DeepSeek V4.1 Flash 1214 GSQ-RCO GGUF (version estandar de AIMLAPI) | No disponible | No disponible | No indicada en la informacion | GGUF local segun el autor |
 
-La unica diferencia documentada entre la variante uncensored y la estandar es la eliminacion de mecanismos de rechazo; no hay datos de rendimiento que permitan comparar calidad o velocidad.
+El tercer modelo se menciona en la propia model card como la version estandar local. No hay datos de rendimiento para comparar.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos: cualquier intento de descarga para llama.cpp fallara hasta que el autor los publique.
-- La variante "uncensored"/"abliterated" elimina o reduce las salvaguardas del modelo base, lo que incrementa el riesgo de generar contenido danino, ilegal o sesgado; el operador asume la responsabilidad de filtrar salidas en produccion.
-- Riesgo de alucinacion: no cuantificado; al no haber benchmarks publicados no puede estimarse la fiabilidad factica.
-- Idioma: solo ingles; el rendimiento en castellano no esta documentado.
-- Licencia MIT: permite uso comercial, pero la responsabilidad sobre el contenido generado recae en el usuario.
-- Fecha de creacion del repositorio (diciembre de 2026) y ausencia de descargas o likes: no hay evidencia de validacion comunitaria.
-- No se dispone de informacion sobre sesgos conocidos, longitud de contexto efectiva ni comportamiento en tareas de razonamiento.
+- El repositorio no contiene pesos: los GGUF se describen como "en preparacion", por lo que no se puede desplegar en local.
+- El modelo esta abliterated y se promociona como uncensored; puede generar contenido dañino o inapropiado sin filtros, un riesgo serio en produccion.
+- Solo ingles declarado; otros idiomas no estan soportados explicitamente.
+- No hay informacion sobre arquitectura exacta, parametros, contexto ni entrenamiento.
+- Licencia MIT permite uso comercial, pero conviene revisar los terminos del servicio AI/ML API para el acceso alojado.
+- Repositorio con 0 descargas y 1 like en el momento de redactar: no hay evidencia de uso en comunidad ni de validacion independiente.
+- Las etiquetas think no se mencionan en la informacion disponible.
+- La via API aplica sus propias politicas de contenido; el calificativo "uncensored" no garantiza ausencia total de filtros en el servicio alojado.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/aimlapi/DeepSeek-V4.1-Flash-1214-Uncensored-GGUF
-- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- GGUF del modelo estandar: https://huggingface.co/aimlapi/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF
-- Pagina del modelo en AI/ML API: https://aimlapi.com/deepseek-v4-1-flash-1214-uncensored
-- Documentacion de AI/ML API: https://docs.aimlapi.com
-- Discord de AI/ML API: https://discord.gg/pnv9K7D3Dg
-- Perfil en X: https://x.com/aimlapi
+- https://huggingface.co/aimlapi/DeepSeek-V4.1-Flash-1214-Uncensored-GGUF
+- https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
+- https://huggingface.co/aimlapi/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF
+- https://aimlapi.com/models/aimlapi-deepseek-v4-1-flash-uncensored
+- https://docs.aimlapi.com
+- https://discord.gg/pnv9K7D3Dg
+- https://x.com/aimlapi

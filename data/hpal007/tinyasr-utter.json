@@ -9,15 +9,15 @@
   "license": "gpl-3.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
-  "library": null,
+  "library": "tinyasr",
   "languages": [
     "hi",
     "en"
   ],
   "tags": [
+    "tinyasr",
     "hinglish",
     "code-switching",
-    "tinyasr",
     "automatic-speech-recognition",
     "hi",
     "en",

@@ -1,87 +1,79 @@
 # greenery-scenery/slm-487m-chat
 
 ## Resumen
+SLM 487M Chat es un modelo de lenguaje conversacional de pequeno tamano (486.736.896 parametros) desarrollado por greenery-scenery y publicado en Hugging Face. Se trata de un ajuste fino (SFT) orientado a conversaciones con formato ChatML, disenado para ejecutarse en el navegador mediante wllama (GGUF `q4_0`) u ONNX (por defecto `q4_b128`), lo que lo convierte en una opcion practica para inferencia local y en cliente sin GPU dedicada.
 
-SLM 487M Chat es un modelo de lenguaje conversacional de 486.736.896 parámetros (aproximadamente 487 M) publicado por el usuario greenery-scenery en Hugging Face. Se trata de un checkpoint de ajuste fino supervisado (SFT) orientado a conversaciones con formato ChatML, entrenado en JAX y exportado a múltiples formatos de inferencia (GGUF, ONNX y pesos Llama). Su relevancia radica en que está diseñado específicamente para ejecutarse en el navegador mediante runtimes como wllama, con un contexto de 2047 tokens que incluye el prompt.
+El modelo deriva de un checkpoint seleccionado de un proyecto de entrenamiento en JAX (`greenery-nus/jax-chatbot/chat-sft-0-1-from1104:latest-chat`, update 2298) y se distribuye como snapshot mientras el entrenamiento puede seguir en curso. Su contexto de entrenamiento es de 2047 tokens incluyendo el prompt, lo que limita las conversaciones a ventanas relativamente cortas.
 
-El modelo emplea una arquitectura tipo Llama con 32 capas, RoPE analítico corregido ("fixed analytical RoPE") y embeddings de entrada y salida separados. El autor indica que el checkpoint publicado es una instantánea de un entrenamiento que puede seguir en curso, y advierte explícitamente de que la paridad de compresión entre formatos no equivale a una evaluación de calidad conversacional.
-
-Al ser un modelo de menos de 500 M de parámetros, su interés principal es la inferencia local y en cliente (navegador o CPU), no la competición en benchmarks de razonamiento o código. La información disponible sobre licencia, idiomas y datos de entrenamiento es muy limitada.
+Su relevancia actual radica en su enfoque: un modelo sub-500M con exportaciones listas para navegador (GGUF y ONNX cuantizados), orientado a despliegues ligeros. No obstante, la model card advierte explicitamente de que la paridad de compresion no constituye una evaluacion de calidad conversacional, y no se publican datos de benchmarks ni licencia explicita.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo Llama, 32 capas, RoPE analítico corregido, embeddings de entrada y salida separados |
-| Parametros totales | 486.736.896 (~487 M) |
+| Arquitectura | Transformer tipo LLaMA, 32 capas, RoPE analitico fijo, embeddings de entrada y salida separados |
+| Parametros totales | 486.736.896 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 2047 tokens, incluyendo el prompt |
-| Tipos de cuantizacion | GGUF: F16, Q8_0, Q4_0; ONNX: Q4 Compact (bloques de 128), Q4 Balanced (bloques de 32), Q8 (WASM CPU), FP16 (pesos en float16, activaciones y cachés en float32) |
+| Longitud de contexto | 2047 tokens (contexto de entrenamiento, incluyendo prompt) |
+| Tipos de cuantizacion | GGUF: F16, Q8_0, Q4_0; ONNX: Q4 Compact (bloques de 128), Q4 Balanced (bloques de 32), Q8 (WASM CPU), FP16 (pesos float16, activaciones/caches float32) |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible (el autor indica que la conversion no otorga nueva licencia y siguen aplicando los terminos del modelo original y de los datos de entrenamiento) |
-| Formato de pesos | safetensors, GGUF, ONNX |
+| Licencia | no disponible (la model card indica que la conversion no concede nueva licencia; se aplican los terminos del modelo original y de los datos de entrenamiento) |
+| Formato de pesos | safetensors (repo), GGUF, ONNX |
 
 ## Arquitectura y entrenamiento
+El modelo sigue una arquitectura transformer de tipo LLaMA con 32 capas, RoPE analitico fijo (fixed analytical RoPE) y embeddings de entrada y salida separados (no atados). El checkpoint publicado corresponde al ajuste fino por instrucciones `chat-sft-0-1-from1104:latest-chat` en el update 2298 de un proyecto entrenado en JAX; se trata de un snapshot y el entrenamiento podria continuar.
 
-El modelo es un transformer decoder-only de tipo Llama con 32 capas, RoPE analítico corregido y matrices de embedding de entrada y salida separadas (no atadas). El contexto de entrenamiento es de 2047 tokens, incluyendo el prompt, lo que limita las conversaciones a ventanas cortas.
-
-El checkpoint publicado corresponde a una instantánea del run de W&B `greenery-nus/jax-chatbot/chat-sft-0-1-from1104:latest-chat` en su actualización 1, entrenado en JAX. Se trata de un ajuste fino supervisado sobre datos conversacionales; los datos de chat provienen del dataset `greenery-scenery/chat-mix-0.1`. No se dispone de información sobre el número total de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. El autor señala que el entrenamiento puede seguir en curso y remite a `provenance.json` y `validation.json` para la identidad de la fuente y las comprobaciones numéricas.
+Los datos de conversacion provienen del dataset `greenery-scenery/chat-mix-0.1`, cuyo numero de tokens y composicion detallada no se especifica en la informacion disponible. No se documenta el uso de RLHF o DPO. La model card incluye ficheros `provenance.json` y `validation.json` con identidad de origen y comprobaciones numericas basicas ("numerical smoke checks"), pero aclara que la paridad de compresion no equivale a una evaluacion de calidad como chatbot.
 
 ## Capacidades
-
-- Generación de texto en formato conversacional ChatML.
-- Conversaciones multi-turno dentro de una ventana de 2047 tokens.
-- Inferencia en navegador mediante wllama (GGUF) u ONNX Runtime Web.
-- Inferencia en local con llama.cpp mediante GGUF.
-- Ejecución en CPU mediante ONNX Q8 con WASM.
-- No se documentan capacidades de razonamiento avanzado, código, matemáticas, visión, audio, tool calling, function calling ni uso de agentes.
-- No se documentan capacidades multilingües ni idiomas soportados.
-- No se documenta modo de pensamiento ni etiquetas think.
+- Generacion de texto conversacional en formato ChatML (multi-turno).
+- Inferencia en navegador mediante wllama (GGUF) y ONNX Runtime Web (Q8 en WASM CPU, FP16, Q4).
+- Compatible con llama.cpp mediante los ficheros GGUF.
+- Ejecucion local en entornos con recursos limitados gracias a su tamano sub-500M.
+- Soporte de tool calling / function calling: no disponible en la informacion.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion.
+- Capacidades multilingues: no disponible en la informacion.
+- Capacidades especiales (modo thinking, vision, audio): no disponible en la informacion.
 
 ## Casos de uso
-
-- Chatbot embebido en navegador: el modelo puede integrarse en una web mediante wllama con GGUF Q4_0 u ONNX Runtime Web, gestionando conversaciones ChatML de hasta 2047 tokens sin enviar datos a un servidor, gracias a su tamaño de 487 M parámetros y a la caché del navegador que evita descargas repetidas.
-- Asistente conversacional offline en CPU: usando ONNX Q8 con WASM CPU o GGUF Q4_0 en llama.cpp, puede desplegarse en equipos sin GPU para tareas de respuesta simple y generación de texto conversacional.
-- Prototipado de interfaces de chat en cliente: adecuado para desarrolladores que quieran probar flujos de conversación ChatML en el navegador con un modelo pequeño antes de migrar a modelos mayores.
-- Filtrado o etiquetado ligero de texto conversacional: con contexto de 2047 tokens puede clasificar o resumir mensajes cortos en pipelines de bajo coste, siempre que se acepte la calidad limitada de un modelo de 487 M.
-- Educación y experimentación: útil para estudiar el impacto de la cuantización (F16 frente a Q8_0 y Q4_0) y de los formatos de exportación (GGUF frente a ONNX) en un modelo pequeño.
-- Inferencia en dispositivos con recursos muy limitados: el formato Q4_0 y el tamaño del modelo permiten ejecutarlo en entornos con poca memoria, aunque el autor advierte de que la cuantización puede degradar la calidad.
+- Asistente conversacional embebido en una web: el modelo puede ejecutarse en el navegador con wllama + GGUF `q4_0` y responder en conversaciones cortas (hasta 2047 tokens incluyendo prompt), evitando el coste de servidor y manteniendo la privacidad del usuario.
+- Chatbot offline en aplicaciones de escritorio o moviles: los ficheros GGUF son compatibles con llama.cpp, lo que permite integrar un asistente local sin conexion en dispositivos con poca VRAM.
+- Prototipado de pipelines de chat con ChatML: sirve como modelo de referencia rapido para validar plantillas de prompt y flujos de conversacion antes de escalar a modelos mayores.
+- Demos educativas y experimentos de investigacion sobre cuantizacion: al ofrecer F16, Q8_0, Q4_0 en GGUF y Q4/Q8/FP16 en ONNX, permite comparar el impacto de la cuantizacion en un modelo pequeno en condiciones controladas.
+- Inferencia en CPU via WASM: la exportacion ONNX Q8 en WASM CPU posibilita desplegar el modelo en entornos sin GPU ni aceleradores, util para aplicaciones ligeras de clasificacion de intenciones o respuestas de FAQ.
+- Evaluacion de la paridad de compresion entre runtimes: los ficheros `browser-manifest.json` con tamanos y hashes permiten verificar consistencia numérica entre exportaciones GGUF y ONNX en pipelines de CI.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible. El autor indica explícitamente que la paridad de compresión entre formatos no constituye una evaluación de calidad del chatbot y remite a `validation.json` para comprobaciones numéricas, no para métricas de rendimiento.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible de forma explícita. Como referencia por tamaño de pesos, un modelo de 487 M parámetros ocupa aproximadamente 1 GB en FP16, unos 500 MB en Q8 y unos 250 MB en Q4, sin contar cachés de atención ni overhead del runtime.
-- GPU recomendadas: no disponible. El modelo está orientado a ejecución en navegador y CPU; no se documentan GPU concretas.
-- Cabe en GPU de consumo: sí, por tamaño, cualquier GPU con al menos 1-2 GB de VRAM podría alojarlo en FP16, aunque no hay datos oficiales de rendimiento.
-- Opciones de despliegue: wllama con GGUF Q4_0 (valor por defecto de la UI), llama.cpp con GGUF (F16, Q8_0, Q4_0), ONNX Runtime Web con Q4 Compact, Q4 Balanced, Q8 (WASM CPU) y FP16.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada (inferencia): aproximadamente 1 GB en F16 para los 486,7M de parametros (solo pesos); ~0,5 GB en Q8_0; ~0,25-0,3 GB en Q4_0 o Q4. Con activaciones y cache KV para 2047 tokens, el uso total es cercano a 1 GB o inferior segun cuantizacion.
+- GPU recomendadas: practicamente cualquier GPU consumer (GTX 1660, RTX 3060, RTX 4090) puede ejecutarlo con holgura; tambien es viable en GPU profesionales (A100, H100) aunque sobredimensionadas para este tamano.
+- Cabe en GPU consumer: si, en practicamente todas las GPU modernas, y tambien en CPU via llama.cpp u ONNX WASM.
+- Opciones de despliegue: wllama (navegador, GGUF por defecto `q4_0`), llama.cpp (GGUF), ONNX Runtime Web (Q4/Q8/FP16).
+- Latencia y throughput estimados: no disponibles; la model card no publica mediciones numericas.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la información proporcionada, por lo que la comparativa cuantitativa no está disponible. Como referencia cualitativa, se trata de un modelo de menos de 500 M parámetros orientado a inferencia en navegador, categoría en la que compiten otros modelos pequeños exportados a GGUF y ONNX, pero no se aportan datos verificables para comparar parámetros, contexto, rendimiento ni licencia.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| SLM 487M Chat | 486.736.896 | 2047 tokens | no disponible | GGUF, ONNX, safetensors | Enfoque navegador; sin benchmarks publicados |
+| SmolLM-135M | 135M | 2048 tokens | Apache 2.0 (segun su model card) | safetensors, GGUF, ONNX | Alternativa sub-200M con licencia permisiva |
+| SmolLM-360M | 360M | 2048 tokens | Apache 2.0 (segun su model card) | safetensors, GGUF, ONNX | Tamano comparable; ecosistema y soporte amplios |
+| Qwen2.5-0.5B | ~500M | 32K tokens | Apache 2.0 (segun su model card) | safetensors, GGUF | Contexto mucho mayor y cobertura multilingue |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| SLM 487M Chat | 486.736.896 | 2047 tokens | no disponible | GGUF, ONNX, safetensors |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+Nota: los datos de los modelos comparables proceden de informacion externa a la fuente proporcionada y pueden variar; no se dispone de benchmarks publicados para SLM 487M Chat, por lo que la comparativa de rendimiento no esta disponible.
 
 ## Limitaciones y advertencias
-
-- Sesgos conocidos: no disponible; no se documenta análisis de sesgos.
-- Riesgo de alucinación: no se documenta, pero es esperable en un modelo de 487 M parámetros sin evaluación publicada.
-- Limitaciones de contexto: ventana de 2047 tokens incluyendo el prompt, insuficiente para conversaciones largas o documentos extensos.
-- Limitaciones de idioma: no se especifican idiomas soportados.
-- Restricciones de licencia: la licencia no está disponible; el autor advierte de que la conversión no otorga nueva licencia y siguen aplicando los términos del modelo original y de los datos de entrenamiento (`greenery-scenery/chat-mix-0.1`). No se puede confirmar el uso comercial.
-- El checkpoint es una instantánea de un entrenamiento que puede seguir en curso; la calidad puede cambiar en futuras actualizaciones.
-- La cuantización Q4_0 es un formato de 4 bits simple, no Q4_K_M, y puede degradar la calidad en un modelo pequeño.
-- La paridad de compresión entre formatos no equivale a calidad conversacional; no hay evaluación de calidad publicada.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, sin validación comunitaria.
+- Sesgos conocidos: no disponible; no se documentan evaluaciones de sesgo.
+- Riesgo de alucinacion: presente como en cualquier modelo de lenguaje sub-500M; la model card no aporta evaluaciones al respecto.
+- Limitacion de contexto: 2047 tokens incluyendo el prompt, insuficiente para conversaciones largas o documentos extensos.
+- Idiomas: no se especifican; se desconoce el alcance multilingue.
+- Licencia: no disponible. La model card indica que la conversion no concede nueva licencia y que se aplican los terminos del modelo original y de los datos de entrenamiento (`chat-mix-0.1`); es necesario revisarlos antes de uso comercial.
+- Snapshot de entrenamiento: el checkpoint publicado es un snapshot y el entrenamiento podria continuar, por lo que el comportamiento puede cambiar en versiones posteriores.
+- Cuantizacion: Q4_0 es un formato de 4 bits simple (no Q4_K_M), y la model card advierte de que la cuantizacion puede degradar la calidad, especialmente en modelos pequenos.
+- Evaluacion de calidad: la paridad de compresion entre exportaciones no constituye una evaluacion de calidad conversacional; no hay benchmarks publicados que respalden el rendimiento.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/greenery-scenery/slm-487m-chat
 - Dataset de datos de chat: https://huggingface.co/datasets/greenery-scenery/chat-mix-0.1
-- Archivos de procedencia y validación mencionados en la model card: `provenance.json`, `validation.json` y `browser-manifest.json` (en el repositorio del modelo)

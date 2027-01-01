@@ -2,95 +2,99 @@
 
 ## Resumen
 
-Llama-3-8B-l8tr-TN-100k es un checkpoint de referencia publicado por el autor anonimo `matched-ports-anon` como parte del benchmark del articulo "Matched Native References for Evaluating Chat-Vector Ports: A Benchmark of 36 Continually Pretrained Models". No es un modelo conversacional de proposito general, sino la referencia T_N del benchmark: el modelo objetivo `ytu-ce-cosmos/Turkish-Llama-8b-v0.1` (un Llama 3 8B continuado en turco) tras aplicar la receta completa de ajuste supervisado del benchmark sobre 100.000 ejemplos.
+Llama-3-8B-l8tr-TN-100k es un checkpoint de referencia publicado por el usuario anónimo `matched-ports-anon`, derivado del modelo turco `ytu-ce-cosmos/Turkish-Llama-8b-v0.1` (a su vez ajustado sobre `NousResearch/Meta-Llama-3-8B`) tras aplicar un receta completa de ajuste supervisado con 100.000 ejemplos de la mezcla Tulu 3 SFT (versión OLMo 2). No es un producto conversacional, sino el modelo objetivo reentrenado (referencia T_N) para el benchmark del paper "Did the Tuning Arrive? Matched Native References for Chat Vectors on 36 Continually Pretrained Models".
 
-El modelo parte de la familia Meta Llama 3 8B (via `NousResearch/Meta-Llama-3-8B` y el modelo turco de YTU), tiene 8.030.261.248 parametros y se distribuye en safetensors en bfloat16. Su proposito es permitir reproducir las puntuaciones de referencia del benchmark y comparar metodos de portabilidad de vectores de chat entre modelos emparentados, no servir como asistente en produccion.
+El modelo resuelve un problema metodológico: proporcionar una referencia nativa contra la que comparar métodos de portabilidad de instrucciones entre modelos relacionados (por ejemplo, trasladar vectores de chat o adaptadores de un modelo base a sus variantes preentrenadas de forma continuada). Su relevancia radica en que permite reproducir las puntuaciones canónicas del benchmark y medir la diferencia real entre un método de porting y un ajuste supervisado "matcheado" con los mismos lotes y el mismo orden.
 
-Su relevancia es metodologica: proporciona la referencia "entrenada de verdad" contra la que se miden los metodos de portado, con una receta reproducible (datos, orden de lotes, semilla y pasos documentados).
+Tiene 8.030.261.248 parámetros (8B), arquitectura Llama 3 densa en bfloat16, ventana de contexto de entrenamiento de 1.024 tokens y está publicado en safetensors (repositorio de 16,1 GB). La model card indica explícitamente que su uso previsto es solo como referencia de benchmark.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Llama 3) |
-| Parametros totales | 8.030.261.248 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 1.024 tokens durante el entrenamiento (truncado); longitud de contexto nativa de Llama 3: no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | no disponible (pesos publicados en bfloat16; compatible con cuantizacion posterior via vLLM/llama.cpp, no documentada por el autor) |
-| Idiomas soportados | no disponible oficialmente; los datos de entrenamiento son mayoritariamente en ingles y el modelo base es turco |
-| Licencia | Meta Llama 3 Community License (con Acceptable Use Policy) |
-| Formato de pesos | safetensors (sharded), bfloat16 |
+| Arquitectura | Transformer denso tipo Llama 3 (decoder-only) |
+| Parametros totales | 8.030.261.248 (~8B) |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | 1.024 tokens durante el entrenamiento; longitud nativa máxima no especificada en la ficha |
+| Tipos de cuantizacion | no disponible (los pesos se publican en bfloat16; el modelo base admite cuantización estándar GGUF/AWQ según el ecosistema Llama) |
+| Idiomas soportados | no disponibles en los metadatos; la model card advierte que los datos de entrenamiento son mayoritariamente en inglés |
+| Licencia | Meta Llama 3 Community License (incluye Acceptable Use Policy) |
+| Formato de pesos | safetensors fragmentados (sharded), bfloat16, más config.json, generation_config.json, tokenizer, chat_template.jinja y SHA256SUMS |
 
 ## Arquitectura y entrenamiento
 
-Arquitectura transformer decoder-only de la familia Llama 3 con 8.030.261.248 parametros. El checkpoint se obtiene por ajuste supervisado completo (full-parameter SFT) del modelo `ytu-ce-cosmos/Turkish-Llama-8b-v0.1` (commit `8493b0c54fb98b35726dc9d500825d696c8cde4d`), que a su vez deriva de `NousResearch/Meta-Llama-3-8B` (commit `315b20096dc791d381d514deb5f8bd9c8d6d3061`).
+El modelo es un ajuste completo (full fine-tune) sobre el target `ytu-ce-cosmos/Turkish-Llama-8b-v0.1` (commit `8493b0c54fb98b35726dc9d500825d696c8cde4d`), descendiente de `NousResearch/Meta-Llama-3-8B` (commit `315b20096dc791d381d514deb5f8bd9c8d6d3061`). La receta se ejecutó también sobre el modelo base de la familia (el "donor", `matched-ports-anon/Llama-3-8B-donor-B-100k`, entrenado con la misma receta y semilla 0), de forma que ambos modelos procesan los mismos lotes en el mismo orden.
 
-Datos y optimizacion: mezcla SFT de Tulu 3 en su version de OLMo 2 (`allenai/tulu-3-sft-olmo-2-mixture-0225`, split train), barajada con semilla 0, tomando las primeras 100.000 conversaciones que terminan en turno de asistente y con como maximo 6.000 caracteres. Se uso la plantilla de chat y el tokenizador de `NousResearch/Meta-Llama-3-8B-Instruct`, con perdida sobre tokens de prompt y respuesta y secuencias truncadas a 1.024 tokens. Entrenamiento con TRL `SFTTrainer` (transformers 5.17.0), una epoca, 3.125 pasos de optimizador, lote efectivo 32 (4 por dispositivo x 8 pasos de acumulacion), AdamW con betas 0.9/0.999, epsilon 1e-8, sin weight decay, clipping de gradiente 1.0, tasa de aprendizaje maxima 5e-6, 10 pasos de warmup y decaimiento lineal hasta cero. Pesos en float32 con autocast en bfloat16, gradient checkpointing, semilla de entrenamiento 0 y semilla de datos 0. Coste: aproximadamente 3,6 GPU-horas en una NVIDIA H200 por ejecucion completa. El checkpoint publicado es una copia en bfloat16 (redondeo al par mas cercano) de los pesos float32; los pesos float32 no se publican.
+Los datos son el split de entrenamiento de `allenai/tulu-3-sft-olmo-2-mixture-0225`, mezclado con semilla 0, del que se toman las primeras 100.000 conversaciones que terminan con turno de asistente y que tienen como máximo 6.000 caracteres. El formato de conversación sigue la plantilla de chat de `NousResearch/Meta-Llama-3-8B-Instruct`, con pérdida tanto en los tokens de prompt como en los de respuesta y truncado a 1.024 tokens. El entrenamiento fue supervisión completa de parámetros con `SFTTrainer` de TRL (transformers 5.17.0): una época, 3.125 pasos de optimizador, batch efectivo 32 (4 por dispositivo x 8 de acumulación), AdamW con betas 0,9/0,999, epsilon 1e-8, sin weight decay, clipping de gradiente 1,0, pico de learning rate 5e-6, 10 pasos de warmup y decaimiento lineal a cero durante toda la ejecución. Se emplearon pesos en float32 con autocast a bfloat16, gradient checkpointing y semillas 0 para datos y entrenamiento.
+
+El cómputo reportado es de aproximadamente 3,6 GPU-horas sobre una NVIDIA H200 por ejecución completa (0,2 GPU-horas para los primeros 156 pasos). El checkpoint publicado es una copia en bfloat16 de los pesos finales en float32 (redondeo a par más cercano), no se publican los pesos en float32. No hay optimización de preferencias (DPO/RLHF) ni ajuste de seguridad.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva con plantilla de chat de Llama 3 Instruct.
-- Seguimiento de instrucciones evaluado con IFEval (prompt-level strict, 541 prompts): 58,6% frente al 24,2% del objetivo sin ajustar.
-- Conversacion multiturno limitada por el truncado a 1.024 tokens usado en entrenamiento.
-- No dispone de optimizacion de preferencias (sin RLHF/DPO), ni ajuste de seguridad, ni evaluacion de seguridad.
-- No se documentan capacidades de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido.
-- Capacidad multilingue no medida; los datos de entrenamiento son mayoritariamente en ingles.
+- Generación de texto en formato conversacional siguiendo la plantilla de chat de Llama 3, con supervisión realizada sobre turnos de prompt y respuesta.
+- Razonamiento básico y seguimiento de instrucciones, medido con IFEval en configuración prompt-level strict (58,6% sobre 541 prompts).
+- Capacidad multilingüe limitada: aunque el modelo base deriva de un Llama-3-8B preentrenado de forma continuada en turco, los datos de ajuste de esta receta son mayoritariamente en inglés y no se midió calidad en turco ni en otros idiomas.
+- No dispone de soporte documentado de tool calling, function calling, agentes, visión, audio ni modos de razonamiento extendido (thinking).
+- No incluye ajuste de seguridad ni evaluación de seguridad; puede generar contenido falso, dañino u ofensivo.
+- Diseñado para reproducir las puntuaciones de un benchmark de portabilidad de instrucciones, no para servicio en producción.
 
 ## Casos de uso
 
-- Reproduccion de puntuaciones de referencia del benchmark: cargar el checkpoint con transformers 5.x o vLLM y evaluar con lm-evaluation-harness 0.4.13 en bfloat16 y decodificacion greedy, tal como especifica el protocolo del benchmark.
-- Comparacion de metodos de portado de vectores de chat: usar este modelo como referencia T_N para calcular la cuota de cada metodo, definida como (metodo - sin ajustar) / (este modelo - sin ajustar).
-- Analisis de diferencias de pesos entre ejecuciones emparejadas: al compartir receta, orden de lotes y semilla con el donante `matched-ports-anon/Llama-3-8B-donor-B-100k`, permite estudiar deltas de pesos atribuibles solo al modelo base.
-- Estudio de la transferencia de ajuste de instrucciones entre modelos emparentados: comparar el efecto de la receta en el modelo turco frente al modelo base de la familia.
-- Investigacion sobre sobreajuste a plantillas de evaluacion: la receta incluye Persona-IF, disenada para los tipos de restriccion que prueba IFEval, lo que permite analizar cuanto de la mejora es atribuible a esa parte del dataset.
-- Referencia para validar pipelines de evaluacion: al publicarse con `SHA256SUMS` y configuracion fija, sirve para comprobar la reproducibilidad de un arnes de evaluacion propio.
+- Reproducción de puntuaciones de referencia del benchmark: cargar el checkpoint con transformers 5.x o vLLM y evaluar con lm-evaluation-harness 0.4.13 en bfloat16 y decodificación greedy, para obtener los valores canónicos de IFEval y de los demás scorers del paper.
+- Comparación de métodos de porting de vectores de chat: usar este modelo como referencia nativa T_N y calcular la puntuación normalizada (método - sin ajustar) / (T_N - sin ajustar) frente a cualquier método propuesto que traslade instrucciones desde el donor.
+- Análisis de diferencias de pesos entre ejecuciones emparejadas: comparar tensores con el donor (Llama-3-8B-donor-B-100k) y con el modelo objetivo sin ajustar para estudiar cómo se distribuye el cambio de parámetros en función de la magnitud de la deriva del preentrenamiento continuado.
+- Investigación sobre olvido de capacidad (catastrophic forgetting) en ajustes continuados: evaluar el target tras SFT y comparar con el modelo base original y con la referencia temprana T5 (primer 5% de los datos, 40,1% en IFEval) para cuantificar la pérdida de competencias turcas o de dominio.
+- Replicación de receta para nuevos modelos de la familia: emplear la configuración (learning rate 5e-6, 3.125 pasos, batch efectivo 32, mezcla Tulu 3, truncado a 1.024) como plantilla de referencia para entrenar checkpoints matcheados en otros objetivos y poder comparar entre familias.
+- Desarrollo de herramientas de evaluación interna: validar pipelines de lm-evaluation-harness o de vLLM (v0.31.0 en el benchmark) contra una puntuación conocida y documentada antes de aplicarlos a modelos nuevos.
 
 ## Benchmarks y rendimiento
 
-| Modelo | IFEval (prompt-level strict, 541 prompts, greedy, seed 0) |
+| Modelo | IFEval (prompt-level strict, 541 prompts, greedy) |
 |---|---|
-| Objetivo sin ajustar (`ytu-ce-cosmos/Turkish-Llama-8b-v0.1`) | 24,2% |
-| Objetivo con el primer 5% de la receta (T5) | 40,1% |
-| Este modelo (T_N, receta completa, 100.000 ejemplos) | 58,6% |
+| Target sin ajustar (`ytu-ce-cosmos/Turkish-Llama-8b-v0.1`) | 24,2% |
+| Target tras primer 5% del entrenamiento (T5) | 40,1% |
+| Llama-3-8B-l8tr-TN-100k (este modelo) | 58,6% |
 
-No se han publicado en la informacion disponible resultados de otros benchmarks (MMLU, HumanEval, GSM8K, etc.).
+El resto de benchmarks y comparativas con modelos similares no están publicados en la información disponible; solo se reporta IFEval bajo el protocolo descrito. La evaluación se realizó en bfloat16, greedy, recortando la respuesta en el primer token de fin de turno, con semilla 0 y bajo el identificador `reference/a40_cut`.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia para un modelo de 8.030.261.248 parametros, los pesos en bfloat16 ocupan aproximadamente 16 GB (el repositorio mide 16,1 GB); la cuantizacion a 8 bits o 4 bits reduce esa cifra, pero el autor no publica estimaciones.
-- GPU recomendadas: el autor solo documenta el entrenamiento en una NVIDIA H200; no hay recomendaciones de inferencia.
-- Cabe en GPU de consumo: no disponible en la informacion proporcionada.
-- Opciones de despliegue: transformers 5.x (la configuracion usa `rope_parameters` y `dtype`) y vLLM (el benchmark evaluo con vLLM 0.31.0). No se mencionan llama.cpp, Ollama ni TGI, aunque el tag del Hub incluye `text-generation-inference` y `endpoints_compatible`.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en bfloat16 (16 bit): alrededor de 16 GB de pesos más KV cache; el tamaño del repositorio es de 16,1 GB.
+- En cuantización de 8 bits (por ejemplo, FP8/Q8_0) se estiman ~8-9 GB de pesos; en 4 bits (Q4_0/AWQ) ~4-5 GB más overhead, suficiente para GPUs de consumo con 8-12 GB.
+- GPUs recomendadas para bfloat16 nativo: NVIDIA H100, H200, A100 (40/80 GB), L40S. Para cuantización de 8 bits: RTX 4090 (24 GB) y A6000 (48 GB) con margen amplio; en 4 bits cabe en RTX 3090/4090/4080 e incluso en GPUs de 8 GB con ventana reducida.
+- Despliegue: vLLM (versión 0.31.0 usada en el benchmark), transformers 5.x (necesario por el uso de `rope_parameters` y `dtype` en la configuración), llama.cpp/Ollama mediante conversión a GGUF no incluida en el repositorio, TGI (etiqueta `text-generation-inference` presente en los metadatos).
+- Latencia y throughput estimados no disponibles; el benchmark solo reporta tiempos de entrenamiento (~3,6 GPU-horas en una H200) no de inferencia.
+- Importante: la model card advierte que volver a puntuar el mismo modelo en otro trabajo puede mover IFEval entre 1,7 y 2,2 puntos en el mismo tipo de GPU y hasta 3,0 entre tipos de GPU; comparar métodos solo dentro de un mismo trabajo de evaluación.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento IFEval | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | IFEval (referencia) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Llama-3-8B-l8tr-TN-100k | 8.030.261.248 | 1.024 tokens de entrenamiento | 58,6% | Meta Llama 3 Community License | Publico en Hugging Face |
-| `ytu-ce-cosmos/Turkish-Llama-8b-v0.1` (objetivo sin ajustar) | no disponible | no disponible | 24,2% | no disponible en la informacion proporcionada | Publico en Hugging Face |
-| `matched-ports-anon/Llama-3-8B-donor-B-100k` (donante) | no disponible | no disponible | no disponible | no disponible en la informacion proporcionada | Publico en Hugging Face |
+| Llama-3-8B-l8tr-TN-100k | 8,03B | 1.024 tokens de entrenamiento | 58,6% | Meta Llama 3 Community | Hugging Face, 45 descargas |
+| `ytu-ce-cosmos/Turkish-Llama-8b-v0.1` (sin ajustar) | 8,03B | no disponible | 24,2% | Meta Llama 3 Community | Hugging Face |
+| `matched-ports-anon/Llama-3-8B-donor-B-100k` (donor) | 8B (familia Llama 3) | no disponible | no disponible | Meta Llama 3 Community | Hugging Face |
+| `NousResearch/Meta-Llama-3-8B-Instruct` (familia base) | 8,03B | 8.192 tokens nativo Llama 3 | no disponible | Meta Llama 3 Community | Hugging Face |
 
-No se dispone de datos de otros modelos comparables en la informacion proporcionada.
+El modelo de referencia del propio benchmark (T5, primer 5% del ajuste) obtiene 40,1% en IFEval. No hay otras comparativas numéricas publicadas en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Uso previsto exclusivamente como referencia de benchmark; el autor declara explicitamente que no es un producto conversacional y que queda fuera de alcance su uso como asistente, en productos o en aplicaciones medicas, legales o financieras.
-- Solo recibio ajuste supervisado: sin optimizacion de preferencias, sin ajuste de seguridad y sin evaluacion de seguridad; puede generar texto falso, danino u ofensivo.
-- Una sola receta y una sola semilla: en los pares de semillas del articulo, reentrenar movio IFEval hasta 3,2 puntos.
-- Volatilidad de la evaluacion: reevaluar el mismo modelo en otro trabajo movio IFEval entre 1,7 y 2,2 puntos en el mismo tipo de GPU y hasta 3,0 puntos entre tipos de GPU; los metodos solo deben compararse dentro de un mismo trabajo de evaluacion.
-- La receta contiene Persona-IF, escrita para los tipos de restriccion que prueba IFEval, por lo que la mejora en IFEval es esperable; se desconoce el solapamiento entre los datos de preentrenamiento del objetivo e IFEval.
-- Los datos de entrenamiento son mayoritariamente en ingles; la calidad en turco o en el dominio del modelo base mas alla de las tareas reportadas no se midio.
-- El benchmark puntuo todos los modelos de la familia con la plantilla de chat de `NousResearch/Meta-Llama-3-8B-Instruct` en un commit fijado; el `chat_template.jinja` incluido aqui es la plantilla guardada con el tokenizador en el momento del entrenamiento.
-- Es una copia en bfloat16; los pesos float32 no se publican y las diferencias respecto a ellos estan en el orden del redondeo de bfloat16.
-- Licencia Meta Llama 3 Community License: restricciones de uso comercial y obligaciones de la Acceptable Use Policy; el modelo es derivado de Meta Llama 3.
-- La licencia de los datos de entrenamiento (Tulu 3 SFT mixture, version OLMo 2) no esta unificada en su model card; algunas partes son ODC-BY.
+- Solo se entrenó con una receta y una semilla; en los pares de semillas del paper, reentrenar con otra semilla movió IFEval hasta 3,2 puntos.
+- La receta de datos contiene Persona-IF, escrita para los tipos de restricción que evalúa IFEval, por lo que parte de la mejora en IFEval es esperable por diseño de los datos; se desconoce si hay solapamiento entre el preentrenamiento del target y IFEval.
+- Los datos de entrenamiento son mayoritariamente en inglés; no se midió calidad en turco ni en dominios específicos más allá de las tareas reportadas.
+- No se aplicó optimización de preferencias, ajuste de seguridad ni evaluación de seguridad; el modelo puede producir texto falso, dañino u ofensivo.
+- Solo se publican los pesos en bfloat16; las diferencias respecto a los pesos float32 de entrenamiento están al nivel del redondeo de bfloat16.
+- La plantilla de chat usada por el benchmark es la de `NousResearch/Meta-Llama-3-8B-Instruct` en un commit fijado; el `chat_template.jinja` del repositorio es el guardado con el tokenizer en entrenamiento y puede diferir del usado en la evaluación canónica.
+- Uso comercial: la licencia Meta Llama 3 Community permite ciertos usos comerciales con obligaciones, pero la model card indica explícitamente que este checkpoint no está pensado para productos, asistentes, ni usos médicos, legales o financieros, y que se limita a referencia de benchmark.
+- Licencia de los datos: partes de la mezcla Tulu 3 SFT están bajo ODC-BY; la tarjeta del dataset no declara una licencia única sobre todo el conjunto.
+- Repositorio con solo 45 descargas y 0 likes, creado el 22 de diciembre de 2026; no hay evidencia de mantenimiento continuado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/matched-ports-anon/Llama-3-8B-l8tr-TN-100k
-- Modelo base: https://huggingface.co/ytu-ce-cosmos/Turkish-Llama-8b-v0.1
+- Modelo base del target: https://huggingface.co/ytu-ce-cosmos/Turkish-Llama-8b-v0.1
 - Familia base: https://huggingface.co/NousResearch/Meta-Llama-3-8B
-- Donante del benchmark: https://huggingface.co/matched-ports-anon/Llama-3-8B-donor-B-100k
-- Dataset de entrenamiento: https://huggingface.co/datasets/allenai/tulu-3-sft-olmo-2-mixture-0225
-- Articulo del benchmark: no disponible (anonimo para revision en el momento de la publicacion)
+- Modelo donor del benchmark: https://huggingface.co/matched-ports-anon/Llama-3-8B-donor-B-100k
+- Dataset Tulu 3 SFT OLMo 2: https://huggingface.co/datasets/allenai/tulu-3-sft-olmo-2-mixture-0225
+- Licencia (referenciada en el repositorio): `LICENSE` y `USE_POLICY.md` del proyecto Meta Llama 3
+- Paper del benchmark: no disponible en los enlaces proporcionados (el identificador es "Did the Tuning Arrive? Matched Native References for Chat Vectors on 36 Continually Pretrained Models")

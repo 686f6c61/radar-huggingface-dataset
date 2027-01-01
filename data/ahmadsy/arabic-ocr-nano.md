@@ -1,90 +1,85 @@
 # ahmadsy/arabic-ocr-nano
 
 ## Resumen
-Arabic OCR Nano es un sistema de OCR de código abierto para texto árabe impreso desarrollado por el usuario ahmadsy. Su objetivo es leer páginas árabes escaneadas y devolver el texto en orden de lectura junto con las cajas delimitadoras de cada línea. Está diseñado para ser extremadamente ligero: 1,85 millones de parámetros en total (un detector de líneas de 0,93M y un reconocedor CRNN-CTC de 0,92M), lo que permite ejecutarlo en CPU o en dispositivos de borde.
+Arabic OCR Nano v0.4 es un sistema de OCR para paginas impresas de libros en arabe desarrollado por el autor ahmadsy. No es un unico modelo, sino un pipeline completo de deteccion y reconocimiento de lineas de texto compuesto por varios modelos pequenos (finder U-Net, dos lectores CRNN-CTC y un modelo de lenguaje de caracteres) que en conjunto suman 7,2 millones de parametros y ocupan unos 29 MB de pesos. El sistema devuelve el texto en orden de lectura, cajas por linea, una puntuacion de duda por palabra y una calificacion de calidad de pagina.
 
-El sistema incorpora desde la versión v0.3 un modelo de lenguaje de caracteres de 0,47M parámetros que se utiliza en una búsqueda por haz CTC para mejorar la selección de candidatos. Con ONNX Runtime y sin modelo de lenguaje, procesa una página en unos 0,6 segundos en CPU; con PyTorch y el modelo de lenguaje, entre 1,5 y 2 segundos por página.
-
-Es relevante ahora porque los modelos OCR de visión-lenguaje de gran tamaño ofrecen mayor precisión, pero este sistema demuestra que es posible alcanzar resultados competitivos en OCR árabe impreso con recursos mínimos, superando a Tesseract 5.4 y PP-OCRv5 en conjuntos de datos externos según el autor. La licencia CC BY-SA 4.0 permite uso comercial, lo que facilita su adopción en proyectos de digitalización documental.
+La relevancia del proyecto reside en su enfoque on-device: todos los componentes son lo bastante pequenos para ejecutarse en una CPU convencional y en el navegador, sin subir imagenes a servidores externos. La version 0.4 introduce lectura conjunta por dos lectores sobre cada linea, lineas de mayor altura (48 px frente a 32 px), marcado de palabras dudosas mediante un tercer lector legacy, lectura de notas a pie latinas de izquierda a derecha y preservacion de numeros elevados de nota. Existe una demo web que procesa imagenes individuales, colecciones y libros PDF completos, y exporta TXT, Markdown, Word, JSON o ZIP.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline de dos etapas: detector de líneas U-Net (0,93M) + reconocedor CRNN-CTC con tronco convolucional y BiLSTM (0,92M); modelo de lenguaje de caracteres GRU de 2 capas opcional (0,47M) |
-| Parametros totales | 1,85M (detector + reconocedor); 2,32M con el modelo de lenguaje |
+| Arquitectura | Pipeline de deteccion y reconocimiento: U-Net para deteccion de lineas, CRNN-CTC (tronco convolucional + BiLSTM) para reconocimiento y GRU de caracteres para el modelo de lenguaje; sistema de duda con lector legacy |
+| Parametros totales | 7,2 M (finder 0,93 M; lectores 1,46 M cada uno; LM 1,04 M; sistema de duda 0,93 M + 0,93 M + 0,47 M) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo de visión; procesa recortes de línea de 32 px de alto) |
-| Tipos de cuantizacion | fp32 (ONNX) e int8 (ONNX); safetensors para PyTorch |
-| Idiomas soportados | Árabe (impreso); el reconocedor incluye dígitos, puntuación y caracteres latinos en su vocabulario de 642 tokens |
-| Licencia | CC BY-SA 4.0 (pesos); MIT (código) |
-| Formato de pesos | ONNX (fp32 e int8) y PyTorch safetensors |
+| Longitud de contexto | No aplica como contexto de texto; las lineas se procesan a 48 px de altura |
+| Tipos de cuantizacion | ONNX int8 disponible en los archivos v0.3 (det, rec, lm); pesos completos en safetensors, ONNX y NPZ para los LM |
+| Idiomas soportados | Arabe (ar); notas a pie en latin (lectura izquierda a derecha) |
+| Licencia | Codigo MIT, pesos CC BY-SA 4.0 (uso comercial permitido) |
+| Formato de pesos | Safetensors (PyTorch, tambien para fine-tuning), ONNX y NPZ |
 
 ## Arquitectura y entrenamiento
-El sistema se compone de dos redes entrenadas desde cero. El detector de líneas es una U-Net de 0,93M de parámetros que predice los núcleos de las líneas de texto y, a partir de la máscara resultante, genera las cajas delimitadoras. El reconocedor es una CRNN-CTC de 0,92M de parámetros con un tronco convolucional seguido de una BiLSTM, que opera sobre recortes de línea de 32 píxeles de alto y produce 642 tokens de salida (letras árabes con harakat, dígitos, puntuación y latino). El orden de lectura (columnas, versos, tablas simples) se determina mediante reglas aplicadas a las cajas de línea.
+El sistema se compone de cuatro bloques: un line finder basado en U-Net que predice nucleos de linea y genera cajas delimitadoras (0,93 M parametros, archivo `b4_det`); dos lectores CRNN-CTC independientes, cada uno con tronco convolucional y BiLSTM, entrenados con dos semillas distintas y operando sobre lineas de 48 px (1,46 M parametros cada uno, `b4_rec` y `b4_rec2`); y un modelo de lenguaje de dos capas GRU por caracter con 320 unidades embebido en la busqueda por haz CTC (1,04 M, `b4_lm`). El sistema de duda (M1) reutiliza un finder, un lector y un LM mas antiguos (0,93 M + 0,93 M + 0,47 M) para emitir una segunda opinion y marcar palabras con discrepancias o letras inciertas. El orden de lectura (columnas, notas a pie, indices, verso) se resuelve con reglas sobre las cajas de linea.
 
-En la versión v0.3 se añadió un modelo de lenguaje de caracteres de 0,47M de parámetros (GRU de 2 capas sobre letras base) que se integra en una búsqueda por haz CTC (ancho 16) para re-puntuar los candidatos del reconocedor. Este modelo de lenguaje solo está disponible en el backend de PyTorch. La versión v0.2 reintrenó el reconocedor con líneas reales de libros escaneados, reduciendo el CER en 50 libros no vistos del 14,9% al 10,7%. En v0.3, con el modelo de lenguaje y la lectura de imágenes de una sola línea, el CER de página pasó del 7,44% al 6,71% en 224 páginas nuevas de 43 libros de Wikisource. No se menciona el número de tokens de entrenamiento, la composición exacta del dataset ni el uso de RLHF o DPO.
+La version 0.4 anade lectura conjunta linea a linea (cada lector puntua la respuesta del otro), etiquetas corregidas para alinear la transcripcion con lo impreso (hamza y ya final), un mejor detector de lineas en escaneos desgastados y con motas, y lectura de numeros de nota elevados como (1). El entrenamiento se realizo desde cero por el autor. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni los metodos de alineacion o refinamiento posteriores.
 
 ## Capacidades
-- Reconocimiento de texto árabe impreso en páginas completas, con orden de lectura y cajas delimitadoras por línea.
-- Lectura de imágenes de una sola línea de forma directa (desde v0.3).
-- Soporte de dígitos, puntuación y caracteres latinos en el vocabulario del reconocedor.
-- Salida con niveles de confianza por línea (puntuación mínima entre los caracteres de la línea), útil para detectar líneas erróneas.
-- Funcionamiento en CPU y en dispositivos de borde sin GPU (ONNX Runtime).
-- Capacidad de ajuste fino mediante el backend de PyTorch (safetensors).
-- Procesamiento por lotes de varias imágenes con salida JSONL (texto, cajas y confianzas).
-- No dispone de tool calling, modo thinking, visión general, audio ni otras capacidades generativas.
+- OCR de texto impreso en arabe: devuelve texto en orden de lectura con cajas por linea.
+- Puntuacion de duda por palabra y marcado de palabras inciertas (`⟦word⟧`), con una segunda opinion de un lector legacy.
+- Calificacion de calidad de pagina: "looks clean" o "check this page".
+- Lectura de notas a pie latinas en direccion izquierda a derecha.
+- Conservacion de numeros elevados de nota como (1).
+- Lectura de paginas de indice fila a fila (titulo junto a numero de pagina).
+- Manejo de escaneos desgastados y con ruido mediante un detector de lineas mejorado.
+- Procesamiento por lotes de imagenes y de libros PDF completos con la demo web.
+- Exportacion a TXT, Markdown, Word, JSON y ZIP.
+- Ejecucion en CPU y en navegador sin subir datos a servidores.
+- Modo sin marcado (`Book(marks=False)`) con aproximadamente un cuarto menos de tiempo.
 
 ## Casos de uso
-- Digitalización de libros impresos: el modelo procesa páginas escaneadas y devuelve el texto en orden de lectura, adecuado para bibliotecas y archivos que necesitan convertir colecciones árabes a texto plano con recursos de CPU.
-- Procesamiento de documentos en servidores sin GPU: al ejecutarse con ONNX Runtime en CPU (0,6 s por página) y ocupar solo 7,5 MB, puede desplegarse en entornos con recursos limitados.
-- Integración en aplicaciones de escritorio o móviles: el tamaño reducido (menos de 8 MB) permite ejecución local en dispositivos de borde, sin enviar imágenes a la nube.
-- Detección de errores en OCR: los niveles de confianza por línea permiten marcar automáticamente las líneas con probabilidad inferior a 0,5 para una revisión manual posterior.
-- Extracción de texto de PDF renderizados o capturas de pantalla con texto árabe impreso, como informes o artículos periodísticos.
-- Ajuste fino para dominios específicos: el backend de PyTorch con pesos safetensors permite reintrenar el reconocedor con datos propios (por ejemplo, formularios o fuentes concretas) para mejorar la precisión en un corpus especializado.
-- Digitalización de tablas simples y columnas: las reglas sobre las cajas de línea reconstruyen el orden de lectura en diseños sencillos.
+- Digitalizacion masiva de libros arabes impresos: el pipeline procesa imagenes de pagina o PDF completos y genera texto en orden de lectura junto con un porcentaje de palabras marcadas como dudosas, lo que permite automatizar la conversion de fondos bibliotecarios con revision humana focalizada solo en las palabras inciertas.
+- Revision humana asistida de transcripciones: al marcar unicamente las palabras con puntuacion baja o discrepancias entre lectores, un operador puede concentrarse en un subconjunto pequeno de palabras por pagina en lugar de revisar todo el texto.
+- Escaneo de articulos y notas academicas: la lectura separada de notas a pie latinas (izquierda a derecha) y la preservacion de numeros de nota elevados permiten recuperar articulos con citas al pie sin mezclar direcciones de texto.
+- Extraccion de indices y tablas de contenidos: la lectura fila a fila de paginas de indice devuelve pares titulo-numero de pagina utilizables para generar indices estructurados en JSON.
+- Integracion en aplicaciones web de escritorio o moviles que no pueden enviar contenidos a la nube: los modelos caben en una CPU convencional y se ejecutan con ONNX Runtime y NumPy, lo que permite lectura de documentos confidenciales en el dispositivo.
+- Prototipado en entornos sin GPU: el tamano de 29 MB de pesos y la ejecucion en CPU reducen el coste de infraestructura para experimentos de investigacion sobre OCR arabe.
+- Automatizacion de flujos bibliotecarios: la exportacion a JSONL con palabras, dudas, marcas, cajas de linea y calificacion de pagina se puede conectar a pipelines internos de catalogacion.
 
 ## Benchmarks y rendimiento
-Los resultados declarados por el autor (no verificados) son:
+Datos declarados por el autor (no verificados). Metrica: CER (Character Error Rate, menor es mejor), receta KITAB, con el scorer de Nuqta OCR (arXiv 2612.03484).
 
-| Conjunto de datos | Métrica | Valor |
-|---|---|---|
-| SARD (parte reservada) | CER (%, sin marcas) | 1,2 |
-| KITAB-Bench hindawi (parte reservada) | CER (%, sin marcas) | 8,3 |
-| Misraj documentos reales (parte reservada) | CER (%, sin marcas) | 20,2 |
+| Conjunto de evaluacion | Tamano | CER (%) | Verificado |
+|---|---|---|---|
+| SARD (parte regular) | 240 paginas | 0,89 | No |
+| KITAB-Bench hindawi | 200 paginas | 2,85 | No |
+| Misraj-DocOCR | 400 paginas | 20,56 | No |
 
-El autor indica que, en sus pruebas reservadas con conjuntos impresos externos, el modelo obtuvo un CER inferior a Tesseract 5.4 y PP-OCRv5, aunque los modelos OCR de visión-lenguaje grandes siguen siendo más precisos. No se han publicado resultados de benchmarks adicionales en la información disponible.
+Notas del autor: los conjuntos SARD y KITAB ya se usaron para ajustar ajustes en versiones anteriores (R-028), aunque las puntuaciones declaradas son frescas; no se usaron elementos del bench para entrenar ni para elegir ajustes. No se han publicado resultados comparativos con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada: no disponible; el modelo está diseñado para CPU y dispositivos de borde. El tamaño de los pesos (7,5 MB en total, 1,9 MB el modelo de lenguaje) sugiere un consumo mínimo de memoria.
-- GPU recomendadas: no se especifican; al ser un modelo de 1,85M de parámetros, cualquier GPU moderna es sobrada, pero el caso de uso principal es CPU.
-- Cabe en cualquier GPU de consumo e incluso en CPU sin GPU dedicada.
-- Opciones de despliegue: ONNX Runtime (CPU o GPU), PyTorch (para ajuste fino), paquete Python `arabic-ocr-nano` con extras `[onnx]` o `[torch]`, y descarga mediante `huggingface-cli`.
-- Latencia y throughput: aproximadamente 0,6 s por página en CPU con ONNX Runtime (sin modelo de lenguaje); 1,5–2 s por página en CPU con PyTorch y el modelo de lenguaje (unas 1,7 veces más lento que v0.2).
+- VRAM estimada para inferencia: practicamente nula; el sistema completo cabe en CPU con unos 29 MB de pesos.
+- GPU recomendadas: no requiere GPU; cualquier CPU moderna es suficiente. Para lotes masivos, una GPU consumer de gama baja o media aceleraria el procesamiento.
+- Cabe en GPU consumer: si, en cualquier GPU, aunque no es necesario.
+- Opciones de despliegue: ONNX Runtime y NumPy (sin PyTorch), PyTorch (safetensors), y ejecucion en el navegador; la demo web usa el camino ONNX.
+- Latencia y throughput: no disponible; el autor indica que `Book(marks=False)` reduce el tiempo aproximadamente un cuarto, y que en 57 paginas de comprobacion (73.558 caracteres) el camino ONNX produjo el mismo texto y marcas que `Book()` en todas las paginas.
+- Memoria de pesos: 29 MB para el sistema v0.4 completo.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parámetros | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Arabic OCR Nano | 1,85M (+0,47M LM) | U-Net + CRNN-CTC + LM opcional | CC BY-SA 4.0 (pesos), MIT (código) | Hugging Face, GitHub, demo en Spaces |
-| Tesseract 5.4 | No disponible | Motor OCR clásico | Apache 2.0 | Ampliamente disponible |
-| PP-OCRv5 | No disponible | Pipeline OCR de PaddleOCR | Apache 2.0 | Disponible en PaddleOCR |
-| Modelos OCR de visión-lenguaje grandes | No disponible | VLM | Variable | Variable |
-
-Según el autor, Arabic OCR Nano supera a Tesseract 5.4 y PP-OCRv5 en CER en conjuntos impresos externos, pero los modelos OCR de visión-lenguaje grandes son más precisos. No se dispone de datos comparativos detallados de parámetros, contexto o rendimiento para el resto de modelos.
+No disponible. En la informacion proporcionada no se incluyen modelos comparables con sus especificaciones y resultados.
 
 ## Limitaciones y advertencias
-- El modelo está especializado únicamente en árabe impreso; no cubre escritura manuscrita ni otros idiomas.
-- El CER en documentos reales (Misraj) es del 20,2%, considerablemente superior al de conjuntos más limpios, lo que indica degradación en escaneos reales.
-- Los niveles de confianza por línea no son probabilidades calibradas; el umbral de 0,5 debe validarse en páginas propias.
-- El modelo de lenguaje solo está disponible en el backend de PyTorch; el backend ONNX utiliza decodificación greedy sin él.
-- El orden de lectura se basa en reglas sobre cajas de línea y solo cubre columnas, versos y tablas simples; diseños complejos pueden producir orden incorrecto.
-- Los resultados de benchmarks son declarados por el autor y no están verificados.
-- La licencia CC BY-SA 4.0 exige compartir las obras derivadas bajo la misma licencia; el uso comercial está permitido.
-- No se dispone de información sobre sesgos, datos de entrenamiento ni número de tokens, lo que dificulta evaluar su robustez en dominios no vistos.
+- Los benchmarks declarados no estan verificados y los conjuntos SARD y KITAB se usaron previamente para ajustar configuraciones, por lo que los resultados pueden no ser completamente independientes.
+- El CER de 20,56 % en Misraj-DocOCR indica un rendimiento notablemente peor en documentos con caracteristicas distintas a las de los conjuntos de entrenamiento.
+- No se detallan el volumen de datos de entrenamiento, la composicion del dataset ni los procedimientos de limpieza; puede haber solapamiento entre entrenamiento y algunos conjuntos de evaluacion (el autor menciona "overlap" sin detallar).
+- El sistema esta orientado a texto impreso en arabe; no se documenta soporte para texto manuscrito.
+- ONNX y NumPy redondean distinto que PyTorch, de modo que decisiones ajustadas entre dos lecturas podrian invertirse en casos limite (aunque en 57 paginas de comprobacion coincidio en todas).
+- La lectura de orden (columnas, notas a pie, indices, verso) depende de reglas sobre cajas; layouts atipicos pueden producir errores de orden.
+- La licencia CC BY-SA 4.0 sobre los pesos exige atribucion y compartir derivados bajo la misma licencia; el codigo MIT es mas permisivo.
+- Al ser un proyecto con 0 descargas y 0 likes en el momento de la ficha, la validacion externa es practicamente inexistente.
+- El modelo de duda marca palabras inciertas, pero esas marcas no corrigen errores: requieren revision humana.
 
 ## Enlaces
 - Hugging Face: https://huggingface.co/ahmadsy/arabic-ocr-nano
-- Model card en árabe: https://huggingface.co/ahmadsy/arabic-ocr-nano/blob/main/README.ar.md
-- Demo en Spaces: https://huggingface.co/spaces/ahmadsy/arabic-ocr-nano-demo
-- Código en GitHub: https://github.com/ahmadmhmdsy/arabic-ocr-nano
+- Demo en el navegador: https://huggingface.co/spaces/ahmadsy/arabic-ocr-nano-demo
+- Repositorio en GitHub: https://github.com/ahmadmhmdsy/arabic-ocr-nano
+- Version en arabe del README: https://huggingface.co/ahmadsy/arabic-ocr-nano/blob/main/README.ar.md
+- Scorer KITAB de Nuqta OCR (paper citado): arXiv 2612.03484

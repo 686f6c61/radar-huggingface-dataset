@@ -5,7 +5,7 @@
   "author": "SunnyLabs",
   "url": "https://huggingface.co/SunnyLabs/WonderMotionNet-527",
   "created_at": "2026-12-31T09:46:07.000Z",
-  "updated_at": "2026-12-31T09:59:21.000Z",
+  "updated_at": "2026-12-31T18:33:25.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "keypoint-detection",
@@ -27,7 +27,7 @@
     "license:apache-2.0",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": null,

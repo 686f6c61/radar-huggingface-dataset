@@ -1,102 +1,104 @@
 # casanovalonso/Qwen4-35B-A3B-Pumita-2.25bpw
 
 ## Resumen
+Qwen4-35B-A3B-Pumita-2.25bpw es una cuantización del modelo base Qwen/Qwen4-35B-A3B, un modelo de mezcla de expertos (MoE) de 35B parámetros totales y 3B activos, publicada por el usuario casanovalonso. El pack Pumita reduce los pesos enrutados a 2,25 bits por peso (bpw) mediante grupos de 64 pesos en 18 bytes (incluida su escala) y una tabla circular uniforme H64 que cubre los 10.240 expertos, ocupando 8,44 GiB en pesos de expertos. El repositorio completo ocupa 50,9 GB e incluye el modelo MTP oficial, tokenizador y pesos de destino.
 
-Qwen4-35B-A3B-Pumita-2.25bpw es una cuantizacion de muy baja precision del modelo MoE Qwen4-35B-A3B de Qwen, realizada por el usuario casanovalonso dentro del ecosistema Pumita/Caldera. El archivo `.basalt` resultante ocupa 25.322.475.195 bytes (23,58 GiB) y esta disenado para ejecutarse en GPUs AMD Radeon mediante ROCm/HIP, con un sistema de referencia compuesto por una RX 9070 XT de 16 GiB de VRAM y 32 GiB de RAM.
+La propuesta es relevante porque demuestra inferencia de un MoE de 35B parámetros en una GPU de consumo AMD RX 9070 XT de 16 GiB mediante el runtime propio Caldera (HIP 7.2.1) y decodificación especulativa MTP calibrada (DFlash2). Se reportan 292,11 tok/s en decodificación streaming y una reducción de la mediana de tiempo hasta el primer token de 1.881,21 ms a 281,50 ms con prefill exacto en gfx1201. No es compatible con cargadores GGUF ni Transformers estándar: requiere el ecosistema Pumita/Caldera.
 
-La relevancia de esta ficha radica en que no es una cuantizacion convencional en GGUF ni safetensors: es un formato propietario (`.basalt`) que requiere un lector especifico con soporte H64, el build Pumita de Caldera. Los expertos enrutados (10.240 expertos) se codifican con un esquema de codificacion uniforme circular H64 que ocupa 18 bytes por grupo de 64 pesos, incluyendo la escala, y consume 8,44 GiB solo para los pesos de expertos. El resto de secciones no enrutadas provienen de la base Caldera STQ 3.000bpw de 16 GB.
+## Especificaciones técnicas
 
-El modelo esta etiquetado con licencia Apache-2.0 y pipeline de text-generation. Aunque la model card no describe capacidades detalladas del modelo base, el uso de Qwen4-35B-A3B como referencia indica una arquitectura Mixture-of-Experts orientada a generacion de texto y razonamiento, con 35B de parametros totales y 3B activos por token segun la nomenclatura estandar del nombre.
-
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | No disponible en la model card proporcionada; el nombre del modelo base (Qwen4-35B-A3B) indica Mixture-of-Experts |
-| Parametros totales | No disponible explicitamente en la model card; el nombre indica 35B |
-| Parametros activos | No disponible explicitamente en la model card; el nombre indica 3B (A3B) |
-| Longitud de contexto | No disponible en la model card; el sistema de referencia arranca con contexto 1024 |
-| Tipos de cuantizacion | 2.25 bpw promedio en proyecciones de expertos enrutados (H64, escala incluida, 18 bytes por grupo de 64 pesos); secciones no enrutadas procedentes de Caldera STQ 3.000bpw |
+| Arquitectura | Mezcla de expertos (MoE) derivada de Qwen/Qwen4-35B-A3B; runtime propietario Pumita/Caldera |
+| Parámetros totales | 35B (según el identificador del modelo base) |
+| Parámetros activos | 3B (según el identificador del modelo base) |
+| Longitud de contexto | No disponible en la información proporcionada (el ejemplo de lanzamiento usa contexto 1.024) |
+| Tipos de cuantización | 2,25 bpw enrutados; grupos de 64 pesos en 18 bytes con escala; tabla circular uniforme H64 sobre 10.240 expertos |
 | Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | .basalt (formato propietario, requiere lector Caldera con soporte H64; no compatible con Transformers ni GGUF) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | `.basalt` (Pumita-2.25-official-MTP.basalt) y `cal.bin` (banco de expertos de borrador calibrados, 216 MiB) |
+| Tamaño del repositorio | 50,9 GB |
+| Verificación | SHA-256 del modelo: `496135d9dde2ac065ca28f6be433a767fc6721ef8f6fde02d54b2e993a9e7bbf`; SHA-256 de cal.bin: `e856dc9859e2451f9de97774ed0f602357e7feac27e2094c5094b992d2345e7e` |
 
 ## Arquitectura y entrenamiento
+El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 35B parámetros totales y 3B activos. Esta publicación no es un entrenamiento nuevo, sino una cuantización post-entrenamiento (relación `quantized` respecto al modelo base). El pack Pumita aplica cuantización por grupos de 64 pesos enrutados a 18 bytes por grupo, incluida la escala, y distribuye los 10.240 expertos lógicos sobre una tabla circular uniforme H64. Los pesos de los expertos ocupan 8,44 GiB. El archivo MTP incluye tokenizador, pesos de destino y una capa de borrador reconstruida a partir de Qwen en BF16; el banco `cal.bin` aporta expertos H64 de borrador calibrados sobre el pack de 2,25 bpw y probados con ambos packs (2,25 y 2,75).
 
-El modelo cuantizado mantiene la arquitectura del modelo base Qwen/Qwen4-35B-A3B, que segun la nomenclatura corresponde a un Mixture-of-Experts con 35B de parametros totales y 3B activos por token. Los 10.240 expertos enrutados se codifican con H64 uniforme circular, un esquema que asigna 18 bytes por grupo de 64 pesos (incluyendo la escala) y que ocupa 8,44 GiB para todos los pesos de experto. El resto de secciones del archivo proviene de la base Caldera STQ 3.000bpw de 16 GB.
-
-La cuantizacion de los pesos enrutados se realizo desde los pesos BF16 originales de Qwen/Qwen4, usando H64 calibrado por activaciones. La model card indica que el formato y contenido son identicos al archivo anterior `Qwen4-35B-A3B-Trellis-H64.basalt`, por lo que los usuarios que ya dispongan de ese archivo pueden reutilizarlo o renombrarlo localmente. No se detalla informacion sobre datos de entrenamiento, RLHF/DPO ni innovaciones tecnicas del modelo base en la model card proporcionada.
+No se detallan en la información disponible los datos de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF o DPO). La innovación técnica destacable del pack es la combinación de cuantización extrema con decodificación especulativa MTP calibrada y prefill exacto en arquitecturas AMD gfx1201, con un lector que exige los 10.240 slots lógicos de expertos y detiene la carga estricta si el presupuesto o el mapa de slots están incompletos.
 
 ## Capacidades
-
-- Generacion de texto: es el pipeline declarado (`text-generation`).
-- Los tags incluyen `moe` y `quantized`, lo que confirma la naturaleza Mixture-of-Experts del modelo cuantizado.
-- No se describen en la model card capacidades especificas de razonamiento, codigo, matematicas, vision, tool calling, agentes o multilingue; no disponible.
-- Modo de pensamiento (etiquetas think): no disponible en la model card.
-- El modelo base Qwen4-35B-A3B determina las capacidades reales; esta ficha no documenta esas capacidades por separado.
+- Generación de texto autoregresiva (pipeline `text-generation`).
+- Razonamiento y matemáticas: evaluado con subconjunto MMLU de 8 preguntas por materia (369/456 respuestas correctas, 80,92%).
+- Generación de código: 139/164 completados Python greedy en HumanEval (pass@1 de 84,76%).
+- Decodificación especulativa con MTP calibrada o DFlash2, con salida greedy idéntica al modo plano en las pruebas realizadas.
+- Prefill exacto opcional (`--exact-prefill`) en gfx1201 para acelerar el primer token.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Soporte de tool calling, agentes y visión: no disponible en la información proporcionada.
 
 ## Casos de uso
-
-- Ejecucion local en GPU AMD Radeon: el caso de uso principal documentado es correr el modelo en una RX 9070 XT (16 GiB) con 32 GiB de RAM, usando ROCm/HIP 7.2.1 y el lector Caldera H64. Adecuado porque el formato `.basalt` esta optimizado para ese heap de memoria y evita depender de CUDA.
-- Prototipado de inferencia MoE en hardware de consumo AMD: la cuantizacion 2.25 bpw reduce los pesos de expertos a 8,44 GiB, permitiendo cargar un modelo de 35B en una GPU de 16 GiB si se combina con lecturas directas desde SSD para la tabla de embeddings de 10,73 GiB por capa.
-- Experimentacion con cuantizaciones de muy baja precision: util para investigadores que estudian el impacto de 2,25 bpw (perplejidad 4,99997, KL 0,16817 nats) frente a cuantizaciones superiores como Pumita 2.75.
-- Integracion en un chat local mediante API: la documentacion del autor incluye una guia de instalacion manual en Windows y una API de chat local, apta para entornos de desarrollo sin GPU NVIDIA.
-- Reproduccion de regresion y comparativas de calidad: la guia del autor define una regresion de cinco peticiones que permite verificar que el lector H64 produce resultados consistentes con la cuantizacion.
-- Evaluacion de formatos propietarios frente a GGUF/safetensors: caso de estudio para equipos que valoran alternativas de almacenamiento de pesos MoE fuera del ecosistema Transformers.
-- Despliegue con un unico usuario y contexto reducido: el sistema de referencia arranca con un usuario y contexto 1024, por lo que es adecuado para cargas de un solo hilo de conversacion corto.
+- Generación de código en local sobre GPU de consumo: el modelo obtiene 139/164 en HumanEval y puede ejecutarse en una RX 9070 XT de 16 GiB con el runtime Caldera, lo que permite completados Python sin enviar código a servicios externos.
+- Asistente de chat interactivo en estación de trabajo AMD: con DFlash2 y contexto 1.024, el primer token llega en una mediana de 281,50 ms, adecuado para conversación con baja latencia percibida.
+- Servicio de inferencia con requisitos estrictos de memoria: los 8,44 GiB de pesos de expertos permiten desplegar un MoE de 35B en 16 GiB de VRAM más 32 GiB de RAM del sistema, con carga estricta que verifica la colocación completa de expertos.
+- Procesamiento por lotes de prompts cortos y medianos: en 164 prompts HumanEval de 102-466 tokens, el tiempo total de solicitud pasó de 368,47 s a 83,05 s con prefill emparejado, lo que sirve para tareas de evaluación o generación masiva.
+- Evaluación comparativa de cuantizaciones: el pack incluye métricas de KL y perplejidad frente a BF16 (KL 0,16817, perplejidad 4,99997), útil para investigadores que estudien el compromiso calidad/memoria en MoE.
+- Experimentación con decodificación especulativa: el modo calibrado MTP eleva la decodificación de 121,03 a 243,28 tok/s y DFlash2 a 292,11 tok/s, un escenario de banco de pruebas para técnicas de speculative decoding en HIP.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Notas |
-|---|---|---|
-| Perplejidad | 4,99997 | Medicion de desarrollo del autor |
-| Divergencia KL respecto a BF16 | 0,16817 nats | Sobre 8.128 posiciones puntuadas |
-| Zero-shot MMLU (subconjunto) | 369 / 456 | Subconjunto de desarrollo, no equivale a MMLU completo |
-| Promedio de bits por peso | 2,25 bpw | Media redondeada para proyecciones de expertos enrutados, incluyendo metadatos |
+| Modelo | bpw enrutados | KL desde BF16 (↓) | Perplejidad (↓) | HumanEval pass@1 (↑) | Subconjunto MMLU (↑) |
+|---|---:|---:|---:|---:|---:|
+| BF16 de referencia | 16 | 0 | 4,88856 | — | — |
+| Pumita H64 (este pack) | 2,25 | 0,16817 | 4,99997 | 139/164 (84,76%) | 369/456 (80,92%) |
+| Pumita D275 | 2,75 | 0,10889 | 4,97541 | 141/164 (85,98%) | 372/456 (81,58%) |
+| Caldera STQ | 3,038 | 0,07902 | 4,94361 | — | 373/456 (81,80%) |
 
-La model card advierte explicitamente que estas entradas de desarrollo reutilizadas no establecen la precision de benchmarks completos ni la paridad con BF16. No se han publicado otros resultados de benchmarks en la informacion disponible.
+KL y perplejidad se calculan sobre 8.128 posiciones con teacher forcing; el subconjunto MMLU es zero-shot con 8 preguntas por materia; HumanEval usa completados Python greedy con los archivos reconstruidos y MTP calibrada, evaluados bajo CPython en WASI. La diferencia de 2 passes en HumanEval y 3 respuestas en MMLU entre packs Pumita se declara no concluyente. Radiance 2.6.0 reporta KL medio de 0,1566 para IQ6R, 0,1648 para IQ5R y 0,1689 para IQ8R sobre 651.762 posiciones y 223 ítems.
+
+Rendimiento en RX 9070 XT (16 GiB), 5 tareas, media de dos procesos, excluyendo prefill, primer token y stop IDs:
+
+| Modo | Tokens/s streaming |
+|---|---:|
+| Plano | 121,03 |
+| MTP calibrada | 243,28 |
+| DFlash2 | 292,11 |
+
+Tiempo hasta el primer token (164 prompts HumanEval, 102-466 tokens, DFlash2, experimento de prefill emparejado): mediana de 1.881,21 ms a 281,50 ms; p95 de 3.161,84 ms a 478,94 ms; tiempo total de 368,47 s a 83,05 s. Una ejecución completa separada de la implementación publicada tardó 84,95 s con mediana de 285,35 ms y reprodujo 139/164 passes. Son tiempos en caliente que excluyen carga del modelo, tokenización y HTTP.
 
 ## Requisitos de hardware
-
-- VRAM estimada: 16 GiB de VRAM en el sistema de referencia (RX 9070 XT); el archivo completo ocupa 23,58 GiB y los pesos de expertos 8,44 GiB, por lo que el resto se reparte entre VRAM, RAM (32 GiB) y lecturas directas de SSD para la tabla de embeddings de 10,73 GiB por capa.
-- GPU recomendadas: AMD RX 9070 XT (16 GiB, gfx1201) es la referencia documentada; no se documentan GPUs NVIDIA ni otros modelos AMD.
-- Cabe en consumer GPU: si, en RX 9070 XT con 16 GiB, segun el sistema de referencia del autor.
-- Opciones de despliegue: build Pumita de Caldera con lector H64 (qwen4exp), CLI de desarrollo Pumita (alias `qwen4:2.25`), guia manual de Windows. No es compatible con vLLM, llama.cpp, Ollama, TGI, Transformers ni cargadores GGUF.
-- Latencia y throughput estimados: no disponibles; la model card no publica cifras.
+- VRAM de inferencia: 8,44 GiB para pesos de expertos; configuración probada con RX 9070 XT de 16 GiB, 32 GiB de RAM de sistema, SSD y HIP 7.2.1.
+- GPU recomendadas: no hay lista oficial; la única configuración validada es una AMD Radeon RX 9070 XT (gfx1201). La aceptación de hardware del release candidate de Windows está pendiente.
+- GPU de consumo: sí cabe en la RX 9070 XT de 16 GiB con el runtime Caldera; no hay compatibilidad declarada con GGUF ni Transformers estándar, por lo que no aplican vLLM, llama.cpp, Ollama ni TGI.
+- Despliegue: compilación de Caldera con la tabla H64 fijada; launch manual con flags estrictos de colocación de expertos; DFlash2 con contexto 1.024, `--prefill 256` y `--ple-io direct`; interfaz local en `http://127.0.0.1:8080/`. El lanzador `serve_d275.py` es específico del pack 2,75 y no sirve para este.
+- Latencia y throughput: ver tabla de benchmarks; decodificación DFlash2 de 292,11 tok/s y TTFT mediano de 281,50 ms en las condiciones descritas.
+- Almacenamiento temporal: el camino compacto ahorra 180 MiB de almacenamiento temporal; Windows puede paginar memoria.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Formato / bpw | Tamaño de pesos | Prefill y decodificación | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Pumita-2.25bpw | 35B totales / 3B activos (segun nombre) | No disponible (arranque 1024) | .basalt (H64) | Apache-2.0 | 23,58 GiB, perplejidad 4,99997 |
-| Qwen4-35B-A3B-Pumita-2.75bpw | 35B / 3B (segun nombre) | No disponible | .basalt (H64 + Q4) | Apache-2.0 | 25,46 GiB, version superior de la misma familia |
-| Qwen4-35B-A3B-Trellis-H64 (.basalt) | 35B / 3B (segun nombre) | No disponible | .basalt (identico) | Apache-2.0 | Mismo contenido que 2.25bpw, reutilizable |
-| Qwen4-35B-A3B (BF16, base) | 35B / 3B (segun nombre) | No disponible | safetensors | Apache-2.0 | Referencia BF16, no cabe en 16 GiB |
+| Pumita 2.25 (este pack) | `.basalt`, 2,25 bpw | 8,44 GiB en expertos; repo de 50,9 GB | DFlash2 292,11 tok/s; TTFT mediano 281,50 ms | Apache 2.0 | HF + repos Pumita/Caldera |
+| Pumita 2.75 | Pumita D275, 2,75 bpw | No disponible | No disponible en la información | Apache 2.0 | HF (enlazado desde la card) |
+| Caldera STQ | STQ, 3,038 bpw | No disponible | No disponible | No disponible | Repos Caldera |
+| Cuantizaciones Radiance IQ6R/IQ5R/IQ8R | Radiance 2.6.0 | No disponible | No disponible | No disponible | GitHub (ErikBAndersen/radiance) |
+
+La calidad KL de Pumita 2.25 (0,16817) queda ligeramente por encima de IQ5R (0,1648) e IQ6R (0,1566) y por debajo de IQ8R (0,1689) según las cifras publicadas por Radiance 2.6.0, pero las evaluaciones no son directamente equivalentes (distinto número de posiciones y de ítems).
 
 ## Limitaciones y advertencias
-
-- Formato propietario `.basalt`: no se puede abrir con Transformers ni con cargadores GGUF; requiere el lector Caldera con soporte H64 y la tabla de nivel fijada a 16 KiB.
-- Compatibilidad de plataforma limitada: el sistema de referencia es Windows x64 con ROCm/HIP 7.2.1; no se documenta soporte para Linux, CUDA ni macOS.
-- Calidad: los valores de perplejidad y KL se han medido sobre entradas de desarrollo reutilizadas y un subconjunto de MMLU, no sobre benchmarks completos; no hay garantia de paridad con BF16.
-- Contexto efectivo reducido en el arranque documentado: el sistema de referencia usa contexto 1024 y un solo usuario; no se documenta el comportamiento con contextos mayores.
-- Riesgo de alucinacion: inherente al modelo base; no se aportan datos especificos de esta cuantizacion.
-- Sesgos: no disponibles en la model card.
-- Idiomas: no disponibles; la model card no enumera idiomas soportados.
-- Licencia Apache-2.0: permite uso comercial, pero el archivo incluye avisos de terceros (`THIRD_PARTY_NOTICES.md`) que deben revisarse.
-- Dependencia de un repositorio de terceros (Pumita/Caldera) para el lector: si el repositorio deja de mantenerse, el archivo queda inutilizable.
-- El SHA-256 del archivo (`26538914d9144684534b92e4fcd90d4316690e596d0ac90277bbbb3e4eb734f3`) debe verificarse tras la descarga; la model card incluye un comando PowerShell de comprobacion.
+- No es compatible con cargadores GGUF ni Transformers estándar; requiere el ecosistema Pumita/Caldera y compilación específica con la tabla H64 fijada.
+- El release candidate de Windows (`pumita-2026.12-rc1`) tiene la aceptación de hardware pendiente; los resultados publicados provienen de builds anteriores.
+- El lector estricto detiene la carga si el presupuesto o el mapa de slots no están completos; Windows puede paginar memoria, con impacto en latencia.
+- La licencia Apache 2.0 cubre la publicación, pero no se detallan restricciones adicionales del modelo base en la información disponible.
+- Riesgo de alucinación y sesgos: no documentados en la información proporcionada; la evaluación MMLU es un subconjunto reutilizado de 8 preguntas por materia, insuficiente para concluir robustez general.
+- La caída de perplejidad frente a BF16 (4,88856 frente a 4,99997) y el KL de 0,16817 indican degradación medible por la cuantización a 2,25 bpw.
+- Las diferencias de rendimiento entre packs Pumita (2 passes HumanEval, 3 respuestas MMLU) se declaran no concluyentes; el prefill exacto aporta poco en prompts muy cortos.
+- No hay información sobre idiomas soportados, longitud de contexto máxima, tool calling ni capacidades multimodales.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/casanovalonso/Qwen4-35B-A3B-Pumita-2.25bpw
-- Descarga directa del archivo: https://huggingface.co/casanovalonso/Qwen4-35B-A3B-Pumita-2.25bpw/resolve/44417fb084ab5f0c48e40c7c23231a4e2ea079b8/Qwen4-35B-A3B-Pumita-2.25bpw.basalt
-- Instalacion y chat en Windows: https://github.com/casanovaalonso/pumita/blob/main/docs/qwen4-amd-windows.md
-- Guia manual Windows (revision fijada): https://github.com/casanovaalonso/pumita/blob/daabdd98cb23d7bc9e5fedde99f841ae1d0f8844/docs/qwen4-amd-windows.md
-- Build Pumita de Caldera: https://github.com/casanovaalonso/caldera
-- Mediciones de desarrollo y comparativa STQ: https://github.com/casanovaalonso/pumita/blob/main/experiments/trellis_hip/QWEN_D275.md#development-measurements
-- Version Pumita 2.75bpw: https://huggingface.co/casanovalonso/Qwen4-35B-A3B-Pumita-2.75bpw
-- Modelo base Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Pesos BF16 del modelo base (revision): https://huggingface.co/Qwen/Qwen4-35B-A3B/tree/c93e56b88723044caa5fb44d752795e41f7a0cc8
-- Archivo previo Trellis H64: https://huggingface.co/casanovalonso/Qwen4-35B-A3B-Trellis-H64-Caldera/blob/main/Qwen4-35B-A3B-Trellis-H64.basalt
-- Licencia del modelo: https://huggingface.co/casanovalonso/Qwen4-35B-A3B-Pumita-2.25bpw/blob/main/LICENSE
-- Avisos de terceros: https://huggingface.co/casanovalonso/Qwen4-35B-A3B-Pumita-2.25bpw/blob/main/THIRD_PARTY_NOTICES.md
+- Modelo en Hugging Face: https://huggingface.co/casanovalonso/Qwen4-35B-A3B-Pumita-2.25bpw
+- Pack Pumita 2.75 bpw: https://huggingface.co/casanovalonso/Qwen4-35B-A3B-Pumita-2.75bpw
+- Resultados de calidad y rendimiento: https://github.com/casanovaalonso/pumita/blob/31bd12c8c38eb4ad2185c3ef4c61fd4152d5b28c/docs/qwen4-results.md
+- Código del lector (Caldera): https://github.com/casanovaalonso/caldera/tree/8bfb544a6e839de7e000ea7e7fa8b2d4e48ed3a9
+- Release candidate de Windows: https://github.com/casanovaalonso/pumita/blob/31bd12c8c38eb4ad2185c3ef4c61fd4152d5b28c/docs/qwen4-release.md
+- Guía de compilación en Windows: https://github.com/casanovaalonso/pumita/blob/31bd12c8c38eb4ad2185c3ef4c61fd4152d5b28c/docs/qwen4-amd-windows.md
+- Guía de MTP: https://github.com/casanovaalonso/pumita/blob/31bd12c8c38eb4ad2185c3ef4c61fd4152d5b28c/docs/qwen4-mtp.md
+- Manifiesto de prefill: https://github.com/casanovaalonso/pumita/blob/31bd12c8c38eb4ad2185c3ef4c61fd4152d5b28c/results/qwen4-caldera/prefill.json
+- Radiance 2.6.0 (QWEN4-35B): https://github.com/ErikBAndersen/radiance/blob/acd90986892f8c6da16342989a24fc4850191d2a/docs/QWEN4-35B.md

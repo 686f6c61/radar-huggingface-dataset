@@ -5,7 +5,7 @@
   "author": "arbicity",
   "url": "https://huggingface.co/arbicity/Qwen4-35B-A3B-arbi-3.65bpw",
   "created_at": "2026-12-31T20:53:08.000Z",
-  "updated_at": "2026-12-31T21:39:20.000Z",
+  "updated_at": "2026-12-31T23:49:17.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

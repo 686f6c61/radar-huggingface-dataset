@@ -2,98 +2,102 @@
 
 ## Resumen
 
-`claaat/gte-reranker-modernbert-base-onnx-int8` es una versión cuantizada a int8 y exportada a ONNX del cross-encoder de reordenación `Alibaba-NLP/gte-reranker-modernbert-base`, publicado por el usuario claaat. Su función es recibir una consulta y una lista de textos candidatos y devolver una puntuación de relevancia por texto, lo que permite colocar en primer lugar los resultados que mejor responden a la pregunta. El problema que resuelve es el de la segunda etapa de recuperación en pipelines RAG: tras una búsqueda léxica o vectorial que devuelve decenas de documentos, un reranker cross-encoder reordena esos candidatos con mucha mayor precisión que la búsqueda inicial.
+El modelo `claaat/gte-reranker-modernbert-base-onnx-int8` es una versión cuantizada a int8 en formato ONNX del reranker cross-encoder `Alibaba-NLP/gte-reranker-modernbert-base`, publicado por el usuario claaat el 29 de diciembre de 2026. Está pensado para reordenar resultados de búsqueda en inglés: recibe una pregunta y una lista de textos candidatos y devuelve las puntuaciones de relevancia para colocarlos en el orden más útil. Su ámbito natural es el segundo paso de un pipeline RAG (recuperación y generación aumentada), donde un retriever get rápido recupera candidatos y este modelo los refina.
 
-La relevancia de este artefacto es de despliegue: reduce el peso de 598 MB (checkpoint original en PyTorch) a 164 MB en un único fichero ONNX, ejecuta en CPU sin depender de PyTorch y se integra tanto en Python con `onnxruntime` como en JavaScript mediante `transformers.js`. Según la model card, conserva el 99,5 % de la calidad del original medido en nDCG@10 y es entre 2,1 y 2,5 veces más rápido que el original en PyTorch sobre una CPU de 12 hilos.
+La relevancia práctica del modelo es el equilibrio entre tamaño (164 MB frentet a 598 MB del original en PyTorch), velocidad (1,4 s frente a 3,3 s para reordenar 30 párrafos en un CPU de 12 hilos) y calidad (conserva el 99,5 % del nDCG@10 original según la evaluación del autor). Se distribuye bajo licencia Apache 2.0, se ejecuta tanto con ONNX Runtime en Python como con transformers.js en JavaScript/Node.js y no necesita código remoto.
 
-El modelo deriva de ModernBERT, un encoder basado en transformer con mejoras de eficiencia, y está especializado en inglés. La información disponible no detalla el número de parámetros totales ni la longitud de contexto nativa del checkpoint base; la model card solo indica que los ejemplos de uso truncan a 512 tokens la pareja consulta-texto.
+Su arquitectura subyacente es ModernBERT, un encoder transformer con sustituciones de atención por FlashAttention y longitudes de contexto extendidas, adaptado como cross-encoder clasificando pares (pregunta, documento). El modelo está pensado para CPU sin GPU, lo que lo convierte en una opción realista para despliegues en servidores modestos o en el navegador.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder tipo ModernBERT (cross-encoder de clasificación de pares consulta-texto) |
-| Parametros totales | no disponible (el checkpoint base es `Alibaba-NLP/gte-reranker-modernbert-base`, sin cifra en la información proporcionada) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 512 tokens para la pareja consulta + texto en los ejemplos de la model card; la longitud nativa del modelo base es no disponible |
-| Tipos de cuantizacion | int8 (ONNX quantized, fichero `onnx/model_quantized.onnx`, 164 MB); en `transformers.js` se carga con `dtype: "q8"` |
-| Idiomas soportados | en (inglés) |
-| Licencia | apache-2.0 |
-| Formato de pesos | ONNX (int8), con `tokenizer.json` para tokenización; tamaño del repo 0,2 GB |
+| Arquitectura | Transformer encoder tipo cross-encoder (ModernBERT) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | 512 tokens (en la tokenización de pares pregunta+texto) |
+| Tipos de cuantizacion | int8 (ONNX quantized) |
+| Idiomas soportados | inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | ONNX; también disponible like repo en transformers.js |
+| Pipeline | text-ranking |
+| Tamaño del repo | 0,2 GB (fichero cuantizado de 164 MB) |
+| Modelo base | Alibaba-NLP/gte-reranker-modernbert-base |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un cross-encoder: procesa conjuntamente la consulta y cada texto candidato como un par de secuencias y emite un logit único de relevancia por par. La arquitectura subyacente es ModernBERT, un encoder transformer con mejoras de eficiencia respecto a BERT clásico, especializado en tareas de clasificación y ranking. El checkpoint base, `Alibaba-NLP/gte-reranker-modernbert-base`, procede de Alibaba-NLP y corresponde a la familia GTE (General Text Embeddings) en su variante reranker.
+El modelo es un cross-encoder construido sobre la arquitectura ModernBERT, un transformer encoder que sustituye la atención estándar por atención lineal con FlashAttention, elimina el sesgo de las capas lineales y emplea un paradigma de entrenamiento distinto al de los encoders clásicos de la familia BERT. Al recibir un par (pregunta, documento) y emitir un único logit de relevancia, optimiza una clasificación binaria de pertinencia. La cuantización a int8 se aplica sobre los pesos del encoder, manteniendo las operaciones de atención y normalización en precisión razonable para reducir el consumo de memoria y el tiempo de inferencia en CPU.
 
-La información disponible no detalla el número de tokens de entrenamiento, la composición del dataset, ni si se aplicó RLHF o DPO durante el entrenamiento del modelo base. Lo que sí se documenta es el proceso de cuantización: el checkpoint original en PyTorch se convirtió a ONNX y se cuantizó a int8, manteniendo el 99,5 % de la calidad nDCG@10 del original (0,885 frente a 0,890) y superando al fichero `model_uint8.onnx` incluido en el repositorio del modelo original (0,865, 97,2 % de calidad conservada). El modelo no requiere código remoto (`trust_remote_code` no es necesario) y se ejecuta con `onnxruntime` o `transformers.js`.
+No se dispone en la información proporcionada del número exacto de tokens de entrenamiento, la composición del dataset, ni si hubo etapas de RLHF o DPO (los rerankers habitualmente no emplean RLHF, pero no está confirmado). El modelo original de Alibaba-NLP apunta a un paper arXiv (2407.19669) donde se describe el entrenamiento; según la model card, ese paper incluye HotpotQA en el conjunto de entrenamiento, lo que infla las cifras de evaluación con ese benchmark. La innovación técnica principal de esta versión es la conversión a ONNX int8, que reduce el tamaño a un 27 % del original y acelera la inferencia entre 2,1 y 2,5 veces en CPU con 12 hilos de un AMD Threadripper PRO 9975WX.
 
 ## Capacidades
 
-- Reranking de pares consulta-texto en inglés: asigna una puntuación de relevancia a cada texto candidato dada una consulta, y ordena los resultados de mayor a menor puntuación.
-- Clasificación de texto por pares (pipeline `text-ranking`, `AutoModelForSequenceClassification` en `transformers.js`).
-- Ejecución en CPU pura mediante ONNX Runtime (`CPUExecutionProvider`), sin dependencia de PyTorch ni GPU.
-- Ejecución en JavaScript/Node y navegador mediante `@huggingface/transformers` con carga `dtype: "q8"`.
-- Integración directa como etapa de reranking en pipelines RAG tras una búsqueda léxica o vectorial.
-- Truncado controlado a 512 tokens por pareja consulta + texto (la model card indica reservar 509 tokens para consulta y texto más 3 marcas especiales).
-- No se documentan capacidades de generación de texto, tool calling, agentes, visión, audio ni modo de razonamiento; es un modelo exclusivamente de scoring.
+- Ranking de relevancia de pares (pregunta, texto): asigna puntuaciones continuas y ordena candidatos por pertinencia.
+- Cross-encoder: lee pregunta y documento conjuntamente, lo que permite modelar interacciones finas entre ambos (a cambio, no está pensado como primer recuperador).
+- Ejecución en CPU sin dependencias de GPU ni PyTorch: uso con `onnxruntime` en Python o con `@huggingface/transformers` en JavaScript.
+- Truncado y manejo explícito a 512 tokens (pregunta + hasta 509 tokens del documento + marcas especiales).
+- Soporte de batching mediante tokenización de pares en bloque.
+- No dispone de tool calling ni de funcionalidades de agente; es un clasificador puro de pares.
+- Un único idioma (inglés), documentado explícitamente.
 
 ## Casos de uso
 
-- Reranking en pipelines RAG: tras una búsqueda vectorial o BM25 que devuelva 30-50 fragmentos, el modelo puntúa cada fragmento contra la pregunta del usuario y coloca arriba los más relevantes antes de pasarlos al LLM generador. Es adecuado porque un cross-encoder evalúa consulta y documento conjuntamente, capturando dependencias que un bi-encoder no ve.
-- Asistentes de atención al cliente sobre documentación propia: el modelo reordena los fragmentos recuperados de la base de conocimiento para que la respuesta generada se base en el contexto más pertinente, reduciendo respuestas basadas en pasajes irrelevantes.
-- Búsqueda en intranet o base documental interna: como etapa final de un buscador corporativo, reordena los resultados de la búsqueda inicial para mejorar la precisión de los primeros puestos (nDCG@10) sin necesidad de GPU.
-- Despliegue en entornos con recursos limitados: al pesar 164 MB y ejecutarse en CPU con `onnxruntime` o `transformers.js`, es adecuado para servicios en contenedores sin GPU, funciones serverless o aplicaciones de escritorio y navegador.
-- Filtrado de candidatos en sistemas de pregunta-respuesta extractiva: dado un conjunto de pasajes de Wikipedia o de un corpus propio, el modelo selecciona los pasajes que contienen la respuesta antes de aplicar un lector o un LLM.
-- Evaluación y depuración de sistemas de recuperación: permite medir con un reranker de referencia cómo cambia el orden de los resultados de un buscador propio y detectar consultas donde la recuperación inicial falla.
-- Prototipado rápido en JavaScript: al cargarse con `transformers.js` y `dtype: "q8"`, permite incorporar reranking a una aplicación web o a un prototipo Node sin infraestructura Python.
+- **Re-ranking en pipelines RAG en producción**: tras recuperar, por ejemplo, 20-50 párrafos con BM25 o un bi-encoder, esta versión ONNX int8 reordena los candidatos en 1,4 s por 30 párrafos en un CPU de 12 hilos, sin necesidad de GPU. Es el caso de uso documentado en la model card.
+- **Chatbots que responden sobre documentación interna**: la ventana de 512 tokens cubre párrafos típicos de manuales y tickets; el cross-encoder prioriza los documentos que responden realmente a la pregunta del usuario.
+- **Búsqueda en servidores sin GPU**: el modelo de 164 MB cabe en cualquier servidor o incluso en un contenedor pequeño; el despliegue con ONNX Runtime no requiere PyTorch instalado.
+- **Inferencia en el navegador o en Node.js**: la variante transformers.js con `dtype: "q8"` permite ejecutar el reranker completamente en cliente sin enviar la consulta ni los documentos a un backend, útil para aplicaciones con requisitos de privacidad.
+- **Reranking de resultados de buscadores internos de conocimiento**: el modelo puntúa y ordena artículos de una wiki o base de conocimiento con baja latencia al operar sobre volúmenes moderados de texto.
+- **Evaluación offline de calidad de recuperación**: los scripts Python y JavaScript de la model card permiten montar con pocas líneas un evaluador de reranking reproducible para comparar configuraciones.
 
 ## Benchmarks y rendimiento
 
-La model card reporta una evaluación propia sobre 1.000 preguntas en inglés de HotpotQA, con 30 párrafos por pregunta procedentes de una búsqueda por palabras, midiendo nDCG@10 y tiempo de proceso en una CPU AMD Threadripper PRO 9975WX con 12 hilos.
+Evaluación proporcionada por el autor sobre 1.000 preguntas en inglés de HotpotQA (partición de validación), ordenando 30 párrafos provenientes de una búsqueda por palabras en cada pregunta; los párrafos tienen unos 90 palabras. Métrica: nDCG@10 (1 significa que todos los párrafos correctos quedan arriba).
 
-| Modelo | Tamano | Calidad (nDCG@10) | Calidad conservada | Tiempo para 30 parrafos |
+| Modelo | Tamaño | nDCG@10 | Calidad conservada | Tiempo (30 párrafos) |
 |---|---|---|---|---|
 | Este modelo (int8 ONNX) | 164 MB | 0,885 | 99,5 % | 1,4 s |
-| Original en PyTorch (`Alibaba-NLP/gte-reranker-modernbert-base`) | 598 MB | 0,890 | 100 % | 3,3 s |
-| `model_uint8.onnx` del repositorio original | 151 MB | 0,865 | 97,2 % | 1,5 s |
+| Original (PyTorch) | 598 MB | 0,890 | 100 % | 3,3 s |
+| `model_uint8.onnx` del repo original | 151 MB | 0,865 | 97,2 % | 1,5 s |
 
-Datos adicionales de la model card: frente al fichero `uint8` del original, este modelo es 1,17 veces más rápido en textos cortos, 1,14 veces en párrafos y 1,11 veces en textos largos. Los párrafos evaluados tienen aproximadamente 90 palabras. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, ya que el modelo es un reranker y no un modelo generativo.
+- Frente al `uint8` del repo original: este modelo es 1,17 veces más rápido en textos cortos, 1,14 veces en párrafos y 1,11 veces en textos largos.
+- En el ejemplo de la model card, la puntuación más alta de un párrafo pertinente es aproximadamente 2,96, frente a 1,22-1,47 para párrafos irrelevantes; las puntuaciones solo son comparables dentro de la misma pregunta.
+- No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica en el modo documentado, que es ejecución en CPU con ONNX Runtime; el fichero de pesos ocupa 164 MB y el repositorio completo 0,2 GB.
-- GPU recomendadas: no se documentan; el modelo está orientado a CPU. Al ser un modelo ONNX, podría ejecutarse con proveedores de ejecución GPU de ONNX Runtime, pero la información disponible no lo detalla.
-- Cabe en GPU de consumo: no disponible como dato medido; por tamaño (164 MB) cabría en cualquier GPU de consumo, pero no se han publicado pruebas en GPU.
-- Opciones de despliegue: `onnxruntime` en Python (`CPUExecutionProvider`), `@huggingface/transformers` (transformers.js) en JavaScript con `dtype: "q8"`, y cualquier runtime compatible con ONNX. No se menciona soporte documentado para vLLM, llama.cpp u Ollama.
-- Latencia y throughput: 1,4 s para puntuar 30 párrafos de unas 90 palabras en una CPU de 12 hilos (AMD Threadripper PRO 9975WX), según la model card; no se reportan cifras de throughput en GPU ni en otras CPUs.
+- **VRAM estimada**: no requiere GPU; el modelo pesa 164 MB en int8 y puede ejecutarse íntegramente en CPU. Si se ejecutara en GPU, la huella sería igualmente pequeña (inferior a 1 GB).
+- **GPU recomendadas**: no aplica para el uso previsto (es un modelo para CPU). No hay datos publicados de latencia en GPU.
+- **CPU**: cualquier CPU moderna puede ejecutarlo. Los tiempos citados se midieron en un AMD Threadripper PRO 9975WX con 12 hilos; el rendimiento escalará con el número de hilos disponibles.
+- **Opciones de despliegue**: ONNX Runtime (Python y JavaScript vía `@huggingface/transformers`), transformers.js con `dtype: "q8"`, y cualquier framework que acepte ONNX con el tokenizer integrado.
+- **Latencia y throughput**: 1,4 s para 30 párrafos de ~90 palabras en 12 hilos; no se proporcionan cifras de párrafos por segundo ni latencia por lote.
+- **Telemetría**: `ORT_DISABLE_TELEMETRY=1` desactiva los datos de uso de ONNX Runtime si se necesita.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Calidad (nDCG@10, HotpotQA) | Licencia | Disponibilidad |
+| Modelo | Tamaño | nDCG@10 (HotpotQA, eval. autor) | Tiempo (30 párrafos, CPU) | Licencia | Soporte CPU sin PyTorch |
 |---|---|---|---|---|---|
-| Este modelo (int8 ONNX) | no disponible | 512 tokens por pareja en los ejemplos | 0,885 | apache-2.0 | Hugging Face, formato ONNX int8 |
-| `Alibaba-NLP/gte-reranker-modernbert-base` (original, PyTorch) | no disponible | superior a 512 según la model card, sin cifra | 0,890 | apache-2.0 (según el checkpoint base) | Hugging Face, safetensors/PyTorch |
-| `model_uint8.onnx` del repositorio original | no disponible | no disponible | 0,865 | apache-2.0 | Incluido en el repositorio del modelo original |
+| Este modelo | 164 MB | 0,885 | 1,4 s | Apache 2.0 | Sí (ONNX) |
+| Original GTE-reranker-modernbert-base (PyTorch) | 598 MB | 0,890 | 3,3 s | Apache 2.0 | Requiere PyTorch |
+| `model_uint8.onnx` del repo original | 151 MB | 0,865 | 1,5 s | Apache 2.0 | Sí (ONNX) |
 
-No se dispone en la información proporcionada de comparativas con otros rerankers de la misma categoría (por ejemplo, modelos de la familia BGE o Cohere Rerank), por lo que se indica como no disponible.
+No se han proporcionado datos de otros rerankers de la competencia (eg. bge-reranker, Cohere Rerank) en la información disponible, por lo que no se incluye comparación adicional.
 
 ## Limitaciones y advertencias
 
-- Evaluación limitada a un único dominio: la calidad solo se ha medido con preguntas en inglés de HotpotQA, cuyos textos proceden de Wikipedia. La propia model card recomienda probar el modelo con textos propios antes de adoptarlo.
-- Pérdida de calidad respecto al original: el original obtiene 0,890 frente a 0,885 de esta versión; la diferencia es pequeña pero existe.
-- No es un buscador de primera etapa: el modelo lee cada texto junto con la consulta, por lo que debe aplicarse sobre los mejores resultados de una búsqueda previa (por ejemplo, 30 textos), no sobre toda la colección documental.
-- Truncado a 512 tokens: los ejemplos de la model card truncan la pareja consulta-texto a 512 tokens, descartando el resto. El original admite textos más largos, pero esta versión no ha sido probada en ese régimen.
-- Solo inglés: el campo `language` declara únicamente `en`; no hay evidencia de rendimiento en castellano ni en otros idiomas.
-- Puntuaciones no comparables entre consultas: la model card indica que las puntuaciones solo deben compararse dentro de la misma consulta ("A higher number is a better text for the question. Compare only numbers of the same question").
-- Licencia apache-2.0: permite uso comercial con atribución y sin garantías; conviene revisar las condiciones del modelo base `Alibaba-NLP/gte-reranker-modernbert-base` antes de producción.
-- Sin datos de sesgo ni de robustez: la información disponible no incluye análisis de sesgos, tasas de alucinación ni pruebas de robustez adversarial.
-- Artefacto con escasa tracción pública: 0 descargas y 0 likes en el momento de la consulta, y publicación muy reciente (2026-12-29); el soporte y el mantenimiento no están garantizados.
-- El entorno de medición (AMD Threadripper PRO 9975WX con 12 hilos) puede no representar el rendimiento en CPUs más modestas.
+- **Evaluación limitada a un dominio**: los resultados de 0,885 nDCG@10 provienen únicamente de preguntas en inglés de HotpotQA cuyos documentos vienen de Wikipedia. El rendimiento con textos propios o de otro dominio puede ser menor.
+- **Riesgo de sobreajuste al benchmark**: según la model card, el paper del modelo original (arXiv:2407.19669) incluye HotpotQA en sus datos de entrenamiento, por lo que las cifras están potencialmente infladas frente a dominios no vistos.
+- **Pérdida de calidad frente al original**: conserva el 99,5 % del nDCG@10 del original, no el 100 %; si la exactitud es crítica y hay recursos, el modelo en PyTorch sigue siendo algo mejor.
+- **No es un recuperador primario**: el cross-encoder necesita leer cada par (pregunta, documento), por lo que no debe usarse como única etapa de búsqueda sobre grandes corpus.
+- **Límite de 512 tokens**: pregunta y documento comparten ese presupuesto y deben truncarse; las preguntas largas reducen el espacio disponible para el documento.
+- **Idioma único**: solo inglés; no debe esperarse rendimiento fiable con textos en castellano u otros idiomas.
+- **Licencia Apache 2.0**: permite uso comercial sin restricciones relevantes, manteniendo atribución y avisos.
+- **Dependencia de ONNX Runtime y del tokenizer**: el despliegue requiere tokenizer.json del repositorio y, en JavaScript, el moldeado manual del truncado a 509 tokens (pregunta + 3 marcas especiales) que la model card documenta.
+- **Puntuaciones no comparables entre preguntas**: solo tienen sentido ordenadas dentro de la misma pregunta; no son una probabilidad calibrada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/claaat/gte-reranker-modernbert-base-onnx-int8
-- Modelo base: https://huggingface.co/Alibaba-NLP/gte-reranker-modernbert-base
-- Página de evaluación detallada (referenciada en la model card): `EVALUATION.md` dentro del repositorio del modelo
-- Librería de inferencia JavaScript: `@huggingface/transformers` (transformers.js)
-- Librería de inferencia Python: `onnxruntime`, `tokenizers`, `huggingface_hub`, `numpy`
+- Modelo en Hugging Face: https://huggingface.co/claaat/gte-reranker-modernbert-base-onnx-int8
+- Modelo base original: https://huggingface.co/Alibaba-NLP/gte-reranker-modernbert-base
+- Paper del modelo base: https://arxiv.org/abs/2407.19669
+- Página de evaluación del autor: https://huggingface.co/claaat/gte-reranker-modernbert-base-onnx-int8/blob/main/EVALUATION.md
+- Librería transformers.js: https://www.npmjs.com/package/@huggingface/transformers

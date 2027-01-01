@@ -2,96 +2,88 @@
 
 ## Resumen
 
-`moonshine-tiny-ar-ONNX` es una exportación a formato ONNX del modelo de reconocimiento automático de voz (ASR) `UsefulSensors/moonshine-tiny-ar`, publicado por el usuario Younicorn. Se trata de una familia de grafos ONNX que incluye varias precisiones (fp32, fp16, int16, q8 y q4) en un único repositorio, pensada para ejecutarse directamente con ONNX Runtime en Python, C++, C#, transformers.js o en el navegador mediante WebGPU y WASM. El modelo está especializado en transcripción de árabe (`ar`) y deriva de la arquitectura Moonshine, orientada a ASR de bajo coste computacional.
+`Younicorn/moonshine-tiny-ar-ONNX` es el paquete de grafos ONNX del modelo de reconocimiento automático del habla (ASR) `UsefulSensors/moonshine-tiny-ar`, una variante en árabe de la familia Moonshine tiny. Lo publica el usuario Younicorn en Hugging Face y su propósito es ofrecer el modelo base ya convertido a ONNX Runtime en varias precisiones, de modo que pueda cargarse directamente desde Python, C++, C#, transformers.js o el navegador (WebGPU/WASM) sin necesidad de hacer la exportación por cuenta propia.
 
-La relevancia de esta publicación radica en que empaqueta todas las precisiones cuantizadas en un solo repositorio con pesos externos (`*.onnx_data`), lo que facilita el despliegue en entornos heterogéneos: desde GPU con CUDA hasta CPU, NPU, WebNN o navegador. El autor documenta métricas de fidelidad (similitud coseno frente al grafo fp32), velocidad y memoria medidas en una RTX 4070 Ti y un Intel i7-8700K con ONNX Runtime 1.29, lo que permite elegir la precisión adecuada según el hardware objetivo.
+El repositorio reúne en un único espacio todas las precisiones disponibles (`fp32`, `fp16`, `int16`, `q8` y `q4`), cada una con sus pesos externos (`*.onnx_data`). El paquete incluye también el grafo de referencia en float32 a partir del cual se derivan el resto de variantes. El tamaño total del repositorio es de 1,5 GB, aunque cada programa carga solo una precisión (entre 29 MB y 109 MB por componente).
 
-El modelo base es `UsefulSensors/moonshine-tiny-ar`, y la licencia es la del modelo base (`other`, `base-model-licence`). El repositorio ocupa 1.4 GB e incluye el grafo fp32 de referencia junto con las variantes cuantizadas.
+Su relevancia actual radica en que el ecosistema ONNX Runtime permite desplegar ASR en entornos muy diversos (NPU, CPU, WebGPU/WASM) con una sola colección de artefactos, y la model card publica métricas de fidelidad frente a float32 (coseno entre 0,978 y 1,000) y velocidad medida en una RTX 4070 Ti y un i7-8700K.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Moonshine (ASR, exportado a ONNX) |
+| Arquitectura | familia Moonshine (encoder-decoder para ASR); arquitectura interna no detallada en la informacion disponible |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Parametros activos | no aplica (no es MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | fp32, fp16, int16 (A16W8), q8 (int8 dinamico), q4 (pesos 4-bit, computo fp32) |
+| Tipos de cuantizacion | fp32, fp16, int16 (A16W8), q8 (int8 dinamico), q4 (pesos 4-bit con computo float32) |
 | Idiomas soportados | arabe (`ar`) |
-| Licencia | other (`base-model-licence`, heredada de `UsefulSensors/moonshine-tiny-ar`) |
-| Formato de pesos | ONNX con pesos externos (`*.onnx_data`) |
+| Licencia | other — base-model-licence (heredada de `UsefulSensors/moonshine-tiny-ar`) |
+| Formato de pesos | ONNX (`onnx/{component}_{precision}.onnx` con pesos externos `*.onnx_data`) |
+
+Tamanos y fidelidad por precision (datos de la model card, medidos con ONNX Runtime 1.29 en una RTX 4070 Ti de 12 GB y un Intel i7-8700K):
+
+| Precision | Tamano | Ejecuta en | Fidelidad a float32 | Velocidad | Memoria |
+|---|---|---|---|---|---|
+| `fp32` | 109 MB | GPU, CPU, WebGPU, WASM | referencia | 43,2 runs/s (GPU) | 443 MB |
+| `fp16` | 55 MB | GPU, CPU, WebGPU, WASM | 1,000 | 39,9 runs/s (GPU) | 389 MB |
+| `int16` | 62 MB | NPU, CPU, WebNN, WASM | 1,000 | no disponible | no disponible |
+| `q8` | 29 MB | CPU, WASM | 0,998 | 11,3 runs/s | 187 MB |
+| `q4` | 56 MB | CPU, WASM | 0,978 | 17,9 runs/s | 106 MB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una exportación ONNX de `UsefulSensors/moonshine-tiny-ar`, que a su vez deriva de la arquitectura Moonshine, un modelo de reconocimiento automático de voz diseñado para ser ligero y eficiente. La información disponible no detalla la arquitectura interna concreta (número de capas, dimensiones, mecanismo de atención) ni los datos de entrenamiento del modelo base: número de tokens, composición del dataset o si hubo etapas de ajuste fino con RLHF/DPO. Todos estos datos deben considerarse no disponibles en la información proporcionada.
+El modelo subyacente es `UsefulSensors/moonshine-tiny-ar`, una variante en árabe del modelo Moonshine tiny de reconocimiento automático del habla. La model card del repositorio ONNX no detalla la arquitectura interna (número de capas, dimensiones, mecanismo de atención) ni el proceso de entrenamiento, los datos utilizados, ni si hubo etapas de ajuste fino adicional. Toda esa información corresponde al modelo base, cuyo enlace se proporciona, y no está incluida en la información disponible.
 
-La innovación técnica destacable de esta publicación es el empaquetado multi-precisión en un único repositorio: cada componente del pipeline ASR se ofrece en `onnx/{component}_{precision}.onnx` con sus pesos externos al lado. El autor indica que las variantes que perdían calidad o no aportaban ganancia fueron eliminadas. Se documenta una excepción importante: no existe `decoder_with_past_model` en `int16`, por lo que debe usarse el de `fp16`. Las precisiones se describen como: `fp32` (pesos y cómputo float32), `fp16` (pesos y cómputo float16), `int16` (activaciones int16, pesos int8, A16W8), `q8` (int8 dinámico en pesos y activaciones) y `q4` (pesos 4-bit con cómputo float32).
+La innovación técnica propia de este repositorio es la conversión a ONNX Runtime de cada componente del pipeline ASR en cinco precisiones distintas, con pesos externos (`*.onnx_data`) al lado de cada grafo. La model card advierte de un detalle específico: no existe `decoder_with_past_model` en `int16`, por lo que en esa precisión debe tomarse el equivalente de `fp16`. También indica que las variantes que perdían calidad o no aportaban beneficio fueron retiradas y no figuran en la tabla.
 
 ## Capacidades
 
-- Reconocimiento automático de voz (ASR) en árabe (`ar`), tarea principal del pipeline `automatic-speech-recognition`.
-- Ejecución multiplataforma mediante ONNX Runtime: Python, C++, C#, transformers.js.
-- Ejecución en navegador con WebGPU y WASM (requiere onnxruntime-web 1.30 o superior para WebGPU).
-- Ejecución en NPU, CPU y WebNN en las precisiones adecuadas (`int16` para NPU/CPU/WebNN/WASM; `q8` y `q4` para CPU/WASM).
-- Selección de precisión según compromiso calidad/velocidad/memoria, con fidelidad documentada frente al grafo fp32.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión, audio generativo ni modo de pensamiento en la información disponible.
+- Reconocimiento automático del habla en árabe (pipeline `automatic-speech-recognition`).
+- Ejecución en múltiples backends de ONNX Runtime: Python, C++, C#, transformers.js.
+- Ejecución en navegador: WebGPU y WASM con onnxruntime-web 1.30 o superior.
+- Ejecución en NPU, CPU, WebNN y WASM con la variante `int16`.
+- Cinco precisiones seleccionables según el equilibrio entre tamaño, fidelidad y rendimiento que requiera el despliegue.
+- Sin soporte documentado de tool calling, agentes o generación de texto más allá de la transcripción ASR.
+- Capacidades multilingües: limitadas al árabe según la información disponible.
 
 ## Casos de uso
 
-- Transcripción de audio en árabe en aplicaciones de escritorio: el modelo puede cargarse en Python, C++ o C# con ONNX Runtime y transcribir entradas de audio en local, usando `fp16` en GPU o `q8`/`q4` en CPU para reducir huella de memoria.
-- Transcripción en el navegador sin servidor: con onnxruntime-web 1.30+ y el proveedor WebGPU (o WASM como alternativa), el modelo permite transcribir audio árabe directamente en el cliente, evitando enviar datos a un backend.
-- Despliegue en dispositivos con NPU: la variante `int16` (A16W8) está orientada a NPU, CPU, WebNN y WASM, lo que permite integrar el ASR en hardware de borde con aceleración de red neuronal.
-- Servicio de subtitulado o dictado en árabe con requisitos de baja memoria: la variante `q8` ocupa 28 MB y consume unos 80 MB de memoria en carga ligera, adecuada para entornos con recursos limitados.
-- Integración en pipelines de CI/CD o herramientas de accesibilidad: al ser grafos ONNX estándar, pueden invocarse desde scripts y servicios existentes sin dependencias de frameworks de deep learning pesados.
-- Prototipado y evaluación comparativa de precisiones: el repositorio incluye el grafo fp32 de referencia y las variantes cuantizadas, lo que facilita medir el impacto de la cuantización en la calidad de transcripción sobre datos propios.
+- **Transcripción de voz en el navegador**: cargar la precisión `fp16` o `q8` con `onnxruntime-web` en modo WebGPU o WASM permite integrar dictado o subtitulado árabe en una aplicación web sin servidor dedicado, aprovechando que los grafos están pensados para ese entorno.
+- **Subtitulado en tiempo real con GPU**: con la precisión `fp32` o `fp16` y el proveedor CUDA de ONNX Runtime, el modelo procesa hasta 43,2 y 39,9 runs/s respectivamente en una RTX 4070 Ti, un rendimiento adecuado para transcripción por streaming.
+- **Procesado en edge/NPU**: la variante `int16` (A16W8) está orientada a NPU, WebNN y CPU, por lo que encaja en dispositivos con acelerador de inferencia que no soportan fp16 de forma nativa.
+- **Transcripción en servidor sin GPU**: con las variantes `q8` (29 MB) o `q4` (56 MB) se cubre un caso de inferencia en CPU a 11,3 y 17,9 runs/s respectivamente, útil en entornos con presupuesto de memoria reducido (187 MB y 106 MB).
+- **Integración en aplicaciones C++ o C#**: al ser grafos ONNX estándar, el paquete se puede incorporar directamente en aplicaciones de escritorio o servicios .NET mediante el runtime de ONNX, sin depender del ecosistema Python de Hugging Face.
+- **Pipeline de transcripción de archivos en lote**: la fidelidad de `q8` a float32 (0,998) permite usar esa variante para transcripciones por lotes donde la velocidad no es el factor crítico pero la calidad debe ser prácticamente idéntica a la referencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de precisión (WER, MMLU, etc.) en la información disponible. El autor sí documenta métricas de fidelidad, velocidad y memoria de las precisiones ONNX medidas en una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29:
-
-| Precision | Tamano | Ejecuta en | Fidelidad (coseno vs fp32) | Velocidad | Memoria |
-|---|---|---|---|---|---|
-| fp32 | 109 MB | GPU, CPU, WebGPU, WASM | referencia | 43.2 runs/s (GPU) | 443 MB |
-| fp16 | 55 MB | GPU, CPU, WebGPU, WASM | 1.000 | 39.9 runs/s (GPU) | 389 MB |
-| int16 | 62 MB | NPU, CPU, WebNN, WASM | 1.000 | no disponible | no disponible |
-| q8 | 28 MB | CPU, WASM | 0.955 | 6.6 runs/s | 80 MB |
-| q4 | 56 MB | CPU, WASM | 0.978 | 17.9 runs/s | 106 MB |
-
-Notas del autor: una ejecución equivale a una llamada de cada componente sobre entradas grabadas; la memoria es la del proceso en carga ligera (lotes mayores o el pool de memoria por defecto de ONNX Runtime consumen más); el tamaño es lo que carga un programa (un decoder fusionado o su par dividido, no ambos); las celdas vacías de velocidad o memoria no se midieron en las condiciones propias de esa precisión.
+No se han publicado resultados de benchmarks estándar (WER, CER, MMLU, etc.) en la información disponible. Los únicos datos de rendimiento publicados son los de la tabla de precisiones de la model card (fidelidad frente a float32 y velocidad en una RTX 4070 Ti y un i7-8700K), ya recogidos en la sección de especificaciones técnicas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; la memoria de proceso medida en carga ligera es de 443 MB (fp32), 389 MB (fp16), 80 MB (q8) y 106 MB (q4) en el entorno de pruebas del autor.
-- GPU recomendadas: el autor midió en una NVIDIA RTX 4070 Ti (12 GB) con CUDA. No se especifican otras GPU.
-- Cabe en GPU de consumo: sí, según las mediciones en RTX 4070 Ti; el tamaño de los grafos (28-109 MB) sugiere que cabe en GPU de gama media, aunque no se documentan pruebas en otras tarjetas.
-- Opciones de despliegue: ONNX Runtime (Python, C++, C#), transformers.js, onnxruntime-web (WebGPU y WASM, versión 1.30 o superior para WebGPU), WebNN y NPU.
-- Latencia y throughput estimados: 43.2 runs/s en GPU con fp32, 39.9 runs/s en GPU con fp16, 17.9 runs/s en CPU con q4 y 6.6 runs/s en CPU con q8 (medidos en RTX 4070 Ti e Intel i7-8700K con ONNX Runtime 1.29).
+- **VRAM estimada para inferencia**: no disponible como cifra de VRAM; la model card informa del consumo de memoria del proceso bajo carga ligera: 443 MB (`fp32`), 389 MB (`fp16`), 187 MB (`q8`) y 106 MB (`q4`).
+- **GPU recomendadas**: la model card ha medido rendimiento en una NVIDIA RTX 4070 Ti (12 GB); no se documentan pruebas con A100, H100 u otras GPU.
+- **¿Cabe en GPU de consumo?**: sí; la medición de la model card se hizo con una GPU de consumo (RTX 4070 Ti) y el consumo de memoria del proceso es inferior a 500 MB en todas las precisiones medidas.
+- **Opciones de despliegue**: ONNX Runtime con backends CUDA, CPU, NPU, WebNN y WASM; onnxruntime-web 1.30 o superior para navegador (importando `onnxruntime-web/webgpu` para WebGPU). No se mencionan vLLM, llama.cpp ni Ollama.
+- **Latencia y throughput**: 43,2 runs/s (`fp32`, GPU), 39,9 runs/s (`fp16`, GPU), 11,3 runs/s (`q8`, CPU) y 17,9 runs/s (`q4`, CPU); «un run» es una llamada a cada componente con entradas grabadas, según la definición de la model card.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de modelos comparables en la información proporcionada. Como referencia interna, las propias variantes de precisión del repositorio ofrecen distintos compromisos:
-
-| Variante | Tamano | Fidelidad | Velocidad | Memoria |
-|---|---|---|---|---|
-| fp32 | 109 MB | referencia | 43.2 runs/s (GPU) | 443 MB |
-| fp16 | 55 MB | 1.000 | 39.9 runs/s (GPU) | 389 MB |
-| int16 | 62 MB | 1.000 | no disponible | no disponible |
-| q8 | 28 MB | 0.955 | 6.6 runs/s (CPU) | 80 MB |
-| q4 | 56 MB | 0.978 | 17.9 runs/s (CPU) | 106 MB |
+No se han proporcionado datos de modelos comparables en la información disponible. El repositorio puede considerarse, en cualquier caso, la versión ONNX del propio modelo base `UsefulSensors/moonshine-tiny-ar`, del cual hereda licencia y tarea pero del que se distingue por ofrecer múltiples precisiones y ejecución multiplataforma mediante ONNX Runtime.
 
 ## Limitaciones y advertencias
 
-- El modelo está especializado únicamente en árabe (`ar`); no se documenta soporte multilingüe.
-- La cuantización reduce la fidelidad frente al grafo fp32: `q8` alcanza 0.955 de similitud coseno y `q4` 0.978, lo que puede degradar la calidad de transcripción en producción.
-- En `int16` no existe `decoder_with_past_model`; debe usarse el de `fp16`, lo que implica mezclar precisiones.
-- En navegador, el proveedor WebGPU antiguo del import plano `onnxruntime-web` produce salidas incorrectas con algunos grafos `fp16`; es necesario importar `onnxruntime-web/webgpu` (1.30 o superior).
-- Las mediciones de velocidad y memoria se realizaron en un entorno concreto (RTX 4070 Ti, i7-8700K, ONNX Runtime 1.29) y en carga ligera; lotes mayores o el pool de memoria por defecto de ONNX Runtime consumen más recursos.
-- La licencia es `other` (`base-model-licence`), heredada de `UsefulSensors/moonshine-tiny-ar`; deben revisarse los términos del modelo base antes de un uso comercial.
-- No se documentan sesgos conocidos ni tasas de alucinación en la información disponible.
-- No se dispone de datos sobre la longitud de contexto de audio soportada ni sobre el rendimiento en benchmarks estándar de ASR (WER).
+- El paquete solo cubre el idioma árabe; cualquier otro idioma queda fuera del alcance según la información disponible.
+- La licencia es `other` con nombre `base-model-licence` y enlace al modelo base; las condiciones concretas de uso comercial no están detalladas en el repositorio ONNX y deben consultarse en la página de `UsefulSensors/moonshine-tiny-ar`.
+- En `int16` no hay `decoder_with_past_model`; usar el de `fp16` como sustituto.
+- En el navegador, la WebGPU del import plano de onnxruntime-web puede generar salidas incorrectas con algunos grafos `fp16`; hay que importar `onnxruntime-web/webgpu` (1.30 o superior).
+- La fidelidad de `q4` frente a float32 es 0,978, la más baja de todas las variantes; en aplicaciones sensibles a la precisión conviene preferir `q8`, `fp16` o `fp32`.
+- No hay datos de sesgos conocidos, riesgos de alucinación, benchmarks de calidad de transcripción ni información de entrenamiento en el repositorio, por lo que esas afirmaciones no pueden evaluarse con la información disponible.
+- La memoria reportada es la del proceso con carga ligera; un lote mayor o el pool de memoria por defecto de ONNX Runtime consumirá más.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Younicorn/moonshine-tiny-ar-ONNX
+- Hugging Face (repositorio ONNX): https://huggingface.co/Younicorn/moonshine-tiny-ar-ONNX
 - Modelo base: https://huggingface.co/UsefulSensors/moonshine-tiny-ar
-- Licencia del modelo base: https://huggingface.co/UsefulSensors/moonshine-tiny-ar
+- Licencia (en el modelo base): https://huggingface.co/UsefulSensors/moonshine-tiny-ar

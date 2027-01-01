@@ -1,84 +1,91 @@
 # ggufvault/OvisOCR2-i1-GGUF
 
 ## Resumen
-OvisOCR2-i1-GGUF es la version cuantizada en formato GGUF del modelo ATH-MaaS/OvisOCR2, publicada por el usuario ggufvault. Se trata de un modelo multimodal imagen-texto especializado en OCR y analisis de documentos (extraccion de texto, tablas, formulas y grounding de coordenadas), orientado a su despliegue local en entornos como llama.cpp, Ollama o LM Studio.
 
-El modelo base deriva de la linea Qwen3.5-0.8B y emplea la arquitectura `Qwen3_5ForConditionalGeneration`, con unos 752 millones de parametros en los pesos completos del Hub (853M segun la model card). Esta cuantizacion emplea un perfil iMatrix con cuantizacion IQ4_XS y un archivo `mmproj` independiente para el componente de vision, pensado para preservar la calidad en tareas de OCR con un modelo pequeno.
+OvisOCR2-i1-GGUF es una cuantizacion en formato GGUF del modelo multimodal ATH-MaaS/OvisOCR2, publicada por el usuario ggufvault el 29 de diciembre de 2026. El modelo base es un modelo de vision y lenguaje de 853 millones de parametros (752.393.024 segun los metadatos del Hub) derivado de la familia Qwen3.5-0.8B, con arquitectura `Qwen3_5ForConditionalGeneration`, especializado en OCR y analisis de documentos.
 
-Es relevante porque demuestra la tendencia de modelos VLM sub-1B enfocados a documentos: OCR, conversion a Markdown, analisis de graficos y grounding visual, todo ejecutable en hardware de consumo con licencia Apache 2.0.
+El modelo resuelve la extraccion de texto estructurado a partir de imagenes de documentos: convierte paginas en Markdown, preserva el formato de tablas y transcribe formulas, ademas de soportar analisis de graficos y localizacion por coordenadas (grounding). Su relevancia actual radica en que permite ejecutar OCR multimodal de calidad en local sobre hardware modesto, gracias a la cuantizacion IQ4_XS con imatrix y al soporte de llama.cpp, Ollama, LM Studio y vLLM.
+
+La ficha describe la variante cuantizada i1-GGUF; los detalles de entrenamiento y los datos del modelo original corresponden a la model card de ATH-MaaS/OvisOCR2 cuando se indican, y al resto de datos disponibles en el repositorio de Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3_5ForConditionalGeneration (multimodal imagen-texto) |
-| Parametros totales | 752.393.024 (852M segun model card) |
+| Arquitectura | Qwen3_5ForConditionalGeneration (multimodal, vision-lenguaje) |
+| Parametros totales | 853M (752.393.024 segun metadatos del Hub) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ4_XS (iMatrix); variantes Q8_0, Q6_K, Q5_K_M, Q4_K_M en repo separado |
+| Tipos de cuantizacion | IQ4_XS (perfil i1-GGUF con iMatrix); Q8_0, Q6_K, Q5_K_M y Q4_K_M disponibles en el repositorio hermano ggufvault/OvisOCR2-GGUF |
 | Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (multimodal con archivo mmproj) |
-| Modelo base | ATH-MaaS/OvisOCR2 |
-| Tamano del repo | 0.6 GB |
-| Plantilla de chat | ChatML (Qwen / Thinking-Ready) |
+| Formato de pesos | GGUF (archivos de pesos + mmproj para la torre de vision) |
 
 ## Arquitectura y entrenamiento
-El modelo base es un VLM de arquitectura transformer bajo la clase `Qwen3_5ForConditionalGeneration`, derivado de Qwen3.5-0.8B. Combina un codificador de vision con un LLM de ~0.8B parametros y soporta entrada de imagenes y video mediante tokens especiales `vision_start`, `image_pad` y `vision_end`. El template de chat admite vision, tool calling y funcionamiento en modo conversacional.
 
-Los detalles de entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF/DPO) no estan disponibles en la informacion proporcionada. La cuantizacion realizada por ggufvault utiliza un perfil iMatrix con corpus de calibracion `vlm_multimodal`, que combina sondas de OCR/GUI/graficos con Bartowski v5 y OpenHermes-2.5, con el objetivo de preservar la precision en OCR, analisis de graficos y grounding de coordenadas.
+El modelo sigue la arquitectura `Qwen3_5ForConditionalGeneration`, un transformer multimodal de la familia Qwen3.5 que combina una torre de vision con un decodificador de lenguaje. La inferencia en GGUF requiere dos componentes: los pesos cuantizados del modelo y el archivo `mmproj`, que contiene el proyector multimodal. La plantilla de chat es ChatML de Qwen, lista para modo thinking, con tokens de parada `<|im_end|>` e `<|im_start|>`.
+
+Esta variante i1-GGUF ha sido cuantizada con llama.cpp aplicando imatrix (calibracion ponderada de variables) con el corpus `vlm_multimodal`, una mezcla orientada a vision, OCR y GUI compuesta por sondas de OCR/GUI/graficos, Bartowski v5 y teknium/OpenHermes-2.5. El perfil de cuantizacion es `kaggle_27b_q8` con proteccion de tensores. No hay informacion disponible sobre el numero de tokens de entrenamiento del modelo base, la composicion del dataset de entrenamiento original ni si se aplicaron tecnicas de RLHF o DPO.
 
 ## Capacidades
-- Generacion de texto a partir de imagenes y captura multimodal image-text-to-text.
-- OCR de documentos con salida en Markdown, extraccion de tablas y transcripcion de formulas.
-- Analisis de graficos y grounding de coordenadas en imagenes.
-- Soporte Conversational multi-turno con plantilla ChatML de Qwen.
-- Tool calling / function calling con el formato `<tool_call>` especificado en la plantilla.
-- Modo "thinking-ready", compatible con etiquetas think de Qwen.
-- Procesamiento de imagenes y video en mensajes (segun el template de chat).
-- Ejecucion local via llama.cpp con archivo mmproj para el componente de vision.
+
+- Extraccion de texto de imagenes y documentos (OCR) con salida en formato Markdown.
+- Reconstruccion de tablas y transcripcion de formulas matematicas presentes en documentos.
+- Analisis de graficos y figuras.
+- Grounding por coordenadas: localizacion de elementos en la imagen.
+- Dialogo multimodal conversacional (pipeline image-text-to-text).
+- Soporte de tool calling / function calling segun la plantilla ChatML documentada.
+- Plantilla compatible con modo thinking (etiquetas think), heredada de Qwen.
+- Soporte de multiples imagenes en un mismo mensaje, con conteo de imagenes en la plantilla Jinja2.
+- Compatibilidad con endpoints y despliegue en vLLM, llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
 
 ## Casos de uso
-- Digitalizacion de documentos en local: convertir facturas, contratos o tickets a Markdown estructurado en un portatil sin conexion, aprovechando el tamano reducido (~0.6 GB) y el soporte OCR nativo del modelo.
-- Extraccion de tablas de PDFs escaneados: el modelo puede devolver tablas en Markdown para su insercion en pipelines ETL o bases de datos, gracias a su capacidad especifica de tablas y layout.
-- Procesamiento de articulos cientificos: transcripcion de formulas y texto de papers en PDF a formato LaTeX/Markdown, util para repositorios academicos o RAG documental.
-- Automatizacion de atencion al cliente con adjuntos: integracion en un asistente que interprete imagenes enviadas por usuarios (capturas, recibos) y ejecute tool calls para consultar sistemas internos.
-- Anotacion de graficos y diagramas en entornos de analisis: extraccion de datos de graficos y grounding de coordenadas para herramientas de visualizacion o QA visual.
-- Despliegue en dispositivos con recursos limitados: encaja en portatiles, mini-PC o Raspberry Pi de gama alta mediante llama.cpp/Ollama, util para escenarios de privacidad donde los datos no pueden salir del dispositivo.
-- Integracion como microservicio en pipelines de CI o backend: el archivo GGUF puede servirse con llama.cpp o vLLM para procesar lotes de imagenes en tareas de document parsing.
+
+- Digitalizacion de facturas y tickets: el modelo recibe la imagen del documento y devuelve campos y tablas en Markdown, lo que facilita su posterior parseo estructurado en pipelines de facturacion; es adecuado por su especializacion en tablas y su tamano reducido para ejecucion local.
+- Conversion de articulos cientificos a Markdown: transcribe texto, formulas y figuras de paginas escaneadas, permitiendo indexar contenido academico en bases de conocimiento internas sin depender de servicios en la nube.
+- Gestion documental en empresas con requisitos de privacidad: al ser un modelo GGUF de menos de 1.000 millones de parametros, puede desplegarse en servidores on-premise con llama.cpp u Ollama, evitando enviar documentos confidenciales a terceros.
+- Extraccion de datos de graficos e informes: interpreta graficos de barras y lineas para generar descripciones y valores, util en cuadros de mando o reportes financieros convertidos a texto.
+- Asistentes de lectura de documentos con grounding: usando las capacidades de coordenadas, se puede construir una interfaz que resalte en la imagen original la region correspondiente a cada fragmento extraido, mejora la verificabilidad de la extraccion.
+- Preprocesado para RAG multi-modal: el modelo actua como primera etapa que convierte imagenes en Markdown limpio que despues se trocea e indexa en un sistema de busqueda aumentada, reduciendo el coste frente a usar modelos de vision mas grandes.
+- Automatizacion de tareas GUI o de escritorio: el soporte de grounding y del corpus de calibracion orientado a GUI permite localizar botones y campos en capturas de pantalla para agentes automatizados.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion proporcionada.
+
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente documenta la composicion del corpus de calibracion usado para la cuantizacion (sondas de OCR/GUI/graficos, Bartowski v5 y teknium/OpenHermes-2.5) y el perfil `kaggle_27b_q8`, sin cifras de evaluacion.
 
 ## Requisitos de hardware
-- VRAM estimada para IQ4_XS: aproximadamente 0.5-0.8 GB para el modelo de lenguaje mas el archivo mmproj del codificador de vision; en total cabe holgadamente en menos de 2 GB de memoria.
-- GPU recomendadas: RTX 3060, RTX 4060, RTX 4090 (sobradamente); tambien A100/H100 si se sirve en produccion con vLLM.
-- Compatible con GPU de consumo de gama baja y con CPUs modernas (AVX2/AVX-512) y Apple Silicon (Metal) mediante llama.cpp.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI y vLLM (etiqueta endpoints_compatible).
-- Latencia y throughput: no disponibles; con un modelo <1B en IQ4_XS se espera inferencia interactiva en portatiles, pero no hay cifras publicadas.
+
+- VRAM estimada para inferencia: con cuantizacion IQ4_XS de un modelo de ~853M de parametros, el peso de los pesos ronda los 0,5 GB; anadiendo el mmproj y el contexto, la huella total suele situarse entre 1 y 2 GB, aunque no hay cifras oficiales en la informacion disponible.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM, incluida NVIDIA RTX 3060 o superiores, RTX 4090, A100 o H100; el modelo es lo bastante pequeno para funcionar tambien en CPU.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer reciente con 4 GB o mas de VRAM.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI y vLLM (segun los tags y la model card); la libreria declarada es transformers.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Especialidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| OvisOCR2-i1-GGUF (este) | ~752M | no disponible | OCR y parsing documental multimodal | Apache 2.0 | Hugging Face (ggufvault) |
-| OvisOCR2 base (ATH-MaaS) | ~853M | no disponible | OCR multimodal sin cuantizar | Apache 2.0 | Hugging Face (ATH-MaaS) |
-| OvisOCR2-GGUF (ggufvault) | ~853M | no disponible | Cuantizacion estandar K-quant | Apache 2.0 | Hugging Face (ggufvault) |
-| Qwen3.5-0.8B | 0.8B | no disponible | LLM base sin vision | no disponible | Hugging Face (Qwen) |
+| OvisOCR2-i1-GGUF (este) | ~853M | no disponible | OCR, documentos, tablas, formulas | apache-2.0 | GGUF via ggufvault |
+| ATH-MaaS/OvisOCR2 (base) | ~853M | no disponible | OCR, documentos, tablas, formulas | apache-2.0 | Hugging Face (pesos originales) |
+| ggufvault/OvisOCR2-GGUF | ~853M | no disponible | OCR, documentos | apache-2.0 | GGUF K-quants estaticos (Q8_0 a Q4_K_M) |
+
+No se dispone en la informacion proporcionada de datos sobre modelos comparables de otros autores (por ejemplo, otros OCR multimodales de tamano similar), por lo que la comparativa se limita a las variantes del mismo modelo base.
 
 ## Limitaciones y advertencias
-- Al ser una cuantizacion IQ4_XS, puede degradarse ligeramente la precision en OCR de formulas, caracteres raros o layouts complejos frente al modelo base en FP16/BF16.
-- El repositorio lleva 0 descargas y 0 likes en el momento de redactar; no hay validaciones comunitarias ni benchmark publicados.
-- La informacion de idiomas no esta disponible; aunque el base Qwen suele ser multilingue, conviene validar el rendimiento OCR en castellano.
-- La longitud de contexto no consta; para documentos extensos puede ser necesario fragmentar.
-- El riesgo de alucinacion en OCR (invencion de texto no presente en la imagen) debe mitigarse con validacion posterior y prompts restrictivos.
-- Aunque la licencia es Apache 2.0, el componente de vision y posibles datos de entrenamiento del modelo base no se detallan, por lo que en produccion conviene revisar la ficha del modelo base ATH-MaaS/OvisOCR2.
-- La model card menciona el uso de plantillas de pensamiento de Qwen (etiquetas think); en produccion conviene decidir si desactivar el modo thinking para reducir latencia.
+
+- Sesgos conocidos: no disponible; la model card no documenta sesgos del modelo.
+- Riesgo de alucinacion: como todo modelo generativo de su escala (~853M), puede inventar texto en imagenes poco legibles o degradadas; conviene validar la salida en documentos criticos.
+- Limitaciones de contexto o idioma: no se especifica longitud de contexto ni idiomas soportados; la practica recomendada es no asumir cobertura multilingue amplia sin pruebas.
+- La cuantizacion IQ4_XS introduce perdida de precision respecto a los pesos originales; para tareas de OCR exigentes puede ser preferible una cuantizacion mayor (Q6_K o Q8_0 del repositorio hermano).
+- Uso comercial: la licencia apache-2.0 permite uso comercial con atribucion y sin restricciones copyleft, pero conviene revisar la licencia del modelo base ATH-MaaS/OvisOCR2 y del linaje Qwen3.5-0.8B.
+- El proceso de inferencia con GGUF multimodal requiere descargar correctamente el archivo mmproj; si se omite, el modelo no procesara imagenes.
+- Es una cuantizacion comunitaria (ggufvault) y no una publicacion oficial del autor del modelo base; no hay historial de evaluacion independiente.
 
 ## Enlaces
-- Repositorio GGUF: https://huggingface.co/ggufvault/OvisOCR2-i1-GGUF
+
+- Repositorio Hugging Face: https://huggingface.co/ggufvault/OvisOCR2-i1-GGUF
 - Modelo base: https://huggingface.co/ATH-MaaS/OvisOCR2
-- Cuantizaciones K-quant estandar: https://huggingface.co/ggufvault/OvisOCR2-GGUF
-- Modelo de referencia Qwen3.5-0.8B: https://huggingface.co/Qwen/Qwen3.5-0.8B
+- Linea upstream: https://huggingface.co/Qwen/Qwen3.5-0.8B
+- Repositorio de cuantizaciones estaticas: https://huggingface.co/ggufvault/OvisOCR2-GGUF
 - Perfil del cuantizador: https://huggingface.co/ggufvault
 - Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp

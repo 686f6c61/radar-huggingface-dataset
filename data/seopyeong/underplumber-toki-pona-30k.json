@@ -1,0 +1,80 @@
+{
+  "schema": 2,
+  "id": "SeoPyeong/underPlumber-toki-pona-30k",
+  "slug": "seopyeong-underplumber-toki-pona-30k",
+  "author": "SeoPyeong",
+  "url": "https://huggingface.co/SeoPyeong/underPlumber-toki-pona-30k",
+  "created_at": "2027-01-01T09:23:40.000Z",
+  "updated_at": "2027-01-01T09:37:38.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "tok",
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "gguf",
+    "llama",
+    "text-generation",
+    "llama-cpp",
+    "wllama",
+    "webassembly",
+    "micro-lm",
+    "toki-pona",
+    "edge-ai",
+    "l1-cache",
+    "tok",
+    "en",
+    "license:apache-2.0",
+    "model-index",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 29344,
+  "parameters_human": "29344",
+  "storage_bytes": 185560,
+  "storage_human": "185560 B",
+  "context_length": 512,
+  "base_model": null,
+  "formats": [
+    "gguf",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Text Generation",
+      "dataset": "Toki Pona Held-Out Evaluation Suite (1,000 Clauses & 125 Deictic QA Episodes)",
+      "metric": "Clause Syntax Validity (BF16 / Q8_0 / Q4_0)",
+      "value": 99.5
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "Toki Pona Held-Out Evaluation Suite (1,000 Clauses & 125 Deictic QA Episodes)",
+      "metric": "Parameter Count (4L Flagship)",
+      "value": 29344
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "Toki Pona Held-Out Evaluation Suite (1,000 Clauses & 125 Deictic QA Episodes)",
+      "metric": "Standalone GGUF Q4_0 Footprint (Bytes)",
+      "value": 23936
+    }
+  ],
+  "sources": []
+}

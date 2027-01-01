@@ -1,101 +1,106 @@
 # Meridian21Lab/concept-tree-490m-126.9bt
 
 ## Resumen
+concept-tree-490m-126.9bt es un modelo de lenguaje base de 0,49B parámetros (489.783.296 parámetros totales) desarrollado por Meridian21 Lab, entrenado desde cero sobre 127B tokens de datos públicos con un presupuesto declarado de aproximadamente 4.370 dólares. Su rasgo diferencial es la arquitectura `perceiver_ar` con un diseño propio de "árbol de conceptos" (concept tree): el texto se segmenta en bloques de 512 tokens, sobre los que se construyen resúmenes jerárquicos cada 4k tokens y un resumen global, de modo que para predecir cada token el modelo recorre únicamente la rama relevante y abre como máximo 512 tokens literales por paso.
 
-concept-tree-490m-126.9bt es un modelo base de lenguaje en ingles de 489,8 millones de parametros, desarrollado por Meridian21Lab dentro del proyecto MrCogito. Se ha entrenado desde cero sobre 126,9B tokens de datos publicos y su principal innovacion es el uso de un "arbol de conceptos" (concept tree): cada bloque de 512 tokens se agrupa en 64 grupos semanticos, que se resumen jerarquicamente a niveles de 4k, 32k y 256k tokens, de modo que el modelo puede recuperar informacion muy lejana en el documento sin anadir pesos adicionales.
+El objetivo es resolver el cuello de botella de memoria y coste cuadrático de los transformers estándar en contextos muy largos: el autor reporta que 4M tokens caben en una RTX 3090 de 24 GB y 10M tokens en una GPU de 48 GB, frente a los 144 GB que requeriría SmolLM3-3B para 2M tokens o los aproximadamente 224 GB de Qwen3-0.6B-Base. Es relevante ahora porque demuestra recuperación de información plantada (needle) en textos de hasta 10M de tokens con un modelo entrenado solo con secuencias de hasta 256k, algo fuera del alcance de los modelos pequeños abiertos comparados.
 
-El modelo emplea una arquitectura `perceiver_ar` con codigo propio (`custom_code`), un bucle de "pensamiento" (thinking loop) en el que las 8 capas superiores se ejecutan T veces con pesos compartidos (T entre 1 y 3 en entrenamiento, 2 por defecto) y una "carry" que permite a cada pasada posterior leer las posiciones abiertas por las anteriores. Destaca su capacidad de recuperar numeros plantados en textos de hasta 10M de tokens, muy por encima de modelos de tamano similar.
-
-Es relevante ahora porque propone una via alternativa de contexto largo en modelos pequenos: con solo 126,9B tokens de entrenamiento compite con modelos como Qwen3-0.6B-Base (36T tokens) o SmolLM2-360M (4T) en tareas de matemáticas y busqueda de informacion en textos largos. Se trata de un lanzamiento de investigacion, sin ajuste de instrucciones y con una sola semilla de entrenamiento.
+Es un modelo base en inglés, sin ajuste conversacional, orientado a investigación y a tareas de continuación de texto y razonamiento sobre documentos muy extensos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | per Aireceiver AR con arbol de conceptos y bucle de pensamiento (transformers, `custom_code`) |
-| Parametros totales | 489.783.296 (~490M) |
+| Arquitectura | Perceiver autoregresivo (`perceiver_ar`) con árbol de conceptos jerárquico; código de modelado propio (`custom_code`) |
+| Parametros totales | 489.783.296 (≈0,49B) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | entrenado con filas de hasta 256k tokens; evaluado con decodificacion a 10M tokens mediante un cambio de escala de longitud en test |
+| Longitud de contexto | Hasta 10M tokens evaluados (entrenado con textos de hasta 256k tokens); 4M en 24 GB y 10M en 48 GB según el autor |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`transformers`, PyTorch) |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (librería `transformers`, requiere `trust_remote_code` por `custom_code`) |
+
+Otros datos del repositorio: tamaño del repo 2,0 GB; pipeline `text-generation`; creado el 2026-12-28 y actualizado el 2026-12-29; 73 descargas y 2 likes.
 
 ## Arquitectura y entrenamiento
+El modelo sigue un esquema de atención con perceiver autoregresivo: el texto se corta en bloques de 512 tokens y se resume de forma jerárquica (un resumen cada 4k tokens y un resumen de todo el documento). Para generar el siguiente token, el modelo parte del nodo superior, desciende solo por la rama que mejor coincide, abre literalmente los tokens del mejor bloque coincidente (como máximo 512) y lee el resto de ramas como resúmenes, además de los dos últimos bloques en completo. El árbol no tiene pesos propios: el modelo aprende a usarlo durante el entrenamiento. La consecuencia práctica es que el coste por token crece lentamente con la longitud del texto, en lugar de linealmente con el tamaño de la caché KV.
 
-El modelo es un transformer autorregresivo variante `perceiver_ar` con una estructura propia de "arbol de conceptos": los bloques de 512 tokens se agrupan en 64 grupos por similitud semantica, que se resumen en los niveles superiores (4k, 32k y 256k tokens). En cada prediccion, el modelo recorre el arbol desde la cima, sigue las ramas relevantes, lee cada rama restante como un resumen y abre palabra por palabra las posiciones previas que mejor coinciden. Esto no anade parametros al modelo. Ademas, las 8 capas superiores forman un bucle compartido ("thinking loop") que se ejecuta T veces (T entre 1 y 3 durante entrenamiento, 2 por defecto), y la "carry" permite que las pasadas posteriores lean las posiciones abiertas por las anteriores.
-
-El entrenamiento se ha realizado desde cero sobre 126,9B tokens con un conjunto amplio de datasets publicos: Nemotron-CC-v2, Nemotron-CC-Math-v1, Nemotron-Pretraining-Specialized-v1 y v1.1, dclm-edu, fineweb-edu, stackv2_edu_filtered, OpenMathReasoning, OpenThoughts3-1.2M, datasets de post-entrenamiento Nemotron, dolmino-mix-1124, dolma3.5_pool, PleIAs/SYNTH, OpenMathInstruct-2, OpenCodeInstruct, CodeIO-PyEdu-Reasoning, datasets agente (Nemotron-SFT-Agentic-v4/v2, Nemotron-Agentic-v1, Agent-Ark/Toucan-1.5M, When2Call, Open-SWE-Traces, Nemotron-SWE-v1, SWE-Hero/OpenHands trajectories), dolma3_longmino_pool y datasets de dominio publico (Project Gutenberg, arXiv, DOAB, USGPO, UK Hansard). La model card no detalla si hubo RLHF o DPO, ni la composicion exacta del dataset.
+El entrenamiento se hizo desde cero sobre 127B tokens de datos públicos, todos ellos datasets públicos de Hugging Face: mezclas de preentrenamiento como nvidia/Nemotron-CC-v2, HuggingFaceFW/fineweb-edu, HuggingFaceTB/dclm-edu, allenai/dolmino-mix-1124, allenai/dolma3.5_pool y varios subconjuntos de common-pile (libros, arXiv, documentación, prensa parlamentaria); datos matemáticos y de razonamiento como nvidia/OpenMathReasoning, nvidia/OpenMathInstruct-2, nvidia/Nemotron-CC-Math-v1 y open-thoughts/OpenThoughts3-1.2M; datos de código como common-pile/stackv2_edu_filtered, nvidia/OpenCodeInstruct y hkust-nlp/CodeIO-PyEdu-Reasoning; y datasets de tipo agéntico y de ingeniería de software como nvidia/Nemotron-SFT-Agentic-v4, nvidia/Nemotron-Agentic-v1, nvidia/When2Call, nvidia/Open-SWE-Traces y trayectorias SWE de Nebius. No se especifica en la información disponible la composición exacta por porcentajes, ni si se aplicaron fases de RLHF o DPO; el modelo se etiqueta explícitamente como base model. Los enlaces a papers incluidos en las etiquetas son arXiv:2504.06214 y arXiv:2407.04841.
 
 ## Capacidades
-
-- Generacion de texto en ingles como modelo base autoregresivo (no ajustado a instrucciones).
-- Razonamiento matematico escolar: 42,2 % de exact match en GSM8K 8-shot y 19,4 % en MATH-500.
-- Recuperacion de informacion en contextos muy largos: RULER a 32k con 5 tareas "needle" (90,2 %), y deteccion de numeros plantados hasta 10M de tokens con un cambio de escala de longitud en test.
-- Razonamiento de varios pasos con bucles de pensamiento (thinking loop, T por defecto 2).
-- Capacidad de busqueda sobre arbol de conceptos (sin pesos extra) para seguir ramas relevantes y abrir tokens literales.
-- Conocimiento cientifico con pasaje: SciQ 93,1 % por precision normalizada.
-- Soporte de tool calling y uso de agentes: no disponible en la informacion proporcionada.
-- Capacidades multilingues: solo ingles declarado.
-- Capacidades de vision o audio: no disponible.
+- Generación de texto autoregresiva en inglés como modelo base (continuación de texto, no instrucciones ni chat).
+- Recuperación de información en textos muy largos (needle in a haystack): el autor reporta localización de un número de 7 dígitos plantado en 512k–2M tokens con todos los dígitos correctos, 50 de 56 dígitos a 4M y 24 de 28 a 10M.
+- Razonamiento matemático de nivel escolar, con 42,2 % de exact match en GSM8K en configuración 8-shot.
+- Modelado de lenguaje de propósito general, con perplejidad por byte de 1,789 en WikiText-2.
+- Procesamiento eficiente de documentos de millones de tokens sin crecimiento cuadrático de memoria.
+- No dispone de modo conversacional, ni de tool calling o function calling documentados, ni de capacidades de visión o audio en la información disponible.
+- Multilingüismo limitado al inglés declarado.
 
 ## Casos de uso
-
-- Recuperacion de informacion en documentos largos: el modelo puede localizar hechos y numeros repartidos en textos de decenas de miles de tokens gracias al arbol de conceptos y a su evaluacion en RULER; es adecuado para analisis de contratos, informes o expedientes largos.
-- Razonamiento matematico basico en flujos de trabajo: con un 42,2 % en GSM8K 8-shot, sirve como base sobre la que hacer fine-tuning para tutoria o resolucion de problemas escolares.
-- Investigacion academica sobre contexto largo: el diseno del arbol de conceptos y el bucle de pensamiento son reproducibles y comparables con respecto a arquitecturas standard, útil para validar hipotesis en laboratorio.
-- Monitorizacion de documentos legales o regulatorios (Hansard, USGPO, DOAB estan en el dataset): el modelo puede extraer referencias y seguir dependencias entre secciones muy distantes.
-- Preentrenamiento/fine-tuning de dominio: al ser un modelo base Apache 2.0 de 490M, se puede continuar su entrenamiento para tareas especificas con VRAM modesto.
-- Generacion de resumenes jerarquicos: el propio mecanismo de arbol resume bloques a varios niveles, reutilizable para construir indices o resumenes multi-escala de documentacion tecnica.
-- Pruebas de evaluacion de contextos ultralargos: como benchmark open source para medir recuperacion a 512k–10M tokens con un modelo de bolsillo.
+- Búsqueda y recuperación sobre corpus masivos: dado un conjunto de libros, informes o expedientes que sume millones de tokens, se puede plantear una pregunta numérica o factual y localizar el pasaje relevante sin trocear el documento ni construir un índice externo, gracias al árbol de resúmenes.
+- Análisis de documentación legal o parlamentaria extensa: el modelo puede procesar volúmenes completos de registros (el entrenamiento incluye uk_hansard_filtered y usgpo_filtered) y responder sobre detalles concretos dentro de millones de tokens cargados en una sola GPU.
+- Investigación académica reproducible: al ser un modelo base con licencia Apache-2.0, código propio y datasets públicos trazables, sirve como banco de pruebas para estudiar atención subcuadrática y memoria jerárquica en modelos pequeños.
+- Servicios de resumen y continuación sobre dossiers largos en hardware de consumo: con 4M tokens en una RTX 3090 de 24 GB, es viable desplegar prototipos de lectura de documentos completos en estaciones de trabajo sin clúster.
+- Evaluación comparativa de mecanismos de contexto largo: el modelo permite reproducir experimentos de needle-in-a-haystack a longitudes de 512k, 2M, 4M y 10M con coste bajo, frente a alternativas que exigen cientos de GB de VRAM.
+- Procesamiento por lotes de archivos de registro o telemetría en texto: la lectura de 2M tokens en 117 segundos en una GPU de 48 GB lo hace adecuado para tareas de extracción de cifras y patrones en volúmenes que un transformer estándar no podría mantener en memoria.
+- Fine-tuning y distillation como base de partida: al ser base model y de 0,49B parámetros, puede adaptarse a tareas específicas de dominio en inglés con presupuestos reducidos.
 
 ## Benchmarks y rendimiento
+Resultados declarados por el autor en el `model-index` de la model card (no verificados de forma independiente):
 
-Datos declarados por el autor (no verificados):
+| Benchmark | Tarea | Metrica | Resultado | Nota del autor |
+|---|---|---|---|---|
+| GSM8K | Matemáticas escolares, 8-shot | exact match | 42,2 % | Por encima de Qwen2.5-0.5B (36,8 %, entrenado con 18T tokens) y Olmicro-810M (40,8 %, 1,6T); Qwen3-0.6B-Base obtiene 55,3 % con 284 veces más datos |
+| RULER | Localización de datos en texto largo (5 tareas needle, 32k tokens) | accuracy | 90,2 % | Porcentaje de respuestas esperadas encontradas |
+| WikiText-2 | Modelado de lenguaje | perplejidad por byte | 1,789 | Menor es mejor |
 
-| Benchmark | Metrica | Valor |
-|---|---|---|
-| GSM8K (8-shot) | exact match | 42.2 % |
-| RULER (5 needle tasks, 32k tokens) | accuracy | 90.2 % |
-| WikiText-2 | byte perplexity (menor es mejor) | 1.789 |
+Datos de eficiencia y recuperación reportados en la model card:
 
-Segun la model card, ademas: MATH-500 19,4 % (15,7 % en los 382 problemas no presentes en sus fuentes de datos), SciQ 93,1 % por precision normalizada. Comparaciones facilitadas por el autor: GSM8K de Qwen3-0.6B-Base 55,3 %, Olmicro-810M 40,8 %, Qwen2.5-0.5B 36,8 %, Qwen3.5-0.8B-Base 36,4 %, SmolLM2-360M 4,2 %; RULER 32k de Qwen3-0.6B-Base 0,856 y Qwen3.5-0.8B-Base 0,956. En deteccion de numeros plantados a 2M–10M, el autor reporta digitos completos a 512k, 1M y 2M, 50 de 56 a 4M y 24 de 28 a 10M, frente a 6/56 de Qwen3.5-0.8B-Base a 2M y 5 de Olmicro-810M.
+| Escenario | Medida reportada |
+|---|---|
+| Lectura de 2M tokens en una GPU de 48 GB | 117 s (los modelos pequeños comparados: 163–1.108 s) |
+| Lectura de 8M tokens | 12 minutos y 18 GB para mantener el texto (43 GB en el pico al responder) |
+| Recuperación de número plantado a 512k–2M | Todos los dígitos correctos en cada texto |
+| Recuperación a 4M | 50 de 56 dígitos |
+| Recuperación a 10M | 24 de 28 dígitos (modelos comparados: ≈6 de 56, equivalente a azar) |
+| Memoria para 2M tokens (comparación) | SmolLM3-3B: 144 GB; Qwen3-0.6B-Base: ≈224 GB |
+| Coste de entrenamiento declarado | ≈4.370 dólares para 127B tokens |
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia en BF16/FP16: aproximadamente 2 GB de pesos (el repo ocupa 2,0 GB), mas KV cache; para contextos de 32k o mayores, la memoria adicional depende del arbol de conceptos y del bucle de pensamiento.
-- Cabe en GPU de consumo: cualquier GPU con 6-8 GB VRAM o mas (RTX 3060, 4090) deberia poder cargarlo; no se han publicado medidas exactas.
-- GPU de datacenter para evaluaciones de contexto extremo (256k–10M tokens): A100/H100 con 40-80 GB o sistemas multi-GPU.
-- Despliegue: libreria `transformers` con `custom_code` habilitado; no se documentan integraciones con vLLM, llama.cpp u Ollama y no hay pesos GGUF publicados.
-- Latencia y throughput: no disponibles.
+- VRAM para inferencia: según el autor, 4M tokens de contexto caben en una GPU de 24 GB (RTX 3090) y 10M tokens en una GPU de 48 GB; leer 8M tokens consume 18 GB para custodiar el texto y alcanza 43 GB en el pico durante la respuesta.
+- GPU recomendadas: RTX 3090 (24 GB) para contextos de hasta 4M; GPUs de 48 GB (por ejemplo, A6000 o L40S de 48 GB) para 10M; A100 y H100 son compatibles pero no son necesarias según los datos publicados.
+- Cabe en GPU de consumo: sí, en RTX 3090 para 4M tokens; los pesos son de ≈0,49B parámetros y el repositorio ocupa 2,0 GB, por lo que el peso del modelo no es el limitante, sino la estructura del árbol de contexto.
+- Opciones de despliegue: el modelo usa `custom_code` con la librería `transformers`, por lo que requiere `trust_remote_code=True`. No hay información disponible sobre soporte en vLLM, llama.cpp, Ollama o TGI; la naturaleza de la arquitectura y la ausencia de conversiones a GGUF hacen previsible que no funcionen sin adaptación.
+- Latencia y throughput: 2M tokens leídos en 117 segundos y 8M en 12 minutos en una GPU de 48 GB; no se publican métricas de tokens por segundo en generación corta.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tokens de entrenamiento | Contexto | GSM8K | RULER 32k | Licencia |
-|---|---|---|---|---|---|---|
-| concept-tree-490m-126.9bt | 490M | 126,9B | 256k entrenamiento, 10M en test | 42,2 % | 0,902 | Apache 2.0 |
-| Qwen3-0.6B-Base | 600M | 36T | 32k | 55,3 % | 0,856 | Apache 2.0 (segun la model card) |
-| Qwen3.5-0.8B-Base | 800M | no disponible | 262k | 36,4 % | 0,956 | no disponible |
-| Olmicro-810M | 810M | 1,6T | no disponible | 40,8 % | no disponible | no disponible |
-| Qwen2.5-0.5B | 500M | 18T | 32k | 36,8 % | no disponible | no disponible |
-| SmolLM2-360M | 360M | 4T | 8k | 4,2 % | no disponible | no disponible |
+| Modelo | Parámetros | Contexto | GSM8K | Licencia | Notas |
+|---|---|---|---|---|---|
+| concept-tree-490m-126.9bt | 0,49B | Hasta 10M evaluados (4M en 24 GB) | 42,2 % (8-shot) | Apache-2.0 | 127B tokens de entrenamiento; recuperación exacta hasta 2M tokens |
+| Qwen2.5-0.5B | ≈0,5B | 32k | 36,8 % | Apache-2.0 | Entrenado con 18T tokens; ≈224 GB de caché para 2M tokens |
+| Qwen3-0.6B-Base | ≈0,6B | 32k | 55,3 % | Apache-2.0 | 284 veces más datos de entrenamiento que concept-tree |
+| Olmicro-810M | ≈0,81B | 64k | 40,8 % (1,6T tokens) | no disponible en la información | 2M tokens leídos en 324 s |
+| SmolLM3-3B | 3B | 64k nativo, 128k con YaRN | no disponible en la información | no disponible en la información | 144 GB de caché para 2M tokens |
+
+En capacidad de contexto y memoria el modelo supera ampliamente a las alternativas pequeñas; en matemáticas queda por debajo de Qwen3-0.6B-Base, que usa tres órdenes de magnitud más de datos.
 
 ## Limitaciones y advertencias
-
-- Modelo base sin ajuste de instrucciones: no sigue instrucciones de forma fiable ni esta optimizado para conversacion, aunque el tag de pipeline indique text-generation.
-- Un solo idioma: ingles; no hay datos de rendimiento en castellano ni en otros idiomas.
-- Una sola semilla de entrenamiento y datos distintos a los del modelo de 140M, por lo que las comparaciones con el no son controladas.
-- Las capacidades por encima de 256k tokens (hasta 10M) requieren un cambio de configuracion de escala de longitud en inferencia; sin ese ajuste, el rendimiento decae.
-- Riesgo de alucinacion estandar de un modelo base de 490M; los benchmarks no garantizan fiabilidad en produccion.
-- No hay evidencia de pruebas de seguridad, sesgos ni evaluaciones de robustez.
-- Requiere `custom_code` y `trust_remote_code` en transformers; conviene auditar el codigo antes de ejecutarlo en entornos gestionados.
-- Licencia Apache 2.0 permite uso comercial con atribucion, pero el modelo es un lanzamiento de investigacion sin garantias de soporte.
-- No se han publicado datos de cuantizacion, ni pesos GGUF, ni integracion con motores de inferencia optimizados.
+- Es un modelo base: continúa texto y no está ajustado para instrucciones ni conversación; usarlo como asistente requerirá fine-tuning o prompts muy estructurados.
+- Solo soporta inglés; no hay datos de rendimiento en otros idiomas.
+- La recuperación en contextos extremos degrada: 50 de 56 dígitos a 4M y 24 de 28 a 10M, frente a recuperación perfecta hasta 2M.
+- Fue entrenado con secuencias de hasta 256k tokens; el rendimiento a 4M–10M es extrapolación y el propio autor lo señala como resultado más allá de la longitud vista en entrenamiento.
+- Riesgo de alucinación propio de un modelo de 0,49B con 127B tokens: el rendimiento en GSM8K (42,2 %) indica razonamiento aritmético limitado y probable sensibilidad al formato de la pregunta.
+- Sesgos heredados de los datasets públicos de preentrenamiento (web, libros, código, prensa parlamentaria), no evaluados en la información disponible.
+- La arquitectura `custom_code` obliga a confiar en código remoto al cargar el modelo con `trust_remote_code=True`; conviene revisar el código antes de usarlo en producción.
+- Los benchmarks del `model-index` están marcados como no verificados y provienen del propio autor, sin reproducción independiente publicada.
+- Licencia Apache-2.0: permite uso comercial, pero no se documentan cláusulas adicionales ni el detalle de licencias de cada dataset de entrenamiento.
+- No hay soporte documentado de tool calling, agentes o cuantización, lo que limita su integración directa en pipelines de producción.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/Meridian21Lab/concept-tree-490m-126.9bt
-- Pagina del proyecto: https://ai.ksopyla.com/projects/concept-reasoning/
-- Codigo: https://github.com/ksopyla/MrCogito/tree/dcb0d9be
-- Evaluacion: EVALUATION.md (referenciado en la model card)
-- Modelo hermano de 140M: https://huggingface.co/Meridian21Lab/concept-tree-140m-66.1bt
+- Modelo en Hugging Face: https://huggingface.co/Meridian21Lab/concept-tree-490m-126.9bt
+- Página del proyecto: https://ai.ksopyla.com/projects/concept-reasoning/
+- Código: https://github.com/ksopyla/MrCogito/tree/dcb0d9be
+- Evaluación completa: EVALUATION.md en el repositorio del modelo
+- Papers referenciados en las etiquetas: arXiv:2504.06214 y arXiv:2407.04841 (https://arxiv.org/abs/2504.06214, https://arxiv.org/abs/2407.04841)
+- Perfil del autor: https://huggingface.co/Meridian21Lab

@@ -2,98 +2,112 @@
 
 ## Resumen
 
-halfbit/Qwen4-35B-A3B-omp-GSQ-RCO-GGUF es una variante en formato GGUF del modelo Qwen4-35B-A3B, una arquitectura Mixture of Experts (MoE) de 35.000 millones de parámetros totales y 3.000 millones de parámetros activos. El autor, halfbit, ha fusionado (merge) el LoRA de agente de programación omp-v3 de wolfiesch sobre la build cuantizada IQ3_XXS del proyecto GSQ-RCO de ISTA-DASLab, de modo que el adaptador queda integrado en los pesos y se carga como un único fichero GGUF sin necesidad de aplicar un LoRA en tiempo de ejecución.
+halfbit/Qwen4-35B-A3B-omp-GSQ-RCO-GGUF es una construccion cuantizada en GGUF del modelo Qwen4-35B-A3B, un transformer de tipo Mixture of Experts (MoE) con 35.000 millones de parametros totales y 3.000 millones activos por token segun la nomenclatura del identificador. Sobre la base cuantizada IQ3_XXS publicada por ISTA-DASLab, el autor ha fusionado la LoRA omp-v3 de wolfiesch, entrenada especificamente para agentes de programacion (coding agents).
 
-El objetivo es un modelo orientado a agentes de programación que genera respuestas más cortas y rápidas que la build base: según la model card, escribe entre un 17 % y un 36 % menos de tokens por respuesta y responde entre un 13 % y un 41 % antes en HumanEval+ y MBPP+, con tasas de acierto dentro del ruido estadístico. La distribución es en dos partes: el fichero de pesos (16,09 GB) y una tabla de n-gramas compartida por todas las builds GSQ-RCO, que se mantiene en el repositorio de ISTA-DASLab.
+El resultado es un unico paquete de pesos que no requiere cargar ni aplicar la LoRA por separado, por lo que funciona en aplicaciones sin soporte de LoRA. El compromiso principal es que el modelo produce respuestas mas cortas (un 36 % menos de tokens de salida en HumanEval+ y un 17 % menos en MBPP+), lo que reduce el tiempo por respuesta un 41 % en HumanEval+ y un 13 % en MBPP+, a costa de perder precision en tareas con especificaciones estrictas.
 
-Es relevante ahora porque ofrece un agente de código cuantizado en ~28-38 GB totales, ejecutable en llama.cpp con decodificación especulativa MTP y contexto de 65.536 tokens, lo que permite desplegarlo en GPUs de consumo alto o en una única GPU de datacenter.
+La relevancia actual radica en que combina un MoE de 3.000 millones de parametros activos con cuantizacion IQ3_XXS (16,09 GB), lo que lo hace desplegable en hardware consumer de gama alta y en Mac mediante decodificacion especulativa con la capa MTP del propio modelo. El repositorio tiene 3.209 descargas y 5 likes en el momento de la consulta.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (MoE) con capa MTP para borrador especulativo |
-| Parámetros totales | 35B (35.000 millones) |
-| Parámetros activos | 3B (3.000 millones) |
-| Longitud de contexto | 65.536 tokens (configuración de ejemplo); hasta 128K en Splash |
-| Tipos de cuantización | IQ3_XXS (pesos) + tabla de n-gramas Q8_0 (recomendada) o IQ4_NL (11,52 GB) |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer Mixture of Experts (MoE), con capa MTP para decodificacion especulativa |
+| Parametros totales | 35.000 millones (35B, segun identificador) |
+| Parametros activos | 3.000 millones (3B, segun identificador A3B) |
+| Longitud de contexto | Hasta 128K tokens (segun comandos de ejemplo del autor con `--max-context 128K`) |
+| Tipos de cuantizacion | IQ3_XXS para los pesos (16,09 GB); tabla n-gram en Q8_0 (21,8 GB) o IQ4_NL (11,52 GB); la base recomienda tabla BF16 (41 GB) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (dividido en dos partes: pesos + tabla de n-gramas) |
+| Formato de pesos | GGUF (archivo partido en dos: pesos + tabla n-gram) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un Mixture of Experts de Qwen4 con 35B parámetros totales y 3B activos por token, lo que reduce el coste computacional de inferencia frente a un denso equivalente. Sobre esa base, ISTA-DASLab aplica su método GSQ-RCO, que combina cuantización de pesos IQ3_XXS con una tabla de n-gramas (RCO) que corrige la salida mediante un mecanismo de recuperación de contexto. Esta tabla es un artefacto compartido entre todas las builds GSQ-RCO y se puede reutilizar entre modelos del mismo proyecto.
+El modelo es un transformer MoE de 35.000 millones de parametros totales con 3.000 millones activos por token. La construccion concreta de este repositorio combina dos piezas: la cuantizacion IQ3_XXS y el esquema GSQ-RCO (con tabla n-gram externa) de ISTA-DASLab, y la LoRA omp-v3 de wolfiesch, entrenada para agentes de programacion y fusionada en los pesos mediante merge. El formato se divide en dos archivos: el principal (`-00001-of-00002.gguf`, 16,09 GB) y la tabla n-gram (`-00002-of-00002.gguf`), que es identica para cualquier build GSQ-RCO y puede reutilizarse desde el repositorio de ISTA-DASLab.
 
-El adaptador omp-v3 de wolfiesch es un LoRA de agente de programación ("harness-adapter") que halfbit fusiona directamente en los pesos cuantizados. El resultado es un GGUF autónomo que no requiere aplicar el LoRA por separado, por lo que funciona en aplicaciones que no soportan LoRA. La build incluye soporte para la capa MTP (Multi-Token Prediction) que actúa como borrador especulativo en llama.cpp (`--spec-type draft-mtp --spec-draft-n-max 3`), acelerando la decodificación. No se dispone de información sobre el número de tokens de entrenamiento ni la composición del dataset del modelo base.
+La arquitectura incluye una capa MTP (multi-token prediction) que se aprovecha en llama.cpp para decodificacion especulativa con `--spec-type draft-mtp --spec-draft-n-max 3`. El proceso de entrenamiento de la LoRA original no detalla numero de tokens, composicion del dataset ni si hubo RLHF o DPO; estos datos no estan disponibles en la informacion proporcionada. La KLD entre esta build y la base es de 0,051 en WikiText-2 y 0,075 en el codigo fuente de llama.cpp (24 x 512 tokens cada uno), con coincidencia del token top del 91,3 % y 93,6 % respectivamente.
 
 ## Capacidades
 
-- Generación de texto y código en el dominio de agentes de programación.
-- Razonamiento multi-paso y ejecución de tareas de agente (harness-adapter).
-- Tool calling y function calling a través de la API OpenAI-compatible de llama-server (`--jinja`).
-- Decodificación especulativa con capa MTP para mayor velocidad de generación.
-- Respuestas más concisas que la build base (17-36 % menos tokens por respuesta).
-- Capacidad multilingüe: no disponible en la información proporcionada.
-- Modo thinking (etiquetas think): no disponible en la información proporcionada.
-- Capacidades de visión o audio: no disponibles.
+- Generacion de texto y codigo, orientada a agentes de programacion por el entrenamiento de la LoRA omp-v3.
+- Razonamiento matematico y de programacion segun los benchmarks reportados (HumanEval+, MBPP+ y tareas de especificacion estricta).
+- Soporte de agentes y razonamiento multi-paso por la etiqueta `coding-agent` y la naturaleza de la LoRA.
+- Soporte de decodificacion especulativa mediante la capa MTP interna o un modelo draft externo (DFlash2 en Splash).
+- Compatibilidad con servidores OpenAI API a traves de llama-server (`--jinja`) y de Splash.
+- Capacidad de contexto largo, hasta 128K tokens en configuracion de ejemplo.
+- Adaptador de harness (`harness-adapter` segun etiquetas), orientado a flujos de agente de programacion.
+- Soporte de tool calling y function calling: no disponible explicitamente en la informacion proporcionada.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Agentes de programación autónomos: el modelo está específicamente ajustado como harness-adapter para tareas de codificación multi-paso; su menor longitud de respuesta reduce el coste de contexto y acelera bucles de agente.
-- Integración en pipelines de CI/CD: gracias al soporte de tool calling y a la API OpenAI-compatible de llama-server, puede conectarse a herramientas de revisión de código y ejecución de tests.
-- Asistentes de código en IDE con recursos limitados: al caber en ~28-38 GB con cuantización IQ3_XXS, puede ejecutarse en estaciones de trabajo con una GPU de 24-48 GB.
-- Generación de parches y correcciones: la velocidad de respuesta (-41 % en HumanEval+) lo hace adecuado para tareas interactivas donde la latencia importa.
-- Prototipado de agentes con contexto largo: la ventana de 65.536 tokens permite manejar repositorios o conversaciones extensas en una sola pasada.
-- Evaluación comparativa de adaptadores LoRA: al estar el LoRA fusionado, sirve como referencia reproducible frente a builds base o abliterated.
-- Despliegue en local con LM Studio o Splash: la distribución en dos ficheros con enlace simbólico facilita el uso en aplicaciones de escritorio.
+- Generacion de codigo en pipelines de CI/CD: el modelo puede integrarse via llama-server o Splash exponiendo la API OpenAI en local, lo que permite generar parches y completar tests dentro de flujos automatizados sin exponer codigo a un servicio externo.
+- Agentes de programacion asistida: la LoRA omp-v3 esta entrenada para coding agents, con capacidad de razonamiento multi-paso y contexto hasta 128K, adecuada para asistentes que consultan repositorios completos.
+- Autocompletado de codigo en IDE local: con 16,09 GB en IQ3_XXS y decodificacion especulativa, el modelo puede servirse en una workstation para autocompletado y generacion de funciones en tiempo real (169 tokens/s en Mac con Splash, 83 con llama.cpp).
+- Generacion de funciones cortas y completado de tests: en HumanEval+ obtiene 86,6 % de pass rate en la version base y 91,5 % en esta build, lo que lo hace apto para synthesise de funciones unitarias.
+- Prototipado de herramientas de calculo y procesamiento de JSON: aunque el modelo falla con mas frecuencia en parsing de duraciones, glob matching y rutas JSON en entradas malformadas, sigue siendo util para entornos de prototipado donde el coste de un fallo es bajo.
+- Despliegue en portatiles Mac: mediante Splash y el draft model DFlash2, el modelo es ejecutable en Apple Silicon con throughput de 169 tokens/s segun el autor.
+- Evaluacion offline de especificaciones de tambien llamadas: el modelo sirve como base para investigar trade-offs de fusion de LoRA y cuantizacion enfrentando las 96 tareas strict-spec.
 
 ## Benchmarks y rendimiento
 
-| Build | HumanEval+ | MBPP+ | Tareas estrictas | Segundos/respuesta (HumanEval+ / MBPP+) |
-|---|---|---|---|---|
-| Base IQ3_XXS (ISTA-DASLab, 15,54 GB) | 86,6 % | 72,0 % | 83,3 % | 5,8 / 6,4 |
-| omp (este repo, 16,09 GB) | 91,5 % | 69,3 % | 71,9 % | 3,4 / 5,6 |
-| abliterated + omp (16,09 GB) | 88,4 % | 70,1 % | 76,0 % | 4,1 / 5,2 |
+Los datos aportados por el autor comparan esta build con la base IQ3_XXS de ISTA-DASLab y con una variante abliterated + omp:
 
-Diferencias respecto a la base: HumanEval+ +4,9 ± 2,6 puntos; MBPP+ −2,6 ± 1,8; tareas estrictas −11,5 ± 5,5 puntos (69/96 frente a 80/96). Reducción de tokens por respuesta: −36 % en HumanEval+, −17 % en MBPP+ y −30 % en tareas estrictas. Reducción de tiempo por respuesta: −41 %, −13 % y −31 % respectivamente. Los fallos en tareas estrictas se concentran en glob matching y rutas JSON.
+| Build | Tamano | HumanEval+ | MBPP+ | Strict tasks | Segundos/respuesta (HumanEval+ / MBPP+) |
+|---|---:|---:|---:|---:|---:|
+| Base, ISTA-DASLab | 15,54 GB | 86,6 % | 72,0 % | 80/96 | 5,8 / 6,4 |
+| omp (este repositorio) | 16,09 GB | 91,5 % | 69,3 % | 69/96 | 3,4 / 5,6 |
+| abliterated + omp | 16,09 GB | 88,4 % | 70,1 % | 73/96 | 4,1 / 5,2 |
+
+Diferencia contra la base: HumanEval+ sube 4,9 puntos y MBPP+ baja 2,6 puntos (McNemar p = 0,10 y 0,18 respectivamente, por lo que las diferencias pueden deberse al azar). En tokens de salida: HumanEval+ pasa de 1.160 a 741 (-36 %), MBPP+ de 1.348 a 1.122 (-17 %), strict tasks con 30 % menos tokens. La velocidad de emision de tokens es similar a la base, de modo que la reduccion de tiempo por respuesta se debe a la menor longitud.
+
+Metricas derivadas: KLD frente a la base de 0,051 en WikiText-2 y 0,075 en el codigo de llama.cpp; coincidencia del token top del 91,3 % y 93,6 %. Velocidad: 169 tokens/s en Mac con Splash y 83 con llama.cpp, ambas con decodificacion especulativa. No se han publicado resultados de benchmarks adicionales (MMLU, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~16 GB para los pesos IQ3_XXS más ~11,5-41 GB de la tabla de n-gramas según cuantización; total ~28 GB con tabla IQ4_NL o ~38 GB con tabla Q8_0.
-- GPU recomendadas: A100 40/80 GB, H100, o GPUs de consumo de gama alta con 24-48 GB (RTX 4090, RTX A6000) para la configuración con tabla IQ4_NL.
-- Cabe en consumer GPU de 24 GB solo con la tabla IQ4_NL y contexto reducido; con tabla Q8_0 se recomienda 40 GB o más.
-- Opciones de despliegue: llama.cpp (llama-server con soporte Qwen4, PR #33626), Splash, LM Studio, y cualquier cliente OpenAI-compatible.
-- Latencia y throughput: 3,4 s por respuesta en HumanEval+ y 5,6 s en MBPP+ (build omp), frente a 5,8 s y 6,4 s de la base; la decodificación especulativa MTP mejora el throughput.
+- VRAM estimada para inferencia: aproximadamente 16,09 GB en IQ3_XXS para los pesos, mas la tabla n-gram asociada. Con Q8_0 (21,8 GB) el total ronda los 38 GB; con IQ4_NL (11,52 GB) la suma es de unos 28 GB.
+- Cabe en GPU consumer de gama alta: 24 GB (por ejemplo RTX 4090 o 3090) con tabla IQ4_NL o Q8_0 parcialmente en memoria; 16 GB no es suficiente para cargar todo el archivo IQ3_XXS mas tabla.
+- Recomendacion del autor para tablas: BF16 (41 GB) segun ISTA-DASLab, aunque el autor reporta resultados equivalentes con Q8_0.
+- GPU recomendadas: A100 40 GB, H100 80 GB, RTX 4090 24 GB con tabla reducida; no hay datos de rendimiento en A100/H100 en la informacion proporcionada.
+- Mac: viable en Apple Silicon mediante Splash con el modelo draft DFlash2; 169 tokens/s segun el autor.
+- Opciones de despliegue: llama.cpp (build con soporte Qwen4, PR #33626), Splash (macOS, servidor OpenAI en `http://localhost:8000/v1`), Strata (NVIDIA/AMD/Intel, 1,2-1,5x mas rapido que llama.cpp en pruebas de la comunidad), LM Studio (requiere ambos archivos bajo los nombres de symlink), llama-server (servidor OpenAI en `http://localhost:8080/v1`).
+- Latencia y throughput: 169 tokens/s en Mac con Splash, 83 con llama.cpp; 3,4 s por respuesta en HumanEval+ y 5,6 s en MBPP+ segun el autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | HumanEval+ | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | HumanEval+ | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| halfbit omp (este repo) | 35B MoE (3B activos) | 65.536 | 91,5 % | Apache 2.0 | GGUF, 2 ficheros |
-| ISTA-DASLab base IQ3_XXS | 35B MoE (3B activos) | 65.536 | 86,6 % | Apache 2.0 | GGUF, 2 ficheros |
-| halfbit abliterated + omp | 35B MoE (3B activos) | 65.536 | 88,4 % | Apache 2.0 | GGUF, 2 ficheros |
+| Qwen4-35B-A3B IQ3_XXS (base ISTA-DASLab) | 35B (3B activos) | no disponible | 86,6 % | Apache 2.0 | Hugging Face |
+| Qwen4-35B-A3B-omp (este repositorio) | 35B (3B activos) | hasta 128K | 91,5 % | Apache 2.0 | Hugging Face |
+| Qwen4-35B-A3B-abliterated-omp | 35B (3B activos) | no disponible | 88,4 % | Apache 2.0 | Hugging Face |
+| Qwen4-35B-A3B-omp-v3-lora (solo LoRA) | 35B (3B activos) | no disponible | no disponible | Apache 2.0 | Hugging Face |
 
-No se dispone de comparativas con modelos de otras familias en la información proporcionada.
+No se dispone de comparativas con otros modelos de la misma categoria y tamano fuera del ecosistema Qwen4 en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Menor rendimiento en tareas estrictas con tests ocultos: 69/96 frente a 80/96 de la base (−11,5 puntos), con fallos concentrados en glob matching y rutas JSON.
-- Riesgo de alucinación no cuantificado en la información disponible.
-- Idiomas soportados no especificados; no se garantiza cobertura multilingüe.
-- La tabla de n-gramas debe descargarse por separado y enlazarse correctamente; algunas aplicaciones no siguen enlaces simbólicos.
-- Requiere una versión de llama.cpp con soporte para Qwen4 (PR #33626); versiones anteriores no cargarán el modelo.
-- El contexto máximo práctico depende de la VRAM disponible; 65.536 tokens es la configuración de ejemplo, no un límite garantizado en todos los entornos.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base y el LoRA tienen sus propias condiciones que deben verificarse.
-- Sesgos conocidos: no disponibles en la información proporcionada.
+- Peor rendimiento en tareas con especificacion estricta: 69/96 frente a 80/96 en la base (McNemar p = 0,06), con fallos concentrados en glob matching, rutas JSON, calculadora y parsing de duraciones, especialmente ante entradas malformadas.
+- Menor tasa de MBPP+ (69,3 % frente al 72,0 % de la base), aunque la diferencia no es estadisticamente significativa.
+- Riesgo de alucinacion en codigo: no se han evaluado ni publicado metricas de alucinacion en la informacion disponible.
+- Sesgos conocidos: no disponible en la informacion proporcionada.
+- Idiomas soportados: no disponible; no se garantiza cobertura multilingue mas alla del ingles en benchmarks.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones heredadas de la base ISTA-DASLab y de la LoRA wolfiesch, que tambien figuran con Apache 2.0 en el repositorio.
+- Requiere dos archivos en la misma carpeta con los nombres de symlink correctos para funcionar en LM Studio y aplicaciones que no resuelven enlaces simbolicos; en Windows hay que renombrar el segundo archivo en lugar de enlazarlo.
+- El codigo cuantizado IQ3_XXS introduce perdida frente al modelo original en BF16; la KLD de 0,051-0,075 mide esa divergencia.
+- La fusion de LoRA impide desactivarla en tiempo de ejecucion; si se necesita la base sin LoRA, hay que descargar el repositorio de ISTA-DASLab.
+- La tabla n-gram Q8_0 (21,8 GB) y BF16 (41 GB) consumen una cantidad considerable de VRAM adicional; con GPUs de 24 GB conviene usar IQ4_NL.
+- El modelo esta disenado para agentes de programacion y puede rendir peor en tareas genericas de texto comparado con checkpoints no especializados.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/halfbit/Qwen4-35B-A3B-omp-GSQ-RCO-GGUF
-- Modelo base GSQ-RCO: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
-- LoRA omp-v3: https://huggingface.co/wolfiesch/Qwen4-35B-A3B-omp-v3-lora
-- Tabla de n-gramas IQ4_NL: https://huggingface.co/halfbit/Qwen4-35B-A3B-ngram-IQ4_NL-GGUF
-- Build abliterated + omp: https://huggingface.co/halfbit/Qwen4-35B-A3B-abliterated-omp-GSQ-RCO-GGUF
-- PR de soporte Qwen4 en llama.cpp: https://github.com/ggml-org/llama.cpp/pull/33626
+- Hugging Face: https://huggingface.co/halfbit/Qwen4-35B-A3B-omp-GSQ-RCO-GGUF
+- Modelo base cuantizado (ISTA-DASLab): https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
+- LoRA original (wolfiesch): https://huggingface.co/wolfiesch/Qwen4-35B-A3B-omp-v3-lora
+- Variante abliterated + omp: https://huggingface.co/halfbit/Qwen4-35B-A3B-abliterated-omp-GSQ-RCO-GGUF
+- Tabla n-gram IQ4_NL: https://huggingface.co/halfbit/Qwen4-35B-A3B-ngram-IQ4_NL-GGUF
+- Draft model DFlash2: https://huggingface.co/incoai/Qwen4-35B-A3B-DFlash2
+- Splash (runtime macOS): https://github.com/incoai/splash
+- PR de llama.cpp para soporte Qwen4: https://github.com/ggml-org/llama.cpp/pull/33626
+- Strata (runtime alternativo): https://github.com/Niko1221/Strata
 - Paper arXiv 2604.18556: https://arxiv.org/abs/2604.18556
 - Paper arXiv 2605.00649: https://arxiv.org/abs/2605.00649

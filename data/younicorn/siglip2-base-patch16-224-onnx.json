@@ -5,7 +5,7 @@
   "author": "Younicorn",
   "url": "https://huggingface.co/Younicorn/siglip2-base-patch16-224-ONNX",
   "created_at": "2026-12-12T03:51:42.000Z",
-  "updated_at": "2026-12-15T22:34:42.000Z",
+  "updated_at": "2026-12-31T21:29:59.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "zero-shot-image-classification",

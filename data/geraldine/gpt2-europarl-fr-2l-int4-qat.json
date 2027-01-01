@@ -1,0 +1,88 @@
+{
+  "schema": 2,
+  "id": "Geraldine/gpt2-europarl-fr-2l-int4-qat",
+  "slug": "geraldine-gpt2-europarl-fr-2l-int4-qat",
+  "author": "Geraldine",
+  "url": "https://huggingface.co/Geraldine/gpt2-europarl-fr-2l-int4-qat",
+  "created_at": "2026-12-31T00:12:25.000Z",
+  "updated_at": "2027-01-01T11:32:32.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "pytorch",
+  "languages": [
+    "fr"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "gpt2-int4-qat",
+    "gpt2",
+    "quantization-aware-training",
+    "int4",
+    "small-language-model",
+    "from-scratch",
+    "cpu",
+    "text-generation",
+    "fr",
+    "dataset:europarl",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 2928128,
+  "parameters_human": "2.9M",
+  "storage_bytes": 5087240,
+  "storage_human": "5 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Europarl FR (échantillon NLTK), séance ep-00-02-16 tenue à part",
+      "metric": "Perte de validation (entropie croisée, nats/token)",
+      "value": 4.021
+    }
+  ],
+  "sources": [
+    {
+      "title": "Prénom Géraldine (fille) : signification, origine, caractère, sainte, avis",
+      "url": "https://www.journaldesfemmes.fr/prenoms/geraldine/prenom-4313",
+      "snippet": "SVP : ne mettez plus d'accent sur les Geraldine GB il n'y en a un qu'en français idem pour moi, toujours la seule de la classe, du …"
+    },
+    {
+      "title": "Géraldine — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/G%C3%A9raldine",
+      "snippet": "Geraldine Branagan, chanteuse irlandaise connue sous le nom de Géraldine. Géraldine Gogly, chanteuse française connue sous le …"
+    },
+    {
+      "title": "Prénom Géraldine : Origine - Caractère - Signification - Etymologie",
+      "url": "https://www.parents.fr/prenoms/geraldine-41477",
+      "snippet": "Prénoms similaires à Géraldine Prénoms dérivés Guerline Grace-divine Geraldina Gratienne Prénoms composés Marie-geraldine"
+    },
+    {
+      "title": "Géraldine Maillet — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/G%C3%A9raldine_Maillet",
+      "snippet": "« \"Il est a gerber\" : Geraldine Maillet dezingue Jean-Luc Melenchon suite à ses propos sur les attaques en Israël [archive] », sur …"
+    },
+    {
+      "title": "Prendre rendez-vous : DR JEUDY GERALDINE Dermatologue à Dijon",
+      "url": "https://lemedecin.fr/dijon/hopital-le-bocage-chru-dijon/dermatologue/docteur-jeudy-geraldine/b7101038ccbfa7e59375387dd1eb4c42/pro/",
+      "snippet": "Docteur JEUDY GERALDINE est inscrit sur Lemedecin.fr sous le numéro RPPS : 10004395405 et à l’Ordre des médecins en France."
+    }
+  ]
+}

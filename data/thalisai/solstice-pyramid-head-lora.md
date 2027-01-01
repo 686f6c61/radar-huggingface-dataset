@@ -1,89 +1,92 @@
 # ThalisAI/solstice-pyramid-head-lora
 
 ## Resumen
-Solstice Pyramid Head LoRA es un adaptador de bajo rango (LoRA) para generacion de imagenes de pixel art, disenado para anadir el personaje Pyramid Head de Silent Hill 2 al modelo base ThalisAI/solstice-62m-pixel-art. Lo desarrolla ThalisAI y se publica en Hugging Face bajo el identificador ThalisAI/solstice-pyramid-head-lora.
 
-El adaptador permite generar sprites de 32x32 (cuerpo completo y retratos) del personaje con tres variantes de vestuario (delantal de carnicero blanco roto, mono de mecanico carbon y chaqueta de trabajo oliva) y dos proporciones (juego y pelicula). Se entrena mediante LoRA de rango 16 sobre capas de atencion y MLP, con preservacion previa del 50% y posterior reduccion a rango 6.
+Solstice Pyramid Head LoRA es un adaptador LoRA para generación de imágenes de pixel art que introduce al personaje Pyramid Head (de *Silent Hill 2*) en el modelo base ThalisAI/solstice-62m-pixel-art, un modelo de difusión de 62 millones de parámetros especializado en sprites y retratos de 32×32 píxeles. Lo desarrolla ThalisAI y se publica bajo licencia Apache 2.0 en Hugging Face.
 
-Su relevancia radica en que demuestra un flujo de personalizacion ligero y de bajo coste sobre un modelo base pequeno de 62M de parametros, con pesos en FP32 y BF16 listos para usar en nodos de ComfyUI o en el generador propio del modelo base.
+El adaptador resuelve un problema muy concreto: generar sprites coherentes de un personaje concreto con proporciones, vestuario y vistas controladas (cuerpo completo frontal y trasero, versión de videojuego y de película, y retrato). Se entrena con rank y alpha 16 sobre capas de atención y MLP, con preservación previa del 50 % para evitar que el modelo base pierda capacidad de generar sprites genéricos.
+
+Es relevante ahora porque demuestra un flujo de trabajo completo y reproducible de ajuste fino ligero sobre un modelo de difusión pequeño (62 M de parámetros) que puede ejecutarse en hardware de consumo, con métricas de validación publicadas y una versión beta separada para una revisión anterior del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre modelo base de difusion text-to-image |
-| Parametros totales | No disponible para el adaptador; modelo base: 62M |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre modelo de difusión text-to-image Solstice 62M |
+| Parametros totales | No disponible (adaptador LoRA de rango 16 sobre el modelo base de 62 M) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (text-to-image) |
+| Longitud de contexto | No disponible (modelo text-to-image; no aplica ventana de contexto de texto) |
 | Tipos de cuantizacion | No disponible; pesos publicados en FP32 y BF16 |
-| Idiomas soportados | No disponibles |
+| Idiomas soportados | No disponible (prompts en inglés según los ejemplos de la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (pyramid-head.safetensors, pyramid-head.bf16.safetensors) |
+| Formato de pesos | safetensors (`pyramid-head.safetensors` en FP32 y `pyramid-head.bf16.safetensors` en BF16) |
 
 ## Arquitectura y entrenamiento
-El adaptador es un LoRA de rango y alfa 16 aplicado sobre capas de atencion y MLP del modelo base Solstice 62M. Durante el entrenamiento se uso preservacion previa del 50% (es decir, mitad de los datos son sprites ordinarios generados por el modelo base sin el nombre del personaje). Se optimizo con AdamW a tasa de aprendizaje 2e-4 (100 pasos de calentamiento y luego constante), batch de 16 y aumento por espejo. Tras el entrenamiento se aplico el comando `reduce` del trainer de release para reducir el rango a 6.
 
-El dataset de entrenamiento consistio en sprites sinteticos generados con Krea 2, de cuerpo completo y retratos, con aproximadamente una septima parte reservada para validacion. Se completo el paso 5.000 de 5.000 (ultimo checkpoint seleccionado visualmente sobre hojas de semilla fija). La perdida de validacion paso de 0,1147 a 0,0783 (minimo de 0,0734 en el paso 2.000). Sobre 156 sprites ordinarios retenidos generados por el modelo base, la perdida cambio un +0,6% frente al base, lo que indica que la deriva es baja (por debajo del 1%). Existe tambien una version beta en `d62-1211/` con el paso 1.500 de 2.000.
+El adaptador es un LoRA de rango 16 y alpha 16 aplicado sobre las capas de atención y MLP del modelo base Solstice 62M (versión `d62-1224`). Se publica al rango completo entrenado, sin recorte. El entrenamiento se realizó con AdamW a tasa de aprendizaje 2e-4 (100 pasos de calentamiento y después constante), batch de 16, mirroring activado y una preservación previa del 50 % (la mitad de cada lote son sprites ordinarios generados por el modelo base sin el nombre del personaje). Se ejecutaron 5.000 pasos de un total de 5.000, y el archivo publicado corresponde al último guardado.
+
+Los datos de entrenamiento son sprites sintéticos generados con Krea 2, de cuerpo completo y retratos, con aproximadamente una séptima parte reservada para validación. Cada pie de imagen de entrenamiento se codificó con uno de tres codificadores de texto elegidos al azar: T5Gemma 2B para la mitad de las filas, Prism 60M para un cuarto y Prism 140M para el otro cuarto. La pérdida de validación pasó de 0,1148 (modelo base) a 0,0779 con el guardado publicado (mínimo de 0,0728 en el paso 2.500). Sobre 156 sprites ordinarios retenidos generados por el modelo base sin el nombre, la pérdida cambió un +1,3 % respecto al base (se considera bueno por debajo del 3 %), lo que mide deriva y no parecido. Existe además una versión beta en `d62-1211/` (paso 1.500 de 2.000) para la revisión anterior del modelo base.
 
 ## Capacidades
-- Generacion de sprites de pixel art de 32x32 a partir de texto, tanto de cuerpo completo como retratos.
-- Control de proporciones del personaje mediante prompts ("game proportions" para una figura mas robusta, "film proportions" para una figura mas alta; sin ninguna de ellas para retratos).
-- Tres variantes de vestuario controlables por prompt: delantal de carnicero blanco roto sobre camisa de trabajo clara, mono de mecanico carbon y chaqueta de trabajo oliva.
-- Vista frontal, trasera y retratos; las vistas traseras pueden interpretarse como anguladas.
-- Compatible con el nodo LoRA en Pixel Art Nodes (ComfyUI) y con generate.py del modelo base.
-- Compatible con los modos Regular (fuerza 1.0) y Turbo del cargador LoRA de Solstice.
-- Soporte para dos versiones de base: d62-1224 (version 1.0) y d62-1211 (beta).
-- No dispone de capacidades de tool calling, razonamiento, codigo ni multilingues, al ser un adaptador de texto a imagen.
+
+- Generación de sprites de pixel art de 32×32 píxeles con el personaje Pyramid Head.
+- Control de proporciones mediante palabras clave en el prompt: `game proportions` para una figura más robusta y `film proportions` para una figura más alta.
+- Control de vistas: cuerpo completo frontal, cuerpo completo trasero, y retrato (con o sin proporciones específicas).
+- Tres vestuarios predefinidos: delantal de carnicero blanco roto sobre camisa de trabajo clara, mono de mecánico carbón y chaqueta de trabajo oliva.
+- Compatibilidad con dos configuraciones del modelo base: Regular (mayor calidad, codificador T5Gemma 2B) y Turbo (20 pasos, codificador Prism 60M).
+- Soporte de LoRA loader de Solstice, con soporte de Turbo sobre esta familia de modelos base.
+- No dispone de tool calling, capacidades de agente, razonamiento multi-paso ni capacidades multilingües documentadas.
 
 ## Casos de uso
-- Creacion de hojas de sprites para videojuegos retro: se pueden generar distintas poses y orientaciones del personaje con prompts fijos, lo que acelera el prototipado de hojas de sprites para un juego de terror 2D o un RPG.
-- Diseno de retratos para dialogos o fichas de personaje: con el prompt adecuado se generan retratos de 32x32 centrados en el casco rust rojizo, utiles para pantallas de dialogo o tarjetas de personaje.
-- Prototipado de variantes de vestuario: las tres combinaciones de ropa permiten explorar rapidamente distintas apariencias antes de decidir el diseno final sin reentrenar el modelo.
-- Composicion de escenas de juego: combinar sprites generados con fondos tambien generados por Solstice 62M en un pipeline de ComfyUI para construir escenarios a partir de texto.
-- Generacion de assets para mods o contenido derivado de Silent Hill: al estar entrenado sobre un personaje concreto, se puede usar como base para sprites en proyectos de fans siempre que no se comercialicen sin derechos del personaje.
-- Aplicacion en investigacion sobre LoRAs de bajo rango: el repositorio documenta configuracion, rango, preservacion previa y metrica de deriva, lo que lo hace util como caso de estudio reproducible para evaluar tecnicas de adaptacion de modelos text-to-image pequenos.
-- Integracion en ComfyUI con Pixel Art Nodes: el nodo LoRA propio del autor permite aplicar el adaptador directamente sobre el modelo base y encadenar con otros nodos de pixel art del mismo ecosistema.
+
+- Generación de hojas de sprites para videojuegos: el adaptador permite producir vistas frontales y traseras coherentes de un mismo personaje con un prompt fijo, lo que facilita montar animaciones o spritesheets sin redibujar cada frame a mano.
+- Prototipado rápido de personajes en pixel art: con 62 M de parámetros y 20 pasos en modo Turbo, se pueden iterar decenas de variantes en una GPU de consumo antes de comprometerse a un diseño final.
+- Creación de retratos para diálogos o interfaces de juego: el adaptador genera retratos del personaje con el casco ocupando buena parte del encuadre, útil para cajas de diálogo o fichas de personaje.
+- Integración en pipelines de ComfyUI: al existir un nodo LoRA en Pixel Art Nodes, el adaptador se puede encadenar con otros nodos de pixel art para generar lotes automatizados de sprites con seeds fijas y prompts parametrizados.
+- Pruebas de concepto de ajuste fino ligero: el adaptador sirve como referencia reproducible (configuración de entrenamiento, métricas de validación y scripts publicados) para quien quiera entrenar sus propios LoRA sobre Solstice 62M.
+- Generación de material fan o prototipos de mods: al estar bajo Apache 2.0, se puede usar en proyectos personales o comerciales sin restricciones de licencia del adaptador (aunque el personaje en sí está sujeto a derechos de autor de terceros).
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible.
 
-Los unicos datos numericos reportados son la perdida de validacion durante el entrenamiento (descenso de 0,1147 a 0,0783, minimo de 0,0734 en el paso 2.000) y la variacion de perdida del +0,6% sobre 156 sprites ordinarios retenidos (es decir, deriva respecto al modelo base por debajo del 1%). Ambos datos miden deriva, no similitud con el personaje.
+No se han publicado resultados de benchmarks en la información disponible. La model card sí reporta métricas de entrenamiento:
+
+| Metrica | Valor |
+|---|---|
+| Guardado publicado | 5.000 pasos de una ejecución de 5.000 |
+| Tamano del LoRA | rango 16, alpha 16 |
+| Codificadores de texto en entrenamiento | T5Gemma 2B (mitad), Prism 60M (cuarto), Prism 140M (cuarto) |
+| Tasa de aprendizaje, batch | 2e-4, batch 16 |
+| Imágenes previas | 0,5 de cada lote (sprites ordinarios del mismo modelo base) |
+| Pérdida de validación | 0,1148 (base) → 0,0779 (guardado publicado); mínimo 0,0728 en el paso 2.500 |
+| Deriva sobre sprites ordinarios retenidos | +1,3 % respecto al modelo base |
 
 ## Requisitos de hardware
-- VRAM del adaptador en si: muy baja, al estar publicado en FP32 y BF16; el BF16 ocupa la mitad que el FP32. El modelo base Solstice 62M es tambien pequeno, por lo que el conjunto cabe holgadamente en cualquier GPU.
-- GPU recomendadas: no se indican; por el tamano del modelo base (62M), cabe en GPUs consumer como RTX 3060, RTX 4060, GTX 1650 o incluso en CPU para inferencia puntual.
-- Cabe en GPU consumer: si, dado el tamano reducido del adaptador y del modelo base.
-- Opciones de despliegue: Pixel Art Nodes (ComfyUI) via nodo LoRA; script `generate.py` del modelo base con parametro `--lora`; la API de ComfyUI.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+
+- VRAM estimada: no se indica en la model card, pero al tratarse de un adaptador LoRA de rango 16 sobre un modelo base de 62 M de parámetros, la huella es muy reducida; el cuello de botella real es el codificador de texto (Prism 60M o T5Gemma 2B).
+- GPU recomendadas: no disponible explícitamente; por el tamaño del modelo base, cualquier GPU de consumo reciente debería ser suficiente.
+- Compatibilidad con GPU de consumo: previsiblemente sí en tarjetas como RTX 3060, 4060, 4070 o 4090, aunque no hay cifras publicadas.
+- Opciones de despliegue: script `generate.py` del modelo base, y nodo LoRA en Pixel Art Nodes para ComfyUI. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo text-to-image).
+- Latencia y throughput: no disponibles; la model card indica que el modo Turbo usa 20 pasos.
 
 ## Comparativa con modelos similares
-No se dispone de datos publicados sobre modelos comparables en la informacion proporcionada. Se puede mencionar como referencia el modelo base ThalisAI/solstice-62m-pixel-art (62M, text-to-image, Apache 2.0, misma familia) y la version beta del propio adaptador en `d62-1211/` con el paso 1.500 de 2.000 en lugar del paso final 5.000 de 5.000.
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|---|
-| Solstice Pyramid Head LoRA (este) | LoRA text-to-image | No disponible (base 62M) | No disponible | Apache 2.0 | Rank 16 reducido a rank 6, version 1.0 y beta |
-| Solstice 62M pixel art | Base text-to-image | 62M | No disponible | Apache 2.0 | Modelo base de la familia |
-| Solstice Pyramid Head LoRA beta (`d62-1211/`) | LoRA text-to-image | No disponible | No disponible | Apache 2.0 | Paso 1.500 de 2.000, base d62-1211 |
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (LoRA de pixel art sobre difusión de 62 M), por lo que no se puede construir una tabla comparativa con datos verificables.
 
 ## Limitaciones y advertencias
-- Licencia solo sobre los pesos del adaptador: Apache 2.0 cubre los pesos, pero no concede derechos sobre el personaje Pyramid Head, su nombre ni su imagen, propiedad de los titulares de Silent Hill 2. El proyecto es independiente y no esta afiliado ni respaldado por los titulares.
-- Idoneidad comercial: los pesos son Apache 2.0, pero la generacion de imagenes comercializables del personaje puede requerir derechos adicionales.
-- Riesgo de deriva: el entrenamiento uso preservacion previa y la deriva medida es del +0,6% sobre sprites ordinarios, pero los datos no miden la similitud con el personaje en sprites nuevos.
-- Fidelidad variable en interrogacion: las vistas traseras directas pueden aparecer anguladas; se recomienda mantener fuerza 1.0 para el casco y la hoja mas claros.
-- Casco: segun el autor, sale de color rojo oxidado a naranja en vistas frontal y trasera y ocupa la mayor parte del retrato, lo que puede limitar el encuadre en retratos.
-- Contexto y prompts: no se documentan limites de longitud de prompt en la informacion disponible; se recomienda usar el prefijo de pixel art que anade el script `generate.py`.
-- Idiomas: la model card no documenta idiomas soportados; los prompts mostrados estan en ingles.
-- Tamano de sprite fijo: la generacion se orienta a 32x32, por lo que no es adecuada para resoluciones mayores sin reentrenar.
-- Uso en produccion: al ser un adaptador especifico de un unico personaje y un unico tamano de sprite, no sirve como generador generalista fuera de ese caso de uso.
+
+- Sesgos conocidos: no se documentan sesgos específicos, pero al entrenarse con sprites sintéticos generados por Krea 2, hereda los sesgos de ese generador y del modelo base.
+- Riesgo de alucinación: el casco del personaje sale de rojo oscuro a rojo óxido tanto de frente como de espaldas; en algunos retratos en tres cuartos la punta del casco se dobla hacia un lado.
+- Limitaciones de prompt: la palabra `Pyramid Head` debe ir al principio del prompt y la fuerza del LoRA debe situarse entre 0,9 y 1,0. Sin el nombre del personaje, el delantal de carnicero genera una capucha puntiaguda oscura, y los demás vestuarios cambian poco.
+- Compatibilidad de versión: el adaptador principal apunta a `d62-1224` (versión 1.0 del modelo base); para `d62-1211` hay que usar la versión beta en `d62-1211/`. Los sprites de ejemplo se generaron con la configuración Regular y el codificador Prism 60M.
+- Restricciones de licencia: el adaptador es Apache 2.0, pero el personaje Pyramid Head pertenece a una franquicia de terceros, por lo que el uso comercial del personaje en sí puede estar sujeto a derechos de autor ajenos a la licencia del modelo.
+- Producción: el modelo no está pensado para tareas fuera de la generación de pixel art; no dispone de capacidades de texto, razonamiento ni tool calling.
+- Idiomas: no hay información sobre soporte multilingüe; los ejemplos de la model card están en inglés.
 
 ## Enlaces
-- Pagina de Hugging Face del adaptador: https://huggingface.co/ThalisAI/solstice-pyramid-head-lora
-- Modelo base Solstice 62M: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
-- LoRA Atlas de Solstice: https://thalismind.github.io/solstice-lora-atlas/
-- Embedding Atlas de Solstice: https://thalismind.github.io/solstice-embedding-atlas/
-- Repositorio Pixel Art Nodes para ComfyUI: https://github.com/thalismind/comfyui-pixel-art-nodes
-- Configuracion de entrenamiento 1.0: https://huggingface.co/ThalisAI/solstice-pyramid-head-lora/blob/main/train-config.json
-- Version beta (d62-1211): https://huggingface.co/ThalisAI/solstice-pyramid-head-lora/tree/main/d62-1211
-- Configuracion de entrenamiento beta: https://huggingface.co/ThalisAI/solstice-pyramid-head-lora/blob/main/d62-1211/train-config.json
-- Prompts de ejemplo (prompts.txt): https://huggingface.co/ThalisAI/solstice-pyramid-head-lora/blob/main/prompts.txt
-- Licencia: https://huggingface.co/ThalisAI/solstice-pyramid-head-lora/blob/main/LICENSE
+
+- Modelo en Hugging Face: https://huggingface.co/ThalisAI/solstice-pyramid-head-lora
+- Modelo base: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
+- Codificador de texto Solstice Prism 60M: https://huggingface.co/ThalisAI/solstice-prism-60m-t5gemma2b
+- Repositorio Pixel Art Nodes (ComfyUI): https://github.com/thalismind/comfyui-pixel-art-nodes
+- Solstice LoRA Atlas: https://thalismind.github.io/solstice-lora-atlas/
+- Solstice Embedding Atlas: https://thalismind.github.io/solstice-embedding-atlas/

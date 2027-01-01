@@ -2,11 +2,11 @@
 
 ## Resumen
 
-newsxlm-xlmroberta-ae es un modelo de clasificación de tokens (token classification) desarrollado por el grupo ispras-crawlers del Instituto de Sistemas de Software de la Academia de Ciencias de Rusia (ISP RAS). Se trata de un fine-tuning de XLM-RoBERTa base sobre el dataset NewsXLM, diseñado especificamente para extraer atributos estructurados de paginas HTML de noticias: titulo, fecha de publicacion, cuerpo del texto, autor y etiquetas.
+NewsXLM XLM-RoBERTa AE es un modelo de clasificación de tokens (token-classification) desarrollado por el grupo ispras-crawlers (Instituto de Sistemas de Programación de la Academia de Ciencias de Rusia). Se trata de un ajuste fino de FacebookAI/xlm-roberta-base entrenado para extraer atributos estructurados de paginas HTML de noticias, etiquetando cada nodo del DOM como `title`, `publication_date`, `text`, `author`, `tag` o `none`.
 
-El modelo resuelve un problema concreto del scraping y la extraccion de informacion a escala: dado el HTML de una pagina de noticias, clasifica cada nodo del DOM en una de seis categorias (title, publication_date, text, author, tag o none). Esto evita tener que escribir extractores ad hoc por medio y permite un pipeline unico multilingue para diez idiomas.
+El modelo resuelve el problema del scraping estructural de noticias en entornos multilingues: en lugar de depender de selectores CSS o XPath especificos por sitio, clasifica los nodos del HTML directamente y agrupa los resultados por atributo mediante pipelines personalizados (`extraction` y `node-classification`). Es relevante porque forma parte del conjunto NewsXLM, un dataset y benchmark multilingues publicados en 2026 que cubren diez idiomas (en, es, ru, ar, fr, pt, hr, zh, de, ko).
 
-Es relevante porque combina la cobertura multilingue de XLM-RoBERTa con un dataset anotado especificamente para estructura de noticias, y porque se publica como baseline reproducible del paper NewsXLM (Proceedings of ISP RAS, 2026). Con 277 millones de parametros, es lo bastante pequeno para desplegarse en hardware modesto, y su licencia MIT permite uso comercial sin restricciones. No es un modelo generativo: no produce texto, solo etiqueta nodos.
+Con 277 millones de parametros y una ventana de contexto de 512 tokens (la estandar de XLM-RoBERTa base), el modelo esta pensado para inferencia economica en CPU o GPU consumer, con licencia MIT que permite uso comercial sin restricciones.
 
 ## Especificaciones tecnicas
 
@@ -14,84 +14,75 @@ Es relevante porque combina la cobertura multilingue de XLM-RoBERTa con un datas
 |---|---|
 | Arquitectura | Transformer encoder (XLM-RoBERTa base) con cabeza de clasificacion de tokens |
 | Parametros totales | 277.457.670 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (XLM-RoBERTa base soporta hasta 512 tokens por secuencia; el modelo procesa el HTML en chunks) |
-| Tipos de cuantizacion | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 512 tokens (heredada de XLM-RoBERTa base; no confirmado en la model card) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizacion no documentada por el autor) |
 | Idiomas soportados | en, es, ru, ar, fr, pt, hr, zh, de, ko |
 | Licencia | MIT |
-| Formato de pesos | safetensors |
-| Pipeline | token-classification |
-| Modelo base | FacebookAI/xlm-roberta-base |
-| Dataset de fine-tuning | ispras-crawlers/newsxlm |
-| Tamano del repo | 1.1 GB |
-| Codigo personalizado | si (custom_code, requiere trust_remote_code=True) |
+| Formato de pesos | safetensors (tamano del repo: 1.1 GB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un encoder transformer XLM-RoBERTa base (12 capas, 768 dimensiones ocultas, 12 cabezas de atencion, aproximadamente 277 millones de parametros) sobre el que se anade una cabeza de clasificacion de tokens. El modelo recibe como entrada el HTML serializado y devuelve, para cada nodo del DOM, una distribucion de probabilidad sobre las seis etiquetas. Un procesador personalizado (AutoProcessor con codigo remoto) se encarga de combinar el texto propio de cada elemento con su tail en una sola unidad de clasificacion y de generar los XPaths correspondientes al DOM limpiado.
+El modelo parte de FacebookAI/xlm-roberta-base, un transformer encoder de 12 capas y 277 millones de parametros preentrenado de forma multilingue con enmascaramiento de tokens. Sobre esa base se ha anadido una cabeza de clasificacion de tokens (`AutoModelForTokenClassification`) con seis clases: `title`, `publication_date`, `text`, `author`, `tag` y `none`. El procesador personalizado (`trust_remote_code=True`) combina el texto propio de un elemento HTML con su texto de cola en una sola unidad de clasificacion y devuelve XPaths referidos al DOM limpio.
 
-El fine-tuning se realizo sobre el dataset NewsXLM, un corpus multilingue de paginas de noticias anotadas a nivel de nodo HTML en diez idiomas. La model card no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO; al ser una tarea de clasificacion supervisada, lo habitual seria entrenamiento con perdida de entropia cruzada, pero ese dato no esta disponible en la informacion proporcionada. El paper asociado (Bedrin, Varlamov y Yatskov, 2026) documenta el dataset y la evaluacion del baseline.
-
-Los pipelines incluidos procesan el HTML en lotes de 32 chunks por defecto para limitar el consumo de memoria GPU, y el parametro chunk_batch_size es configurable tanto en la creacion del pipeline como en cada llamada.
+El ajuste fino se realizo sobre el dataset NewsXLM (`ispras-crawlers/newsxlm`), descrito en el articulo "NewsXLM: A Multilingual Dataset and Model for Information Extraction from News Web Pages" (Proceedings of ISP RAS, 2026). No se documenta en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO; al tratarse de una tarea de clasificacion supervisada, lo esperable es entrenamiento supervisado clasico, pero no se confirma. Los pipelines procesan los chunks en lotes de 32 por defecto para limitar el uso de memoria GPU, con el parametro `chunk_batch_size` configurable.
 
 ## Capacidades
 
-- Clasificacion de nodos HTML de paginas de noticias en seis categorias: title, publication_date, text, author, tag y none.
-- Extraccion agrupada por atributo mediante el pipeline "extraction", que devuelve directamente los valores de cada campo.
-- Clasificacion nodo a nodo con probabilidades mediante el pipeline "node-classification", que devuelve el XPath, la etiqueta predicha, las probabilidades y el texto de cada nodo.
+- Clasificacion de nodos HTML en seis categorias: titulo, fecha de publicacion, texto, autor, etiquetas y ninguno.
+- Extraccion agrupada de atributos de una pagina de noticias completa mediante el pipeline `extraction`.
+- Clasificacion nodo a nodo con probabilidades por clase y XPath asociado mediante el pipeline `node-classification`.
 - Soporte multilingue en diez idiomas: ingles, espanol, ruso, arabe, frances, portugues, croata, chino, aleman y coreano.
-- Procesamiento por lotes de chunks para controlar el uso de VRAM.
-- No soporta generacion de texto, tool calling, razonamiento multi-paso ni capacidades de agente: es exclusivamente un modelo discriminativo de etiquetado.
-- No dispone de modo thinking, vision ni audio.
+- Integracion con la libreria `transformers` de Hugging Face y procesamiento por lotes configurable.
+- No dispone de generacion de texto, razonamiento, codigo, matematicas, vision, tool calling ni capacidades de agente: es un modelo discriminativo de etiquetado.
 
 ## Casos de uso
 
-- Construccion de un crawler de noticias generico: el modelo permite extraer titulo, fecha, autor, cuerpo y etiquetas de cualquier medio en los diez idiomas soportados sin escribir extractores especificos por dominio. Se integraria como etapa de post-procesado tras la descarga del HTML.
-- Monitorizacion de medios y analisis de reputacion: al normalizar la estructura de miles de articulos diarios, se pueden agregar titulares y autores de forma fiable para alimentar paneles de seguimiento de menciones.
-- Creacion de corpus para investigacion: extraccion automatizada de articulos completos y metadatos para construir datasets de PLN (por ejemplo, para entrenar modelos de resumen o clasificacion tematica) con trazabilidad por XPath.
-- Agregadores de noticias y lectores RSS mejorados: cuando el feed solo ofrece un enlace, el modelo recupera el contenido estructurado de la pagina original para presentarlo en formato limpio.
-- Archivado y preservacion digital: extraccion de metadatos bibliograficos (autor, fecha) de hemerotecas web para catalogacion automatica.
-- Verificacion de datos periodisticos: comprobacion automatica de autor y fecha de publicacion en articulos citados, util en flujos de fact-checking.
-- Enriquecimiento de pipelines de RAG: limpieza y segmentacion de paginas de noticias antes de indexarlas en un sistema de recuperacion, eliminando navegacion, pies de pagina y elementos residuales.
+- Agregadores de noticias multilingues: clasificar el DOM de articulos en diez idiomas para extraer titulo, fecha, autor, cuerpo y etiquetas sin escribir selectores por sitio, aprovechando la cobertura linguistica del modelo.
+- Pipelines de scraping a escala: procesar lotes de paginas HTML en lotes de 32 chunks para alimentar bases de datos de noticias con campos estructurados homogeneos.
+- Sistemas de archivado y monitorizacion de medios: detectar automaticamente la fecha de publicacion y el autor de notas de prensa para construir indices temporales y de autoria.
+- Extraccion de etiquetas tematicas: recuperar las etiquetas (`tag`) de un articulo para clasificacion posterior, sistemas de recomendacion o filtrado por temas.
+- Limpieza de DOM en pipelines de extraccion: usar la clase `none` para descartar navegacion, pies de pagina y menus antes de alimentar modelos generativos con el texto relevante.
+- Investigacion en extraccion de informacion web: emplear el modelo como baseline reproducible del benchmark NewsXLM para comparar con aproximaciones propias (LLMs, heuristicas, otros encoders).
+- Normalizacion de contenido para motores de busqueda: extraer el cuerpo principal (`text`) de paginas de noticias para indexar solo contenido editorial.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de precision, recall o F1 sobre el conjunto de test de NewsXLM, ni comparaciones numericas con otros modelos. El paper citado (doi: 10.15514/ISPRAS-2026-38(2)-10) podria contener dichos resultados, pero no forman parte de la informacion proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 277 millones de parametros en fp32 se necesitan aproximadamente 1,1 GB solo para los pesos, mas activaciones y memoria del procesador; en la practica, unos 2-4 GB de VRAM para lotes moderados. Con cuantizacion a int8 o fp16 el consumo se reduce a la mitad, aunque la disponibilidad de pesos cuantizados no esta confirmada.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente. Funciona en RTX 3060, RTX 4060, RTX 4090, A100 y H100 sin problema; en estas ultimas el cuello de botella sera el preprocesado del HTML, no el modelo.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna e incluso en CPU para volumenes moderados.
-- Opciones de despliegue: transformers con pipeline (requiere trust_remote_code=True por el codigo personalizado del procesador); vLLM no es adecuado al no ser un modelo generativo; llama.cpp y Ollama no soportan esta arquitectura de clasificacion con procesador personalizado. El despliegue recomendado es via Hugging Face transformers o un servidor de inferencia que soporte token-classification.
-- Latencia y throughput: no disponibles en la informacion proporcionada. El procesamiento por lotes de 32 chunks sugiere que el throughput esta limitado por el troceado del HTML mas que por la inferencia del encoder.
+- VRAM estimada para inferencia en fp32: aproximadamente 1,1 GB (277 M de parametros); en fp16 o bf16, alrededor de 550 MB, mas el overhead de activaciones y los lotes de chunks (32 por defecto).
+- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM es suficiente; el modelo cabe holgadamente en RTX 3060, RTX 4060, RTX 4090, A100, H100 o incluso en CPU.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer moderna; tambien es viable en CPU con latencias mayores.
+- Opciones de despliegue: `transformers` (con `trust_remote_code=True` para los pipelines personalizados), inferencia directa con PyTorch; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que no estan orientados a modelos encoder de clasificacion de tokens con codigo personalizado.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; el procesamiento por lotes de 32 chunks sugiere que el autor prioriza el rendimiento en GPU sobre la latencia por pagina.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Idiomas | Licencia |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| newsxlm-xlmroberta-ae | 277 M | no disponible (chunks) | Clasificacion de nodos HTML | 10 | MIT |
-| XLM-RoBERTa base (original) | 278 M | 512 tokens | Representaciones generales; requiere fine-tuning | 100 | MIT |
-| Modelos de extraccion tipo boilerplate (p. ej. trafilatura, reglas heuristicas) | no aplica | no aplica | Extraccion de contenido principal | multi | variable |
+| ispras-crawlers/newsxlm-xlmroberta-ae | 277 M | 512 tokens | Clasificacion de nodos HTML en 6 clases, 10 idiomas | MIT | Hugging Face, 43 descargas |
+| FacebookAI/xlm-roberta-base | 277 M | 512 tokens | Encoder multilingue base (sin cabeza de tarea) | MIT | Hugging Face |
+| Otros modelos de extraccion web (p. ej. ajustes de DistilBERT o modelos de boilerplate) | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparacion directa con alternativas es limitada porque la tarea de clasificacion de nodos HTML con etiquetas semanticas de noticias es especifica. XLM-RoBERTa base es el punto de partida sin fine-tuning y no resuelve la tarea por si solo. Las herramientas heuristicas como trafilatura no son modelos neuronales y su cobertura de atributos (autor, fecha, etiquetas) es menor. No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
+El modelo comparte arquitectura y tamano con XLM-RoBERTa base, del que se diferencia por la cabeza de clasificacion de tokens y el ajuste fino sobre NewsXLM. No se dispone en la informacion proporcionada de datos de rendimiento para compararlo cuantitativamente con alternativas.
 
 ## Limitaciones y advertencias
 
-- Es un modelo discriminativo: no genera texto ni mantiene conversaciones; cualquier expectativa de uso como LLM es incorrecta.
-- El dominio esta restringido a paginas HTML de noticias. Su rendimiento en otros tipos de pagina (e-commerce, documentacion, foros) no esta documentado y probablemente sea deficiente.
-- Riesgo de error en paginas con estructuras atipicas, HTML mal formado o contenido generado dinamicamente por JavaScript, ya que el modelo opera sobre el DOM recibido.
-- La longitud de contexto efectiva depende del troceado del HTML; articulos muy largos se dividen en chunks y la coherencia entre chunks no esta garantizada.
-- No se han publicado metricas de sesgo ni evaluaciones de robustez por idioma; el rendimiento puede variar notablemente entre los diez idiomas declarados, especialmente en los de menor representacion como el croata o el coreano.
-- Requiere trust_remote_code=True, lo que implica ejecutar codigo personalizado del autor; conviene revisar utils.py antes de desplegarlo en produccion.
-- La licencia MIT permite uso comercial sin restricciones, pero el modelo base XLM-RoBERTa tambien es MIT, por lo que no hay conflicto conocido.
-- La fecha de actualizacion del repositorio (2026) y el bajo numero de descargas (40) indican que es un modelo reciente y poco validado por la comunidad; conviene evaluarlo sobre el propio corpus antes de adoptarlo.
+- Modelo discriminativo: no genera texto ni razona; solo clasifica nodos HTML. No debe usarse para tareas fuera de la extraccion de atributos de noticias.
+- Riesgo de alucinacion bajo en el sentido generativo, pero pueden aparecer etiquetas incorrectas en HTML atipico, paginas con DOM muy dinamico o estructuras no vistas durante el entrenamiento.
+- Limitacion de contexto: 512 tokens por fragmento, lo que obliga a trocear paginas largas; el pipeline agrupa por chunks de 32 y los XPath devueltos se refieren al DOM limpio, no al HTML original.
+- La cobertura linguistica se limita a los diez idiomas declarados; el rendimiento en otros idiomas no esta documentado.
+- Requiere `trust_remote_code=True`, lo que implica ejecutar codigo del autor del repositorio; conviene auditar `utils.py` antes de desplegarlo en produccion.
+- Licencia MIT: permite uso comercial, modificacion y redistribucion con atribucion; no hay restricciones adicionales documentadas.
+- El modelo esta pensado como baseline del benchmark NewsXLM; su rendimiento frente a aproximaciones basadas en LLMs no se detalla en la informacion disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ispras-crawlers/newsxlm-xlmroberta-ae
+- Hugging Face: https://huggingface.co/ispras-crawlers/newsxlm-xlmroberta-ae
 - Dataset NewsXLM: https://huggingface.co/datasets/ispras-crawlers/newsxlm
+- Modelo base: https://huggingface.co/FacebookAI/xlm-roberta-base
+- Articulo arXiv: https://arxiv.org/abs/2502.02167
+- Articulo en Proceedings of ISP RAS: https://ispranproceedings.elpub.ru/jour/article/view/2164/1961
 - Demo en Hugging Face Spaces: https://huggingface.co/spaces/pbedrin/newsxlm-demo
-- Paper (Proceedings of ISP RAS): https://ispranproceedings.elpub.ru/jour/article/view/2164/1961
-- DOI del paper: 10.15514/ISPRAS-2026-38(2)-10
-- Modelo base XLM-RoBERTa: https://huggingface.co/FacebookAI/xlm-roberta-base

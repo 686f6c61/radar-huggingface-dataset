@@ -5,7 +5,7 @@
   "author": "Trelis",
   "url": "https://huggingface.co/Trelis/streaming-text-to-speech-1-en",
   "created_at": "2026-12-15T20:08:16.000Z",
-  "updated_at": "2026-12-17T12:57:50.000Z",
+  "updated_at": "2026-12-31T12:51:40.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 26,
-  "downloads_30d": 634,
+  "downloads_30d": 646,
   "trending_score": 0,
   "parameters": 914643008,
   "parameters_human": "914.6M",

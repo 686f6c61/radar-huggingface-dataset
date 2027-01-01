@@ -2,106 +2,114 @@
 
 ## Resumen
 
-SAM 2.1 (Segment Anything Model 2.1) es un modelo de segmentación de imágenes y vídeo con prompts desarrollado por Meta AI (Ravi et al., 2024). Este repositorio, `fastforks/sam2`, no contiene pesos propios: es una model card de integración que documenta cómo descargar los pesos originales de Meta, verificarlos por SHA-256 y ejecutarlos mediante la librería `fastforks`, con backends `portable` y `kernels` y soporte para Apple MLX.
+fastforks/sam2 es un repositorio de la organización fastforks que empaqueta y distribuye las variantes de Segment Anything 2.1 (SAM 2.1, Ravi et al. 2024) para segmentación «promptable» de imágenes y seguimiento de objetos en vídeo. SAM 2.1 fue desarrollado originalmente por Meta AI (Facebook Research) y combina un codificador de imagen jerárquico Hiera, un cuello FPN y el codificador de prompt y decodificador de máscaras de SAM con características de salto de alta resolución. Acepta indicaciones por punto, caja o texto (logits de máscara) y devuelve máscaras junto con puntuaciones de calidad (IoU).
 
-El modelo resuelve la segmentación promptable: dado un punto, una caja o logits de máscara sobre una imagen, devuelve máscaras con puntuaciones de calidad (`pred_masks`, `iou_scores`). En modo vídeo, propaga el objeto promptado desde el primer fotograma mediante memoria de atención y codificador de memoria, con una variante opcional tipo SAMURAI que aplica un filtro de Kalman sobre la caja de la máscara para seleccionar entre las salidas multimáscara.
+El repositorio no aloja pesos propios: descarga los checkpoints oficiales de Meta desde `dl.fbaipublicfiles.com` y los verifica mediante SHA-256. Ofrece cuatro variantes (tiny, small, base-plus y large) bajo licencia Apache-2.0, con soporte para los backends `portable` y `kernels`, y una implementación en Apple MLX para el codificador, el decodificador y el rastreador de vídeo. Además incorpora una opción `samurai` que aplica un filtro de Kalman sobre la caja de la máscara para el seguimiento robusto en vídeo, extendiendo el enfoque original de SAMURAI a múltiples objetos con filtro y memoria independientes por objeto.
 
-Su relevancia actual reside en que ofrece segmentación de alta calidad en cuatro tamaños (tiny, small, base-plus, large) bajo licencia Apache-2.0, con latencias medidas de 13,9 a 49,1 ms en una RTX 5060 Ti 16 GB según variante y backend, lo que lo hace viable tanto en investigación como en producción sobre GPU de consumo.
+Su relevancia radica en la combinación de precisión del modelo original con optimizaciones de inferencia (kernels CUDA propios, `torch.compile` y TensorRT) que reducen la latencia entre 2,4 y 4,5 veces respecto a la implementación original en fp32, con picos de memoria de entre 277 y 700 MiB para entradas de 1024x1024. Es una opción práctica para integrar segmentación de alta calidad en pipelines de visión por computador en producción.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hiera (encoder jerarquico de imagen) + cuello FPN + prompt encoder / mask decoder de SAM con skip features de alta resolucion; memoria de atencion y encoder de memoria para video |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision; entrada de imagen de cualquier H x W >= 1, redimensionada internamente a 1024x1024) |
-| Tipos de cuantizacion | fp32 (original), fp16 (portable y kernels); TensorRT en fp16 |
-| Idiomas soportados | no disponible (modelo de vision, no linguistico) |
-| Licencia | Apache-2.0 (codigo y checkpoints); datos SA-1B bajo licencia de investigacion y SA-V bajo CC BY 4.0 |
-| Formato de pesos | `.pt` (PyTorch) descargados desde los enlaces del autor; no alojados en el repositorio |
-
-Variantes disponibles: `sam2.1-hiera-tiny`, `sam2.1-hiera-small`, `sam2.1-hiera-base-plus` y `sam2.1-hiera-large`.
+| Arquitectura | Codificador de imagen jerárquico Hiera + cuello FPN + codificador de prompt y decodificador de máscaras de SAM (con características de salto de alta resolución); atención de memoria y codificador de memoria para vídeo |
+| Parametros totales | No disponible (cuatro variantes: tiny, small, base-plus, large; el repositorio no publica cifras exactas) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible; entrada de imagen de cualquier tamaño H x W >= 1 redimensionada internamente a 1024x1024 |
+| Tipos de cuantizacion | No disponible (la model card reporta ejecución en fp32, fp16 y bfloat16 para características de memoria; no detalla cuantizaciones int8/int4) |
+| Idiomas soportados | No disponible (modelo de visión; no es un modelo de lenguaje) |
+| Licencia | Apache-2.0 (código y checkpoints); datos de entrenamiento SA-V bajo CC BY 4.0 y SA-1B bajo su licencia de investigación |
+| Formato de pesos | `.pt` (checkpoints PyTorch descargados de dl.fbaipublicfiles.com); el repositorio no aloja pesos |
 
 ## Arquitectura y entrenamiento
 
-SAM 2.1 emplea un encoder de imagen Hiera jerarquico, un cuello FPN y el esquema de prompt encoder / mask decoder heredado de SAM, enriquecido con features de salto de alta resolucion para producir mascaras precisas a partir de puntos, cajas o logits de mascara. En modo video, un codificador de memoria y una atencion de memoria propagan el objeto promptado en el primer fotograma a lo largo de la secuencia; las features de memoria se almacenan en bfloat16 como en la implementacion original. La variante `samurai` (Yang et al., 2024) anade un filtro de Kalman sobre la caja de la mascara para elegir entre las salidas multimascara y conservar solo fotogramas con confianza; a diferencia del SAMURAI original, que rastrea un unico objeto, esta implementacion mantiene un filtro y una memoria por objeto.
+SAM 2.1 emplea un codificador de imagen Hiera jerárquico con un cuello FPN y el esquema de decodificación de SAM (codificador de prompt y decodificador de máscaras con características de salto de alta resolución). Para vídeo añade un módulo de atención de memoria y un codificador de memoria que propagan características de bfloat16 (64 dimensiones en la atención de memoria) entre fotogramas, rastreando objetos indicados en el primer fotograma. La opción `samurai` (Yang et al. 2024) incorpora un filtro de Kalman sobre la caja de la máscara que selecciona entre salidas multimáscara y mantiene en memoria solo los fotogramas confiables; fastforks generaliza el enfoque original (un objeto) a un filtro y memoria por objeto.
 
-Segun el paper, el entrenamiento utiliza SA-1B y el dataset de video SA-V, ademas de datos internos. No se especifican en la informacion disponible el numero de tokens ni detalles de RLHF/DPO (no aplicables a un modelo de segmentacion). La innovacion destacable de esta integracion es el backend `kernels` con kernels fusionados para la parte de imagen (hasta 2,7x mas rapido que la implementacion original y 1,2-1,4x frente al backend `portable`), ademas de soporte de `torch.compile` y exportacion a ONNX/TensorRT. La parte de memoria de video aun no tiene kernels fusionados.
+Según la model card, el entrenamiento se realizó con los conjuntos SA-1B y SA-V (vídeo) más datos internos; la model card no detalla el número de tokens ni de imágenes, la composición exacta del dataset ni si hubo RLHF/DPO (no es habitual en modelos de segmentación). El repositorio incluye implementaciones optimizadas: kernels CUDA propios (`fastforks/kernel-libs`), compatibilidad con `torch.compile` y TensorRT (solo el codificador de imagen), y una ruta en Apple MLX (`mlx.py`, `mlx_net.py`, `mlx_heads.py`, `mlx_video.py`) que permite ejecutar el codificador, el decodificador y el rastreador de vídeo sin importar PyTorch desde una caché de conversión.
 
 ## Capacidades
 
-- Segmentacion promptable de imagen con puntos, cajas o logits de mascara, devolviendo mascaras y puntuaciones IoU.
-- Segmentacion y seguimiento de objetos en video mediante propagacion desde el primer fotograma (`SAM2VideoPredictor`).
-- Seguimiento multiobjeto con filtro de Kalman por objeto en el modo `samurai`.
-- Salidas multimascara con seleccion por confianza.
-- Ejecucion en backend `portable` (PyTorch) y backend `kernels` (kernels fusionados).
-- Soporte de `torch.compile` y exportacion a ONNX y TensorRT (fp16) para el encoder de imagen.
-- Ejecucion en Apple MLX: encoder, prompt encoder / mask decoder y tracker de video en `mx`.
-- El modulo `module()` exportable corresponde unicamente al encoder de imagen.
-- No dispone de tool calling, agentes ni capacidades linguisticas: es un modelo puramente visual.
+- Segmentación «promptable» de imágenes mediante puntos, cajas o logits de máscara, devolviendo máscaras y puntuaciones de calidad (IoU).
+- Generación de máscaras de alta resolución con características de salto del codificador Hiera.
+- Seguimiento de objetos en vídeo: los objetos indicados en el primer fotograma se propagan a lo largo de la secuencia mediante atención de memoria.
+- Seguimiento multiobjeto con la opción `samurai`: filtro de Kalman por objeto y memoria selectiva de fotogramas confiables.
+- Salida de múltiples máscaras candidatas por indicación (multimáscara) con puntuación de calidad.
+- Entrada de cualquier tamaño H x W >= 1, redimensionada a 1024x1024 para el codificador.
+- Aceleración mediante kernels CUDA propios, `torch.compile` y TensorRT.
+- Ejecución en Apple MLX para el codificador, el decodificador y el rastreador de vídeo.
+- No es un modelo de lenguaje: no soporta tool calling, razonamiento textual ni capacidades multilingües.
 
 ## Casos de uso
 
-- Anotacion asistida de datasets de vision: el modelo genera mascaras a partir de un clic o una caja sobre cada objeto, reduciendo el coste de etiquetado manual en pipelines de datos de entrenamiento.
-- Edicion de imagen y eliminacion de fondo: con un prompt de punto o caja se obtiene la mascara del objeto a recortar o sustituir; la variante tiny a 13,9 ms permite edicion interactiva en tiempo real.
-- Seguimiento de objetos en video de vigilancia o deporte: el modo video propaga el objeto promptado en el primer fotograma; el modo `samurai` con filtro de Kalman por objeto es adecuado para escenas con oclusiones.
-- Analisis medico o biologico asistido: segmentacion de estructuras en imagenes (microscopia, radiologia) usando cajas o puntos como prompt, con la variante large para mayor calidad.
-- Robotica y conduccion autonoma: generacion de mascaras de obstaculos o regiones de interes en tiempo real; la latencia de 8,56-38,1 ms con TensorRT en el encoder permite integrarlo en bucles de percepcion.
-- Preprocesado en pipelines de vision por computador: generacion de mascaras para tareas posteriores (deteccion, clasificacion por region, inpainting) mediante el backend `kernels` o exportacion ONNX.
-- Prototipado en equipos con hardware Apple: la implementacion MLX permite ejecutar encoder, decoder y tracker de video en silicio de Apple sin GPU NVIDIA.
+- Anotación automática de datasets de visión: el modelo genera máscaras a partir de puntos o cajas sobre imágenes de entrenamiento, reduciendo el coste de etiquetado manual en pipelines de visión por computador.
+- Segmentación interactiva en herramientas de edición: un editor puede integrar el modelo para que el usuario haga clic en un objeto y obtenga una máscara precisa en decenas de milisegundos (entre 8 y 68 ms por indicación según variante y backend).
+- Seguimiento de objetos en vídeo de vigilancia o tráfico: la ruta de vídeo con atención de memoria propaga la indicación inicial a lo largo de la secuencia; la opción `samurai` mejora la robustez ante oclusiones mediante filtro de Kalman.
+- Análisis médico o científico asistido: la segmentación por caja o punto permite delimitar regiones de interés en imágenes de cualquier resolución, con máscaras de alta resolución gracias a las características de salto.
+- Integración en pipelines de producción con TensorRT: el codificador de imagen puede exportarse a TensorRT (entre 8,56 y 38,1 ms según variante) para reducir latencia en servidores con GPU.
+- Aplicaciones en dispositivo con Apple Silicon: la implementación MLX permite ejecutar la segmentación y el seguimiento de vídeo en portátiles y equipos Apple sin PyTorch.
+- Generación de máscaras en lote para visión por satélite o industrial: la entrada admite imágenes grandes (probado hasta 1080x1920) con un pico de memoria de 0,3 a 0,7 GiB en fp16, lo que facilita procesar colecciones grandes en GPUs modestas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (mIoU, J&F, etc.) en la informacion disponible. Si se incluyen mediciones de velocidad y memoria en una RTX 5060 Ti 16 GB (fp16, 1024x1024):
-
-| Modelo | Original fp32 (ms) | Portable (ms) | Kernels (ms) | Aceleracion kernels vs original | Memoria pico portable (MiB) |
+| Modelo | Tiempo 1024x1024 (original fp32 / original / portable / kernels) | Aceleración kernels vs original | Pico de memoria (MiB, portable) | Carga (s, portable) | Primera llamada (s, portable) |
 |---|---|---|---|---|---|
-| `sam2.1-hiera-base-plus` | 107 | 47,2 | 31,9 (25,4 con kernels) | 1,9x | 400 / 444 |
-| `sam2.1-hiera-large` | 242 | 86,4 | 68,0 (49,1 con kernels) | 1,8x | 730 / 768 |
-| `sam2.1-hiera-small` | 74,8 | 41,8 | 18,8 (15,6 con kernels) | 2,7x | 318 / 366 |
-| `sam2.1-hiera-tiny` | 66,3 | 38,0 | 16,6 (13,9 con kernels) | 2,7x | 304 / 382 |
+| `sam2.1-hiera-base-plus` | 107 / 47,2 / 31,3 / 15,9 ms | 3,0x | 400 / 444 | 0,27 | 0,37 |
+| `sam2.1-hiera-large` | 242 / 86,4 / 67,5 / 35,8 ms | 2,4x | 730 / 748 | 0,40 | 0,31 |
+| `sam2.1-hiera-small` | 74,8 / 41,8 / 18,0 / 9,48 ms | 4,4x | 305 / 346 | 0,28 | 0,37 |
+| `sam2.1-hiera-tiny` | 66,3 / 38,0 / 15,9 / 8,41 ms | 4,5x | 292 / 342 | 0,28 | 0,37 |
 
-Con `torch.compile` y TensorRT (solo encoder de imagen, fp16): base-plus 16,7 ms, large 38,1 ms, small 9,93 ms, tiny 8,56 ms. Tiempos de carga entre 0,11 y 2,07 s segun variante y backend.
+Resultados adicionales con `torch.compile` y TensorRT (solo codificador de imagen):
+
+| Modelo | `torch.compile` (ms) | TensorRT fp16 (ms) | Preparación: compile / ONNX+engine (s) |
+|---|---|---|---|
+| `sam2.1-hiera-base-plus` | 26,4 | 16,7 | 28,3 / 43,7 |
+| `sam2.1-hiera-large` | 59,5 | 38,1 | 38,9 / 55,3 |
+| `sam2.1-hiera-small` | 14,9 | 9,93 | 24,5 / 40,2 |
+| `sam2.1-hiera-tiny` | 14,2 | 8,56 | 13,4 / 34,1 |
+
+La model card no publica resultados de benchmarks de calidad (IoU, mAP de segmentación) sobre datasets estándar; solo datos de velocidad y memoria medidos en una RTX 5060 Ti de 16 GB con entradas sintéticas de 1024x1024.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 0,3-0,4 GiB (tiny/small) y 0,4-0,7 GiB (base-plus/large) en fp16 a 1080x1920 con el backend portable; con TensorRT el pico sube a 414-1212 MiB incluyendo motor y PyTorch.
-- Cabe en cualquier GPU de consumo con al menos 2 GB de VRAM; probado en una RTX 5060 Ti 16 GB.
-- GPU recomendadas: RTX 3060/4060 o superiores para tiempo real; A100/H100 no son necesarias dado el bajo consumo, pero aceleran el procesamiento por lotes.
-- Opciones de despliegue: libreria `fastforks` (backends `portable` y `kernels`), PyTorch nativo, `torch.compile`, ONNX Runtime y TensorRT; Apple MLX para silicio de Apple.
-- Latencia medida: 13,9-49,1 ms por imagen 1024x1024 en RTX 5060 Ti 16 GB (kernels, fp16); el throughput no se especifica en la informacion disponible.
+- VRAM estimada: entre 277 y 700 MiB de pico asignado para entradas de 1024x1024 en fp16 con el backend `kernels` (tiny: 277 MiB; small: 290 MiB; base-plus: 380 MiB; large: 700 MiB). Como referencia, la implementación original en fp32 consume entre 577 y 1656 MiB.
+- Probado en una RTX 5060 Ti de 16 GB con imágenes de hasta 1080x1920: pico de 0,3 GiB (tiny y small), 0,4 GiB (base-plus) y 0,7 GiB (large).
+- Cabe sin problema en GPUs de consumo: cualquier GPU con 2 GB de VRAM o más puede ejecutar todas las variantes en fp16.
+- Opciones de despliegue: PyTorch nativo, kernels CUDA propios (`fastforks/kernel-libs`), `torch.compile`, TensorRT (codificador de imagen) y Apple MLX. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de visión).
+- Latencia: 8,41 ms (tiny, kernels) a 35,8 ms (large, kernels) por indicación a 1024x1024; carga entre 0,27 y 0,40 s (portable). Compilación fría de `torch.compile` entre 13,4 y 38,9 s; construcción de motor TensorRT + ONNX entre 34,1 y 55,3 s.
+- El pico de memoria con TensorRT (motor + torch) es mayor que con kernels: entre 429 y 1212 MiB según variante.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Variantes | Entrada | Seguimiento vídeo | Licencia | Pesos alojados en el repo |
 |---|---|---|---|---|---|
-| SAM 2.1 (esta ficha) | no disponible (4 variantes) | imagen de cualquier tamano, redimensionada a 1024x1024; video | 13,9-49,1 ms en RTX 5060 Ti (kernels) | Apache-2.0 | pesos en dl.fbaipublicfiles.com |
-| SAM (v1) | no disponible | imagen | no disponible | Apache-2.0 | pesos publicos de Meta |
-| SAMURAI | basado en SAM 2 | video, un objeto | no disponible | no disponible | repo de Yang et al. |
-| SAM 2 original | no disponible | imagen y video | 66,3-242 ms fp32 (referencia de esta card) | Apache-2.0 | github.com/facebookresearch/sam2 |
+| fastforks/sam2 (SAM 2.1) | tiny, small, base-plus, large | Imagen de cualquier tamaño, redimensionada a 1024x1024 | Sí (atención de memoria + opción SAMURAI multiobjeto) | Apache-2.0 | No (enlaza a checkpoints de Meta con verificación SHA-256) |
+| SAM 2.1 original (facebookresearch/sam2) | tiny, small, base-plus, large | Igual | Sí (SAMURAI solo para un objeto en el original) | Apache-2.0 | Sí (repositorio oficial de Meta) |
+| SAM (v1, facebookresearch/segment-anything) | ViT-B, ViT-L, ViT-H | Imagen, resolución fija | No | Apache-2.0 | Sí |
+| SAMURAI (Yang et al. 2024) | Basado en SAM 2 | Igual | Sí, con filtro de Kalman (un objeto) | No disponible | No disponible |
 
-No se dispone de datos de calidad comparativa (mIoU) en la informacion proporcionada para establecer una comparacion cuantitativa con alternativas.
+No se han publicado resultados de benchmarks de calidad comparativos en la información disponible, por lo que la comparativa se limita a características y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Este repositorio no contiene pesos: es solo una model card; la descarga y verificacion SHA-256 corre a cargo del usuario.
-- El backend de memoria de video carece de kernels fusionados, por lo que el seguimiento en video es mas lento que la segmentacion de imagen.
-- El modo `samurai` se desvia del SAMURAI original al mantener un filtro y memoria por objeto en lugar de uno solo.
-- La licencia del codigo y los checkpoints es Apache-2.0, pero los datos de entrenamiento (SA-1B y SA-V) tienen licencias propias (investigacion y CC BY 4.0 respectivamente), lo que conviene revisar antes de usos comerciales derivados.
-- Riesgo de mascaras imprecisas en objetos muy pequenos, oclusiones severas o prompts ambiguos; las puntuaciones IoU deben usarse como filtro de calidad.
-- No es un modelo linguistico: no procesa texto, no soporta tool calling ni agentes, y la etiqueta "text prompt" de la model card no implica comprension de lenguaje natural.
-- Solo 13 descargas y 0 likes en el momento de la consulta: ecosistema de validacion muy limitado.
-- No hay datos publicados de sesgos ni de rendimiento en dominios especificos (medico, satelite) en la informacion disponible.
+- El repositorio es solo una model card y código de integración: no aloja pesos. La inferencia requiere descargar los checkpoints desde `dl.fbaipublicfiles.com`, lo que implica dependencia de un servidor externo y verificación de hashes.
+- La licencia de los datos de entrenamiento es mixta: SA-V bajo CC BY 4.0 y SA-1B bajo su licencia de investigación. Aunque los checkpoints se declaran Apache-2.0, conviene revisar las condiciones de uso de los datos antes de usos distintos de la investigación.
+- La model card advierte que el paquete original es de uso de investigación y pide comprobar las cadenas de licencia antes de cualquier otro uso.
+- No se publican métricas de calidad (IoU, mAP) en la información disponible; el rendimiento en dominios específicos (médico, satélite, industrial) no está validado en la model card.
+- El modelo no es un modelo de lenguaje: no genera texto, no admite indicaciones textuales reales pese a mencionar «text prompt» en la descripción de entrada (solo logits de máscara, puntos y cajas), y no soporta tool calling ni razonamiento multi-paso.
+- El tamaño de entrada interno está fijado a 1024x1024: imágenes muy grandes o con objetos pequeños pueden perder detalle tras el redimensionado.
+- La opción `samurai` modifica el comportamiento de seguimiento respecto al original (memoria selectiva de fotogramas confiables), lo que puede introducir diferencias frente a los resultados de SAM 2.1 en vídeos con movimiento rápido.
+- El uso de `torch.compile` y TensorRT añade tiempos de preparación de decenas de segundos y un mayor consumo de memoria en el caso de TensorRT.
+- Sesgos conocidos: no se documentan sesgos específicos en la información disponible, pero al ser un modelo entrenado con SA-1B/SA-V, su comportamiento en dominios alejados de esos datos no está garantizado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/fastforks/sam2
-- Codigo de la integracion: https://github.com/kleinicke/fastforks
-- Kernels del backend: https://huggingface.co/fastforks/kernels
-- Codigo original de SAM 2: https://github.com/facebookresearch/sam2 (commit `2b90b9f`)
-- Pesos base-plus: https://dl.fbaipublicfiles.com/segment_anything_2/092824/sam2.1_hiera_base_plus.pt
-- Pesos large: https://dl.fbaipublicfiles.com/segment_anything_2/092824/sam2.1_hiera_large.pt
-- Pesos small: https://dl.fbaipublicfiles.com/segment_anything_2/092824/sam2.1_hiera_small.pt
-- Pesos tiny: https://dl.fbaipublicfiles.com/segment_anything_2/092824/sam2.1_hiera_tiny.pt
-- Hashes completos: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/promptable_segmentation/models/sam2/card.toml
+- Repositorio en Hugging Face: https://huggingface.co/fastforks/sam2
+- Código de fastforks: https://github.com/kleinicke/fastforks
+- Kernels del backend `kernels`: https://huggingface.co/fastforks/kernel-libs
+- Código original de SAM 2 (Meta AI): https://github.com/facebookresearch/sam2 (commit `2b90b9f`)
+- Evidencia de licencia (README de SAM 2): https://github.com/facebookresearch/sam2/blob/main/README.md
+- Card TOML con hashes completos: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/promptable_segmentation/models/sam2/card.toml
+- Pesos `sam2.1_hiera_base_plus.pt`: https://dl.fbaipublicfiles.com/segment_anything_2/092824/sam2.1_hiera_base_plus.pt
+- Pesos `sam2.1_hiera_large.pt`: https://dl.fbaipublicfiles.com/segment_anything_2/092824/sam2.1_hiera_large.pt
+- Pesos `sam2.1_hiera_small.pt`: https://dl.fbaipublicfiles.com/segment_anything_2/092824/sam2.1_hiera_small.pt
+- Pesos `sam2.1_hiera_tiny.pt`: https://dl.fbaipublicfiles.com/segment_anything_2/092824/sam2.1_hiera_tiny.pt

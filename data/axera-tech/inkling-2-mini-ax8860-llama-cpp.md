@@ -2,108 +2,98 @@
 
 ## Resumen
 
-Inkling-2-Mini-AX8860-llama.cpp es un paquete listo para ejecutar preparado por AXERA-TECH que distribuye el modelo Inkling-2-Mini de Thinking Machines Lab (26.070 millones de parámetros totales, MoE disperso con transformer en bucle de tres pasadas) como pesos GGUF estándar en cuantización NVFP4 junto con binarios ARM64 precompilados de llama.cpp y el backend `ggml-axera` para NPU. El objetivo es ejecutar el modelo íntegramente sobre NPU (sin *fallback* a CPU) en una única placa de desarrollo AX8860P con 48 GiB de CMM, sin necesidad de compilación previa a `.axmodel`.
+Inkling-2-Mini-AX8860-llama.cpp es un paquete de inferencia publicado por AXERA-TECH que permite ejecutar el modelo Thinking Machines Inkling-2-Mini (26,07 mil millones de parametros totales, arquitectura MoE con transformer en bucle de 3 pasadas) sobre el SoC NPU AX8860P usando llama.cpp con el backend generico `ggml-axera`. El repositorio incluye dos pesos GGUF ya cuantizados (una version NVFP4 de alta precision de 21,34 GiB y una version mixta de 14,57 GiB), binarios ARM64 precompilados (`llama-server`, `llama-cli`, `llama-bench`, `llama-completion`, `llama-perplexity`), scripts de arranque y de benchmark, y un script para reproducir la receta de cuantizacion mixta.
 
-La relevancia inmediata es de despliegue en el borde: el repositorio permite lanzar un servidor compatible con la API de OpenAI en la placa con scripts de una orden, y publica medidas de rendimiento reproducibles (prefill de hasta 1.042,79 t/s en `pp2048` y decode de 25,69 t/s en `tg128`, con un pico de 28,7 t/s en régimen estable) además de una validación de precisión frente a una referencia FP32 en CPU x86 (perplejidad media 6,6729 frente a 6,5642; correlación del 99,38 %).
+El interes practico del modelo es doble: por un lado, Inkling-2-Mini introduce un transformer en bucle (3 pasadas) con atencion hibrida local/global mediante RelBias y Attention Sink; por otro, esta publicacion demuestra un flujo de despliegue 100 % sobre NPU (sin fallback a CPU ni errores NPU), con decodificacion ejecutada como grafo unico de 10 466 nodos y un rendimiento de 28,87 tokens/s en `tg128` (31-32,7 tokens/s estables) sobre un AX8860P de 48 GiB de CMM.
 
-Se trata, por tanto, de un artefacto de despliegue y no de una nueva versión de pesos del modelo base: la arquitectura, el entrenamiento y las capacidades lingüísticas provienen de `thinkingmachines/Inkling-2-Mini`, del que este repositorio es una cuantización derivada.
+Es relevante ahora porque ofrece pesos GGUF estandar listos para `llama.cpp` en un chip NPU de borde, con metricas de precision (KLD, same top-1) documentadas frente a una referencia FP32/CPU, lo que facilita evaluar el compromiso entre velocidad y fidelidad numerica en entornos embebidos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE disperso con transformer en bucle (looped transformer) de 3 pasadas; atención híbrida local/global con RelBias y attention sink |
-| Parametros totales | 26.070.390.272 (~26,07 B) |
+| Arquitectura | Transformer en bucle (3 pasadas) MoE con atencion hibrida local/global (RelBias y Attention Sink) |
+| Parametros totales | 26 070 390 272 (segun metadatos del Hub) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 16.384 tokens por defecto en el servidor de ejemplo; 32.768 tokens configurables mediante la variable `CTX` (contexto máximo nativo no disponible) |
-| Tipos de cuantizacion | NVFP4 (peso único distribuido, `Inkling-2-Mini-NVFP4.gguf`, 21,34 GiB); otras cuantizaciones no disponibles en este repositorio |
-| Idiomas soportados | chino (zh) e inglés (en) |
-| Licencia | Apache 2.0, sujeta a la Model Acceptable Use Policy del modelo base |
-| Formato de pesos | GGUF estándar |
+| Longitud de contexto | no disponible en la model card (el ejemplo de `run.sh` permite sobreescribir con `CTX=32768`) |
+| Tipos de cuantizacion | NVFP4, Q4_K, Q5_0 (version Mixed) y NVFP4 + BF16/MXFP8 (version NVFP4) |
+| Idiomas soportados | chino (zh) e ingles (en) |
+| Licencia | Apache 2.0 (con la Model Acceptable Use Policy del modelo base) |
+| Formato de pesos | GGUF (dos ficheros: `Inkling-2-Mini-Mixed.gguf` de 14,57 GiB y `Inkling-2-Mini-NVFP4.gguf` de 21,34 GiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer en bucle: un bloque de capas se recorre tres pasadas en lugar de apilar una única secuencia de capas, lo que aumenta la profundidad efectiva sin multiplicar el número de parámetros. Combina capas de mezcla de expertos dispersas (MoE) con un mecanismo de atención híbrido que alterna atención local y global, complementado con sesgo relativo (RelBias) y attention sink.
+El modelo base es un MoE disperso de 26,07B parametros con un transformer de 3 pasadas en bucle ("3-Pass Looped Transformer") y una atencion hibrida que combina mecanismos locales y globales mediante RelBias y Attention Sink. La model card describe 48 capas efectivas y una adaptacion especifica para el NPU AX8860P: en la version mixta, las capas `blk.0..19` conservan los 40 tensores de expertos en NVFP4 copiados byte a byte, mientras que 24 proyecciones de atencion, `output.weight` y los expertos de `blk.20..23` se cuantizan a Q4_K/Q5_0, ejecutandose todo de forma unificada en hardware NVFP4.
 
-La información disponible no detalla el número de tokens de entrenamiento, la composición del dataset, las técnicas de alineación (RLHF, DPO u otras) ni la cifra exacta de parámetros activos por token. La adaptación de AXERA-TECH se limita a la cuantización del modelo base a NVFP4, su empaquetado en GGUF y la generación de un grafo de cálculo NPU único de 10.466 nodos para la fase de decode, que se ejecuta en un solo segmento sobre la NPU.
+No se han facilitado en la informacion disponible datos de entrenamiento (numero de tokens, composicion del dataset, fase de RLHF/DPO o preentrenamiento). Tampoco se detallan innovaciones de decodificacion especulativa ni atencion lineal. Si se indica que la decodificacion completa se ejecuta como un unico grafo NPU de 10 466 nodos y que el backend `ggml-axera` agrupa la ejecucion sin fallback a CPU (`0 CPU fallback / 0 bisect / 0 NPU_ERR`). La cuantizacion mixta se obtiene con el script `convert/make_inkling2_mixed.py`, que soporta varias recetas (`t3a`, `t2c`, `t2a`, `t1a`) sobre `llama-quantize`.
 
 ## Capacidades
 
-- Generación de texto conversacional en chino e inglés (pipeline `text-generation`, etiqueta `conversational`).
-- Razonamiento y generación de código y matemáticas: no documentado de forma explícita en la información disponible, aunque el uso como `llama-server` compatible con OpenAI habilita este tipo de tareas.
-- Servido mediante API compatible con OpenAI (`run.sh -s 8080`), lo que permite integrarlo en aplicaciones que ya consumen el esquema de `/v1/completions` y `/v1/chat/completions`.
-- Ejecución multijuego en terminal (`run.sh -c`) y generación de un solo turno con control de longitud.
-- Ejecución íntegra en NPU, sin *fallback* a CPU, para todos los grafos evaluados (prefill y decode).
-- Capacidades multimodales (visión, audio) y soporte de *tool calling* o modos de razonamiento de etiquetas think: no disponibles en la información del repositorio.
+- Generacion de texto conversacional multi-turno (pipeline `text-generation`, etiqueta `conversational`).
+- Soporte de cuantizacion NVFP4 y Q4_K/Q5_0 con ejecucion en NPU, pensado para inferencia local en borde.
+- Despliegue con `llama-server` compatible con OpenAI endpoints (puerto 8080 por defecto).
+- Uso en `llama.cpp` con modelos GGUF estandar, sin recetas ni formatos propietarios para el usuario final.
+- Multilingue limitado a chino e ingles.
+- Razonamiento en bucle: arquitectura de 3 pasadas que favorece el razonamiento iterativo interno.
+- No se documentan capacidades de vision, audio, tool calling ni agentes en la informacion disponible.
+- Modo de pensamiento: no se menciona ni se describen "etiquetas think" en la model card; no confirmado.
 
 ## Casos de uso
 
-- Despliegue de un asistente conversacional local en placa AX8860P: el servidor compatible con OpenAI que arranca `run.sh -s 8080` permite exponer un endpoint de chat en un entorno embebido con 16K tokens de contexto, sin GPU ni CPU de apoyo.
-- Atención al cliente multilingüe zh/en en el borde: el modelo cubre los dos idiomas declarados y procesa conversaciones multi-turno con hasta 16.384 tokens por defecto, ampliables a 32.768 con `CTX=32768`.
-- Procesamiento de documentos largos con presupuesto de memoria acotado: el prefill de `pp4096` a 751,44 t/s y de `pp2048` a 1.042,79 t/s permite tragar prompts extensos dentro de un pico de CMM de 21–24 GiB en los 48 GiB de la placa.
-- Generación de código asistida en un entorno aislado: la licencia Apache 2.0 y la ejecución local sin salida a red permiten usar el modelo en estaciones de desarrollo sin conexión, aunque la calidad en generación de código no está medida en este repositorio.
-- Procesos por lotes de resumen y transformación de texto en inglés o chino: el repo incluye `llama-completion` en `bin/` y un modo de generación de una sola pasada (`run.sh "<prompt>" 256`) adecuado para ejecuciones desatendidas o cron.
-- Validación y benchmarking de backends NPU: con `bench.sh` se reproducen `pp512`, `pp2048`, `pp4096` y `tg128`, y con `llama-perplexity` se comprueba la deriva numérica de la cuantización NVFP4 frente a una referencia FP32 (perplejidad media 6,6729, KLD medio 0,02451), útil para decidir si la degradación es aceptable antes de producción.
+- Atencion al cliente en borde: `llama-server` expone una API compatible con OpenAI y permite integrar el modelo en un asistente conversacional multi-turno que se ejecuta integramente en el AX8860P, sin depender de la nube; los 31-32,7 tokens/s estables de `tg128` son suficientes para conversacion interactiva.
+- Sustitucion de inferencia en la nube por inferencia local controlada: un despliegue privado con el GGUF mixto (14,57 GiB) cabe en el CMM de 48 GiB del AX8860P con un pico de 20,41 GiB; util para entornos donde los datos no pueden salir de la planta.
+- Generacion de texto de larga entrada en pipelines de borde: con `pp2048` de 1 291,7 t/s en la version Mixed (1 042,8 t/s en NVFP4), el modelo procesa prompts largos o documentos extensos rapidamente en un dispositivo embebido.
+- Evaluacion y benchmarking de precision numerica de cuantizaciones: el repositorio publica metricas KLD, PPL y same top-1 frente a FP32/CPU, por lo que es util para validar recetas de cuantizacion NVFP4/Mixed antes de adoptar una configuracion en produccion.
+- Prototipado de asistentes en dispositivos industriales o de automocion con AX8860/AX8860P: scripts `run.sh` y `bench.sh` permiten pasar de la descarga al servicio OpenAI-compatible en pocos comandos, sin configurar variables NPU.
+- Reproduccion de recetas de cuantizacion: el script `make_inkling2_mixed.py` y las recetas `t3a`/`t2c`/`t2a`/`t1a` sirven para generar GGUF personalizados a partir de `Inkling-2-Mini-NVFP4.gguf` sobre una maquina x86 antes de llevarlo al SoC.
 
 ## Benchmarks y rendimiento
 
-Mediciones publicadas por el autor en una placa AX8860P (4 núcleos NPU a 1,0 GHz, 48 GiB CMM), con `Inkling-2-Mini-NVFP4.gguf` (21,34 GiB), ejecución 100 % NPU y `llama-bench -ngl 99 -fa 1 -b 2048 -ub 2048 -r 3` en régimen estacionario:
+Los datos proceden de-mediciones sobre AX8860P (4 nucleos NPU a 1,0 GHz, 48 GiB CMM) con `llama-bench -ngl 99 -fa 1 -b 2048 -ub 2048 -r 3` y `llama-perplexity -c 512 -b 512 -ub 512 --chunks 4`, comparados con una referencia FP32/CPU en x86 (PPL 6,5642).
 
-| Metrica | AX8860P | Notas |
-|---|---|---|
-| Prefill `pp512` | 768,28 ± 46,72 t/s | Con `-b 2048 -ub 2048` |
-| Prefill `pp2048` | 1.042,79 ± 19,71 t/s | Lote completo en NPU |
-| Prefill `pp4096` | 751,44 ± 10,69 t/s | Prompt largo en NPU |
-| Decode `tg128` | 25,69 ± 2,43 t/s | Régimen estable ~28,7 t/s |
-| Preparación en frío de pesos | ~91–95 s | Carga y disposición de pesos en NPU |
-| Pico de CMM en ejecución | ~21–24 GiB | Sobre 48 GiB de CMM |
-| Perplejidad media (NVFP4) | 6,6729 | Referencia FP32/CPU x86: 6,5642 |
+| Version | Tamano | pp512 (t/s) | pp2048 (t/s) | pp4096 (t/s) | tg128 estable (t/s) | Carga en frio | CMM pico |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Mixed | 14,57 GiB | 1 003,81 ± 2,10 | 1 291,73 ± 27,13 | 1 017,00 ± 2,18 | 28,87 ± 2,98 (steady 31-32,7) | 26-38 s | 20,41 GiB |
+| NVFP4 | 21,34 GiB | 768,28 ± 46,72 | 1 042,79 ± 19,71 | 751,44 ± 10,69 | 25,69 ± 2,43 (steady ~28,7) | 91-95 s | ~21-24 GiB |
 
-| Metrica de fidelidad | Valor |
-|---|---|
-| Correlación con referencia x86 | 99,38 % |
-| KLD medio | 0,02451 |
-| KLD mediano | 0,01179 |
-| Coincidencia Top-1 | 91,47 % |
+| Version | Mean PPL | Mean KLD | Median KLD | Same top-1 |
+|---|---:|---:|---:|---:|
+| Mixed | 6,8269 | 0,04354 | 0,02435 | 89,90 % |
+| NVFP4 | 6,6729 (correlacion 99,38 %) | 0,02451 | 0,01179 | 91,47 % |
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Placa y memoria: AX8860P con 48 GiB de CMM como configuración mínima recomendada (pico de ~21–24 GiB en ejecución); versión de 112 GiB también compatible. El procesador NPU dispone de 4 núcleos a 1,0 GHz.
-- Almacenamiento: al menos 21,34 GiB para el GGUF más margen para la caché de compilación (`AXERA_CACHE_DIR`), con ≥ 25 GiB libres recomendados; se sugiere NVMe u otro almacenamiento rápido por la caché de compilación del grafo NPU.
-- GPU de consumo (RTX 4090, etc.): no disponibles en la documentación; el binario distribuido es ARM64 para AX8860P.
-- Otras GPU (A100, H100, RTX): no disponible; los binarios incluidos no están compilados para esas plataformas.
-- Opciones de despliegue: los binarios incluidos son `llama-server`, `llama-cli`, `llama-bench`, `llama-completion` y `llama-perplexity` sobre `ggml-axera` (rama `axera` de `AXERA-TECH/llama.cpp-axera`, commit `f06227061`). No se documentan vLLM, Ollama ni TGI para esta placa.
-- Latencia y rendimiento: ver la tabla de benchmarks. El arranque en frío exige compilar el grafo NPU, con tiempos de preparación de pesos de ~91–95 s; las ejecuciones posteriores reutilizan la caché.
-- Dependencias de sistema: únicamente las bibliotecas estándar de la placa (`/opt/lib`, `/soc/lib`); no requiere configurar variables de entorno de NPU.
+- VRAM/CMM: pico de 20,41 GiB en la version Mixed y ~21-24 GiB en la NVFP4; se recomienda una placa con 48 GiB de CMM o mas (112 GiB compatible).
+- CPU/GPU: la ejecucion esta pensada para el SoC NPU AX8860P (4 nucleos NPU a 1,0 GHz) con el backend `ggml-axera`; la model card no describe GPU dedicadas (A100, H100, RTX 4090).
+- En consumer GPU: no disponible como plataforma validada; el repositorio distribuye binarios ARM64 para AX8860P, aunque al ser GGUF estandar el flujo es compatible con `llama.cpp` en otras plataformas (no documentado por el autor).
+- Almacenamiento: 15-22 GiB para los pesos, y >=25 GiB recomendado si se incluye el cache de compilacion (`AXERA_CACHE_DIR`) en NVMe SSD.
+- Despliegue: `llama-server`, `llama-cli`, `llama-bench`, `llama-completion`, `llama-perplexity` precompilados en `bin/`; scripts `run.sh` y `bench.sh`. Otros motores como vLLM, Ollama o TGI no se mencionan.
+- Latencia y throughput: `tg128` estable de 31-32,7 t/s (~30,6 ms/token) en Mixed y ~28,7 t/s en NVFP4; `pp2048` de 1 291,7 t/s en Mixed.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparables de modelos de la misma categoría (MoE disperso en el rango de 20–30 B con contexto de 16K–32K) en la información suministrada.
+| Modelo | Parametros | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Inkling-2-Mini (AX8860P, Mixed) | 26,07B totales | no disponible | pp2048 1 291,7 t/s; tg128 ~31-32,7 t/s; same top-1 89,90 % | Apache 2.0 | GGUF en HF |
+| Inkling-2-Mini (AX8860P, NVFP4) | 26,07B totales | no disponible | pp2048 1 042,8 t/s; tg128 ~28,7 t/s; same top-1 91,47 % | Apache 2.0 | GGUF en HF |
+| Inkling-2-Mini (modelo base) | 26,07B totales | no disponible | no disponible | Apache 2.0 | HF (`thinkingmachines/Inkling-2-Mini`) |
 
-| Campo | Inkling-2-Mini (pack AX8860, NVFP4) | Alternativas comparables |
-|---|---|---|
-| Parametros totales | ~26,07 B (MoE) | no disponible |
-| Parametros activos | no disponible | no disponible |
-| Longitud de contexto | 16.384 por defecto / 32.768 configurable | no disponible |
-| Licencia | Apache 2.0 | no disponible |
-| Disponibilidad | GGUF NVFP4 + binarios ARM64 para AX8860P | no disponible |
+No se dispone de modelos comparables adicionales de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Idiomas: solo chino e inglés; cualquier uso con otros idiomas no está respaldado por la ficha del modelo.
-- Precisión numérica: la cuantización NVFP4 introduce una deriva medible frente a FP32 (perplejidad media 6,6729 frente a 6,5642; coincidencia Top-1 del 91,47 %). Para tareas muy sensibles conviene validar con el conjunto propio mediante `llama-perplexity`.
-- Alucinación: el repositorio no documenta tasas ni mitigaciones; no hay datos de evaluación de tareas que permitan acotar el riesgo.
-- Licencia: Apache 2.0 permite uso comercial, pero queda supeditada a la Model Acceptable Use Policy del modelo base `thinkingmachines/Inkling-2-Mini`.
-- Portabilidad: el paquete está atado a la NPU AX8860P y a los binarios ARM64 del commit `f06227061`; no sirve directamente para otras arquitecturas ni para GPUs de consumo.
-- Rendimiento: la cifra de decode (~25,69 t/s en `tg128`, ~28,7 t/s estables) puede resultar lenta para chat interactivo de alta frecuencia; el coste de arranque en frío (~91–95 s) y la compilación inicial del grafo complican los despliegues con reinicios frecuentes.
-- Contexto: el servidor arranca en 16K por defecto; superarlo requiere configurar `CTX`, y el máximo nativo no está documentado.
-- Metadatos: el repositorio registra 0 descargas y 0 «likes» en el momento de la consulta, y la información disponible es un documento de despliegue del autor, sin publicación de benchmarks de tareas.
-- Herramientas: no se documenta soporte de *tool calling*, agentes ni modo de razonamiento; no debe asumirse en diseño de integraciones.
+- Idiomas limitados a chino e ingles (segun metadatos y model card); no se garantiza calidad en castellano.
+- No se documentan contextos maximos certificados; el ejemplo de `CTX=32768` es un parametro de arranque, no una especificacion verificada.
+- La cuantizacion NVFP4 y Q4_K/Q5_0 suponen una degradacion numerica frente a FP32: la version Mixed tiene Mean KLD 0,04354 y same top-1 del 89,90 %, con riesgo de alucinacion mayor que una version BF16/MXFP8.
+- El despliegue esta validado sobre AX8860P y el backend `ggml-axera`; otros entornos requieren compilar `llama.cpp` y no cuentan con soporte del autor.
+- El repositorio ocupa 38,7 GB y los pesos 15-22 GiB, con requisito de almacenamiento rapido y >=25 GiB con cache.
+- La licencia Apache 2.0 hereda la Model Acceptable Use Policy del modelo base: hay restricciones de uso aceptable que deben revisarse antes de produccion.
+- No se puede confirmar cual es la temperatura, muestreo recomendado ni prompt de sistema esperado: la model card no los incluye.
+- No se dispone de soporte de tool calling, agentes ni vision confirmado.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/AXERA-TECH/Inkling-2-Mini-AX8860-llama.cpp
+- Hugging Face: https://huggingface.co/AXERA-TECH/Inkling-2-Mini-AX8860-llama.cpp
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Backend llama.cpp de AXERA: https://github.com/AXERA-TECH/llama.cpp-axera (rama `axera`, commit `f06227061`)

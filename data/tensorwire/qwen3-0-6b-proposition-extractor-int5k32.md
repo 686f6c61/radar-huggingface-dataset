@@ -2,88 +2,90 @@
 
 ## Resumen
 
-`tensorwire/Qwen3-0.6B-proposition-extractor-int5k32` es una cuantizacion a 5 bits del modelo `agentlans/Qwen3-0.6B-proposition-extractor`, un fine-tune de Qwen3-0.6B especializado en extraer proposiciones (afirmaciones atomicas) de un parrafo y devolverlas en un formato HTML-like definido por el autor original. El trabajo de cuantizacion lo ha realizado Tensorwire, que reformatea los pesos para su propio motor de inferencia en lugar de producir un GGUF generico.
+`tensorwire/Qwen3-0.6B-proposition-extractor-int5k32` es una versión cuantizada a 5 bits del modelo `agentlans/Qwen3-0.6B-proposition-extractor`, un fine-tune de Qwen3-0.6B especializado en extraer proposiciones (afirmaciones) de un párrafo y devolverlas en un formato similar a HTML. La cuantización la ha realizado Tensorwire, que no es el autor del modelo original, y está pensada exclusivamente para su propio motor de inferencia (librería `tensorwire`).
 
-El modelo original deriva de `dnotitia/Smoothie-Qwen3-0.6B`, que a su vez es un fine-tune de `Qwen/Qwen3-0.6B`. Esta variante aplica cuantizacion de bloque de 5 bits (formato propietario `int5k32`, analogo en estructura a Q5_K de llama.cpp) a las capas lineales y a la cabeza de salida, manteniendo el embedding y las normalizaciones en FP16. El repositorio ocupa 0.98 GB.
+El modelo original parte de la arquitectura Qwen3 de 0.6B parámetros, un transformer denso de la familia Qwen3 (Alibaba Cloud), y ha sido ajustado por agentlans sobre `dnotitia/Smoothie-Qwen3-0.6B`. Esta variante reduce el peso de las capas lineales y de la cabeza de salida a un formato propio denominado `int5k32` (5 bits por peso con escalas y mínimos por bloque, estructura similar a Q5_K de llama.cpp), manteniendo embeddings y normas en FP16.
 
-Su relevancia es acotada pero concreta: interesa a quien necesite ejecutar tareas de extraccion estructurada de proposiciones en local con muy pocos recursos, aceptando la dependencia del motor Tensorwire. No es un modelo de proposito general ni sustituye a Qwen3-0.6B en conversacion abierta.
+Es relevante porque muestra una tendencia creciente: cuantizaciones ultra-agresivas (5 bits) de modelos pequeños especializados en tareas concretas, empaquetadas en formatos propietarios para motores específicos. No obstante, su utilidad práctica está muy limitada fuera del ecosistema Tensorwire, ya que transformers y vLLM no pueden cargar este layout.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo Qwen3 (28 capas segun los ficheros por capa L00000-L00027); detalles internos no disponibles |
-| Parametros totales | no disponible (el recuento de parametros no esta verificado y no debe inferirse) |
-| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int5k32 (5.5 bits por peso, bloques de 32 con escala y minimo de 6 bits, grupos de 256 con dos factores FP16); embedding y normas en FP16 |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer denso (Qwen3-0.6B), fine-tune especializado en extracción de proposiciones |
+| Parametros totales | No disponible de forma verificada (nombre sugiere ~0.6B; el recuento no está verificado) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | int5k32 (5.5 bits/peso efectivos), FP16 para embeddings y normas |
+| Idiomas soportados | No disponible (etiqueta `base-china` sugiere origen chino; no se especifican idiomas) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors con layout propio de Tensorwire (un fichero por capa L00000.safetensors-L00027.safetensors mas skeleton.safetensors), mas chain-freeze.json, model.safetensors.index.json y MANIFEST.md5 |
+| Formato de pesos | safetensors por capa (`L00000.safetensors` a `L00027.safetensors`) + `skeleton.safetensors`, con `chain-freeze.json` e índice |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen3-0.6B, un transformer de 28 capas con embedding y cabeza de salida que en el original comparten matriz. En esta variante Tensorwire separa esa matriz en dos tensores: el embedding se conserva en FP16 y la cabeza de salida se cuantiza a int5k32. Las capas lineales tambien pasan a int5k32; el total son 197 tensores cuantizados (0.41 GB) y 114 tensores en F16 (0.31 GB).
+El modelo base es Qwen3-0.6B, un transformer denso de Alibaba Cloud con 28 capas (según el número de ficheros `L00000` a `L00027`). Sobre él, agentlans realizó un fine-tune para la tarea de extracción de proposiciones, y posteriormente dnotitia/Smoothie-Qwen3-0.6B sirvió como base intermedia. Tensorwire no ha entrenado el modelo: solo ha cuantizado los pesos de las capas lineales y la cabeza de salida al formato `int5k32`.
 
-Sobre el entrenamiento del modelo original (numero de tokens, composicion del dataset, proceso de RLHF o DPO, datos especificos del fine-tune de extraccion de proposiciones) no se ha proporcionado informacion. Si se sabe que el modelo original es un fine-tune de `dnotitia/Smoothie-Qwen3-0.6B`, que a su vez parte de `Qwen/Qwen3-0.6B`. La innovacion tecnica de esta version es exclusivamente la cuantizacion: bloque de 5 bits con estructura de bloque Q5_K de llama.cpp pero con orden de bytes propio; los valores BF16 de los tensores que pasan a FP16 se truncan, lo que afecta a valores muy pequenos.
+El formato `int5k32` divide cada fila de una matriz de pesos en grupos de 256 pesos, y cada grupo en 8 bloques de 32. Cada peso se almacena como entero de 5 bits; cada bloque incluye una escala de 6 bits y un mínimo de 6 bits, y cada grupo dos factores FP16. El resultado es de 5.5 bits por peso, con estructura de bloques análoga a Q5_K de llama.cpp pero con orden de bytes propio de Tensorwire. Los embeddings y las capas de normalización se mantienen en FP16 (convertidos desde BF16, con posible pérdida de precisión en valores muy pequeños). La matriz combinada de embedding y cabeza de salida del original se ha separado en dos tensores: embedding en FP16 y cabeza de salida cuantizada.
+
+No hay información disponible sobre el dataset de entrenamiento, número de tokens, ni si se usaron técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Extraccion de proposiciones: el modelo toma las afirmaciones de un parrafo y las devuelve en el formato HTML-like descrito en la model card del modelo original.
-- Generacion de texto autoregresiva con pipeline `text-generation`.
-- Modo conversacional: el repositorio incluye `chat_template.jinja` y los ficheros de tokenizer del autor original.
-- No es un modelo de chat general: la propia model card advierte que hace una sola tarea.
-- Soporte de tool calling, agentes, vision, audio o razonamiento multi-paso: no disponible / no documentado.
-- Capacidades multilingues: no disponible.
+- Extracción de proposiciones: toma un párrafo y devuelve las afirmaciones contenidas en un formato similar a HTML descrito en la model card original.
+- Generación de texto y modo conversacional (pipeline `text-generation`, tag `conversational`), aunque el autor advierte que no es un modelo de chat general.
+- Capacidad multilingüe: no confirmada explícitamente; el tag `base-china` sugiere posible soporte de chino, pero no se detalla.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Razonamiento multi-paso y agentes: no disponible; el modelo está orientado a una tarea concreta.
+- Capacidades especiales (visión, audio, thinking mode): no disponible.
 
 ## Casos de uso
 
-- Extraccion de proposiciones para bases de conocimiento: procesar parrafos de documentacion tecnica y obtener afirmaciones atomicas normalizadas en el formato HTML-like, lo que facilita indexarlas y enlazarlas en grafos de conocimiento.
-- Construccion de datasets de entrenamiento para verificacion de hechos: generar conjuntos de proposiciones a partir de corpus de texto para alimentar modelos de fact-checking o de recuperacion.
-- Analisis de documentos legales o normativos: fragmentar clausulas en proposiciones independientes para su revision sistematica y comparacion entre versiones.
-- Preprocesamiento en pipelines RAG: descomponer fragmentos largos en unidades mas pequenas y trazables, mejorando la granularidad de la recuperacion y las citas.
-- Deteccion de cambios entre revisiones de texto: extraer proposiciones de dos versiones de un documento y comparar los conjuntos para identificar modificaciones semanticas.
-- Prototipado en local con requisitos minimos: al tratarse de un modelo de 0.6B cuantizado a unos 0.72 GB de pesos, es adecuado para pruebas en una estacion de trabajo sin GPU dedicada, siempre que se use el motor Tensorwire.
-- Filtrado de contenido estructurado en ingesta documental: extraer afirmaciones de boletines, noticias o informes para alimentar un indice de busqueda por proposicion.
+- Extracción de afirmaciones para bases de conocimiento: dado un texto de un artículo o documento, obtener una lista de proposiciones atómicas en formato estructurado para alimentar un grafo de conocimiento o una base de hechos.
+- Preprocesamiento para sistemas de verificación de hechos (fact-checking): dividir párrafos en proposiciones verificables antes de buscar evidencia externa.
+- Indexación semántica a nivel de proposición: generar unidades de recuperación granular para motores de búsqueda o RAG, mejorando la precisión frente a fragmentos de longitud fija.
+- Anotación lingüística en investigación: generar datos etiquetados de proposiciones para estudios de argumentación, análisis del discurso o evaluación de coherencia.
+- Pipeline de destilación de documentos: extraer hechos de informes largos en un paso previo a la extracción de entidades o relaciones.
+- Prototipado en entornos con recursos muy limitados: su tamaño de 0.98 GB y cuantización a 5 bits permiten desplegarlo en dispositivos modestos, siempre que se disponga del motor Tensorwire.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card senala explicitamente que las puntuaciones de benchmark de la model card original corresponden a los pesos originales en el software del autor y no a esta version cuantizada.
+No se han publicado resultados de benchmarks en la información disponible. La model card advierte explícitamente de que las puntuaciones del modelo original pertenecen a los pesos originales ejecutados en el software del autor original, no a esta versión cuantizada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: alrededor de 0.72 GB de pesos en int5k32/FP16 segun el desglose de la model card (0.41 GB int5k32 + 0.31 GB F16), mas la sobrecarga de activaciones y contexto. No debe estimarse a partir del recuento de parametros, que no esta verificado.
-- Cabe en cualquier GPU consumer moderna (por ejemplo RTX 3060 o superiores) y en CPU, con margen amplio.
-- GPU recomendadas: no se han documentado recomendaciones especificas; cualquier GPU con un par de GB de memoria libre es suficiente por tamano.
-- Opciones de despliegue: requiere el motor Tensorwire. Los `.safetensors` se abren con cualquier lector de safetensors, pero transformers y vLLM no pueden cargar este layout como modelo; para esos programas debe usarse el repositorio original (`agentlans/Qwen3-0.6B-proposition-extractor`). No es un GGUF y no funciona en llama.cpp ni Ollama.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: el conjunto de pesos ocupa 0.98 GB en disco (0.41 GB en int5k32 + 0.31 GB en FP16, más metadatos). La VRAM necesaria en inferencia depende del motor Tensorwire, no disponible.
+- GPU recomendadas: no disponible; el modelo es pequeño y debería caber en cualquier GPU consumer moderna, pero no hay datos oficiales.
+- Cabe en consumer GPU: previsiblemente sí (por debajo de 2 GB de pesos), aunque no confirmado.
+- Opciones de despliegue: únicamente el motor Tensorwire. transformers y vLLM no pueden cargar este layout; para ellos debe usarse el repositorio original `agentlans/Qwen3-0.6B-proposition-extractor`. No es un GGUF y no funciona en llama.cpp.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / despliegue | Notas |
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| tensorwire/Qwen3-0.6B-proposition-extractor-int5k32 | no disponible (0.98 GB en repo) | no disponible | Apache-2.0 | safetensors con layout Tensorwire; requiere motor Tensorwire | Esta ficha; 5.5 bits por peso en lineales y cabeza de salida |
-| agentlans/Qwen3-0.6B-proposition-extractor | no disponible | no disponible | Apache-2.0 | safetensors estandard; transformers, vLLM | Modelo base original sin cuantizar; misma tarea de extraccion de proposiciones |
-| dnotitia/Smoothie-Qwen3-0.6B | no disponible | no disponible | Apache-2.0 (sin fichero LICENSE en el repo) | safetensors | Fine-tune previo del que deriva el extractor; no especializado en la misma tarea segun la informacion disponible |
-| Qwen/Qwen3-0.6B | no disponible | no disponible | Apache-2.0 | safetensors, GGUF en variantes comunitarias | Modelo generalista; no hace extraccion de proposiciones en el formato del extractor |
+| tensorwire/Qwen3-0.6B-proposition-extractor-int5k32 | ~0.6B (sin verificar) | No disponible | int5k32 (5.5 bits) | Apache-2.0 | Solo motor Tensorwire |
+| agentlans/Qwen3-0.6B-proposition-extractor | ~0.6B | No disponible | BF16/FP16 (original) | Apache-2.0 | transformers, vLLM |
+| Qwen/Qwen3-0.6B (base) | ~0.6B | No disponible | múltiples (GGUF, etc.) | Apache-2.0 | Ecosistema amplio |
+| dnotitia/Smoothie-Qwen3-0.6B | ~0.6B | No disponible | múltiples | Apache-2.0 | transformers |
+
+La principal diferencia de esta variante es la cuantización a 5 bits y el formato propietario; el resto de características hereda del modelo original.
 
 ## Limitaciones y advertencias
 
-- Los pesos de 5 bits son aproximaciones de los originales: las respuestas pueden diferir respecto al modelo sin cuantizar.
-- Especializacion estrecha: el modelo solo hace extraccion de proposiciones en un formato HTML-like concreto; no es un chat generalista.
-- Dependencia total del motor Tensorwire: transformers y vLLM no pueden cargarlo; no hay GGUF para llama.cpp.
-- El truncado de BF16 a FP16 en los tensores conservados en FP16 pierde precision en valores muy pequenos.
-- Los benchmarks de la model card original no aplican a esta version.
-- Sesgos y riesgo de alucinacion: no documentados de forma especifica en la informacion disponible; aplian las advertencias de la model card original.
-- Cobertura de idiomas no disponible; no hay garantia documentada de soporte multilingue.
-- Licencia Apache-2.0 permite uso comercial, pero el repo y el del modelo base no incluyen fichero LICENSE; la model card aclara que el `LICENSE` de Qwen3-0.6B (Apache-2.0, copyright Alibaba Cloud) es la referencia.
-- El trabajo de cuantizacion es de Tensorwire y no ha sido revisado por el autor del modelo original.
-- Integridad verificable con `md5sum -c MANIFEST.md5`.
+- Los pesos de 5 bits son aproximaciones de los originales y las respuestas pueden diferir.
+- El modelo está especializado en una única tarea (extracción de proposiciones) y no es un modelo de chat general.
+- Layout incompatible con transformers y vLLM; requiere el motor Tensorwire, lo que limita su portabilidad y reproducibilidad.
+- La conversión de BF16 a FP16 en embeddings y normas puede perder precisión en valores muy pequeños.
+- Riesgo de alucinación: no evaluado; los modelos pequeños tienden a inventar detalles en textos ambiguos.
+- Sesgos: heredados del modelo base y del dataset de fine-tune, no documentados.
+- Idiomas: no especificados; el tag `base-china` sugiere sesgo hacia chino.
+- Licencia Apache-2.0 permite uso comercial, pero el repositorio no incluye fichero LICENSE (solo la declaración en metadatos).
+- Esta versión no ha sido revisada por el autor del modelo base (agentlans); es trabajo independiente de Tensorwire.
+- El recuento de parámetros no está verificado; no debe inferirse VRAM a partir de él.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tensorwire/Qwen3-0.6B-proposition-extractor-int5k32
-- Modelo base: https://huggingface.co/agentlans/Qwen3-0.6B-proposition-extractor (revision d251c2e7132745a48e7176523d14906349ada75d)
-- Licencia referenciada por el modelo base: https://huggingface.co/agentlans/Qwen3-0.6B-proposition-extractor/blob/d251c2e7132745a48e7176523d14906349ada75d/README.md
-- Fine-tune intermedio: https://huggingface.co/dnotitia/Smoothie-Qwen3-0.6B
-- Modelo original de la familia: https://huggingface.co/Qwen/Qwen3-0.6B
+- Repositorio Hugging Face: https://huggingface.co/tensorwire/Qwen3-0.6B-proposition-extractor-int5k32
+- Modelo base: https://huggingface.co/agentlans/Qwen3-0.6B-proposition-extractor
+- Modelo base de Smoothie: https://huggingface.co/dnotitia/Smoothie-Qwen3-0.6B
+- Modelo original Qwen3-0.6B: https://huggingface.co/Qwen/Qwen3-0.6B

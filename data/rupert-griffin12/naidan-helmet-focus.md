@@ -2,103 +2,97 @@
 
 ## Resumen
 
-Naidan-Helmet-Focus (头盔造型) es un LoRA de un solo archivo (single-file) para generación de texto a imagen, publicado por Rupert-Griffin12 dentro de su colección de LoRA para la familia de modelos MOSS Image / Krea2. Se trata de un adaptador de bajo rango (0,1 GB en el repositorio) que se aplica sobre un checkpoint base compatible, no de un modelo autónomo.
+Naidan-Helmet-Focus es un LoRA de difusion para generacion de imagenes de texto a imagen, distribuido en un unico archivo safetensors (148,7 MB) y orientado a ComfyUI. Lo publica el usuario Rupert-Griffin12 como parte de su serie de trabajos "Naidan" (personas y vestuario), y su proposito concreto es forzar que el sujeto generado lleve un casco que oculte por completo el rostro, de modo que la atencion del modelo se desplace al cuerpo, la ropa y el entorno.
 
-El LoRA induce un estilo muy concreto: colocar al sujeto un casco que oculta por completo el rostro (casco integral de moto con visera espejada, casco de motocross, visor dorado de astronauta, máscara de soldadura, yelmo medieval, kabuto japonés, casco de bombero o máscara de esgrima). Al eliminar el rostro, toda la atención compositiva recae en el cuerpo y el vestuario.
+El LoRA esta pensado para montarse sobre checkpoints del ecosistema MOSS Image; la model card documenta el checkpoint de prueba `fineviewMOSS_moss3DEEPSICK_bf16`, un peso de 0,6, 25 pasos y el sampler res_multistep con schedule simple. La activacion se realiza mediante la palabra clave `helmetfocus`, y el autor recomienda encabezar siempre el prompt con esa etiqueta, seguida del tipo de casco y el color de la visera, antes de describir la indumentaria y la escena.
 
-Su relevancia es acotada pero clara para usuarios de flujos de difusión locales: se integra en ComfyUI como LoRA single-file, usa una palabra de activación (`helmetfocus`) y funciona con el checkpoint `fineviewMOSS_moss3DEEPSICK_bf16`. El repositorio tiene 0 descargas y 0 likes en el momento de redactar la ficha, y no declara licencia explícita.
+Es relevante ahora por su hiperespecializacion: cubre cascos integrales de moto, motocross, astronauta, mascara de soldadura, yelmo medieval, kabuto japones, casco de bombero y mascara de esgrima, con ejemplos publicados en Civitai. El repositorio tiene un tamano de 0,1 GB, 19 descargas y 1 like, y se publica bajo la licencia MITNC-1.0, con promts documentados en chino e ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre un modelo de difusion text-to-image tipo MOSS Image / Krea2 |
-| Parametros totales | no disponible (archivo LoRA de 148,7 MB) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no aplica a un LoRA de difusion) |
-| Tipos de cuantizacion | no disponible; el LoRA es un `.safetensors` para cargar sobre checkpoint bf16 |
-| Idiomas soportados | zh, en (idiomas de las indicaciones de prompt) |
-| Licencia | no disponible (se remite a los terminos de uso de Civitai) |
-| Formato de pesos | safetensors (single-file, formato ComfyUI) |
-| Palabra de activacion | `helmetfocus` |
-| Tamano del repositorio | 0,1 GB (archivo: `helmetfocus--v3453911.safetensors`, 148,7 MB) |
-| Pipeline | text-to-image |
-| Biblioteca | diffusion-single-file |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre un modelo de difusion de texto a imagen; no se especifica el backbone exacto |
+| Parametros totales | no disponible (adaptador de 148,7 MB; no se indica rango ni numero de parametros) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (no aplica; modelo de difusion) |
+| Tipos de cuantizacion | no disponible; el archivo se distribuye en safetensors sin cuantizar |
+| Idiomas soportados | chino (`zh`) e ingles (`en`) |
+| Licencia | MITNC-1.0 (licencia "other"), con exclusion de Anthropic y partes relacionadas segun la seccion 2 |
+| Formato de pesos | safetensors, archivo unico (`helmetfocus--v3453911.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un LoRA de diez rango bajo, empaquetado como archivo único en formato safetensors compatible con ComfyUI, que se superpone a un checkpoint de difusión de la familia MOSS Image / Krea2. No se proporciona información sobre la arquitectura interna del modelo base (tipo de backbone de difusión, estrategia de atención o codificador de texto), ni sobre el número de pasos de entrenamiento, el tamaño o composición del dataset, o si hubo etapas de ajuste con refuerzo o preferencias.
+Se trata de un adaptador LoRA de un solo archivo orientado a ComfyUI, no de un modelo completo. El repositorio se etiqueta con la libreria `diffusion-single-file` y la etiqueta `lora`, y se ha entrenado sobre un modelo base del ecosistema MOSS Image: los ejemplos de la model card se generaron con el checkpoint `fineviewMOSS_moss3DEEPSICK_bf16` en precision bf16. No se detalla en la model card la arquitectura del modelo base, el rango del adaptador ni los parametros de entrenamiento (datos, numero de pasos, tasa de aprendizaje o composicion del dataset).
 
-Lo único documentado son los ajustes de inferencia de las imágenes de ejemplo publicadas: checkpoint `fineviewMOSS_moss3DEEPSICK_bf16`, fuerza de LoRA 0,6, 25 pasos, sampler `res_multistep` y schedule `simple`. El CFG no está recogido en la información disponible. El propio autor indica que algunas imágenes de ejemplo cargan además otros LoRA, en cuyo caso la fuerza indicada corresponde solo a este archivo.
+No se documenta uso de RLHF ni de DPO, algo esperable en un adaptador de difusion. La innovacion tecnica declarada por el autor es puramente de comportamiento estetico: el LoRA impone un casco que tapa la cara, eliminando informacion facial y redirigiendo el interes visual hacia el cuerpo, la ropa y el entorno. La model card indica que el archivo se probo con un peso de 0,6, 25 pasos, sampler `res_multistep` y schedule `simple`; el valor de CFG no aparece registrado.
 
 ## Capacidades
 
-- Generación de imagen a partir de texto mediante un LoRA sobre un checkpoint de difusión (no es un modelo de lenguaje).
-- Inducción de cascos y visores que ocultan el rostro completo: casco integral de moto con visera espejada, motocross, visor dorado de astronauta, máscara de soldadura, yelmo medieval, kabuto japonés, casco de bombero y máscara de esgrima.
-- Control compositivo orientado al cuerpo y al vestuario al eliminar el rostro del sujeto.
-- Activación mediante la palabra clave `helmetfocus`, que se antepone a la indicación y se sigue del tipo de casco y el color de la visera.
-- Indicaciones en chino y en inglés.
-- Compatibilidad con la carga de otros LoRA en la misma tubería (las imágenes de ejemplo lo evidencian).
-- No incluye soporte de tool calling, agentes, razonamiento multirrpaso, visión ni audio: es un adaptador de generación de imágenes.
+- Generacion de imagenes de texto a imagen con un sujeto que lleva casco integral y rostro completamente oculto.
+- Repertorio de cascos declarado: integral de moto con visera espejada, motocross, visor dorado de astronauta, mascara de soldadura, yelmo medieval de caballero, kabuto japones, casco de bombero y mascara de esgrima.
+- Control de atributos mediante prompt: tipo de casco, color de visera, indumentaria, pose y entorno.
+- Compatibilidad declarada con ComfyUI y con el formato single-file de difusion.
+- Prompts en chino e ingles.
+- No dispone de tool calling, function calling, capacidades de agente, razonamiento multi-paso, vision de entrada, audio ni modo de pensamiento: es un generador de imagenes, no un modelo de lenguaje o multimodal conversacional.
 
 ## Casos de uso
 
-- Ilustración de personajes con casco para cómics y juegos: se escribe `helmetfocus,` seguido del tipo de casco (por ejemplo, casco integral con visera espejada) y después la ropa, la pose y el entorno para obtener un diseño consistente reutilizable en viñetas.
-- Concept art de uniformes y oficios de riesgo: bomberos, soldadores, motocross o esgrima, donde la guía del autor recomienda describir primero el casco y después el vestuario para controlar la identidad visual.
-- Dirección de arte con motivos de ciencia ficción: el visor dorado de astronauta permite generar retratos anónimos con un foco claro en el traje y el casco, sin gestionar variaciones faciales.
-- Flujos de ComfyUI en producción: al ser un single-file safetensors de 148,7 MB se carga como nodo LoRA y se combina con el checkpoint base en una tubería reproducible con los parámetros documentados (0,6 de fuerza, 25 pasos, `res_multistep` / `simple`).
-- Exploración de estética de armadura histórica: elyelmo medieval y el kabuto japonés sirven para poblar catálogos de referencia de armaduras sin rostros que distraigan.
-- Generación de fondos y bodegones de personaje en tubos de ensayo creativo: al ocultar la cara se reduce el riesgo de artefactos faciales en poses complicadas o escenas con mucha oclusión.
-- Prototipado rápido de carteles temáticos: la palabra clave fija el motivo y los parámetros de ejemplo permiten reproducir resultados entre iteraciones.
+- Ilustracion de personajes con casco: para diseno de personajes de motociclismo, videojuegos o ciencia ficcion, generando variantes de casco y visera con prompts cortos que empiezan por `helmetfocus`. El LoRA garantiza que la cara quede tapada, algo que los checkpoints generales tienden a evitar.
+- Figurines y referencias de diseno de vestuario: para concept art de uniformes, armaduras o atuendo laboral, ya que al suprimir el rostro el modelo concentra el detalle en siluetas y tejidos.
+- Catalogos de equipo de proteccion: para generar imagenes de producto conceptuales de cascos de moto, bicicleta, obra o bomberos con descripciones en chino o ingles.
+- Prototipado de arte medieval o historico: yelmos y kabutos como base visual para bocetos de ilustracion historica, sanitando la coherencia de silueta.
+- Contenido para juegos y bibliotecas de assets: generacion masiva de variantes de personajes con casco en un flujo de batch en ComfyUI, aprovechando el archivo unico y el requisito de un solo checkpoint base.
+- Escenas de tematica aeroespacial o de esgrima: para ilustrar astronautas con visor dorado o tiradores con mascara, combinando el LoRA con prompts de entorno.
+- Educacion y divulgacion sobre estereotipos: al eliminar el rostro del sujeto se reduce el sesgo de generacion facial, util en demostraciones sobre composicion y encuadre.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas cuantitativas (FID, CLIP score, evaluaciones humanas, etc.); solo ejemplos visuales y los parametros de generacion documentados.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no determinable solo con el LoRA; el archivo pesa 148,7 MB y debe añadirse a la huella del checkpoint base de difusión MOSS Image / Krea2, que no está documentada en la información disponible con valores de VRAM concretos.
-- GPU recomendadas: no disponible en la información proporcionada. La referencia de ejecución es el checkpoint `fineviewMOSS_moss3DEEPSICK_bf16` con 25 pasos, sampler `res_multistep` y schedule `simple`.
-- Encaje en GPU de consumo: no disponible; depende del checkpoint base y debe comprobarse con el peso real de la tubería completa.
-- Opciones de despliegue: ComfyUI (etiqueta `comfyui` y biblioteca `diffusion-single-file`). No hay indicación de vLLM, TGI, llama.cpp ni Ollama, que no son aplicables a un adaptador de difusión.
-- Latencia y throughput: no disponible.
+- VRAM estimada: no disponible de forma especifica. Un adaptador LoRA de 148,7 MB se suma al checkpoint base; el requisito real de memoria lo determina el checkpoint MOSS Image (normalmente decenas de GB en precision bf16, muy inferior con cuantizacion), dato no indicado en la model card.
+- GPU recomendadas: no disponible. Depende del checkpoint base; en la practica, las tarjetas que puntuan por encima de los 8-12 GB de VRAM pueden ejecutar checkpoints de difusion cuantizados, pero el repositorio no ofrece cifras.
+- Cabe en GPU de consumo: no disponible de forma documentada; solo la model card indica que se probo en bf16, lo cual atane al checkpoint base, no a la tarjeta.
+- Opciones de despliegue: ComfyUI, conforme a la libreria `diffusion-single-file` y a las etiquetas del repositorio. No se documentan indicaciones para WebUI, Diffusers, vLLM, llama.cpp ni Ollama. El archivo incluye sumas de verificacion SHA-256 `SHA256SUMS.txt`.
+- Latencia y throughput: no disponible; solo se conoce el coste de inferencia recomendado (25 pasos).
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamano | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Naidan-Helmet-Focus | LoRA sobre MOSS Image / Krea2 | 148,7 MB | no aplica | sin benchmarks | no disponible (terminos de Civitai) | Hugging Face, Civitai |
-| Young Male Workwear Occupations | LoRA de la misma coleccion | no disponible | no aplica | sin benchmarks | no disponible | Hugging Face (guia enlazada en la model card) |
-| CourierFit Men | LoRA de la misma coleccion | no disponible | no aplica | sin benchmarks | no disponible | Hugging Face (guia enlazada en la model card) |
-| American Armed Forces Male | LoRA de la misma coleccion | no disponible | no aplica | sin benchmarks | no disponible | Hugging Face (guia enlazada en la model card) |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Naidan-Helmet-Focus (Rupert-Griffin12) | LoRA para MOSS Image | Adaptador de 148,7 MB; base no disponible | No aplica | MITNC-1.0 | 19 descargas, 1 like; en Hugging Face y Civitai |
+| Naidan-Young-Male-Workwear-Occupations | LoRA de la misma serie | No disponible | No aplica | No disponible | Repositorio publico en HF |
+| Naidan-CourierFit-Men | LoRA de la misma serie | No disponible | No aplica | No disponible | Repositorio publico en HF |
+| Naidan-American-Armed-Forces-Male | LoRA de la misma serie | No disponible | No aplica | No disponible | Repositorio publico en HF |
 
-Los tres comparables proceden de la misma colección (Krea2-MOSS-LoRA-Collection) y el autor los enlaza como temas relacionados. No se dispone de parámetros ni licencias para elaborar una comparativa numérica entre ellos.
+Los tres modelos relacionados pertenecen al mismo autor y a la misma coleccion "Naidan - People and Wardrobe", y se orientan a uniformes, ropa de trabajo y atuendo militar respectivamente. No hay datos de rendimiento comparado; estas referencias son de nicho y de disponibilidad publicada, no de calidad medida.
 
 ## Limitaciones y advertencias
 
-- Es un LoRA, no un modelo completo: sin el checkpoint compatible no produce imagen. La card cita `fineviewMOSS_moss3DEEPSICK_bf16` como referencia de pruebas.
-- La licencia no se declara en la ficha de Hugging Face; la propia card remite a los términos de uso de Civitai. Antes de uso comercial debe revisarse esa página.
-- Solo hay una versión publicada y sin descargas ni likes registrados en el momento de la redacción: no hay validación comunitaria ni reportes de estabilidad.
-- Riesgo de sobreajuste a la estética del autor: las imágenes de ejemplo son del propio creador y la palabra clave es muy específica; los resultados pueden degradarse con estilos o checkpoints distintos al documentado.
-- Riesgo de artefactos en la zona de la visera y del casco, propios de los detalles metálicos y reflejos en difusión, no cuantificado en la información disponible.
-- El rostro queda oculto por diseño, de modo que no sirve para tareas que requieran identidad facial o expresiones.
-- Los idiomas de indicación declarados son chino e inglés; no hay evidencia de soporte fiable para prompt en castellano.
-- La guía de instrucciones pide escribir primero el casco, luego la visera y después vestuario, pose y entorno: invertir el orden puede alterar el resultado, aunque no se documenta el efecto exacto.
-- La fuerza recomendada de ejemplo es 0,6 y coincide con una imagen que carga además otros LoRA; no hay barrido documentado de valores alternativos.
+- La model card no documenta sesgos conocidos ni procesos de deshumanizacion del dataset. Al ocultar los rostros se elimina el sesgo facial, pero persisten los sesgos del checkpoint base, no evaluados.
+- No hay evaluacion cuantitativa de fidelidad a prompt ni de calidad de imagen; la unica evidencia son cinco ejemplos visuales.
+- La activacion depende de ajustar el prompt al orden recomendado (etiqueta `helmetfocus`, tipo de casco, color de visera, ropa y entorno); prompts mal estructurados pueden no reproducir el efecto.
+- No se documentan resultados con otros checkpoints distintos de `fineviewMOSS_moss3DEEPSICK_bf16`; el comportamiento con otros modelos MOSS u otros backbones es desconocido.
+- La licencia MITNC-1.0 es "other", no MIT estandar: la seccion 2 excluye a Anthropic y a las partes que define, y los derechos de terceros y las licencias de origen siguen vigentes. Es imprescindible leer el texo completo de `LICENSE` antes de un uso comercial.
+- El repositorio tiene un tamano de 0,1 GB y una base de usuarios escasa (19 descargas); no hay senales de mantenimiento a largo plazo.
+- El autor advierte de que los parametros de CFG no estan registrados en los ejemplos, por lo que la reproducibilidad exacta de las imagenes mostradas no esta garantizada.
+- El modelo se publica con fecha del 29 de diciembre de 2026 y ha sido actualizado el 31 de diciembre de 2026; su juventud implica ausencia de validacion independiente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Rupert-Griffin12/Naidan-Helmet-Focus
-- Archivo de pesos (safetensors, 148,7 MB): https://huggingface.co/Rupert-Griffin12/Naidan-Helmet-Focus/resolve/main/helmetfocus--v3453911.safetensors?download=true
-- Portfolio de Naidan: https://rupert-griffin12-naidan-portfolio.static.hf.space/
-- Serie People: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/series/people
-- Guía de uso: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/guide
-- Ejemplo MOSS Image: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/v/3453911
-- Publicación en Civitai (modelVersión 3453911): https://civitai.com/models/3039150?modelVersionId=3453911
-- Términos de uso en Civitai: https://civitai.com/models/3039150
-- Colección Krea2-MOSS-LoRA-Collection: https://huggingface.co/Rupert-Griffin12/Krea2-MOSS-LoRA-Collection
-- Relacionado: Young Male Workwear Occupations: https://huggingface.co/Rupert-Griffin12/Krea2-MOSS-LoRA-Collection/blob/main/guides/2879378.md
-- Relacionado: CourierFit Men: https://huggingface.co/Rupert-Griffin12/Krea2-MOSS-LoRA-Collection/blob/main/guides/2842545.md
-- Relacionado: American Armed Forces Male: https://huggingface.co/Rupert-Griffin12/Krea2-MOSS-LoRA-Collection/blob/main/guides/2879014.md
-- Serie People & Wardrobe: https://huggingface.co/Rupert-Griffin12/Krea2-MOSS-LoRA-Collection/blob/main/series/people.md
-- Serie Workwear & uniforms: https://huggingface.co/Rupert-Griffin12/Krea2-MOSS-LoRA-Collection/blob/main/series/people-uniform.md
+- Hugging Face: https://huggingface.co/Rupert-Griffin12/Naidan-Helmet-Focus
+- Descarga del adaptador: https://huggingface.co/Rupert-Griffin12/Naidan-Helmet-Focus/resolve/main/helmetfocus--v3453911.safetensors?download=true
+- Licencia: https://huggingface.co/Rupert-Griffin12/Naidan-Helmet-Focus/blob/main/LICENSE
+- Sumas SHA-256: https://huggingface.co/Rupert-Griffin12/Naidan-Helmet-Focus/blob/main/SHA256SUMS.txt
+- Portfolio del autor (personas y vestuario): https://rupert-griffin12-naidan-portfolio.static.hf.space/#/series/people
+- Portfolio del autor (uniformes): https://rupert-griffin12-naidan-portfolio.static.hf.space/#/series/people/people-uniform
+- Guia de uso: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/guide
+- Estadisticas del modelo: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/stats?work=3039150
+- Version MOSS Image: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/v/3453911
+- Listado original en Civitai: https://civitai.com/models/3039150
+- Version en Civitai: https://civitai.com/models/3039150?modelVersionId=3453911
+- Coleccion de la serie: https://huggingface.co/collections/Rupert-Griffin12/naidan-07-people-and-wardrobe-6b339d4abcea3e87479c06fe
+- Ejemplos Civitai: https://civitai.com/images/148086507, https://civitai.com/images/148086548, https://civitai.com/images/148086453, https://civitai.com/images/148086505, https://civitai.com/images/148086698
+- Modelos relacionados: https://huggingface.co/Rupert-Griffin12/Naidan-Young-Male-Workwear-Occupations, https://huggingface.co/Rupert-Griffin12/Naidan-CourierFit-Men, https://huggingface.co/Rupert-Griffin12/Naidan-American-Armed-Forces-Male

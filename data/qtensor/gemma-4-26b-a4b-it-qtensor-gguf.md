@@ -2,105 +2,107 @@
 
 ## Resumen
 
-`Qtensor/gemma-4-26b-a4b-it-qtensor-GGUF` es una cuantización GGUF de tipo mixto por sensibilidad (`MXFP4 + IQ3_S + Q8_0`) del modelo multimodal `google/gemma-4-26B-A4B-it`, publicada por QTensor (Trent Ian Parsons, Launceston, Australia). La variante se denomina `QTensor-16G-MXFP4` y ocupa 12,5412 GiB en disco, más un proyector de visión `mmproj-Q8_0.gguf` de 0,7510 GiB, con el objetivo declarado de ejecutar el modelo MoE de 25.233.142.046 parámetros totales al 100 % en GPU en tarjetas de consumo con 16 GB de VRAM (llama.cpp, LM Studio, Ollama).
+QTensor Gemma 4 26B-A4B IT GGUF es una cuantización de precisión mixta del modelo multimodal google/gemma-4-26B-A4B-it, publicada por QTensor (Trent Ian Parsons, Launceston, Tasmania, Australia). Se distribuye como archivo GGUF de 12,54 GiB (mas 0,75 GiB del proyector de vision mmproj-Q8_0.gguf) y esta disenada para caber integramente en GPU de consumo de 16 GB, una tarea que con el modelo original en bf16 resulta inviable.
 
-El modelo resuelve un problema concreto: servir un MoE multimodal de ~25 B en un presupuesto de 16 GB sin recurrir a offload de capas MoE a CPU, manteniendo visión activada y contextos de 8K con KV cache en precisión por defecto. El autor reporta en una RTX 5080 (16 GB, Windows WDDM) 150,28 tok/s a 8K con `-ngl 99 --fit off` (14,418 GiB pico) y 117,93 tok/s a 8K con `--fit on` (13,912 GiB pico, con 3 capas MoE parciales en CPU).
+La cuantizacion combina de forma sensible a la magnitud tres formatos (MXFP4, IQ3_S y Q8_0) sin reentrenamiento, y esta orientada a llama.cpp, LM Studio y Ollama. El modelo base es un transformer con mezcla de expertos (MoE) de 25.233.142.046 parametros totales que procesa texto e imagenes (pipeline image-text-to-text) con capacidad conversacional y de razonamiento.
 
-Es relevante ahora por su enfoque *training-free* (sin reentrenamiento) de asignar precisión por capa/tensor en lugar de aplicar un único tipo de cuantización global, y por incluir trazas de benchmark por problema en un dataset público separado. La cuantización mantiene el pipeline `image-text-to-text` del modelo base y declara licencia Apache 2.0 en los metadatos del Hub, enlazando además al documento de licencia de Gemma 4 de Google.
+El interes practico del build es haber demostrado que un MoE multimodal de 25B cabe en una RTX 5080 de 16 GB con vision habilitada, manteniendo el rendimiento del modelo base en matematicas y codigo, lo que abre la puerta a despliegues locales de modelos de talla media-alta sin servidor dedicado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixto de Expertos (MoE) multimodal con vision; 31 capas y proyectores de imagen (según el autor: 31/31 capas en GPU) |
-| Parametros totales | 25.233.142.046 (25,23 B) |
-| Parametros activos | no disponible (el nombre indica A4B: ~4 B activos, no confirmado numéricamente en la información) |
-| Longitud de contexto | No especificada en la model card; benchmarks y pruebas realizadas a 8K y 4K CoT |
-| Tipos de cuantizacion | GGUF mixto por sensibilidad: MXFP4 + IQ3_S + Q8_0 (`QTensor-16G-MXFP4`); proyector de visión en Q8_0 |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 en el Hub; enlace a la licencia oficial de Gemma 4 (`ai.google.dev/gemma/docs/gemma_4_license`) |
-| Formato de pesos | GGUF (`gemma-4-26B-A4B-it-QTensor-16G-MXFP4.gguf`, 12,5412 GiB) + `mmproj-Q8_0.gguf` (0,7510 GiB) |
-
-Datos adicionales del repo: tamaño del repositorio 14,3 GB, 4.017 descargas, 3 likes, creado el 15 de diciembre de 2026, actualizado el 28 de diciembre de 2026. Modelo base fijado al SHA `4d7ae4984b7db7de8f8457170b3f1a419ee76d52`.
+| Arquitectura | Transformer con mezcla de expertos (MoE), multimodal con proyector de vision separado (mmproj) |
+| Parametros totales | 25.233.142.046 |
+| Parametros activos | No disponible |
+| Longitud de contexto | 8.192 tokens (configuracion validada); el modelo base podria soportar mas, no indicado |
+| Tipos de cuantizacion | GGUF de sensibilidad mixta: MXFP4 + IQ3_S + Q8_0 (pesos) y mmproj Q8_0 (vision) |
+| Idiomas soportados | No disponible |
+| Licencia | apache-2.0 (enlace a licencia de Gemma 4 de Google en la model card) |
+| Formato de pesos | GGUF (llama.cpp); peso principal de 12,54 GiB y mmproj de 0,75 GiB |
+| Tamano del repositorio | 14,3 GB |
+| Descargas / likes | 4.628 descargas, 3 likes |
+| Fechas | Creado el 2026-12-15, actualizado el 2026-12-31 |
+| Modelo base | google/gemma-4-26B-A4B-it (SHA fijado 4d7ae4984b7db7de8f8457170b3f1a419ee76d52) |
 
 ## Arquitectura y entrenamiento
 
-La ficha se refiere a una cuantización, no a un entrenamiento nuevo. El modelo subyacente `google/gemma-4-26B-A4B-it` es un Mixto de Expertos (MoE) con módulo de visión, indicado por el tag `vision`, el pipeline `image-text-to-text` y la necesidad de un `mmproj-Q8_0.gguf` para procesar imágenes. La cuantización se construye sin reentrenamiento (*training-free* y *zero-retraining*) mediante asignación de precisión por sensibilidad: MXFP4, IQ3_S y Q8_0 aplicados de forma mixta a distintos tensores del mismo fichero GGUF, con el proyector de visión cuantizado aparte a Q8_0.
+El modelo base es una arquitectura MoE multimodal: el identificador "A4B" indica aproximadamente 4.000 millones de parametros activos sobre un total de unos 25.000 millones, combinando expertos dispersos con un codificador de vision acoplado mediante un proyector (mmproj) que traduce las imagenes a representaciones compatibles con el espacio latente del modelo de lenguaje.
 
-No hay información disponible en la model card sobre número de tokens de entrenamiento del modelo base, composición del dataset, procesos de RLHF/DPO, ni innovaciones de arquitectura internas (atención lineal, decodificación especulativa, etc.). Lo único verificable en el entrenamiento de la cuantización es la evaluación determinista usada para validarla: `do_sample=False`, `temperature=0.0`, `top_k=1`, `seed=42`, `enable_thinking=False` y verificación de paridad 1:1 en los IDs de entrada tras `/tokenize` (216/216 problemas, sin `<bos>` duplicado).
+Este build no entrena ni ajusta nada: es una cuantizacion post-entrenamiento de precision mixta. QTensor asigna distintos esquemas de cuantizacion segun la sensibilidad de cada tensor, con predominio de MXFP4 en los pesos de expertos y formatos de mayor precision (Q8_0, IQ3_S) en las capas mas criticas. La model card indica que la cuantizacion conserva la fidelidad de tokenizacion al modelo PyTorch original, con paridad de IDs de entrada 1:1 verificada en el cohorte de evaluacion (216/216 problemas, sin doble token BOS), lo que evita derivas de calidad producidas por tokenizaciones mal alineadas.
 
 ## Capacidades
 
-- Generación de texto conversacional y razonamiento multi-paso (el autor reporta 4/5 en pruebas de cadena de pensamiento de 4K, sin bucles de repetición ni NaNs).
-- Comprensión de imagen y texto (pipeline `image-text-to-text`), con entrada visual mediante `mmproj-Q8_0.gguf`.
-- Generación de código: 48/50 (96 %) en HumanEval en la cohorte determinista del autor.
-- Matemáticas: 82 % estricto y 88 % con verificación SimPy en MATH-500 (niveles 3-5, 100 problemas, `max_new_tokens=2048`).
-- Razonamiento en cadena de pensamiento con la opción `enable_thinking` del modelo base (las pruebas publicadas la desactivan).
-- Integración en llama.cpp (`llama-server`), LM Studio y Ollama; compatibilidad con servidores OpenAI-compatible (tag `endpoints_compatible`).
-- Soporte multilingüe: no disponible (idiomas no declarados en la card).
-- Tool calling / function calling y capacidad de agentes: no disponible en la información proporcionada.
-- Capacidades de audio: no disponible.
+- Generacion de texto conversacional multi-turno en ingles (pipeline conversational; idiomas adicionales no documentados).
+- Comprension de imagenes (image-text-to-text) mediante el proyector mmproj-Q8_0.gguf, con vision habilitada conjuntamente con los pesos en la GPU.
+- Razonamiento matematico y resolucion de problemas de nivel competicion (evaluado en MATH-500 niveles 3-5).
+- Generacion de codigo en Python, evaluada con HumanEval en entorno en sandbox.
+- Cadenas de razonamiento largo (4K tokens de pensamiento) con estabilidad de repeticion documentada (0 bucles, 0 NaN).
+- Razonamiento con etiquetas think (modo thinking) desactivado en las evaluaciones publicadas, mediante la opcion correspondiente del runner.
+- Compatibilidad con endpoints OpenAI de llama.cpp y Ollama.
+- Muestreo greedy determinista documentado, util para evaluacion reproducible.
 
 ## Casos de uso
 
-- Asistente en escritorio local con 16 GB de VRAM: usando llama.cpp o LM Studio con el GGUF de 12,54 GiB y el `mmproj-Q8_0`, se obtiene un MoE de 25 B al 100 % en GPU, útil para entornos donde no se puede enviar datos a la nube.
-- Análisis de capturas y diagramas junto a consultas en texto: las peticiones `image-text-to-text` permiten describir o razonar sobre imágenes con el proyector de visión Q8_0; el autor reporta 100 % GPU-resident con visión activada.
-- Programación asistida en Python: el 48/50 en HumanEval indica utilidad para autocompletado y resolución de problemas de código mediante `llama-server` con API compatible OpenAI, integrándolo en IDEs o scripts locales.
-- Resolución de problemas matemáticos de competición: la puntuación 82 % estricta / 88 % SymPy en MATH-500 (niveles 3-5) lo hace apto para asistencia en tutoría y comprobación de cálculos en local.
-- Procesos con contexto medio (8K): los prompts largos de 8K están medidos con KV cache `f16`/`bf16` por defecto, aptos para documentos extensos o conversaciones multi-turno dentro de ese límite.
-- Despliegue en estaciones de trabajo sin servidor de inferencia dedicado: la ejecución vía Ollama (`ollama run hf.co/Qtensor/...`) permite levantar la inferencia en `localhost:11434` con un único comando, aunque para multimodal hay que usar llama.cpp o LM Studio.
-- Evaluación y reproducción de resultados: el dataset `Qtensor/gemma-4-edge-benchmarks` contiene trazas Parquet por problema de las cohortes de MATH-500, HumanEval y CoT de 4K, útil para auditar las cifras antes de adoptar el modelo en producción.
+- Inferencia local en estaciones de trabajo con 16 GB de VRAM: el modelo cabe al 100% en una RTX 5080 con vision activa, permitiendo asistentes privados sin depender de la nube.
+- Analisis de documentos con imagenes: la combinacion texto + image-text-to-text permite procesar capturas de pantalla, diagramas o PDF escaneados junto a preguntas en un unico turno, sin levantar un pipeline OCR externo.
+- Razonamiento matematico offline: con un 88% SymPy en MATH-500 en niveles 3-5, es adecuado para resolver ejercicios tecnicos o verificacion de calculos en entornos sin conexion.
+- Asistencia de programacion en IDE: 96% en HumanEval (48/50) lo hace viable como autocompletado y generacion de funciones Python dentro de plugins de IDE que hablen con OpenAI o llama.cpp.
+- Servidor de chat privado con Ollama: la imagen expone `ollama run hf.co/Qtensor/...` con `num_ctx` configurable a 8192 y 99 capas en GPU, lo que permite un servicio interno reproducible.
+- Evaluacion reproducible de cadena de pensamiento: su configuracion determinista (greedy, seed fija) y la ausencia de bucles en cadenas de 4K lo hacen util como referencia en tests de regresion de agentes.
+- Prototipado de agentes multimodales en local: con tool calling heredado del modelo base y soporte de `llama-server --jinja`, sirve como backend para experimentos de agentes antes de escalar a la nube.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor en RTX 5080 (16 GB, Windows WDDM, llama.cpp CUDA 13.5), cohorte determinista (100 problemas MATH-500 niveles 3-5, 50 HumanEval, 5 prompts CoT de 4K, decodificación greedy, sin *thinking*):
+Todos los datos siguientes proceden de la model card del autor, evaluados sobre el modelo PyTorch base v0.04, la cuantizacion de Unsloth UD-IQ4_NL y este build QTensor-16G-MXFP4. La evaluacion usa 100 problemas MATH-500 niveles 3-5 (max 2048 tokens), 50 ejercicios HumanEval (max 512), 5 prompts de CoT de 4K (max 4096), greedy y KV cache bf16. Las metricas de la propia cuantizacion solo coinciden con el resultado PyTorch (88/100 SymPy, 82% estricto) y la comparacion con Unsloth es referencia del autor.
 
-| Variante | Runtime y visión | Disco (GiB) | GPU estática (GiB) | Pico 8K GPU (GiB) | RAM host (GiB) | 512 / 8K (tok/s) | MATH-500 estricto / SymPy | HumanEval (50) | CoT 4K |
-|---|---|---|---|---|---|---|---|---|---|
-| `QTensor-16G-MXFP4` (`-ngl 99 --fit off`) | llama.cpp CUDA 13.5, `mmproj-Q8_0`, 100 % GPU | 12,54 + 0,75 | 14,308 | 14,418 | 0,596 (0 capas MoE en CPU) | 163,57 / 150,28 | 82 % / 88 % | 96 % (48/50) | 4/5 (0 bucles/NaN) |
-| `QTensor-16G-MXFP4` (`--fit on`, defecto) | llama.cpp CUDA 13.5, `mmproj-Q8_0`, 3 capas MoE parciales en CPU | 12,54 + 0,75 | 13,791 | 13,912 (14,011 CoT) | 1,165 | 121,87 / 117,93 | 82 % / 88 % | 96 % (48/50) | 4/5 (0 bucles/NaN) |
+| Metrica | Este build (16G-MXFP4) | PyTorch v0.04 | Unsloth UD-IQ4_NL |
+|---|---|---|---|
+| MATH-500 estricto | 82% | 82% | 77% (-5) |
+| MATH-500 SymPy | 88/100 (88%) | 88/100 (88%) | no disponible |
+| HumanEval (50) | 96% (48/50) | no disponible | no disponible |
+| CoT 4K | 4/5, 0 bucles, 0 NaN | no disponible | no disponible |
+| Throughput 512 tok/s | 163,57 | no disponible | no disponible |
+| Throughput 8K tok/s | 150,28 | no disponible | no disponible |
 
-El autor señala que la precisión SymPy de 88 % supone +5 % respecto a Unsloth `UD-IQ4_NL` y empata con el build nativo de PyTorch `v0.04` de QTensor. La model card proporcionada está truncada antes de la fila de la variante solo texto, por lo que no hay datos adicionales disponibles. No se reportan MMLU, GSM8K ni comparaciones con cuantizaciones oficiales de Google.
+Nota: la model card indica que estos numeros son de llama.cpp CUDA 13.5 sobre RTX 5080 Windows 16 GB con `-ngl 99 --fit off`, 100% GPU y sin offload de MoE.
 
 ## Requisitos de hardware
 
-- VRAM para 8K con visión y KV cache por defecto: 14,418 GiB pico en configuración 100 % GPU (`-ngl 99 --fit off`) u 13,912 GiB con `--fit on` (15,0 GiB aproximados reservando headroom WDDM).
-- VRAM en disco/carga: pesos de 12,5412 GiB (LLM) + 0,7510 GiB (`mmproj`), 14,308 GiB estáticos en GPU con la configuración `-ngl 99 --fit off`.
-- GPU de referencia del autor: RTX 5080 de 16 GB; no se han medido otras tarjetas en la información disponible.
-- Cabe en GPU de consumo de 16 GB (potencialmente en modelos equivalentes de 16 GB); para contextos de 16K o más el autor recomienda `--fit-target 512` o KV cache cuantizada `-ctk q8_0 -ctv q8_0`.
-- Despliegue: llama.cpp (`llama-server -m ... --mmproj mmproj-Q8_0.gguf -c 8192 --jinja`), LM Studio (offload máximo 31/31 capas, `flash_attn` recomendado) y Ollama (texto; para visión hay que usar llama.cpp o LM Studio).
-- Throughput medido: 163,57 tok/s a 512 y 150,28 tok/s a 8K en RTX 5080 con 100 % GPU; 121,87 / 117,93 tok/s con `--fit on`.
-- No se han publicado estimaciones para A100, H100 u otras GPUs de datacenter (no disponible).
+- Pesos en disco: 12,54 GiB (GGUF principal) + 0,75 GiB (mmproj-Q8_0.gguf), 14,3 GB de repositorio en total.
+- VRAM estatica con vision: 14,308 GiB; pico a 8K: 14,418 GiB. A 8K con `--fit on` el pico baja a 13,912 GiB con 3 capas parciales de MoE en CPU (RAM anfitriona 1,165 GiB).
+- GPU objetivo: RTX 5080 16 GB Windows (WDDM) como referencia publicada; cualquier GPU con >= 15 GB reales libres es candidata directa (4090 24 GB, 5080 16 GB, 4080 16 GB, A6000, H100).
+- Por debajo de 16 GB: haria falta offload parcial de MoE a RAM. No hay datos publicados para 12 GB o menos.
+- Cabe en GPU de consumo (16 GB) integramente, con vision activada.
+- Runtimes soportados: llama.cpp (CUDA 13.5 probado), LM Studio (buscar `Qtensor/gemma-4-26b-a4b-it-qtensor-GGUF`, offload maximo con `flash_attn`) y Ollama (sin vision por el flujo directo, segun la model card).
+- Throughput publicado: 163,57 tok/s a 512 tokens y 150,28 tok/s a 8K con `-ngl 99 --fit off`; 121,87 / 117,93 tok/s con `--fit on`. No hay datos para prompt processing.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento publicado en la info | Licencia | Formato / disponibilidad |
-|---|---|---|---|---|---|
-| `Qtensor/gemma-4-26b-a4b-it-qtensor-GGUF` (`QTensor-16G-MXFP4`) | 25,23 B totales, MoE (~4 B activos según nombre) | no especificado (pruebas a 8K) | MATH-500 82 % estricto / 88 % SymPy; HumanEval 48/50; 150,28 tok/s @ 8K en RTX 5080 | Apache 2.0 (Hub, con enlace a licencia Gemma 4) | GGUF + mmproj Q8_0 |
-| `Qtensor/gemma-4-26b-a4b-it-qtensor` (v0.04) | 25,23 B (mismo base) | no disponible | Empata en MATH-500 (88 % SymPy) según el autor | no disponible en la info | PyTorch/Triton |
-| `google/gemma-4-26B-A4B-it` (base) | 25,23 B (mismo) | no disponible | No se reportan cifras en la info | Licencia de Gemma 4 | Pesos originales |
-| Unsloth `UD-IQ4_NL` (cuantización del mismo base) | 25,23 B | no disponible | 5 puntos porcentuales por debajo en MATH-500 SymPy según el autor | no disponible en la info | GGUF |
+El propio autor publica una comparativa con la cuantizacion equivalente de Unsloth; no hay otros modelos comparables en la informacion disponible. La siguiente tabla resume esos datos y las diferencias de configuracion.
 
-Solo se dispone de comparaciones con variantes del mismo modelo base; no hay datos de modelos de otras familias equivalentes.
+| Modelo | Parametros | Contexto | Rendimiento MATH-500 | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| QTensor-16G-MXFP4 (este build) | 25,23 B (MoE) | 8K validado | 82% estricto / 88% SymPy, HumanEval 96% | apache-2.0 | GGUF en HF, llama.cpp / LM Studio / Ollama |
+| Unsloth UD-IQ4_NL del mismo base | 25,23 B (MoE) | no disponible | 77% estricto (-5) | apache-2.0 (heredada) | GGUF en HF |
+| PyTorch v0.04 QTensor (no cuantizado, mismas previas) | 25,23 B (MoE) | no disponible | 82% estricto / 88% SymPy | apache-2.0 | Repo QTensor en HF |
+| google/gemma-4-26B-A4B-it (original) | 25,23 B (MoE) | no disponible | no disponible | apache-2.0 / licencia Gemma 4 | HF |
 
 ## Limitaciones y advertencias
 
-- Las cifras de benchmark son del propio autor, en una única GPU (RTX 5080, Windows WDDM), con cohortes pequeñas (100 problemas MATH-500, 50 HumanEval, 5 prompts CoT de 4K), por lo que su representatividad estadística es limitada.
-- La model card enlaza la licencia de Gemma 4 de Google mientras el campo de licencia del Hub declara Apache 2.0: conviene verificar las condiciones reales del modelo base antes de uso comercial.
-- La información de la card está truncada; faltan detalles de la variante solo texto y de la arquitectura interna del modelo base.
-- No se declaran idiomas soportados ni sesgos conocidos.
-- La ventana de contexto no se publica: los requisitos de VRAM están medidos a 8K y no se garantiza estabilidad a 16K o más sin ajustes de KV cache o de `--fit-target`.
-- En Windows, la configuración por defecto `--fit on` provoca descarga parcial de 3 capas MoE a CPU (0,5825 GiB) y reduce el rendimiento; es necesario `-ngl 99 --fit off` para el máximo rendimiento a costa de mayor consumo de VRAM.
-- Riesgo de alucinación inherente a los modelos de lenguaje; no se aportan mediciones específicas de tasas de alucinación.
-- Ollama no procesa la entrada visual con `mmproj`; para multimodal se requiere llama.cpp o LM Studio.
+- La model card no documenta sesgos; habria que consultarlos en la ficha del modelo base.
+- Como toda cuantizacion agresiva (MXFP4 en buena parte de los pesos), existe riesgo de degradacion en tareas muy distintas a las evaluadas (MATH-500 y HumanEval); el cohorte publicado no cubre idiomas no ingleses, codigo de otros lenguajes ni razonamiento largo fuera de los 5 prompts de 4K.
+- El contexto validado es de 8.192 tokens; no se documenta el comportamiento por encima de 8K en este build ni cual es el maximo del modelo base.
+- La licencia `apache-2.0` figura en el repo, pero el enlace apunta a la licencia de Gemma 4 de Google: conviene revisar los terminos de Gemma antes de uso comercial, ya que las condiciones del modelo base pueden prevalecer.
+- En Ollama el flujo directo no integra la vision (la model card recomienda llama.cpp o LM Studio para ello).
+- El modelo se ha probado con KV cache bf16/f16 y sin cuantizar; para contextos de 16K+ hay que anadir `--fit-target` o cuantizar KV (`-ctk q8_0 -ctv q8_0`), pero no hay datos de calidad publicados con KV cuantizado.
+- La cuantizacion esta optimizada para Windows WDDM en concreto; los rendimientos en Linux u otros drivers no estan documentados.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Qtensor/gemma-4-26b-a4b-it-qtensor-GGUF
 - Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
+- Version nativa PyTorch/Triton del autor: https://huggingface.co/Qtensor/gemma-4-26b-a4b-it-qtensor
+- Coleccion "QTensor — Gemma 4 Edge Series": https://huggingface.co/collections/Qtensor/qtensor-gemma-4-edge-series-6b1b6179853e784a2346c8a0
+- Trazas y resultados de benchmarks: https://huggingface.co/datasets/Qtensor/gemma-4-edge-benchmarks
 - Licencia de Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
-- Colección QTensor Gemma 4 Edge Series: https://huggingface.co/collections/Qtensor/qtensor-gemma-4-edge-series-6b1b6179853e784a2346c8a0
-- Variante PyTorch/Triton v0.04: https://huggingface.co/Qtensor/gemma-4-26b-a4b-it-qtensor
-- Dataset de benchmarks por problema: https://huggingface.co/datasets/Qtensor/gemma-4-edge-benchmarks
-- Fichero GGUF principal: https://huggingface.co/Qtensor/gemma-4-26b-a4b-it-qtensor-GGUF/blob/main/gemma-4-26B-A4B-it-QTensor-16G-MXFP4.gguf
-- Proyector de visión: https://huggingface.co/Qtensor/gemma-4-26b-a4b-it-qtensor-GGUF/resolve/main/mmproj-Q8_0.gguf

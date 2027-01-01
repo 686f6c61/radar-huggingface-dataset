@@ -25,7 +25,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 420,
+  "downloads_30d": 687,
   "trending_score": 0,
   "parameters": 395158784,
   "parameters_human": "395.2M",
@@ -45,5 +45,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "CIS Security - LinkedIn",
+      "url": "https://ci.linkedin.com/company/cis-security",
+      "snippet": "CIS Security is the UK’s largest independent security specialist, protecting complex, high-profile environments across more than 300 …"
+    }
+  ]
 }

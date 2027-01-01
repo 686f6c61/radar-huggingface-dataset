@@ -2,88 +2,106 @@
 
 ## Resumen
 
-Qwen3-Embedding-0.6B-ONNX es una conversión a formato ONNX del modelo de embeddings Qwen/Qwen3-Embedding-0.6B, publicada por el usuario Younicorn. El repositorio reúne en un único paquete cinco precisiones distintas (fp16, q8f16, int16, q4f16 y q4) de los grafos ONNX, junto con sus pesos externos en ficheros `.onnx_data`, de modo que cualquier programa compatible con ONNX Runtime (Python, C++, C#, transformers.js) puede cargarlos directamente.
+Younicorn/Qwen3-Embedding-0.6B-ONNX es una conversión a formato ONNX del modelo de embeddings Qwen/Qwen3-Embedding-0.6B, con el que se generan representaciones vectoriales de texto para búsqueda semántica, similitud entre frases y recuperación de información. El autor, Younicorn, publica en un único repositorio los grafos ONNX en cinco precisiones distintas (fp16, q8f16, int16, q4f16 y q4), junto con sus pesos externos (`*.onnx_data`), de modo que cualquier programa basado en ONNX Runtime puede cargarlos directamente.
 
-El modelo base es un transformer de 0,6 mil millones de parámetros especializado en extracción de características y similitud semántica de frases, orientado a tareas de recuperación de información (retrieval), búsqueda semántica y generación de embeddings. La conversión permite ejecutar el modelo tanto en GPU con CUDA como en CPU, WebGPU y WASM, lo que lo hace útil para despliegues en navegador y en entornos sin acelerador dedicado.
+La relevancia del repositorio radica en que ofrece variantes cuantizadas listas para usar en GPU, CPU, WebGPU, WASM y NPU, con métricas de fidelidad respecto al grafo float32 y de calidad de recuperación medidas por el propio autor, lo que facilita desplegar el modelo en entornos de inferencia con recursos limitados o en navegador sin tener que cuantizar manualmente.
 
-Su relevancia actual radica en que ofrece variantes cuantizadas con pérdidas de calidad mínimas medidas empíricamente (la fidelidad frente al grafo float32 se mantiene por encima del 99 % en retrieval bitext-fr-en en todas las precisiones) y con tamaños que van de 560 MB a 1.193 MB, facilitando la integración en pipelines de búsqueda y RAG en producción.
+El modelo base tiene 0,6 mil millones de parámetros y licencia Apache 2.0, y el repositorio suma 5,1 GB al incluir todas las precisiones publicadas. La ficha técnica del modelo base (longitud de contexto, idiomas y composición del entrenamiento) no se detalla en la información proporcionada para esta conversión.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base Qwen3-Embedding-0.6B) |
-| Parametros totales | 0,6 mil millones (según nombre del modelo base) |
+| Arquitectura | Transformer del modelo base Qwen3-Embedding-0.6B, exportado a grafos ONNX |
+| Parametros totales | 0,6B (según el nombre del modelo base) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | fp16, q8f16 (8 bits pesos, cómputo fp16), int16 (activaciones int16, pesos int8, A16W8), q4f16 (4 bits pesos, cómputo fp16), q4 (4 bits pesos, cómputo fp32) |
+| Tipos de cuantizacion | fp16, q8f16 (pesos de 8 bits, cómputo fp16), int16 (activaciones int16, pesos int8, A16W8), q4f16 (pesos de 4 bits, cómputo fp16), q4 (pesos de 4 bits, cómputo fp32) |
 | Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
-| Formato de pesos | ONNX con pesos externos `.onnx_data` |
+| Formato de pesos | ONNX (pesos externos `*.onnx_data`) |
+
+Detalle de tamaños y requisitos por precisión según las mediciones del autor:
+
+| Precisión | Tamaño | Ejecuta en | Fidelidad a fp32 | Memoria del proceso |
+|---|---|---|---|---|
+| fp16 | 1.193 MB | GPU, CPU, WebGPU, WASM | 1,000 | 1.361 MB |
+| q8f16 | 780 MB | GPU, CPU, WebGPU, WASM | 0,999 | 1.055 MB |
+| int16 | 1.066 MB | NPU, CPU, WebNN, WASM | 0,992 | no disponible |
+| q4f16 | 560 MB | GPU, CPU, WebGPU, WASM | 0,932 | 761 MB |
+| q4 | 857 MB | CPU, WASM | 0,898 | 884 MB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una conversión a ONNX del modelo base Qwen/Qwen3-Embedding-0.6B, un transformer de 0,6 mil millones de parámetros. La model card del repositorio no detalla la arquitectura interna del modelo base ni los datos de entrenamiento (número de tokens, composición del dataset, uso de RLHF/DPO u otras técnicas de alineamiento), por lo que esa información no está disponible en la fuente proporcionada.
+El repositorio no contiene un entrenamiento propio: es una conversión a ONNX del modelo Qwen/Qwen3-Embedding-0.6B, un transformer de 0,6B parámetros orientado a extracción de características y similitud entre frases (pipeline `feature-extraction`). Cada componente se publica como `onnx/{component}_{precision}.onnx` con sus ficheros de pesos externos adyacentes.
 
-La innovación técnica destacable de este repositorio es la publicación de cinco grafos ONNX con distintas precisiones en un solo paquete, con métricas de fidelidad y rendimiento medidas en un entorno concreto (NVIDIA RTX 4070 Ti de 12 GB, Intel i7-8700K, ONNX Runtime 1.29). Las variantes que perdían calidad o no aportaban ganancias fueron eliminadas. Los grafos float32 de referencia no se publican.
+Los grafos float32 se usan como referencia para construir el resto y no se publican; las variantes que perdían calidad o no aportaban ventaja fueron eliminadas y no figuran en el repositorio. El autor documenta métricas de fidelidad calculadas como similitud coseno frente a las salidas del grafo float32 sobre entradas reales (1 = idéntico). No hay información proporcionada sobre los datos de entrenamiento, el número de tokens, el uso de RLHF/DPO ni innovaciones técnicas del modelo base.
 
 ## Capacidades
 
-- Extracción de características (feature-extraction) y generación de embeddings de texto.
-- Similitud semántica entre frases (sentence-similarity).
-- Recuperación de información (retrieval), evaluada en los conjuntos bitext-fr-en y squad-en.
-- Ejecución en múltiples backends: GPU con CUDA, CPU, WebGPU y WASM mediante ONNX Runtime.
-- Compatibilidad con ONNX Runtime en Python, C++, C# y transformers.js.
-- Compatibilidad con text-embeddings-inference y endpoints compatibles (según tags del repositorio).
-- Soporte de WebGPU en navegador con onnxruntime-web 1.30 o superior (la importación `onnxruntime-web/webgpu` es necesaria para las capas de 8 bits y para evitar salidas incorrectas en algunos grafos fp16).
-- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento.
+- Generación de embeddings de texto para similitud semántica y extracción de características.
+- Recuperación de información y búsqueda semántica (retrieval), evaluada en el repositorio sobre los conjuntos bitext-fr-en y squad-en.
+- Ejecución en múltiples backends: GPU (CUDA y WebGPU), CPU, WASM, WebNN y NPU, según la precisión elegida.
+- Uso en navegador mediante onnxruntime-web 1.30 o superior; la precisión q8f16 y algunos grafos fp16 requieren el proveedor WebGPU nuevo (`onnxruntime-web/webgpu`).
+- Compatibilidad con text-embeddings-inference y endpoints según las etiquetas del repositorio.
+- Soporte de tool calling, agentes, visión, audio o modo de razonamiento: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Búsqueda semántica en producción: el modelo genera embeddings que se indexan en un motor vectorial; la variante q8f16 (780 MB, 691,3 queries/s en GPU) ofrece un equilibrio entre tamaño y calidad (ndcg10 85,61 % en squad-en) adecuado para servicios de búsqueda con baja latencia.
-- RAG (retrieval-augmented generation): se usa para vectorizar documentos y consultas en pipelines de generación aumentada; la ventana de contexto y la calidad de recuperación en squad-en (ndcg10 85,87 % en fp16) lo hacen apto para recuperar pasajes relevantes antes de pasarlos a un LLM.
-- Ejecución en navegador: con onnxruntime-web 1.30 o superior y el proveedor WebGPU, las variantes fp16, q8f16 y q4f16 pueden ejecutarse en el cliente, permitiendo búsqueda semántica local sin enviar datos a un servidor.
-- Despliegue en CPU sin GPU: la variante q4 (857 MB, 6,0 queries/s en CPU) permite ejecutar el modelo en servidores sin acelerador, con una pérdida de calidad moderada (ndcg10 83,66 % en squad-en).
-- Sistemas embebidos o edge con NPU: la variante int16 (1.066 MB, A16W8) está pensada para NPU, CPU, WebNN y WASM, con fidelidad de 99,69 % en bitext-fr-en y 85,61 % en squad-en.
-- Clasificación y agrupamiento de documentos: los embeddings generados sirven para clustering, deduplicación y detección de temas en grandes corpus, aprovechando el rendimiento de 756,4 queries/s en GPU de la variante fp16.
-- Integración en pipelines de CI/CD o servicios backend en C#/C++: al publicarse como grafos ONNX con pesos externos, cualquier aplicación nativa compatible con ONNX Runtime puede cargarlos sin dependencias de Python.
+- Búsqueda semántica en producción: usar el grafo fp16 o q8f16 en un servidor con ONNX Runtime para indexar y consultar documentos; las métricas del autor muestran ndcg10 de 85,61-85,87 % en squad-en, con latencias de 691-756 consultas por segundo en una RTX 4070 Ti.
+- Búsqueda semántica en el navegador: desplegar q8f16 o q4f16 con onnxruntime-web 1.30 y WebGPU para similitud de frases sin servidor, con tamaños de 560-780 MB por programa.
+- Deduplicación y agrupación de textos: generar embeddings por lotes en CPU con la precisión q4 para detectar documentos casi idénticos, aprovechando que q4 reduce el programa a 857 MB y 884 MB de memoria.
+- Búsqueda multilingüe de pares de frases francés-inglés: el repositorio reporta ndcg10 de 99,46-99,75 % en bitext-fr-en en todas las precisiones, por lo que sirve para alinear y recuperar pares de traducción.
+- Inferencia en dispositivos con NPU o aceleración de red neuronal en navegador: usar int16, la única precisión documentada para NPU y WebNN, con fidelidad de 0,992 a fp32.
+- Sistemas RAG sobre corpus medianos: integrar el modelo en un pipeline de recuperación densa donde la ventana de contexto no sea crítica, generando embeddings de fragmentos y consultas con ONNX Runtime 1.29.
+- Clasificación de consultas por similitud: comparar el vector de una consulta con prototipos de intenciones para enrutar una petición en un asistente, usando fp16 en GPU para obtener cientos de consultas por segundo.
 
 ## Benchmarks y rendimiento
 
-Los datos de calidad y rendimiento publicados en la model card son los siguientes (fidelidad = similitud coseno de las salidas frente al grafo float32; velocidad y memoria medidas en RTX 4070 Ti 12 GB con CUDA y en i7-8700K para CPU, con ONNX Runtime 1.29):
+Resultados publicados por el autor del repositorio (calidad de recuperación y fidelidad a float32):
 
-| Precision | Tamano | Calidad (bitext-fr-en ndcg10) | Calidad (squad-en ndcg10) | Velocidad | Memoria |
+| Precisión | bitext-fr-en ndcg10 | squad-en ndcg10 | Fidelidad a fp32 | Velocidad | Memoria |
 |---|---|---|---|---|---|
-| fp16 | 1.193 MB | 99,71 % | 85,87 % | 756,4 queries/s (GPU) | 1.361 MB |
-| q8f16 | 780 MB | 99,71 % | 85,61 % | 691,3 queries/s (GPU) | 1.055 MB |
-| int16 | 1.066 MB | 99,69 % | 85,61 % | no disponible | no disponible |
-| q4f16 | 560 MB | 99,75 % | 84,49 % | 679,8 queries/s (GPU) | 761 MB |
-| q4 | 857 MB | 99,46 % | 83,66 % | 6,0 queries/s (CPU) | 884 MB |
+| fp16 | 99,71 % | 85,87 % | 1,000 | 756,4 consultas/s (GPU) | 1.361 MB |
+| q8f16 | 99,71 % | 85,61 % | 0,999 | 691,3 consultas/s (GPU) | 1.055 MB |
+| int16 | 99,69 % | 85,61 % | 0,992 | no disponible | no disponible |
+| q4f16 | 99,75 % | 84,49 % | 0,932 | 679,8 consultas/s (GPU) | 761 MB |
+| q4 | 99,46 % | 83,66 % | 0,898 | 6,0 consultas/s | 884 MB |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+Las mediciones se realizaron con ONNX Runtime 1.29 en una NVIDIA RTX 4070 Ti (12 GB) con CUDA y en un Intel i7-8700K para las precisiones de CPU. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 761 MB (q4f16) y 1.361 MB (fp16) de memoria de proceso en carga ligera, según las mediciones publicadas; un batch mayor o el pool de memoria por defecto de ONNX Runtime incrementan el consumo.
-- GPU recomendadas: el repositorio reporta mediciones en una NVIDIA RTX 4070 Ti de 12 GB; no se especifican otras GPU, aunque cualquier GPU compatible con CUDA y ONNX Runtime debería poder ejecutar las variantes fp16, q8f16 y q4f16.
-- Cabe en GPU de consumo: sí, todas las variantes caben holgadamente en GPU de consumo (la variante más grande, fp16, requiere 1.361 MB de memoria de proceso).
-- Opciones de despliegue: ONNX Runtime (Python, C++, C#), transformers.js, onnxruntime-web (WebGPU y WASM; se requiere la versión 1.30 o superior para WebGPU), text-embeddings-inference y endpoints compatibles.
-- Latencia y throughput estimados: 756,4 queries/s en GPU para fp16, 691,3 queries/s para q8f16, 679,8 queries/s para q4f16 y 6,0 queries/s en CPU para q4.
+- Memoria del proceso medida por el autor: 1.361 MB (fp16), 1.055 MB (q8f16), 884 MB (q4) y 761 MB (q4f16); int16 no está medido. Un lote mayor o el pool de memoria por defecto de ONNX Runtime consume más.
+- Tamaño del programa por precisión: 1.193 MB (fp16), 780 MB (q8f16), 1.066 MB (int16), 560 MB (q4f16), 857 MB (q4).
+- Compatible con GPU de consumo: las pruebas se hicieron en una RTX 4070 Ti de 12 GB, pero todos los grafos ocupan menos de 2 GB de memoria y cabrían en tarjetas de 8 GB o menos con margen amplio; no se documentan pruebas en otras GPU concretas (A100, H100, RTX 4090).
+- Ejecución en CPU: q4, q8f16 e int16 están documentados para CPU; q4 es la opción con menor consumo de memoria pero solo 6,0 consultas/s en el i7-8700K.
+- Ejecución en navegador: WebGPU con onnxruntime-web 1.30 o superior; WASM funciona con ambas importaciones de onnxruntime-web.
+- Opciones de despliegue: ONNX Runtime (Python, C++, C#), onnxruntime-web (WebGPU y WASM), WebNN, y compatibilidad declarada con text-embeddings-inference y endpoints.
+- Rendimiento: 756,4 consultas/s (fp16), 691,3 (q8f16) y 679,8 (q4f16) en GPU; 6,0 consultas/s con q4 en CPU. Latencia por consulta no está reportada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de otros modelos de embeddings comparables en la información proporcionada, por lo que la comparativa con alternativas de la misma categoría no está disponible. Como referencia interna, la comparativa entre las propias precisiones del repositorio se recoge en la tabla de benchmarks.
+| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Younicorn/Qwen3-Embedding-0.6B-ONNX | 0,6B | no disponible | ONNX (5 precisiones) | apache-2.0 | Hugging Face, 110 descargas |
+| Qwen/Qwen3-Embedding-0.6B | 0,6B | no disponible | safetensors (no indicado en la información) | apache-2.0 | Hugging Face (base y referencia de esta conversión) |
+
+No se dispone en la información proporcionada de otros modelos comparables en formato ONNX cuantizado equivalentes a Qwen3-Embedding-0.6B.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos del modelo base.
-- Riesgo de alucinación: no aplica de forma directa a un modelo de embeddings, pero la calidad de recuperación puede degradarse en dominios distintos a los evaluados (bitext-fr-en y squad-en).
-- Limitaciones de contexto e idioma: no se especifican la longitud de contexto ni los idiomas soportados en la información disponible.
-- Restricciones de licencia: apache-2.0, la misma del modelo base Qwen/Qwen3-Embedding-0.6B; no se indican restricciones adicionales para uso comercial.
-- Caveats para producción: las mediciones de memoria corresponden a carga ligera y pueden aumentar con batches mayores o con el pool de memoria por defecto de ONNX Runtime; en navegador, la importación `onnxruntime-web` sin el sufijo `/webgpu` usa el proveedor WebGPU antiguo, en el que las capas de 8 bits (q8f16) no cargan y algunos grafos fp16 producen salidas incorrectas; los grafos float32 de referencia no se publican.
-- Las variantes que perdían calidad o no aportaban ganancias fueron eliminadas del repositorio, por lo que no están disponibles.
+- El autor advierte de que las variantes que perdían calidad o no aportaban ventaja se eliminaron; la lista de precisiones publicada no es exhaustiva de todas las combinaciones posibles.
+- La precisión q4 reduce la fidelidad a 0,898 respecto a float32 y baja el ndcg10 en squad-en a 83,66 %, frente a 85,87 % en fp16; no es recomendable para tareas sensibles a la calidad.
+- Los grafos float32 de referencia no se publican, por lo que no es posible reproducir las mediciones de fidelidad sin el modelo base original.
+- En navegador, la importación estándar de onnxruntime-web no carga las capas de 8 bits (q8f16) y algunos grafos fp16 dan salidas incorrectas; hay que usar onnxruntime-web 1.30 o superior con el proveedor WebGPU nuevo.
+- Las mediciones de velocidad y memoria se hicieron sobre un único par de hardware (RTX 4070 Ti e i7-8700K) y con carga ligera; en otros entornos los valores pueden variar sustancialmente.
+- No hay información sobre sesgos, riesgo de alucinación, idiomas soportados, longitud de contexto ni restricciones adicionales más allá de la licencia Apache 2.0, que permite uso comercial con atribución.
+- El repositorio tiene 110 descargas y 0 «likes», por lo que el soporte y la comunidad son limitados.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Younicorn/Qwen3-Embedding-0.6B-ONNX
+- Repositorio en Hugging Face: https://huggingface.co/Younicorn/Qwen3-Embedding-0.6B-ONNX
 - Modelo base: https://huggingface.co/Qwen/Qwen3-Embedding-0.6B
+- Documentación de onnxruntime-web: no disponible en la información proporcionada
+- Paper, blog o demo adicionales: no disponible en la información proporcionada

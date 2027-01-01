@@ -2,89 +2,87 @@
 
 ## Resumen
 
-`mradermacher/gemma-4-E4B-it-SDFT_Heretic_RP-ApostateRerun-i1-GGUF` es una recuantizacion en formato GGUF con calibracion imatrix de un ajuste fino (fine-tune) del modelo Gemma 4 E4B-it publicado por el usuario Amyclas. El repositorio lo mantiene mradermacher, un autor habitual en el ecosistema de cuantizacion GGUF, y su proposito principal es ofrecer versiones comprimidas del modelo base para su ejecucion local con llama.cpp y derivados.
+`gemma-4-E4B-it-SDFT_Heretic_RP-ApostateRerun-i1-GGUF` es una compilación de cuantizaciones GGUF generadas por mradermacher a partir del modelo `Amyclas/gemma-4-E4B-it-SDFT_Heretic_RP-ApostateRerun`, una variante afinada (fine-tune) del modelo Gemma 4 E4B instruct, derivada a su vez de la familia Gemma de Google. La model card etiqueta el modelo como "abliterated" (eliminación selectiva de direcciones de rechazo) y lo orienta a conversación y a un uso de rol (RP, roleplay) menos restrictivo que el modelo base. El repositorio emplea licencia Apache-2.0 según sus metadatos.
 
-El modelo original parte de Gemma 4 E4B-it, la variante instruct de 4B "efectivos" de la familia Gemma 4 de Google, y ha sido sometido a un ajuste fino orientado a conversacion de rol (roleplay), segun indican los sufijos del identificador (`SDFT_Heretic_RP`) y la etiqueta `conversational`. Es relevante ahora porque permite desplegar en hardware de consumo un modelo conversacional afinado, con cuantizaciones que abarcan desde IQ1_S hasta Q6_K, aunque el repositorio no incluye licencia, idiomas soportados ni resultados de evaluacion explicitos.
+El paquete incluye cuantizaciones de tipo weighted/imatrix (sufijo `i1`) en 25 variantes, desde IQ1_S (3,4 GB) hasta Q4_K_M (5,4 GB) y Q6_K, además de un fichero `imatrix` para generar cuantizaciones propias. El modelo fuente declara 7.463.013.674 parámetros totales en los metadatos del Hub, y la model card indica que es un modelo con capacidad de visión, por lo que los ficheros `mmproj` se alojan en el repositorio estático complementario.
 
-Al tratarse de una recuantizacion derivada, toda la informacion tecnica detallada (arquitectura, datos de entrenamiento, evaluaciones) depende del modelo original y no esta documentada en este repositorio.
+Es relevante ahora porque ofrece una alternativa ejecutable en hardware de consumo (entre 4 y 6 GB de VRAM/RAM según cuantización) para tareas conversacionales en inglés, con la particularidad de ser un modelo modificado ("abliterated") cuya calidad y seguridad difieren sustancialmente del Gemma original de Google.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (heredada de Gemma 4 E4B-it; no se detalla en el repo) |
-| Parametros totales | 7.463.013.674 segun metadatos del Hub (aproximadamente 7,46B) |
+| Arquitectura | no disponible (etiquetas indican `gemma4`, `transformers`, modelo de visión) |
+| Parametros totales | 7.463.013.674 (metadatos del Hub; el nombre "E4B" sugiere arquitectura tipo Mixture-of-Experts con ~4B activos, dato no confirmado) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 23 variantes GGUF: Q2_K, Q2_K_S, IQ3_M, IQ3_XXS, IQ3_XS, Q3_K_S, Q3_K_M, Q3_K_L, Q4_0, Q4_1, Q4_K_S, Q4_K_M, IQ4_NL (small), IQ4_XS, Q5_K_S, Q5_K_M, Q6_K, IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_S |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (convertido desde formato Hugging Face) |
-| Metodo de cuantizacion | imatrix / weighted (`imatrix`, `quantize_version: 2`, `output_tensor_quantised: 1`) |
-| Tamano del repositorio | 4,4 GB |
-| Pipeline | no disponible |
+| Tipos de cuantizacion | GGUF: IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, Q2_K_S, Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, IQ4_NL, Q4_0, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K (sufijo `i1`, weighted/imatrix); también versión estática en repositorio aparte |
+| Idiomas soportados | english (campo `language: - en`) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (quantized by mradermacher) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura concreta del modelo base dentro de esta ficha: el repositorio no documenta si se trata de un transformer denso, un modelo hibrido o una arquitectura MoE, ni detalla la composicion de datos, el numero de tokens de entrenamiento ni si se aplicaron tecnicas como RLHF o DPO. Lo unico verificable es que el modelo deriva de Gemma 4 E4B-it y que se ha recuantizado mediante una herramienta de conversiones GGUF con imatrix (calibracion de matrices de importancia), lo que produce cuantizaciones de baja perdida en rangos Q2 a Q6.
+No se dispone de información detallada sobre la arquitectura en los datos proporcionados. Las etiquetas indican `gemma4` (familia Gemma 4 de Google), `transformers`, `conversational` y `abliterated`. El sufijo "E4B" y las etiquetas sugieren una variante Mixture-of-Experts de ~4B parámetros activos, aunque este punto no está confirmado en la información disponible. El modelo es un fine-tune del siguiente eslabón: `Amyclas/gemma-4-E4B-it-SDFT_Heretic_RP-ApostateRerun`, que a su vez aparece etiquetado como `Heretic`, `RP` y `Apostate`, indicando modificaciones de "abliteration" y ajuste para roleplay.
 
-El ajuste fino de Amyclas (`SDFT_Heretic_RP-ApostateRerun`) sugiere un entrenamiento orientado a conversacion de rol, pero el repositorio no aporta hiperparametros, dataset ni validacion de calidad. Los metadatos de codigo de la model card (`weighted/imatrix quants of ...`) confirman que el unico proceso tecnico documentado es la cuantizacion, no el entrenamiento del modelo original.
+Tampoco se han publicado datos sobre número de tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO. La model card se limita a enlazar la fuente y describir las cuantizaciones generadas con método weighted/imatrix (`i1`). La innovación destacable a nivel de distribución es la familia completa de cuantizaciones (incluidas IQ y Q de la serie `i1`) y el fichero `imatrix` para que terceros generen sus propias versiones, así como la separación de `mmproj` para la variante de visión.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato instruct, orientado segun la nomenclatura del ajuste fino a conversacion de rol.
-- Soporte de inferencia local mediante llama.cpp, Ollama y otros motores compatibles con GGUF.
-- Compatibilidad con `endpoints_compatible` segun los tags del Hub (uso a traves de APIs compatibles con OpenAI).
-- Capacidades de razonamiento, codigo, matematicas y multilingues: no disponible en la informacion proporcionada.
-- Tool calling / function calling: no disponible.
-- Modo de razonamiento explicito (etiquetas think): no disponible.
-- Vision o multimodalidad: no disponible.
+- Generación de texto conversacional y de rol (etiquetas `conversational`, `RP`).
+- Capacidad de visión: la model card indica "This is a vision model", con ficheros `mmproj` en el repositorio de cuantizaciones estáticas.
+- Uso como modelo "abliterated": se ha eliminado o atenuado la tendencia a rechazar peticiones del modelo base, orientado a roleplay y conversación sin restricciones.
+- Idiomas: inglés (declarado en `language: en`).
+- No se dispone de información sobre tool calling, function calling, agentes, razonamiento multi-paso, modo thinking, audio o capacidades multilingües adicionales.
 
 ## Casos de uso
 
-- Inferencia local en portatil con cuantizaciones Q4_K_S o IQ4_XS: el modelo cabe en tarjetas de 8 GB y permite ejecutar un asistente conversacional sin conexion a servicios externos.
-- Chat de rol y escritura creativa asistida: el ajuste fino `RP` y el tag `conversational` lo orientan a generar dialogos de personaje y narrativa; se usaria junto con plantillas de prompt de chat desde llama.cpp o Ollama.
-- Prototipado de chatbots con APIs compatibles: gracias a `endpoints_compatible`, puede exponerse mediante un servidor llama.cpp compatible con OpenAI y probar flujos de atencion al cliente antes de migrar a infraestructura gestionada.
-- Despliegue en entornos con GPU de consumo (RTX 3060 12 GB, RTX 4070, RTX 4090) mediante Ollama, donde el fichero GGUF se carga directamente sin pasos de conversion.
-- Investigacion sobre cuantizacion de bajo bit: las variantes IQ1_S a IQ3_XXS permiten estudiar trade-offs de calidad y tamano al ejecutar el modelo en CPU o GPUs con VRAM limitada.
-- Generacion de respuestas en pipelines de bajo coste (esqueleto de prototipo): la versatilidad multilingue y de razonamiento no esta confirmada, por lo que no se recomienda como modelo de produccion hasta validar el modelo original.
+- Roleplay y narrativa interactiva: el modelo está ajustado específicamente para roleplay (`RP`) y con "abliteration" para reducir rechazos, lo que lo hace apto para asistentes de ficción y personajes; las cuantizaciones Q4_K_M (5,4 GB) permiten ejecutarlo en GPUs de consumo.
+- Simuladores de conversación y entrenamiento en entornos controlados: por su orientación a conversación multi-turno y su reducción de reticencia, puede emplearse en prototipos de chatbots de rol o entrenamiento de guiones.
+- Análisis de imágenes con modelo cuantizado: al ser un modelo de visión, puede usarse con llama.cpp/multimodal (`mmproj` en el repo estático) para descripción de imágenes y diálogo sobre ellas en local.
+- Evaluación de cuantizaciones (benchmarking de calidad): el repositorio ofrece 25 variantes GGUF (desde IQ1_S hasta Q6_K), útil para estudiar el impacto de la cuantización en calidad y tamaño dentro de un pipeline de desarrollo.
+- Despliegue offline en portátiles y estaciones sin GPU: las variantes IQ2/IQ3 (3,6-5,1 GB) permiten ejecutar el modelo en CPU o GPUs consumer con llama.cpp/Ollama.
+- Experimentos de alineación y seguridad: por su carácter abliterated, es útil para estudiar diferencias de comportamiento frente al Gemma 4 base en un marco de evaluación controlado.
+- Investigación en roleplay y estilos conversacionales en inglés: datos y fine-tunes de este tipo sirven como punto de partida para trabajos sobre generación de diálogo con personajes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye evaluaciones de MMLU, HumanEval, GSM8K ni de calidad tras la cuantizacion.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM aproximada segun cuantizacion (estimacion a partir de los 7,46B parametros y el peso del repo de 4,4 GB): Q2_K/IQ2 aprox. 2,5-3,5 GB; Q3_K_M/Q4_K_S aprox. 4-5 GB; Q4_K_M/IQ4_XS aprox. 5-6 GB; Q5_K_M aprox. 6-7 GB; Q6_K aprox. 7-8 GB, mas overhead del contexto.
-- Cabe en GPU de consumo: las variantes Q2 a Q4_K_M admiten RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070 y RTX 4090. La variante Q6_K cabe con contexto corto en 8-12 GB.
-- GPUs profesionales soportadas para mayor contexto: A100, H100, L40S y similares; tambien es viable en CPU con llama.cpp.
-- Opciones de despliegue: llama.cpp (llama-server / llama-cli), Ollama (importando el GGUF con un Modelfile), y servidores compatibles con OpenAI como el servidor GGUF de llama.cpp o vLLM solo si dispone de soporte GGUF (no confirmado).
-- Latencia y throughput estimados: no disponibles en el repositorio; dependen del motor, la cuantizacion y el hardware.
+- VRAM/RAM estimada según cuantización (tamaño del fichero GGUF): IQ1_S 3,4 GB, IQ2_XS 3,7 GB, IQ2_M 3,9 GB, IQ3_XXS 4,1 GB, Q2_K 4,5 GB, IQ3_S 4,7 GB, IQ4_XS 5,1 GB, Q4_K_S 5,3 GB, Q4_K_M 5,4 GB; añadir ~0,5-1 GB de overhead de contexto y buffers.
+- Cabe en GPU consumer: RTX 3060 12 GB, RTX 4060 8 GB (Q4_K_M), RTX 4070/4080/4090, así como en Apple Silicon (M1/M2/M3 con 8-16 GB unificados).
+- GPU recomendadas para mayor throughput: RTX 4090, L4, A10G; para cuantizaciones grandes (Q5_K_M, Q6_K) se recomienda 12 GB o más.
+- Opciones de despliegue: llama.cpp (vía GGUF), Ollama, text-generation-webui, vLLM (soporte GGUF limitado), servidores GGUF genéricos. El tag `endpoints_compatible` indica compatibilidad con endpoints del Hub.
+- Latencia y throughput: no disponibles en la información proporcionada. Con Q4_K_M en GPU consumer se espera un throughput típico de decenas de tokens/s, pero es una estimación no publicada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| gemma-4-E4B-it-SDFT_Heretic_RP-ApostateRerun-i1-GGUF (este repo) | 7,46B (metadatos) | no disponible | no disponible | GGUF | Hub HF, 0 descargas |
-| Modelo base citado: Amyclas/gemma-4-E4B-it-SDFT_Heretic_RP-ApostateRerun | no disponible | no disponible | no disponible | HF nativo | Hub HF |
-| Gemma 4 E4B-it (Google) | no disponible en esta ficha | no disponible | no disponible | HF / GGUF | Referencia de la familia |
-| Alternativas de 7-8B con ajuste de rol (por ejemplo, series Mistral/Llama fine-tuned) | no disponible | no disponible | no disponible | GGUF | No comparable con datos verificables |
+| Modelo | Parametros | Contexto | Orien. | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|---|
+| Este modelo (`gemma-4-E4B-it-SDFT_Heretic_RP-ApostateRerun-i1-GGUF`) | 7,46B totales (metadatos) | no disponible | Roleplay, abliterated, visión | apache-2.0 | HF, GGUF | 25 cuantizaciones `i1` |
+| Modelo base (`Amyclas/gemma-4-E4B-it-SDFT_Heretic_RP-ApostateRerun`) | 7,46B | no disponible | Roleplay, abliterated | apache-2.0 | HF | Pesos completos, sin cuantizar |
+| Cuantizaciones estáticas (`mradermacher/gemma-4-E4B-it-SDFT_Heretic_RP-ApostateRerun-GGUF`) | 7,46B | no disponible | Roleplay, abliterated, visión | apache-2.0 | HF, GGUF | Incluye `mmproj`, sin imatrix |
+| Gemma 4 E4B it original (Google) | no confirmado | no disponible | Asistente general | no disponible | HF | Referencia no incluida en la búsqueda; sin datos verificados |
 
-No se dispone de datos suficientes para una comparativa cuantitativa: ninguna de las filas tiene evaluaciones publicadas en la informacion proporcionada.
+No se dispone de datos de benchmarks ni de modelos comparables adicionales en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: antes de cualquier uso comercial es obligatorio consultar la licencia del modelo base (Gemma) y la del ajuste fino original; la ausencia de licencia explicita en este repo genera incertidumbre legal.
-- El ajuste fino orientado a roleplay puede sesgar el tono y el estilo hacia respuestas narrativas o de personaje, reduciendo la utilidad como asistente general.
-- Riesgo de alucinacion: no hay evaluaciones ni evidencia publicada de fiabilidad factual; en cuantizaciones muy bajas (IQ1, IQ2, Q2) la degradacion es esperable.
-- Idiomas soportados no disponibles: no se puede asumir un rendimiento multilingue concreto sin validar el modelo base.
-- Longitud de contexto no disponible: no hay que asumir ventanas largas; la ejecucion en llama.cpp dependera del valor configurado y de la VRAM disponible.
-- Metadatos inconsistentes: el nombre indica E4B (4B efectivos), mientras los parametros totales del Hub son 7,46B; conviene verificar la arquitectura en el repositorio original antes de planificar el despliegue.
-- Repositorio sin interacciones (0 descargas, 0 likes) y sin benchmarks: no hay evidencia de calidad contrastada.
-- Contexto de uso sensible: los fine-tunes de roleplay pueden producir contenido no apropiado segun el caso; se recomienda filtrado y validacion en produccion.
+- El modelo está "abliterated": se ha reducido intencionadamente la tendencia a rechazar peticiones, por lo que puede generar contenido sensible, ofensivo o inapropiado sin las salvaguardas del modelo base de Google.
+- Idioma limitado a inglés (`language: en`); no consta soporte multilingüe.
+- No hay benchmarks publicados; no se puede garantizar calidad comparable al Gemma 4 original.
+- Riesgo de alucinación: inherente a modelos de este tamaño y, en ausencia de evaluaciones publicadas, no cuantificable.
+- Licencia Apache-2.0 declarada por el autor de la cuantización, pero el modelo base procede de un fine-tune de terceros sobre Gemma 4 de Google; conviene verificar las condiciones de la licencia original de Gemma antes de uso comercial.
+- La variante de visión requiere los ficheros `mmproj` del repositorio estático; sin ellos solo funciona como modelo de texto.
+- Las cuantizaciones de baja precisión (IQ1/IQ2, Q2_K) pueden degradar significativamente la calidad; la model card advierte explícitamente "lower quality", "very low quality" en varias de ellas.
+- El repositorio ocupa 111 GB por la suma de todas las variantes; no es necesario descargarlo completo.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/mradermacher/gemma-4-E4B-it-SDFT_Heretic_RP-ApostateRerun-i1-GGUF
-- Modelo original cuantizado (referenciado en la model card): https://huggingface.co/Amyclas/gemma-4-E4B-it-SDFT_Heretic_RP-ApostateRerun
-- Paper, blog, demo o repositorio adicionales: no disponibles en la informacion proporcionada.
+- Repositorio GGUF imatrix (este modelo): https://huggingface.co/mradermacher/gemma-4-E4B-it-SDFT_Heretic_RP-ApostateRerun-i1-GGUF
+- Repositorio de cuantizaciones estáticas (incluye `mmproj`): https://huggingface.co/mradermacher/gemma-4-E4B-it-SDFT_Heretic_RP-ApostateRerun-GGUF
+- Modelo base: https://huggingface.co/Amyclas/gemma-4-E4B-it-SDFT_Heretic_RP-ApostateRerun
+- Página de descargas de mradermacher: https://hf.tst.eu/model#gemma-4-E4B-it-SDFT_Heretic_RP-ApostateRerun-i1-GGUF
+- README de referencia para uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF

@@ -37,7 +37,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 1490,
+  "downloads_30d": 2051,
   "trending_score": 0,
   "parameters": 72896219008,
   "parameters_human": "72.90B",
@@ -56,25 +56,6 @@
   "removal_pattern": null,
   "renamed_to": "Aperfold/Thread-1-73B-GGUF",
   "renamed_at": "2026-12-29T07:02:11.353Z",
-  "benchmarks": [
-    {
-      "task": "Code Synthesis (HumanEval)",
-      "dataset": "EvalPlus HumanEval (164/164)",
-      "metric": "HumanEval Base (%)",
-      "value": 98.17
-    },
-    {
-      "task": "Code Synthesis (HumanEval)",
-      "dataset": "EvalPlus HumanEval (164/164)",
-      "metric": "HumanEval+ 80x Strict (%)",
-      "value": 92.68
-    },
-    {
-      "task": "Long-Context Needle Recall (1M Native)",
-      "dataset": "Aperfold MoA 7-Axis Adversarial Benchmark",
-      "metric": "DeltaNet Long-Context Recall (%)",
-      "value": 100
-    }
-  ],
+  "benchmarks": [],
   "sources": []
 }

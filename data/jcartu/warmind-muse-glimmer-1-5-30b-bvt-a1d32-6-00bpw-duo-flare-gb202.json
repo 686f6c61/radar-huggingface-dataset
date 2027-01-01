@@ -31,8 +31,8 @@
     "steering",
     "duo",
     "core-parameters",
-    "base_model:eidonix/Muse-Glimmer-1.5-30B-BVT-A1D32-6.00bpw",
-    "base_model:drafter:eidonix/Muse-Glimmer-1.5-30B-BVT-A1D32-6.00bpw",
+    "base_model:meta-models/Muse-Glimmer-1.5-30B",
+    "base_model:drafter:meta-models/Muse-Glimmer-1.5-30B",
     "license:apache-2.0",
     "8-bit",
     "region:us"

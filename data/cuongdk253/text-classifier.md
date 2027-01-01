@@ -1,85 +1,107 @@
 # cuongdk253/text-classifier
 
 ## Resumen
-cuongdk253/text-classifier es un clasificador de tipo de documento en vietnamita para el ambito medico y de seguros, entrenado sobre texto OCR. Lo desarrolla el usuario de Hugging Face cuongdk253 y se publica como un adaptador PEFT (LoRA) acompanado de una cabeza de clasificacion lineal, sobre el backbone de embeddings Qwen/Qwen3-Embedding-0.6B, que permanece congelado durante el ajuste.
 
-El modelo resuelve la tarea de asignar un documento OCR a una de diez clases (partes de accidente, extractos de recibos, recetas, altas hospitalarias, facturas electronicas, resultados clinicos y de laboratorio, fichas de consulta, hojas de consulta y la clase unknown). Es relevante porque demuestra un ajuste muy economico en parametros (LoRA con r=16) que alcanza 0,9559 de accuracy y 0,9496 de macro F1 sobre un conjunto de test retenido de 4.806 documentos, con un total de 32.035 textos OCR auditados divididos 70/15/15.
+`cuongdk253/text-classifier` es un clasificador de tipo de documento entrenado para textos OCR en vietnamita del ambito sanitario y de seguros. Lo publica el usuario cuongdk253 en Hugging Face como un adaptador PEFT (LoRA) mas una cabeza de clasificacion lineal, no como un modelo completo: los pesos base se descargan en tiempo de ejecucion de `Qwen/Qwen3-Embedding-0.6B`.
 
-El repositorio pesa unos 0,3 GB y contiene unicamente el adaptador y la cabeza de clasificacion; los pesos del backbone se descargan del Hub en el primer uso. El pipeline declarado en la model card es fill-mask, aunque la funcion real del modelo es la clasificacion de documentos.
+El modelo resuelve una tarea concreta de enrutado documental: dada la transcripcion OCR en bruto de una pagina (hasta 2048 tokens), asigna una de nueve etiquetas como `don_thuoc`, `hoa_don_dien_tu`, `ket_qua_xet_nghiem` o `tai_lieu_khac`. Es relevante porque demuestra un patron de bajo coste (LoRA r=16 sobre un backbone congelado de 0.6B) para clasificacion documental multilingue en produccion, con metricas declaradas de accuracy 0.9905 y macro F1 0.9919 en un conjunto de test propio de 2740 documentos.
+
+El repositorio ocupa 0.4 GB y contiene unicamente el adaptador, la cabeza y utilidades de carga. No se especifica licencia ni lista de idiomas soportados en la metadata de Hugging Face.
 
 ## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Backbone transformer Qwen/Qwen3-Embedding-0.6B con adaptador LoRA (r=16, alpha=32, dropout=0,1) y cabeza lineal hidden->10 sobre el ultimo token no padding |
-| Parametros totales | Base de 0,6B congelada; adaptador LoRA y cabeza de clasificacion incluidos en el repositorio (numero exacto no disponible) |
-| Parametros activos | No es MoE; no aplica |
-| Longitud de contexto | Entrada de hasta 1024 tokens (max_length=1024) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | Vietnamita (el resto no disponible) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (adapter/ PEFT LoRA y head.safetensors) |
+| Arquitectura | Transformer encoder-decoder (backbone de embeddings Qwen3) con adaptador LoRA y cabeza lineal de clasificacion |
+| Parametros totales | No disponible (el repo solo contiene el adaptador; el backbone Qwen3-Embedding-0.6B tiene ~0.6B parametros) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 2048 tokens de entrada (max_length declarado en la model card) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Vietnamita (datos de entrenamiento y etiquetas); lista oficial de idiomas no disponible |
+| Licencia | No disponible |
+| Formato de pesos | safetensors (adaptador PEFT en `adapter/`, cabeza en `head.safetensors`), mas `meta.json` e `inference.py` |
 
 ## Arquitectura y entrenamiento
-El modelo parte de Qwen3-Embedding-0.6B como extractor de representaciones congelado y anade un adaptador LoRA de rango 16, alpha 32 y dropout 0,1. La representacion de la secuencia se toma del ultimo token no padding y se proyecta mediante una cabeza lineal de dimension oculta a 10 clases, una por tipo de documento. La entrada consiste directamente en texto OCR en bruto, truncado a 1024 tokens.
 
-El ajuste se realizo el 14 de diciembre de 2026 sobre 32.035 textos OCR auditados procedentes de la fusion de los conjuntos v2, v4 y v5. La division fue 70/15/15, con 22.424 ejemplos de entrenamiento, 4.805 de validacion y 4.806 de test (seed=42). La model card no detalla la composicion lingueistica del dataset, procedimientos de RLHF o DPO, ni tecnicas adicionales de decodificacion especulativa o atencion lineal.
+El modelo parte de `Qwen/Qwen3-Embedding-0.6B` con la base congelada y aplica LoRA con rango 16, alpha 32 y dropout 0.1. Sobre la representacion del ultimo token no padding se coloca una cabeza lineal de dimension oculta a 9 clases. La entrada es texto OCR sin procesar, truncado a 2048 tokens; la libreria declarada es PEFT y el pipeline_tag de Hugging Face es `fill-mask`, aunque funcionalmente es un clasificador secuencial.
+
+El entrenamiento se realizo el 2026-12-28 (version `lora_500hs_v10`, 2 epocas, mejor epoca la 2) sobre 18503 textos revisados de 9 clases mas 13305 copias con el marcado en negrita de Markdown eliminado, lo que sugiere una estrategia de aumento de datos para robustecer el modelo frente a variaciones de formato del OCR. Los splits declarados son 22263 de entrenamiento, 2739 de validacion y 2740 de test (semilla 42). No se documenta uso de RLHF, DPO ni un esquema de decodificacion especulativa.
 
 ## Capacidades
-- Clasificacion de documentos vietnamitas de tipo medico y de seguros en 10 clases: ban_tuong_trinh_tai_nan, bang_ke_phieu_thu, don_thuoc, giay_ra_vien, hoa_don_dien_tu, ket_qua_can_lam_sang, ket_qua_xet_nghiem, phieu_kham, phieu_tu_van y unknown.
-- Procesamiento de texto OCR sin necesidad de campos estructurados ni preprocesado especifico, hasta 1024 tokens.
-- Salida con etiqueta, nivel de confianza y distribucion completa de probabilidades, segun la funcion predict de inference.py.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: limitadas al vietnamita segun la documentacion.
-- Capacidades de vision o audio: no disponibles; el modelo es solo texto.
+
+- Clasificacion de texto OCR en 9 clases del dominio sanitario y de seguros en vietnamita.
+- Salida con etiqueta, confianza y vector de probabilidades (`predict` devuelve `label, conf, probs`).
+- Robustez parcial frente a ruido de formato: se entreno con copias sin negritas Markdown.
+- Manejo de entradas de hasta 2048 tokens, suficiente para paginas de facturas, recetas o resultados de laboratorio.
+- No dispone de generacion de texto libre, razonamiento multi-paso, tool calling, capacidades de vision ni modo de pensamiento.
+- No es un modelo de embeddings de proposito general: el adaptador y la cabeza estan especializados en la tarea de 9 clases.
 
 ## Casos de uso
-- Clasificacion automatica de documentos recibidos en aseguradoras: el modelo recibe el OCR de documentos como partes de accidente o facturas electronicas y devuelve la clase con confianza, lo que permite enrutar expedientes hacia los equipos correspondientes.
-- Triage de documentacion clinica: hospitales y clinicas pueden clasificar recetas, altas hospitalarias y fichas de consulta antes de almacenarlos en el sistema de historia clinica, reduciendo el trabajo manual de catalogacion.
-- Preprocesado de pipelines RAG sobre archivos sanitarios: clasificar cada documento OCR permite separar resultados de laboratorio de recetas o hojas de consulta antes de la indexacion, mejorando la precision de la recuperacion.
-- Deteccion de documentos fuera de dominio: gracias a la clase unknown, el sistema puede marcar documentos que no encajan en las nueve categorias conocidas y enviarlos a revision humana.
-- Automatizacion de gestion de reembolsos: la clasificacion previa de extractos de recibos y resultados clinicos agiliza la comprobacion de la documentacion necesaria en expedientes de seguros.
-- Procesos de control de calidad sobre digitalizacion: comparar la clase predicha con la asignada manualmente en lotes de OCR sirve para detectar documentos mal etiquetados en corpus internos.
-- Clasificacion en entornos con recursos limitados: al usar un backbone de 0,6B congelado y un adaptador LoRA, el modelo puede desplegarse en una GPU consumer para procesar volumenes moderados de documentos.
+
+- Enrutado de expedientes clinicos digitalizados: tras el OCR de cada pagina, el clasificador asigna la etiqueta y permite separar automaticamente recetas, informes de laboratorio y justificantes de facturacion en carpetas o colas distintas, con 2048 tokens de contexto por pagina.
+- Clasificacion de siniestros y reclamaciones de seguros: los documentos de `ban_tuong_trinh_tai_nan` y `bang_ke_phieu_thu` se pueden derivar a los flujos de tramitacion correspondientes sin revision manual inicial, apoyandose en la accuracy de 0.9905 declarada en test.
+- Clasificacion previa en pipelines de extraccion de datos: usar la etiqueta como primer filtro para decidir que plantilla de extraccion (receta, factura, resultado analitico) aplicar despues, reduciendo el numero de extractores a ejecutar por pagina.
+- Control de calidad de digitalizacion: detectar paginas clasificadas como `tai_lieu_khac` para revision humana, ya que esa clase agrupa hojas de consulta, documentos desconocidos y otros materiales heterogeneos.
+- Procesamiento por lotes en backend Python: el adaptador es ligero (repo de 0.4 GB) y se carga con `transformers` y `peft`, por lo que puede desplegarse como microservicio de clasificacion en CPU o en una GPU de gama media.
+- Filtrado de documentos en sistemas de gestion documental hospitalaria: preetiquetar lotes antes del archivado definitivo y auditar la confianza devuelta para marcar casos ambiguos.
+- Evaluacion comparativa de versiones del clasificador: el repositorio incluye evaluacion externa `eval361` (361 documentos, 9 clases) con resultados por documento y por expediente completo, util para validar cambios de version antes de desplegar.
 
 ## Benchmarks y rendimiento
+
+Metricas declaradas por el autor en el test interno (semilla 42):
+
 | Metrica | Valor |
 |---|---|
-| Accuracy (test retenido) | 0,9559 |
-| Macro F1 (test retenido) | 0,9496 |
-| Weighted F1 (test retenido) | 0,9564 |
-| Tamano del split | train 22.424 / val 4.805 / test 4.806 |
-| Backtest externo hs_auto v21 (checkpoint previo) | accuracy 0,9541 / macro F1 0,8385 sobre 1.112 documentos; reevaluacion pendiente para este checkpoint |
+| Accuracy | 0.9905 |
+| Macro F1 | 0.9919 |
+| Weighted F1 | 0.9905 |
+| Splits | train 22263 / val 2739 / test 2740 |
 
-No se han publicado resultados de benchmarks genericos (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Evaluacion externa `eval361` (361 documentos, 9 clases):
+
+| Gold | Modelo | Por documento | FULL HS | CORE HS |
+|---|---|---|---|---|
+| DB gold | v10 | 97.05% | 293 | 306 |
+| DB gold | v4 (anterior) | 97.77% | 308 | 322 |
+| Gold corregido, paginas multiclase excluidas | v10 | 97.93% | 314 | 322 |
+| Gold corregido, paginas multiclase excluidas | v4 (anterior) | 97.24% | 297 | 323 |
+
+El propio autor advierte de que parte de las correcciones del gold se seleccionaron a partir de errores de la version v10, lo que favorece a v10 frente a v4. La version v4 esta en el commit `1b1e3fa`. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada: no disponible; el backbone de 0,6B congelado y un adaptador LoRA pequeno sugiere huella reducida, pero no se han publicado mediciones.
-- GPU recomendadas: no disponible.
-- Encaje en GPU consumer: previsiblemente si por el tamano del backbone (0,6B), aunque no se han publicado pruebas concretas.
-- Opciones de despliegue: el repositorio incluye inference.py con torch, transformers, peft, safetensors y accelerate; no se documentan soportes para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponible.
+
+- VRAM estimada para inferencia: el backbone Qwen3-Embedding-0.6B en precision completa ronda 1.2-1.5 GB de pesos, por lo que con el adaptador y activaciones es previsible que quepa en torno a 2-3 GB en FP16; en cuantizacion de 8 o 4 bits bajaria de forma proporcional (valores no declarados por el autor).
+- GPU recomendadas: cualquier GPU consumer con 4 GB o mas (RTX 3060, RTX 4060, RTX 4090) es suficiente; en entornos de servidor, A100, H100 o L4 quedan sobredimensionadas para un modelo de este tamano.
+- Cabe en GPU consumer: si, con holgura en tarjetas de 4-8 GB; tambien es viable en CPU para lotes moderados.
+- Opciones de despliegue: el autor proporciona `inference.py` como cargador minimo con `transformers`, `peft`, `safetensors` y `accelerate`. No se documentan recetas para vLLM, llama.cpp, Ollama ni TGI, y el formato PEFT con cabeza personalizada no es directamente soportado por esos servidores sin un wrapper propio.
+- Latencia y throughput estimados: no disponibles.
+- Nota de despliegue: `meta.json` recoge clases, `base model_id`, pooling y metricas, y el modelo base se descarga de Hugging Face en el primer uso, lo que anade una dependencia de red en el arranque.
 
 ## Comparativa con modelos similares
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| cuongdk253/text-classifier | Base 0,6B congelada + LoRA | 1024 tokens | Accuracy 0,9559 / macro F1 0,9496 (test propio) | no disponible | Hugging Face (adaptador + cabeza) |
-| Modelos comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se han encontrado en la informacion disponible clasificadores publicados de documentos medicos y de seguros en vietnamita con datos directamente comparables.
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| cuongdk253/text-classifier (este) | Adaptador LoRA sobre backbone de 0.6B | 2048 tokens | Clasificacion documental vietnamita, 9 clases | No disponible | Publico en Hugging Face, sin descargas registradas |
+| Qwen/Qwen3-Embedding-0.6B | ~0.6B | No disponible en la informacion proporcionada | Embeddings generales | No disponible en la informacion proporcionada | Publico en Hugging Face |
+| Clasificadores multilingues tipo XLM-R fine-tuned | ~270M-560M | Habitualmente 512 tokens | Clasificacion de texto general | Variable segun checkpoint | Multiples checkpoints publicos |
+
+La comparativa cuantitativa con alternativas no esta disponible en la informacion proporcionada: no hay datos de benchmarks comparativos publicados por el autor frente a otros clasificadores.
 
 ## Limitaciones y advertencias
-- Sesgos: no disponible; el modelo se ha entrenado unicamente con textos OCR de un dominio concreto y las clases reflejan las categorias de ese corpus.
-- Riesgo de alucinacion: limitado al tratarse de una cabeza de clasificacion, aunque puede asignar una clase incorrecta con confianza alta cuando el texto OCR es ruidoso o esta fuera de distribucion.
-- Limitaciones de contexto: la entrada se trunca a 1024 tokens, por lo que documentos muy extensos pueden clasificarse con informacion parcial.
-- Idioma: la documentacion indica solo vietnamita; el comportamiento con textos en otros idiomas no esta documentado.
-- Licencia no disponible: no se puede confirmar si se permite el uso comercial; conviene consultar al autor antes de un despliegue en produccion.
-- El repositorio no contiene los pesos base; requiere descargar Qwen/Qwen3-Embedding-0.6B del Hub en el primer uso.
-- El pipeline declarado (fill-mask) no coincide con la tarea real (clasificacion); las herramientas que dependan del pipeline_tag pueden interpretar mal la salida.
-- La reevaluacion del backtest externo hs_auto v21 para este checkpoint esta pendiente, por lo que la generalizacion fuera del split propio no esta confirmada para esta version.
-- Existe un aviso de la model card sobre el uso de etiquetas think en el backbone; no se describe ningun modo de razonamiento especifico en el modelo final.
+
+- Licencia no declarada: sin una licencia explicita no se puede asumir permiso de uso comercial ni de redistribucion del adaptador.
+- Dominio y idioma cerrados: el modelo esta entrenado sobre textos OCR en vietnamita de ambito sanitario y de seguros; su comportamiento fuera de ese dominio o en otros idiomas no esta evaluado.
+- Clase `tai_lieu_khac` heterogenea: agrupa hojas de consulta, documentos desconocidos y otros materiales, lo que reduce la granularidad real de la clasificacion.
+- Riesgo de sobreajuste a las metricas internas: el test interno procede del mismo corpus revisado que el entrenamiento, y la evaluacion externa muestra una caida de mas de dos puntos respecto al accuracy interno.
+- Sesgo de evaluacion: parte del gold corregido de `eval361` se selecciono a partir de errores de la version v10, por lo que la comparativa v10 frente a v4 no es neutral.
+- Dependencia del backbone: el repositorio no contiene los pesos base; sin acceso a `Qwen/Qwen3-Embedding-0.6B` el modelo no es funcional.
+- Entrada limitada a 2048 tokens: paginas OCR muy extensas se truncan y pueden perder la evidencia necesaria para clasificar correctamente.
+- Sin informacion sobre sesgos sociales o culturales especificos; no hay analisis de subgrupos ni de calibracion de confianza.
+- El `pipeline_tag` declarado (`fill-mask`) no se corresponde con la interfaz real de clasificacion secuencial, lo que puede confundir el enrutado automatico de herramientas.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/cuongdk253/text-classifier
-- Modelo base: https://huggingface.co/Qwen/Qwen3-Embedding-0.6B
-- Otros enlaces (papers, blogs, repositorios, demos): no disponibles
+
+- Modelo en Hugging Face: https://huggingface.co/cuongdk253/text-classifier
+- Backbone: https://huggingface.co/Qwen/Qwen3-Embedding-0.6B
+- Version anterior (v4), commit `1b1e3fa` del repositorio del modelo: https://huggingface.co/cuongdk253/text-classifier/tree/1b1e3fa
+- Repositorios, papers o demos adicionales: no disponibles en la informacion proporcionada.

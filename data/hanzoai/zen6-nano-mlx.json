@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 24,
+  "downloads_30d": 0,
   "trending_score": 0,
   "parameters": 9410903280,
   "parameters_human": "9.41B",
@@ -46,7 +46,7 @@
   "disabled": false,
   "removed": true,
   "removed_at": "2026-12-28T09:34:22.503Z",
-  "removal_pattern": "reupload",
+  "removal_pattern": "isolated",
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],

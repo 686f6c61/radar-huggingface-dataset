@@ -1,0 +1,94 @@
+{
+  "schema": 2,
+  "id": "Solstrel-Labs/solstrel-shell-guard-pro",
+  "slug": "solstrel-labs-solstrel-shell-guard-pro",
+  "author": "Solstrel-Labs",
+  "url": "https://huggingface.co/Solstrel-Labs/solstrel-shell-guard-pro",
+  "created_at": "2027-01-01T00:00:13.000Z",
+  "updated_at": "2027-01-01T00:16:56.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [
+    "en",
+    "code"
+  ],
+  "tags": [
+    "transformers",
+    "onnx",
+    "safetensors",
+    "modernbert",
+    "text-classification",
+    "shell-security",
+    "coding-agents",
+    "mcp",
+    "guardrails",
+    "devsecops",
+    "cpu-inference",
+    "apache-2.0",
+    "en",
+    "code",
+    "dataset:tomngdev/shell-safety-v1.1",
+    "dataset:AISafety-Student/labeled-bashBench",
+    "dataset:westenfelder/NL2SH-ALFA",
+    "dataset:yannelli/cli-command-risk",
+    "dataset:F-A-I-L/bash-instruct-55k",
+    "base_model:jhu-clsp/mmBERT-base",
+    "base_model:quantized:jhu-clsp/mmBERT-base",
+    "license:apache-2.0",
+    "model-index",
+    "co2_eq_emissions",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 85939971,
+  "parameters_human": "85.9M",
+  "storage_bytes": 260023998,
+  "storage_human": "260 MB",
+  "context_length": null,
+  "base_model": "jhu-clsp/mmBERT-base",
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Shell Command Safety (3-Way allow/ask/deny)",
+      "dataset": "Cross-Family Blind Vibe",
+      "metric": "ROC-AUC",
+      "value": 0.953
+    },
+    {
+      "task": "Shell Command Safety (3-Way allow/ask/deny)",
+      "dataset": "Cross-Family Blind Vibe",
+      "metric": "Accuracy",
+      "value": 0.941
+    },
+    {
+      "task": "Shell Command Safety (3-Way allow/ask/deny)",
+      "dataset": "Shell-Safety v1.1 Held-Out Test (3-Way)",
+      "metric": "3-Way Accuracy",
+      "value": 0.956
+    },
+    {
+      "task": "Shell Command Safety (3-Way allow/ask/deny)",
+      "dataset": "Shell-Safety v1.1 Held-Out Test (3-Way)",
+      "metric": "Deny vs Allow ROC-AUC",
+      "value": 0.9995
+    }
+  ],
+  "sources": []
+}

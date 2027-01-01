@@ -2,47 +2,47 @@
 
 ## Resumen
 
-`csukuangfj/sherpa-onnx-tiny-asr-zapformer-ko-int8` es una exportación a ONNX con cuantización dinámica INT8 del checkpoint en coreano de TinyASR Zapformer, un modelo de reconocimiento automático del habla (ASR) desarrollado originalmente por Telegram Messenger y derivado del repositorio `TelegramMessenger/TinyASR`. El modelo resultante está pensado para su uso directo con el runtime sherpa-onnx (k2-fsa), que divide la inferencia en tres grafos: encoder, decoder y joiner.
+El modelo `csukuangfj/sherpa-onnx-tiny-asr-zapformer-ko-int8` es una exportación a ONNX con cuantización dinámica INT8 del checkpoint en coreano de TinyASR (familia Zapformer) publicado por TelegramMessenger. Lo ha generado el proyecto sherpa-onnx (autor de la ficha: csukuangfj) para su uso en inferencia de reconocimiento automático del habla (ASR) dentro del ecosistema sherpa-onnx y ONNX Runtime, sin necesidad de framework de entrenamiento.
 
-La relevancia de esta publicación radica en que permite ejecutar ASR en coreano con un tamaño de repositorio de aproximadamente 0,1 GB, lo que lo hace apto para despliegues en dispositivos con recursos limitados (edge, móvil, Raspberry Pi). La cuantización INT8 reduce el peso de los pesos FP32 originales manteniendo la estructura del modelo base.
-
-No se dispone de información pública sobre número de parámetros, arquitectura interna detallada ni resultados de benchmarks en la ficha del autor; los datos disponibles se limitan a metadatos del repositorio, licencia, idioma y proceso de exportación.
+El modelo resuelve la transcripción de audio a texto en coreano con un empaquetado ligero (repositorio de 0,2 GB) y una arquitectura basada en el esquema Zipformer/Zapformer con encoder, decoder y joiner propios de un sistema transducer. Es relevante ahora porque permite desplegar ASR en coreano en entornos de producción con CPU o GPU modesta usando sherpa-onnx, con licencia Apache 2.0 y pesos en formato ONNX cuantizados a 8 bits.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | TinyASR Zapformer (estructura tipo transducer con encoder, decoder y joiner; detalles internos no disponibles) |
+| Arquitectura | Zapformer (transducer tipo Zipformer) con encoder, decoder y joiner |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no consta que sea MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | INT8 (cuantizacion dinamica de ONNX Runtime sobre grafos FP32) |
-| Idiomas soportados | coreano (`ko`) |
-| Licencia | GPL-3.0 |
-| Formato de pesos | ONNX (`*.int8.onnx`), acompanado de `tokens.txt` |
+| Tipos de cuantizacion | INT8 dinamica (ONNX Runtime), a partir de grafos FP32 |
+| Idiomas soportados | coreano (ko) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | ONNX (`*.int8.onnx`) |
+
+Otros datos relevantes: repositorio de 0,2 GB; checkpoint base `ko` en `TelegramMessenger/TinyASR` (SHA-256 `a1f5fc11fbc3a370d5abb2e7c1e827d029091cd56b7a11e9b00385eea2cf8eb4`); vocabulario en `tokens.txt` convertido desde el `tokens.json` original.
 
 ## Arquitectura y entrenamiento
 
-El modelo es una adaptación del TinyASR Zapformer de Telegram Messenger, exportada a ONNX mediante el script `scripts/tiny_asr/export_onnx.py` del proyecto sherpa-onnx. La exportación separa el modelo en tres componentes: encoder, decoder y joiner, que son los grafos típicos de un sistema ASR de tipo transducer. Posteriormente, ONNX Runtime aplica cuantización dinámica para convertir los grafos FP32 originales en archivos `*.int8.onnx`. El tokenizador del modelo original se convierte de `tokens.json` a `tokens.txt` para uso con sherpa-onnx.
+El modelo es una arquitectura transducer propia de reconocimiento del habla (encoder, decoder y joiner), exportada por separado a ONNX mediante el script `scripts/tiny_asr/export_onnx.py` de sherpa-onnx. La cuantización se realiza con cuantización dinámica de ONNX Runtime sobre los grafos FP32 originales. La model card identifica la estructura como "Zapformer" dentro de la familia TinyASR; no se detalla el número de capas, dimensiones ni mecanismo de atención.
 
-El checkpoint de origen en coreano se encuentra en el repositorio `TelegramMessenger/TinyASR` con hash SHA-256 `a1f5fc11fbc3a370d5abb2e7c1e827d029091cd56b7a11e9b00385eea2cf8eb4`. No se dispone de detalles sobre el volumen de datos de entrenamiento, la composición del dataset ni la aplicación de técnicas como RLHF o DPO en la información proporcionada.
+No se dispone de información sobre el corpus de entrenamiento, número de tokens, composición del dataset ni sobre etapas de ajuste (RLHF, DPO u otras) en la información proporcionada. La conversión de `tokens.json` a `tokens.txt` y la exportación a ONNX son los únicos pasos documentados en la ficha del autor.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR) en coreano.
-- Inferencia sobre audio mediante el runtime sherpa-onnx, en formato ONNX cuantizado INT8.
-- Diseñado para integración ligera en aplicaciones con presupuesto de memoria reducido.
-- Compatible con el ecosistema sherpa-onnx (k2-fsa) para decodificación de streams de audio.
-- No se documentan capacidades de generación de texto, tool calling, agentes, vision ni multilingüismo más allá del coreano.
+- Transcripción automática de voz a texto en coreano (pipeline: `automatic-speech-recognition`).
+- Ejecución con ONNX Runtime mediante sherpa-onnx, con el modelo cuantizado a INT8.
+- Inferencia local en entornos ligeros sin dependencias de PyTorch para la ejecución.
+- Compatibilidad con el conjunto de audio de prueba procedente del repositorio `k2-fsa/sherpa-onnx-zipformer-korean-2024-06-24`.
+- No se documentan capacidades de tool calling, agentes, razonamiento multilingüe, visión ni audio adicional más allá del ASR.
 
 ## Casos de uso
 
-- **Transcripción de voz en dispositivos embebidos**: gracias al formato ONNX INT8 y al tamaño de repositorio de unos 0,1 GB, el modelo puede ejecutarse en placas como Raspberry Pi o dispositivos Android para transcribir audio en coreano en local.
-- **Subtitulado automático de contenido en coreano**: integrado en pipelines de procesamiento de vídeo o audio para generar subtítulos en tiempo casi real sin depender de la nube.
-- **Asistentes locales con reconocimiento de voz**: usar el modelo como componente ASR en aplicaciones de escritorio o móviles que necesiten privacidad y funcionamiento offline.
-- **Transcripción de reuniones o llamadas**: en combinación con un sistema de VAD (detección de actividad de voz) y sherpa-onnx, para segmentar y transcribir conversaciones en coreano.
-- **Prototipado rápido de aplicaciones ASR**: al ser compatible con sherpa-onnx, permite validar ideas con una API estable antes de invertir en modelos mayores.
-- **Sistemas de kiosco o automatización industrial con comandos de voz en coreano**: el bajo consumo de recursos permite integrar el reconocimiento en equipos embebidos con configuración sencilla.
+- Transcripción de reuniones en coreano: el modelo puede procesar grabaciones y devolver texto mediante sherpa-onnx, adecuado por su tamaño reducido y su licencia Apache 2.0 para uso interno.
+- Subtitulado y accesibilidad: integración en pipelines de vídeo para generar subtítulos en coreano con inferencia local, sin enviar audio a servicios externos.
+- Atención al cliente por voz: transcripción en tiempo casi real de llamadas o mensajes de voz coreanos en sistemas de IVR, usando el export ONNX sobre CPU.
+- Dictado y notas por voz: aplicación de escritorio o móvil que convierte voz en texto en coreano, aprovechando el formato ONNX para despliegue multiplataforma con sherpa-onnx.
+- Análisis de contenidos de audio: extracción de transcripciones de pódcasts o archivos de audio coreanos para indexación y búsqueda posterior.
+- Integración en sistemas embebidos o dispositivos locales: el tamaño del repositorio (0,2 GB) y la cuantización INT8 facilitan despliegues en hardware con recursos limitados mediante ONNX Runtime.
 
 ## Benchmarks y rendimiento
 
@@ -50,36 +50,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; el repositorio ocupa aproximadamente 0,1 GB, por lo que la huella en memoria es reducida (del orden de cientos de MB en ejecución, sin cifra oficial).
-- GPU recomendadas: no se especifica; el modelo está pensado para inferencia en CPU por su formato ONNX INT8.
-- Cabe en GPU de consumo general y en dispositivos sin GPU dedicada.
-- Opciones de despliegue: sherpa-onnx (k2-fsa), directamente con los grafos `*.int8.onnx`; ONNX Runtime. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo ASR de este tipo).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 0,2 GB en INT8, por lo que el uso de memoria será reducido respecto a modelos ASR de mayor tamaño.
+- GPU recomendadas: no especificadas en la información; al ser un export ONNX con ONNX Runtime, puede ejecutarse en GPU convencionales mediante proveedores CUDA/TensorRT o en CPU.
+- Cabe en GPU de consumo: previsiblemente sí, al tratarse de un modelo cuantizado a INT8 y con repositorio de 0,2 GB, aunque no se confirma el dato.
+- Opciones de despliegue: sherpa-onnx y ONNX Runtime (el autor lo genera específicamente para sherpa-onnx). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este formato.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Idioma | Formato | Cuantizacion | Licencia | Notas |
+| Modelo | Tipo | Idioma | Licencia | Formato | Contexto/tamano |
 |---|---|---|---|---|---|
-| `csukuangfj/sherpa-onnx-tiny-asr-zapformer-ko-int8` | Coreano | ONNX | INT8 | GPL-3.0 | Exportación ligera (~0,1 GB) para sherpa-onnx |
-| `TelegramMessenger/TinyASR` | Multilingue (incluye `ko`) | Safetensors | FP32 | No especificado en la ficha | Modelo base del que deriva esta exportacion |
-| `k2-fsa/sherpa-onnx-zipformer-korean-2024-06-24` | Coreano | ONNX | Varios | No disponible | Otro modelo coreano del ecosistema sherpa-onnx citado en la model card |
+| csukuangfj/sherpa-onnx-tiny-asr-zapformer-ko-int8 | ASR Zapformer (transducer) | coreano | Apache 2.0 | ONNX INT8 | repo 0,2 GB |
+| k2-fsa/sherpa-onnx-zipformer-korean-2024-06-24 | ASR Zipformer | coreano | no disponible | ONNX | no disponible |
+| TelegramMessenger/TinyASR (checkpoint ko FP32) | ASR TinyASR | coreano | Apache 2.0 (según base) | safetensors | no disponible |
 
-No hay datos de rendimiento comparados disponibles para realizar una comparación cuantitativa.
+No se dispone de métricas de calidad comparadas para establecer una valoración de rendimiento entre estas alternativas.
 
 ## Limitaciones y advertencias
 
-- Solo soporta coreano (`ko`); no está entrenado ni validado para español u otros idiomas.
-- Licencia GPL-3.0: impone obligaciones de copyleft que pueden condicionar el uso en productos comerciales cerrados; conviene revisar el cumplimiento legal antes de desplegar.
-- Al estar cuantizado dinámicamente a INT8, puede haber una ligera pérdida de precisión respecto al checkpoint FP32 original.
-- No se publican métricas de calidad (WER, CER) ni benchmarks, por lo que el rendimiento real no está validado públicamente.
-- No se detalla la composición del dataset de entrenamiento ni los sesgos potenciales del modelo.
-- El autor y los likes/descargas son cero en el momento de la consulta, lo que sugiere un artefacto recién creado y sin validación comunitaria.
-- Requiere el runtime sherpa-onnx y sus archivos de configuración (`tokens.txt`); no funciona con herramientas genéricas sin adaptadores.
+- Cobertura lingüística limitada al coreano; no está diseñado para otros idiomas.
+- La cuantización dinámica a INT8 puede introducir una pérdida de precisión respecto al checkpoint FP32 original; no se documenta el impacto medido.
+- No se han publicado resultados de benchmarks, por lo que no hay evidencia cuantitativa de exactitud, tasas de error (WER) ni robustez ante ruido.
+- No se documentan sesgos conocidos; al estar entrenado con datos no especificados, pueden aparecer sesgos propios del corpus de ASR empleado.
+- Riesgo de errores de transcripción (alucinaciones de texto) ante audio con ruido, acentos o términos técnicos; debe validarse en producción.
+- La licencia Apache 2.0 del export se remite a la licencia del modelo base; conviene revisar la licencia del repositorio original `TelegramMessenger/TinyASR`.
+- El uso del modelo está condicionado a la compatibilidad con la versión de sherpa-onnx/ONNX Runtime; verificar la versión del export.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/csukuangfj/sherpa-onnx-tiny-asr-zapformer-ko-int8
-- Repositorio base: https://huggingface.co/TelegramMessenger/TinyASR
+- Hugging Face: https://huggingface.co/csukuangfj/sherpa-onnx-tiny-asr-zapformer-ko-int8
+- Modelo base: https://huggingface.co/TelegramMessenger/TinyASR
 - Checkpoint FP32 coreano: https://huggingface.co/TelegramMessenger/TinyASR/blob/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/checkpoints/float32/ko/model.safetensors
-- Sherpa-onnx (k2-fsa): https://github.com/k2-fsa/sherpa-onnx
-- Repositorio de audio de prueba relacionado: https://huggingface.co/k2-fsa/sherpa-onnx-zipformer-korean-2024-06-24/tree/4eecf29bd7799383116985ee57ec79239dbab8b4/test_wavs
+- Repositorio sherpa-onnx: https://github.com/k2-fsa/sherpa-onnx
+- Audio de prueba: https://huggingface.co/k2-fsa/sherpa-onnx-zipformer-korean-2024-06-24/tree/4eecf29bd7799383116985ee57ec79239dbab8b4/test_wavs
+- Licencia: archivo LICENSE del repositorio del modelo.

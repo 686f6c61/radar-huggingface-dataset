@@ -1,110 +1,100 @@
 # dimitarpg13/semsimula-ladder-owt-d384-l2-none
 
 ## Resumen
+semsimula-ladder-owt-d384-l2-none es un modelo de lenguaje de investigacion de 2 capas y dimension de modelo 384 (d=384), desarrollado por el usuario dimitarpg13 dentro del proyecto SemSimula. Pertenece a la segunda generacion del "mecanismo ladder" del proyecto: una familia de cinco modelos entrenados sobre OpenWebText con presupuesto de tokens identico (532.480.000 tokens) que se diferencian entre si por un unico mecanismo, de modo que cada diferencia de perplexidad aísla un componente concreto por construccion.
 
-`semsimula-ladder-owt-d384-l2-none` es un modelo de lenguaje de investigación desarrollado por el usuario dimitarpg13 dentro del proyecto SemSimula. Se trata de un modelo de lenguaje conservativo (*conservative language model*) basado en mecánica lagrangiana y potenciales escalares, entrenado sobre OpenWebText con una arquitectura que prescinde por completo del bloque de atención clásico del transformer. El modelo pertenece a la "escalera de mecanismos" (*mechanism ladder*) de la Generación 2, un conjunto de cinco modelos que difieren entre sí en exactamente un mecanismo cada uno para aislar el efecto de cada componente.
+Este brazo concreto es la variante "no-exchange": elimina por completo el campo de intercambio (exchange field) del modelo Fock-PARFLM. El modelo es una "conservative language model" basada en mecanica lagrangiana, con potencial escalar anisotropo de tipo gaussiano, formulacion en espacio de Fock con registros virtuales y canal inverso, metricas riemannianas (metrica de Jacobi) y sin bloque de atencion ni arquitectura transformer. El entrenamiento se realiza con integracion tipo BAOAB (cfc) y es un estudio pre-registrado de ablacion de mecanismos.
 
-Esta variante concreta (`no-exchange`) elimina el campo de intercambio (*exchange field*) del mecanismo Fock-PARFLM. Tiene 384 dimensiones de modelo y 2 capas (d=384, L=2), y alcanza una perplejidad de validación de 66,98 en OpenWebText con bloques de 512 tokens. Es relevante ahora como control experimental: la model card advierte de que esta generación está superada y que sus mediciones se obtuvieron con el convenio de fuentes desacopladas (*detached sources*), por lo que las lecturas de las diferencias como "precio" de un mecanismo han sido retiradas. El modelo tiene 264 descargas y un tamaño de repositorio de 0,6 GB.
+Es relevante ahora por su caracter de control experimental: segun la model card, el modelo queda superado por los modelos de tercera generacion con gradientes vivos (perplexidad 53,12 frente a 66,98), y las lecturas originales de sus diferencias como "coste de la conservatividad" o "coste del mecanismo de Fock" han sido retiradas tras investigar un fenomeno de inanicion de gradientes (gradient starvation).
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | No transformer, sin bloque de atención; Fock-PARFLM con potenciales escalares y mecánica lagrangiana (geometría riemanniana, métrica de Jacobi) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (evaluado con bloques de 512 tokens) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | inglés (en) |
+| Arquitectura | Fock-PARFLM no transformer, sin bloque de atencion; potencial escalar anisotropo gaussiano, formulacion en espacio de Fock con registros virtuales, canal inverso, metrica de Jacobi (geometria riemanniana) |
+| Parametros totales | no disponible (d=384, L=2; el repo ocupa 0,6 GB) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (evaluado con bloque de 512 tokens) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | ingles (en) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | no disponible (librería PyTorch; tamaño de repo 0,6 GB) |
+| Formato de pesos | PyTorch (libreria pytorch; no se indica safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
+El modelo se aparta por completo del transformer: no tiene bloque de atencion ni mecanismos de self-attention convencionales. Se formula como un modelo de lenguaje conservativo derivado de mecanica lagrangiana, con un campo de potencial escalar anisotropo de tipo gaussiano y un "exchange field" (campo de intercambio) que, en este brazo, esta desactivado. La arquitectura emplea espacio de Fock, registros virtuales y un canal inverso (reverse channel), junto con una metrica de Jacobi dentro de un tratamiento riemanniano. La integracion temporal se realiza mediante un esquema tipo BAOAB (indicado por las etiquetas cfc y baoab). El diseño se describe como "physics-informed" y "energy-based".
 
-El modelo es una variante de Fock-PARFLM, una arquitectura no transformer que sustituye el bloque de atención por un formalismo de espacio de Fock con registros virtuales, canal inverso (*reverse-channel*), potencial gaussiano anisotrópico y un integrador BAOAB (dinámica de Langevin) con métrica de Jacobi. La model card etiqueta explícitamente el diseño como "no-attention-block" y "physics-informed": el modelo se plantea como un sistema físico conservativo donde las fuerzas derivan de un potencial escalar, lo que en principio garantiza causalidad de cada fuerza.
-
-El entrenamiento se realizó sobre OpenWebText (`Skylion007/openwebtext`) con exactamente 532.480.000 tokens por brazo (32.500 pasos × 32 × 512), el mismo corpus, tokenizador y lotes de validación para todas las variantes de la escalera. Esta variante concreta elimina el campo de intercambio. Un caveat crítico documentado por el autor: todos los modelos de esta generación se entrenaron con las fuentes de Vφ y ξ desacopladas (*detached*), de modo que ningún gradiente de pérdida llegaba a un token anterior a través de esos canales. Al reentrenar con gradientes de fuente vivos, la perplejidad de esta variante pasa de 66,98 a 53,12, lo que invalida las lecturas anteriores sobre el coste del mecanismo Fock o de la conservatividad.
+El entrenamiento se llevo a cabo sobre OpenWebText con un presupuesto exacto de 532.480.000 tokens (32.500 pasos x 32 x 512), identico para todos los brazos del ladder, con el mismo corpus, tokenizador y lotes de validacion. No se indica el uso de RLHF ni DPO; el regimen es de preentrenamiento de modelado de lenguaje. Una innovacion destacable es el propio diseno experimental: todos los modelos de esta generacion se entrenaron con las fuentes de Vφ y ξ "detached", lo que mantiene causal cada fuerza pero impide que el gradiente de la perdida llegue a tokens anteriores a traves de esos canales. Segun la model card, retomar los gradientes vivos cambia sustancialmente los resultados y motivo la investigacion documentada en Gradient_Starvation_Investigation.md.
 
 ## Capacidades
-
-- Generación de texto en inglés (pipeline `text-generation`).
-- Modelo de investigación para estudios de ablación de mecanismos pre-registrados (*pre-registered mechanism ablation*).
-- Diseñado como control experimental emparejado (*paired control*) frente a las demás variantes de la escalera.
-- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento.
-- Capacidades multilingües: solo inglés.
-- No se documenta soporte de cuantización ni de despliegue en motores de inferencia estándar.
+- Generacion de texto autoregresiva en ingles (pipeline text-generation).
+- Modelado de lenguaje de investigacion para estudios de ablacion de mecanismos.
+- Arquitectura sin atencion con formulacion fisica (conservativa, lagrangiana, espacio de Fock).
+- No disponible: soporte de tool calling o function calling.
+- No disponible: capacidades de agente o razonamiento multi-paso explicitas.
+- Multilingue: solo ingles.
+- No disponible: vision, audio ni modo de razonamiento tipo thinking.
 
 ## Casos de uso
-
-- Investigación en arquitecturas alternativas al transformer: el modelo sirve para reproducir la escalera de ablación y comparar el efecto de eliminar el campo de intercambio frente a las demás variantes con el mismo presupuesto de tokens (532,48 M).
-- Estudio de modelos de lenguaje conservativos: permite analizar empíricamente cómo se comporta una formulación lagrangiana con potencial escalar y métrica de Jacobi frente a un transformer emparejado (GPT-2 matched, PPL 49,81).
-- Análisis de desacoplamiento de gradientes: el modelo es la evidencia empírica de la investigación documentada en `Gradient_Starvation_Investigation.md`, donde se compara la perplejidad con fuentes desacopladas (66,98) frente a gradientes vivos (53,12).
-- Reproducibilidad de experimentos pre-registrados: la model card registra predicciones antes de la ejecución, por lo que el modelo sirve como material de verificación de hipótesis sobre ordenamiento de mecanismos.
-- Docencia y divulgación sobre mecánica estadística aplicada a modelos de lenguaje: el formalismo (Fock, Langevin/BAOAB, potencial gaussiano anisotrópico) es un caso de estudio concreto de física computacional aplicada a NLP.
-- Línea base para futuras generaciones: el autor recomienda usar la colección Gen 3 (gradientes vivos) en lugar de esta generación superada, por lo que este modelo queda como referencia histórica y control.
+- Reproduccion de experimentos de ablacion: el modelo sirve como control "no-exchange" frente al brazo con campo de intercambio y al brazo solo conservativo, permitiendo medir el efecto aislado de ese mecanismo con presupuesto de tokens identico.
+- Investigacion en modelos de lenguaje no transformer: referencia concreta para estudiar arquitecturas sin bloque de atencion basadas en mecanica lagrangiana y espacio de Fock.
+- Estudio de inanicion de gradientes: util como caso documentado de entrenamiento con fuentes detached y comparacion con variantes de gradientes vivos de tercera generacion.
+- Benchmarking de perplexidad controlado: permite evaluar el impacto de eliminar un unico componente sobre OpenWebText en condiciones fijas.
+- Docencia y divulgacion: ejemplo didactico de "conservative language model" y de diseno experimental pre-registrado aplicado a IA.
+- Validacion de tecnicas de integracion BAOAB/CFC en entrenamiento de modelos fisico-informados.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en el `model-index` (no verificados):
+| Metrica | Valor | Nota |
+|---|---|---|
+| Perplexidad de validacion (OpenWebText, bloque 512) | 66,98 | Media de las tres ultimas evaluaciones de 500 pasos a bloque 512, regimen "settled"; no verificado (verified: false) |
 
-| Tarea | Dataset | Métrica | Valor |
+Contexto comparativo del ladder (todas las armas con 532.480.000 tokens):
+
+| Brazo | Mecanismo eliminado | PPL settled | vs GPT-2 |
 |---|---|---|---|
-| text-generation | OpenWebText (validation) | Perplejidad (bloque 512, asentada; media de las últimas tres evaluaciones de 500 pasos) | 66,98 |
+| GPT-2 baseline emparejado | arquitectura de referencia | 49,81 | 1,000x |
+| Fock-PARFLM con campo de intercambio | el transformer | 63,51 | 1,275x |
+| Fock-PARFLM, campo como potencial | parte no conservativa del campo | 80,90 | 1,624x |
+| Fock-PARFLM sin campo de intercambio (este modelo) | el campo de intercambio | 66,98 | 1,345x |
+| Control solo conservativo (Fock-off) | mecanismo de Fock | 87,93 | 1,765x |
 
-Comparativa dentro de la escalera de la Generación 2 (mismo presupuesto de 532,48 M de tokens):
-
-| Brazo | Mecanismo eliminado | PPL asentada | vs GPT-2 |
-|---|---|---:|---:|
-| GPT-2 baseline emparejado | la arquitectura de referencia | 49,81 | 1,000× |
-| Fock-PARFLM, campo de intercambio activo | el transformer | 63,51 | 1,275× |
-| Fock-PARFLM, campo de intercambio como potencial | la parte no conservativa del campo | 80,90 | 1,624× |
-| **Fock-PARFLM, sin campo de intercambio (este modelo)** | el campo de intercambio | 66,98 | 1,345× |
-| Control solo conservativo (Fock desactivado) | el mecanismo Fock | 87,93 | 1,765× |
-
-Diferencias medidas entre brazos: GPT-2 → Fock con intercambio, +13,70 PPL (+27,5%); intercambio activo → intercambio como potencial, +17,39 PPL (+27,4%, lectura retirada); intercambio activo → sin intercambio, +3,47 PPL (+5,5%); sin intercambio → intercambio como potencial, +13,92 PPL (+20,8%).
+Diferencia medida clave: pasar de campo de intercambio activo a desactivarlo supone +3,47 PPL (+5,5%). La diferencia frente al control solo conservativo (+13,92 PPL) fue en su momento leida como coste del mecanismo de Fock, lectura retirada segun la model card. Con gradientes vivos, la variante equivalente de tercera generacion alcanza PPL 53,12.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible. El repositorio ocupa 0,6 GB, lo que sugiere un modelo pequeño (d=384, L=2), pero no se publican cifras de VRAM.
+- VRAM estimada para inferencia: no disponible de forma explicita; con el tamano descrito (d=384, L=2) y un repo de 0,6 GB, es esperable que quepa en GPU de consumo, pero no hay cifras oficiales.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible explícitamente; por el tamaño del repo (0,6 GB) es plausible que quepa en GPU de consumo, pero no está confirmado en la información proporcionada.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI. La librería declarada es PyTorch, y la arquitectura no transformer (sin bloque de atención) probablemente no sea compatible con los motores estándar optimizados para transformers.
-- Latencia y throughput: no disponibles.
+- Cabe en GPU de consumo: presumiblemente si (no confirmado por el autor).
+- Opciones de despliegue: PyTorch (libreria declarada); no se indica soporte nativo de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | PPL (OpenWebText, bloque 512) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| **semsimula-ladder-owt-d384-l2-none** (este) | no disponible (d=384, L=2) | no disponible | 66,98 | CC-BY-4.0 | Hugging Face |
-| semsimula-ladder-owt-d384-l2-gpt2-matched | no disponible (d=384, L=2) | no disponible | 49,81 | no disponible | Hugging Face |
-| semsimula-ladder-live-owt-d384-l2-none (Gen 3, gradientes vivos) | no disponible (d=384, L=2) | no disponible | 53,12 | no disponible | Hugging Face |
-| semsimula-ladder-owt-d384-l2-attention | no disponible (d=384, L=2) | no disponible | 63,51 | no disponible | Hugging Face |
-
-No se dispone de comparativas con modelos de la misma categoría fuera de la colección SemSimula.
+| Modelo | Tipo | PPL (OpenWebText, bloque 512) | Licencia | Presupuesto |
+|---|---|---|---|---|
+| semsimula-ladder-owt-d384-l2-none (este) | Fock-PARFLM sin intercambio | 66,98 | CC-BY-4.0 | 532,48 M tokens |
+| semsimula-ladder-owt-d384-l2-attention | Fock-PARFLM con intercambio | 63,51 | CC-BY-4.0 | 532,48 M tokens |
+| semsimula-ladder-owt-d384-l2-attention-potential | Fock-PARFLM, campo como potencial | 80,90 | CC-BY-4.0 | 532,48 M tokens |
+| semsimula-ladder-owt-d384-l2-none-norc | control solo conservativo | 87,93 | CC-BY-4.0 | 532,48 M tokens |
+| semsimula-ladder-owt-d384-l2-gpt2-matched | GPT-2 baseline emparejado | 49,81 | no disponible | 532,48 M tokens |
 
 ## Limitaciones y advertencias
-
-- Generación superada: la model card indica explícitamente que esta es la Generación 2 de 3 y que está superseded; se recomienda la colección Gen 3 con gradientes vivos.
-- Convenio de fuentes desacopladas: las perplejidades publicadas son mediciones correctas de ese convenio, pero las lecturas de las diferencias como "precio" del mecanismo Fock o de la conservatividad han sido retiradas por el propio autor.
-- Sesgos conocidos: no documentados.
-- Riesgo de alucinación: no evaluado en la información disponible; al ser un modelo de investigación con PPL de 66,98 (1,345× el baseline GPT-2), su calidad de generación es limitada.
-- Idioma: solo inglés.
-- Contexto: no se documenta la longitud máxima; las evaluaciones usan bloques de 512 tokens.
-- Licencia CC-BY-4.0: permite uso comercial con atribución, pero el modelo es un artefacto de investigación sin garantías de calidad para producción.
-- Compatibilidad: al no ser transformer y no documentarse soporte de motores de inferencia estándar, la integración en producción requeriría código propio en PyTorch.
-- Benchmarks no verificados: el `model-index` marca `verified: false`.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; entrenado solo con OpenWebText en ingles.
+- Riesgo de alucinacion: es un modelo pequeno de investigacion (2 capas, d=384) sin alineamiento RLHF/DPO; no apto para uso productivo directo.
+- Idioma: solo ingles.
+- Licencia CC-BY-4.0: permite uso comercial con atribucion, pero es un artefacto experimental, no un modelo listo para produccion.
+- Generacion superada: la model card declara explicitamente que esta generacion queda superada por la coleccion Gen 3 con gradientes vivos (PPL 53,12 frente a 66,98).
+- Convencion detached: el entrenamiento desconecta las fuentes de Vφ y ξ, lo que restringe el flujo de gradiente entre tokens; las conclusiones mecanicistas basadas en sus metricas han sido revisadas.
+- Metricas no verificadas: el resultado de perplexidad tiene verified: false.
+- Contexto y cuantizaciones no documentados.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/dimitarpg13/semsimula-ladder-owt-d384-l2-none
-- Brazo con campo de intercambio como potencial: https://huggingface.co/dimitarpg13/semsimula-ladder-owt-d384-l2-attention-potential
-- Sonda de ruta de gradiente: https://huggingface.co/dimitarpg13/semsimula-ladder-owt-d384-l2-attention-potential-rglive
-- Versión con gradientes vivos (Gen 3, sin intercambio): https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none
-- Versión con gradientes vivos (Gen 3, campo como potencial): https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-attention-potential
-- Versión con gradientes vivos (Gen 3, solo conservativo): https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc
-- Control solo conservativo (Gen 2): https://huggingface.co/dimitarpg13/semsimula-ladder-owt-d384-l2-none-norc
-- Baseline GPT-2 emparejado: https://huggingface.co/dimitarpg13/semsimula-ladder-owt-d384-l2-gpt2-matched
-- Brazo con campo de intercambio activo: https://huggingface.co/dimitarpg13/semsimula-ladder-owt-d384-l2-attention
-- Colección Gen 3: https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-cfc-baoab-live-gradients-6abf371ea3c83f127057020c
-- Nota sobre el desacoplamiento de gradientes: https://github.com/dimitarpg13/semsimula-paper/blob/main/companion_notes/Gradient_Starvation_Investigation.md
-- Dataset OpenWebText: https://huggingface.co/datasets/Skylion007/openwebtext
+- Brazo con intercambio: https://huggingface.co/dimitarpg13/semsimula-ladder-owt-d384-l2-attention
+- Brazo con campo como potencial: https://huggingface.co/dimitarpg13/semsimula-ladder-owt-d384-l2-attention-potential
+- Sonda de gradientes vivos: https://huggingface.co/dimitarpg13/semsimula-ladder-owt-d384-l2-attention-potential-rglive
+- Variante Gen 3 con todos los caminos vivos: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-attention-potential
+- Variante Gen 3 sin intercambio: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none
+- Variante Gen 3 solo conservativa: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc
+- Coleccion Gen 3: https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-cfc-baoab-live-gradients-6abf371ea3c83f127057020c
+- Nota companion sobre gradient starvation: https://github.com/dimitarpg13/semsimula-paper/blob/main/companion_notes/Gradient_Starvation_Investigation.md
+- Dataset: https://huggingface.co/datasets/Skylion007/openwebtext

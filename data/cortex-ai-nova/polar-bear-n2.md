@@ -2,92 +2,87 @@
 
 ## Resumen
 
-Polar-Bear-N2 es un ajuste fino (fine-tuning) del modelo multimodal google/gemma-4-E4B-it, desarrollado por el equipo Everest bajo el sello Cortex-AI. Su propósito es muy concreto: dado un archivo de imagen que muestra un animal real o una figurita de animal, el modelo identifica la especie y genera tres datos curiosos sobre ella, principalmente en ruso. No se trata de un modelo de propósito general, sino de un especialista vertical orientado a la clasificación y descripción de animales en entornos de juguete o coleccionismo.
+Polar-Bear-N2 es un modelo multimodal any-to-any publicado por cortex-ai-nova y desarrollado por Cortex-AI para el equipo Everest. Es un ajuste fino de google/gemma-4-E4B-it especializado en el reconocimiento de animales y figuras (figurines, miniaturas de animales) a partir de una imagen, devolviendo el nombre del animal y tres datos curiosos en ruso. Segun los metadatos del Hub, los pesos completos suman 7.996.156.490 parametros (alrededor de 8.000 millones) y el repositorio ocupa 16,0 GB en formato safetensors.
 
-Técnicamente, el modelo conserva la arquitectura del Gemma 4 E4B instructivo de Google, con aproximadamente 8.000 millones de parámetros totales y pesos en formato safetensors. La versión N2 no modifica los pesos respecto a N1: el cambio consiste en un nuevo system prompt en ruso que se inyecta automáticamente mediante la plantilla de chat cuando el usuario no proporciona un mensaje de sistema propio. Este prompt restringe las respuestas al ruso y al kazajo y delimita la tarea al reconocimiento de animales y sus figuritas.
+La version N2 no modifica los pesos respecto a Polar-Bear-N1: el cambio principal es un nuevo prompt de sistema embebido en la plantilla de chat (chat_template) y replicado en system_prompt.txt. Ese prompt instruye al modelo a responder solo en ruso y kazajo, y a limitarse al reconocimiento de animales y figuras. Si la aplicacion no envia un mensaje system explicito, el prompt se aplica de forma automatica; si se envia uno propio, el comportamiento puede variar.
 
-La relevancia de este modelo es acotada pero clara para nichos como aplicaciones educativas infantiles, catalogación de colecciones de figuritas o asistentes de museo. Su licencia Apache 2.0 y su tamaño moderado lo hacen desplegable en hardware de consumo, aunque su especialización extrema y la falta de benchmarks públicos limitan su adopción fuera de ese contexto.
+Es relevante porque muestra un caso de uso muy concreto y acotado (vision especializada en modelos de animales y miniaturas) sobre una base multimodal moderna, distribuido con licencia Apache-2.0 y con dataset y atribucion de imagenes documentados. Con 57 descargas y 0 likes en el momento de la consulta, es un experimento de investigacion poco adoptado todavia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal basado en google/gemma-4-E4B-it (vision-language) |
-| Parametros totales | 7.996.156.490 (aproximadamente 8.000 millones) |
+| Arquitectura | Multimodal any-to-any basada en google/gemma-4-E4B-it (detalles internos no disponibles) |
+| Parametros totales | 7.996.156.490 (metadatos Hub) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; el autor menciona la etiqueta unsloth, que sugiere compatibilidad con cuantizaciones de 4 y 8 bits, pero no se detallan) |
-| Idiomas soportados | en, ru (la model card restringe la salida a ruso y kazajo mediante system prompt) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
+| Tipos de cuantizacion | no disponibles en la model card (pesos en safetensors; la base admite cuantizacion estandar) |
+| Idiomas soportados | en, ru en metadatos; el prompt de sistema restringe las respuestas a ruso y kazajo |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors en shards + configuracion, chat_template y archivos del procesador |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de google/gemma-4-E4B-it, un modelo multimodal de la familia Gemma 4 que procesa entradas de imagen y texto. La arquitectura subyacente es un transformer con codificador visual, aunque la model card no detalla la configuración exacta de capas, cabezas de atención ni dimensiones ocultas. El ajuste fino se realizó sobre este modelo base con el framework Unsloth, según la etiqueta presente en el repositorio, lo que suele implicar un entrenamiento LoRA o QLoRA eficiente en memoria, aunque no se especifica el rango ni los hiperparámetros.
+El modelo parte de la base google/gemma-4-E4B-it y se afina para una tarea multimodal concreta: recibir una imagen de un animal o de una figura de animal y generar una respuesta textual con su identificacion y tres hechos curiosos. La model card no detalla la arquitectura interna, el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO; por metadatos de la base se conoce que el backbone es Gemma 4 E4B-IT y que el pipeline declarado es any-to-any.
 
-Los datos de entrenamiento combinan imágenes de animales reales procedentes de iNaturalist (con licencias CC0, CC-BY y CC-BY-SA, con atribución en credits.jsonl), Oxford-IIIT Pet, los conjuntos Cipher-AI/Animal-Caption y Rapidata/Other-Animals-10 (GPL-2.0), y figuritas generadas con stabilityai/sdxl-turbo junto con fotos personales del autor. Los textos de los tres datos curiosos se basan en artículos de Wikipedia (CC BY-SA 4.0) reescritos por el propio modelo. No se indica el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO. La innovación principal de la versión N2 es la inyección automática de un system prompt mediante la plantilla de chat, sin reentrenamiento de pesos.
+Los datos usados segun la model card incluyen imagenes de animales de iNaturalist (CC0, CC-BY, CC-BY-SA; autores listados en credits.jsonl), Oxford-IIIT Pet, Cipher-AI/Animal-Caption y Rapidata/Other-Animals-10 (GPL-2.0); imagenes de figuras generadas con stabilityai/sdxl-turbo y fotos personales del autor; y textos de hechos basados en articulos de Wikipedia (CC BY-SA 4.0) reescritos por el modelo. Hay que tener en cuenta que el responsable del desarrollo indica que en N2 los pesos no cambiaron respecto a N1: solo se anadio el nuevo prompt de sistema en la plantilla de chat.
 
 ## Capacidades
 
-- Reconocimiento de animales en imágenes: identifica la especie a partir de una foto de un animal real o de una figurita.
-- Generación de tres datos curiosos sobre el animal identificado, redactados en ruso.
-- Procesamiento multimodal any-to-any: acepta imagen y texto como entrada y produce texto como salida.
-- Respuesta restringida por system prompt a ruso y kazajo, con instrucción explícita de ceñirse a la tarea de reconocimiento animal.
-- Inyección automática de system prompt mediante chat_template cuando el usuario no define uno propio.
-- Soporte de conversación multi-turno heredado del modelo base Gemma 4 E4B-it.
-- Capacidades generales del modelo base (razonamiento, código, matemáticas) potencialmente presentes pero no garantizadas tras el ajuste fino especializado.
-- No se documenta soporte explícito de tool calling, function calling ni modo de razonamiento extendido (thinking mode) en la información disponible.
+- Identificacion de animales a partir de imagenes y generacion de tres datos curiosos en ruso.
+- Reconocimiento de figuras y miniaturas de animales.
+- Procesamiento multimodal any-to-any (imagen + texto como entrada).
+- Instrucciones en ruso y kazajo segun el prompt de sistema; la base soporta ingles.
+- No se documentan capacidades de tool calling, function calling ni razonamiento multi-paso.
+- No se documentan modos de pensamiento, audio ni generacion de imagen.
 
 ## Casos de uso
 
-- Aplicación educativa infantil: el modelo puede recibir la foto de un animal o de una figurita y devolver el nombre de la especie junto con tres curiosidades en ruso, lo que encaja en apps de aprendizaje para niños en edad preescolar.
-- Catalogación de colecciones de figuritas: un coleccionista fotografía cada pieza y el modelo identifica el animal representado, facilitando la organización y el etiquetado de inventarios.
-- Asistente de museo o exposición zoológica: instalado en un tótem interactivo, el visitante muestra una imagen o una figurita y recibe una breve explicación en ruso o kazajo, aprovechando la restricción idiomática del system prompt.
-- Generación de contenido para redes sociales: creadores que publican fotos de animales pueden obtener descripciones breves y datos curiosos en ruso de forma automática, reduciendo el tiempo de redacción.
-- Material didáctico para escuelas de idiomas: el modelo sirve para practicar ruso o kazajo a partir de estímulos visuales, ya que la respuesta está forzada a esos idiomas y el tema está acotado a animales.
-- Prototipado rápido de clasificadores visuales especializados: desarrolladores que necesitan una línea base para una demo de reconocimiento de animales pueden desplegar este modelo con licencia Apache 2.0 y sustituirlo después por un clasificador dedicado.
-- Asistente para tiendas de mascotas o jugueterías: atención al cliente que recibe una foto de un producto o animal y necesita una respuesta inmediata en ruso sobre la especie representada.
+- Clasificacion de imagenes de fauna en aplicaciones educativas: se envia una foto y el modelo devuelve el nombre del animal y tres curiosidades en ruso, adecuado para fichas de zoologia introductoria.
+- Identificacion de figuras de coleccion (figurines): en catalogos personales o tiendas de segunda mano, el modelo puede nombrar la especie representada a partir de una foto de la pieza.
+- Asistente para aplicaciones infantiles: con el prompt de sistema por defecto, el modelo mantiene respuestas en ruso y centradas en animales, reduciendo derivas de dominio.
+- Prueba de concepto de pipeline any-to-any: sirve para evaluar el procesador multimodal de Gemma 4 en un entorno pequeno antes de pasar a produccion.
+- Clasificacion preliminar en archivos fotograficos de naturaleza: etiquetado rapido y posterior revision humana, dado el riesgo documentado de confusion entre especies similares.
+- Filtrado de contenido en herramientas de moderacion tematica: permite descartar o enrutar imagenes que contienen animales o figuras antes de un analisis mas profundo.
+- Demostracion academica de ajuste fino multimodal: al documentarse dataset, atribuciones y licencia, es util como ejemplo formativo de personalizacion de un modelo base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no incluye metricas, protocolo de evaluacion ni parametros detallados de entrenamiento de N1 o N2, y recomienda evaluar sobre un conjunto propio, incluidos ruso y kazajo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con pesos en fp16 (aproximadamente 16 GB), se necesitan alrededor de 16-18 GB de VRAM; en cuantización de 8 bits, unos 8-9 GB; en 4 bits, unos 5-6 GB. Estas cifras son estimaciones basadas en el tamaño de parámetros, no en mediciones publicadas.
-- GPU recomendadas: A100 (40 GB o 80 GB) o H100 para fp16 sin cuantizar y despliegue concurrente; RTX 4090 (24 GB) para fp16 en una sola GPU; RTX 3090 (24 GB) también válida para fp16.
-- GPU de consumo: cabe en RTX 4090 y RTX 3090 en fp16; en cuantización de 4 bits puede ejecutarse en GPUs con 8 GB de VRAM, como RTX 3070 o RTX 4060, y potencialmente en equipos con 6 GB si se usa llama.cpp con cuantización agresiva, aunque no hay confirmación del autor.
-- Opciones de despliegue: al estar basado en Gemma y etiquetado con unsloth, es compatible con vLLM, TGI, llama.cpp y Ollama, siempre que se conviertan los pesos a los formatos correspondientes (GGUF para llama.cpp y Ollama). No se documentan recetas específicas en la model card.
-- Latencia y throughput: no disponibles. Al ser un modelo de 8.000 millones de parámetros, se espera un throughput moderado en GPUs de consumo, pero no hay mediciones publicadas.
+- VRAM estimada: no disponible en la model card; con unos 8.000 millones de parametros safetensors en precision completa o bfloat16, el peso ronda los 16 GB en disco (tamano real del repositorio), lo que situa la carga en entorno de unas 16-24 GB de VRAM segun precision y overhead.
+- GPU recomendadas: no disponibles por parte del autor; por tamano, encajan GPU de 24 GB o superiores (RTX 4090, A40, L40S, A100) y, con cuantizacion, GPU consumer de 12-16 GB.
+- GPU consumer: no confirmado por el autor; razonablemente en RTX 3090/4090 (24 GB) o en tarjetas de 16 GB con cuantizacion, pendiente de validacion.
+- Opciones de despliegue: no documentadas en la model card; requiere un runtime con soporte multimodal para Gemma 4. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Enfoque | Disponibilidad |
 |---|---|---|---|---|---|
-| Polar-Bear-N2 | ~8.000 M | no disponible | Apache 2.0 | Reconocimiento de animales y figuritas, salida en ruso/kazajo | Hugging Face |
-| google/gemma-4-E4B-it | ~8.000 M | no disponible | Gemma license (no Apache 2.0) | Multimodal generalista | Hugging Face |
-| Qwen2.5-VL-7B-Instruct | ~7.000 M | 32.768 tokens (versión 7B) | Apache 2.0 | Multimodal generalista, visión y texto | Hugging Face |
-| Llama-3.2-11B-Vision-Instruct | ~11.000 M | 128.000 tokens | Llama 3.2 Community License | Multimodal generalista, visión y texto | Hugging Face |
+| Polar-Bear-N2 | 7.996.156.490 | no disponible | Apache-2.0 | Vision de animales y figuras, respuestas en ruso/kazajo | Hub, 57 descargas |
+| Polar-Bear-N1 | no disponible | no disponible | Apache-2.0 segun el repositorio relacionado | Version previa, mismos pesos | Hub (referenciado en la model card) |
+| google/gemma-4-E4B-it | no disponible | no disponible | no disponible en la informacion | Base multimodal generalista | Hub (modelo base) |
 
-La comparación con Qwen2.5-VL-7B y Llama-3.2-11B-Vision es orientativa: ambos son modelos generalistas con licencias permisivas o semipermisivas, mientras que Polar-Bear-N2 es un especialista derivado de Gemma con licencia Apache 2.0, lo que facilita su uso comercial sin las restricciones de la licencia Gemma original. No se dispone de datos de rendimiento comparativo para Polar-Bear-N2.
+No hay datos de rendimiento comparativo publicados para establecer diferencias cuantitativas.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: el ajuste fino se centra en animales y figuritas, por lo que el modelo puede fallar o alucinar ante imágenes de otras categorías. La restricción idiomática a ruso y kazajo puede producir respuestas incoherentes si el usuario insiste en otro idioma.
-- Riesgo de alucinación: al generar tres datos curiosos sobre la especie identificada, existe riesgo de inventar hechos o atribuir características incorrectas, especialmente en especies poco comunes o figuritas ambiguas.
-- Limitaciones de contexto e idioma: la longitud de contexto no está documentada; la salida está forzada a ruso y kazajo mediante system prompt, lo que puede entrar en conflicto con expectativas de usuarios en inglés u otros idiomas. La etiqueta de idiomas del repositorio incluye en y ru, pero el prompt restringe la salida.
-- Restricciones de licencia: la licencia Apache 2.0 permite uso comercial, pero los datos de entrenamiento incluyen conjuntos con licencias GPL-2.0 (Rapidata/Other-Animals-10) y CC BY-SA 4.0 (textos de Wikipedia), lo que puede imponer obligaciones de atribución o copyleft sobre las salidas derivadas. Es responsabilidad del usuario verificar el cumplimiento.
-- Caveat para producción: la versión N2 no modifica pesos respecto a N1, solo el system prompt; si el usuario proporciona su propio mensaje de sistema, la restricción idiomática y de tarea desaparece. El modelo no ha publicado benchmarks ni evaluaciones de robustez, por lo que su uso en producción requiere validación propia.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación por parte de la comunidad.
+- Riesgo alto de confusion entre especies similares, juguetes y animales reales, y de imagenes fuera de la distribucion de entrenamiento.
+- Riesgo de alucinacion en los datos curiosos: el autor advierte de que puede generar hechos incorrectos con seguridad; conviene verificar nombres y datos en fuentes independientes.
+- La iluminacion, el angulo y la calidad de la foto afectan a la respuesta.
+- El prompt de sistema restringe las respuestas a ruso y kazajo; los metadatos solo declaran en y ru, de modo que el kazajo no dispone de garantia de calidad.
+- El prompt de sistema se inyecta solo si la aplicacion no envia un mensaje system propio; en otro caso el comportamiento cambia. Revisar la plantilla al migrar de entorno.
+- No se debe usar la salida como unica base para decisiones de seguridad o cuidados animales.
+- Restricciones de licencia: la distribucion se anuncia como Apache-2.0, pero los datos fuente tienen licencias propias (GPL-2.0 en Rapidata/Other-Animals-10, CC BY-SA 4.0 en textos de Wikipedia, condiciones CC various en iNaturalist); la reutilizacion comercial debe revisar las atribuciones en credits.json.
+- No hay metricas publicadas ni protocolo de evaluacion reproducible; el rendimiento real debe medirse en un conjunto propio, incluido kazajo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/cortex-ai-nova/Polar-Bear-N2
 - Modelo base: https://huggingface.co/google/gemma-4-E4B-it
-- Versión anterior: https://huggingface.co/cortex-ai-nova/Polar-Bear-N1
-- Dataset Cipher-AI/Animal-Caption: https://huggingface.co/datasets/Cipher-AI/Animal-Caption
-- Dataset Rapidata/Other-Animals-10: https://huggingface.co/datasets/Rapidata/Other-Animals-10
-- iNaturalist: https://www.inaturalist.org
-- Oxford-IIIT Pet: https://www.robots.ox.ac.uk/~vgg/data/pets/
-- stabilityai/sdxl-turbo: https://huggingface.co/stabilityai/sdxl-turbo
-- Unsloth: https://github.com/unslothai/unsloth
+- Version previa: https://huggingface.co/cortex-ai-nova/Polar-Bear-N1
+- Datasets citados: https://huggingface.co/datasets/Cipher-AI/Animal-Caption y https://huggingface.co/datasets/Rapidata/Other-Animals-10
+- No hay enlaces de paper, blog, repositorio de codigo ni demo en la informacion disponible.

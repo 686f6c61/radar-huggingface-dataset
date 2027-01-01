@@ -2,90 +2,95 @@
 
 ## Resumen
 
-`Younicorn/whisper-tiny.en-ONNX` es una exportación a formato ONNX del modelo de reconocimiento automático del habla `openai/whisper-tiny.en`, publicada por el usuario Younicorn. El repositorio reúne en un único lugar los grafos ONNX de todos los componentes del modelo (encoder y decoder) en distintas precisiones, con pesos externos en ficheros `*.onnx_data`, de modo que cualquier programa compatible con ONNX Runtime (Python, C++, C#, transformers.js) puede cargarlos directamente.
+`Younicorn/whisper-tiny.en-ONNX` es una exportación a formato ONNX del modelo `openai/whisper-tiny.en`, el modelo de reconocimiento automático del habla (ASR) más pequeño de la familia Whisper de OpenAI, orientado exclusivamente a inglés. Lo publica el usuario `Younicorn` como un repositorio único que reúne el grafo float32 de referencia y varias precisiones cuantizadas (`fp32`, `fp16`, `int16` con formato A16W8), cada una en un archivo `onnx/{componente}_{precision}.onnx` con pesos externos adyacentes en `*.onnx_data`.
 
-La propuesta de valor es la portabilidad: al estar en ONNX, el modelo puede ejecutarse en GPU con CUDA, en CPU, en navegador con WebGPU o WASM, y en NPU o WebNN, según la precisión elegida. Se publican tres precisiones: `fp32` (referencia, 151 MB), `fp16` (76 MB) e `int16` (191 MB, con activaciones int16 y pesos int8, esquema A16W8). El modelo base es un Whisper tiny en inglés, con arquitectura transformer encoder-decoder y licencia Apache 2.0.
+El objetivo del paquete es facilitar el despliegue de Whisper tiny.en fuera de PyTorch: cualquier runtime de ONNX Runtime (Python, C++, C#, transformers.js) puede cargar los grafos directamente, incluido el navegador mediante WebGPU o WASM con `onnxruntime-web` 1.30 o superior. El modelo base tiene unos 39 millones de parámetros y una ventana de audio de 30 segundos, y resuelve tareas de transcripción de voz en inglés en entornos con recursos limitados (CPU, NPU, WebNN o GPU de consumo).
 
-Es relevante para desarrolladores que necesitan transcripción de audio en inglés en entornos con recursos limitados o en el navegador, sin depender de PyTorch, y que quieren elegir el compromiso entre fidelidad, tamaño y velocidad de ejecución.
+Su relevancia actual radica en que ofrece variantes cuantizadas con fidelidad verificada frente al grafo float32 (similitud coseno 1.000 en `fp16` e `int16`), con tamaños de 73-151 MB por ejecución, lo que permite transcripción en navegador y dispositivos de borde sin perder calidad medible (WER 12.64 % en `fleurs-en` para la variante `fp16`).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper) exportado a ONNX |
-| Parametros totales | No disponible (modelo base: whisper-tiny.en, ~39 M según el modelo original de OpenAI; no confirmado en la información proporcionada) |
+| Arquitectura | Transformer encoder-decoder (Whisper tiny.en, exportado a ONNX) |
+| Parametros totales | No disponible explicitamente en la ficha del repo (modelo base Whisper tiny.en: ~39 M) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (ventana de audio de 30 s propia de Whisper, no confirmada en la información proporcionada) |
-| Tipos de cuantizacion | fp32, fp16, int16 (activaciones int16, pesos int8, A16W8) |
-| Idiomas soportados | Inglés (`en`) |
-| Licencia | Apache 2.0 |
+| Longitud de contexto | No disponible en la informacion proporcionada (ventana de audio estandar Whisper de 30 s) |
+| Tipos de cuantizacion | fp32, fp16, int16 (activaciones int16 + pesos int8, A16W8) |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | apache-2.0 |
 | Formato de pesos | ONNX con pesos externos (`*.onnx_data`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una exportación ONNX de `openai/whisper-tiny.en`, el modelo Whisper de tamaño tiny especializado en inglés. La arquitectura subyacente es un transformer encoder-decoder para reconocimiento automático del habla, que procesa audio y genera transcripciones. El repositorio no documenta el proceso de entrenamiento del modelo original: no se indica número de tokens, composición del dataset ni si hubo RLHF o DPO.
+El modelo es una exportación ONNX del encoder-decoder transformer de Whisper en su variante tiny y solo-inglés (`openai/whisper-tiny.en`). La exportación mantiene todos los componentes del pipeline de Whisper como grafos ONNX independientes (`onnx/{componente}_{precision}.onnx`), de modo que un programa cliente orquesta el encoder, el decoder y los componentes auxiliares. El repo publica el grafo float32 como referencia y deriva de él las variantes `fp16` e `int16` (A16W8), descartando las que perdían calidad o no aportaban ganancia.
 
-La innovación técnica de esta publicación es el empaquetado multi-precisión en un solo repositorio: cada componente se ofrece como `onnx/{componente}_{precision}.onnx` con sus pesos externos al lado. Se descartaron las variantes que perdían calidad o no aportaban ganancia. Se incluye el grafo `fp32` como referencia a partir del cual se construyen las demás precisiones. La fidelidad se mide como similitud coseno de las salidas frente al grafo `fp32` sobre entradas reales (1 = idéntico).
+No se detalla en la información proporcionada el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF/DPO; esos datos corresponden al modelo base de OpenAI, no al repositorio de exportación. La innovación técnica destacable de este paquete es la cuantización A16W8 con activaciones int16 y pesos int8, que mantiene fidelidad completa (similitud coseno 1.000 respecto a float32) y habilita ejecución en NPU, CPU, WebNN y WASM. Las mediciones publicadas se hicieron con ONNX Runtime 1.29 sobre una NVIDIA RTX 4070 Ti (12 GB) con CUDA y un Intel i7-8700K para las precisiones de CPU.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en inglés (pipeline `automatic-speech-recognition`).
-- Transcripción de audio mediante grafos ONNX ejecutables en ONNX Runtime.
-- Ejecución en múltiples backends: CUDA (GPU), CPU, WebGPU, WASM, NPU y WebNN según la precisión.
-- Uso en navegador con `onnxruntime-web` 1.30 o posterior (WebGPU y WASM).
-- Integración directa desde Python, C++, C# y transformers.js.
-- No se documentan capacidades de tool calling, agentes, visión, audio generativo ni modo de razonamiento.
+- Reconocimiento automático del habla en inglés (transcripción de audio a texto).
+- Ejecución multiplataforma vía ONNX Runtime: Python, C++, C#, transformers.js, y en navegador con `onnxruntime-web` (WebGPU y WASM).
+- Soporte de aceleración en GPU (CUDA), CPU, NPU y WebNN.
+- Variantes de precisión con fidelidad verificada frente a float32 (1.000 en `fp16` e `int16`).
+- No se documentan capacidades de tool calling, agentes, visión, audio generativo ni modo de razonamiento extendido en la información disponible.
+- Capacidad multilingüe no aplicable: el modelo está restringido a inglés.
 
 ## Casos de uso
 
-- Transcripción en el navegador: cargar el grafo `fp16` (76 MB) con `onnxruntime-web` y `executionProviders: ["webgpu"]` para transcribir audio en inglés del lado del cliente sin enviar datos a un servidor.
-- Aplicaciones de escritorio en C++ o C#: integrar los grafos ONNX directamente con ONNX Runtime para subtitulado o dictado en inglés sin dependencia de PyTorch.
-- Servicios en CPU sin GPU: usar la precisión `int16` (A16W8, 191 MB) en entornos con NPU, WebNN o WASM donde no hay aceleración CUDA.
-- Prototipado y evaluación de pipelines ASR: el grafo `fp32` sirve como referencia de fidelidad para comparar cuantizaciones y medir WER.
-- Transcripción por lotes en GPU: con `fp32` o `fp16` sobre CUDA se alcanzan decenas de ejecuciones por segundo (ver benchmarks), adecuado para procesar grabaciones en inglés a gran escala.
-- Integración en aplicaciones web ligeras: el tamaño reducido de `fp16` (76 MB) permite incluirlo en aplicaciones con restricciones de ancho de banda o memoria.
+- Transcripción en navegador: integrar los grafos `fp16` o `int16` con `onnxruntime-web` 1.30+ y WebGPU/WASM para dictado o subtitulado local sin enviar audio a un servidor, con ~76 MB de pesos `fp16`.
+- Aplicaciones de escritorio con C++ o C#: cargar los grafos ONNX directamente en procesos nativos (por ejemplo, un transcriptor de reuniones en Windows) aprovechando la variante `int16` para NPU o CPU.
+- Servicios de atención al cliente en inglés: transcripción de llamadas grabadas en lotes sobre CPU con `int16` (73 MB) donde no hay GPU disponible y el coste por inferencia debe ser mínimo.
+- Subtitulado de vídeo en pipelines de medios: usar `fp32` en GPU (39.2 runs/s en RTX 4070 Ti) para generar subtítulos en inglés con la máxima fidelidad al modelo original.
+- Prototipado con transformers.js: sustituir el modelo PyTorch por los grafos ONNX en aplicaciones JavaScript/TypeScript existentes sin cambiar de ecosistema.
+- Evaluación comparativa de cuantizaciones: el repositorio incluye `fp32`, `fp16` e `int16` con métricas de fidelidad y WER, útil como banco de pruebas para estudiar el impacto de la cuantización en ASR.
+- Despliegue en dispositivos de borde: la variante `int16` (A16W8) está pensada para NPU y WebNN, adecuada para transcripción local en hardware embebido con presupuesto de memoria reducido.
 
 ## Benchmarks y rendimiento
 
-Datos medidos en una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29. La fidelidad es la similitud coseno frente al grafo `fp32`; menor WER es mejor. El tamaño es lo que carga un programa (decoder fusionado o su par dividido, no ambos). La memoria es la del proceso bajo carga ligera.
+Datos publicados en la model card (medidos en una NVIDIA RTX 4070 Ti de 12 GB y un Intel i7-8700K con ONNX Runtime 1.29):
 
-| Precision | Tamano | Ejecucion | Calidad | Velocidad | Memoria |
-|---|---|---|---|---|---|
-| `fp32` | 151 MB | GPU, CPU, WebGPU, WASM | fidelidad a fp32: referencia | 39,2 runs/s (GPU) | 865 MB |
-| `fp16` | 76 MB | GPU, CPU, WebGPU, WASM | transcripcion fleurs-en: WER 12,64 % | 41,2 runs/s (GPU) | 581 MB |
-| `int16` | 191 MB | NPU, CPU, WebNN, WASM | fidelidad a fp32: 1,000 | No disponible | No disponible |
+| Precision | Tamano | Ejecuta en | Calidad | Fidelidad a fp32 | Velocidad | Memoria |
+|---|---|---|---|---|---|---|
+| `fp32` | 151 MB | GPU, CPU, WebGPU, WASM | referencia | 1.000 (referencia) | 39.2 runs/s (GPU) | 865 MB |
+| `fp16` | 76 MB | GPU, CPU, WebGPU, WASM | WER 12.64 % en fleurs-en | 1.000 | 41.2 runs/s (GPU) | 581 MB |
+| `int16` | 73 MB | NPU, CPU, WebNN, WASM | no medido | 1.000 | no medido | no medido |
 
-Una ejecución ("run") es una llamada de todos los componentes sobre entradas grabadas. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+Notas de la model card: una "run" es una llamada a cada componente sobre entradas grabadas; la memoria es la del proceso en carga ligera (batches mayores o el pool de memoria por defecto de ONNX Runtime consumen más); el tamaño es lo que carga un programa (un decoder fusionado o su par dividido, no ambos). No se publican resultados de MMLU, HumanEval ni GSM8K por tratarse de un modelo ASR.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; la memoria de proceso medida es de 865 MB (`fp32`) y 581 MB (`fp16`) en carga ligera, con un lote mayor o el pool de memoria por defecto de ONNX Runtime se consume más.
-- GPU recomendadas: los datos se midieron en una NVIDIA RTX 4070 Ti (12 GB); cualquier GPU con CUDA compatible con ONNX Runtime debería funcionar.
-- Cabe en GPU de consumo: sí, con los tamaños de grafo indicados (76-191 MB) y memoria de proceso inferior a 1 GB en carga ligera.
-- Opciones de despliegue: ONNX Runtime (Python, C++, C#), `onnxruntime-web` 1.30 o posterior (WebGPU y WASM), NPU y WebNN. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 39,2 runs/s en GPU con `fp32` y 41,2 runs/s con `fp16` (RTX 4070 Ti); no hay datos de latencia ni de CPU.
+- VRAM estimada: no se publica VRAM en sentido estricto; la memoria del proceso medida es de 865 MB (`fp32`) y 581 MB (`fp16`) en carga ligera.
+- GPU recomendadas: se validó con NVIDIA RTX 4070 Ti (12 GB) vía CUDA; el tamaño reducido (73-151 MB de pesos) permite GPUs de consumo de gama media y baja.
+- Cabe en GPU de consumo: sí; con 76 MB (`fp16`) y 73 MB (`int16`) de pesos, cualquier GPU con soporte CUDA o WebGPU es suficiente.
+- Opciones de despliegue: ONNX Runtime (Python, C++, C#), transformers.js, `onnxruntime-web` 1.30+ con `executionProviders: ["webgpu"]` o WASM, WebNN y NPU.
+- Latencia y throughput: 39.2 runs/s en GPU con `fp32` y 41.2 runs/s con `fp16` (RTX 4070 Ti). Para `int16` no hay mediciones de velocidad ni memoria.
+- Advertencia de navegador: el import `onnxruntime-web/webgpu` (1.30+) es necesario para WebGPU; el import plano `onnxruntime-web` contiene el proveedor WebGPU antiguo y con él algunos grafos `fp16` dan salidas incorrectas. WASM funciona desde ambos imports.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / audio | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| whisper-tiny.en-ONNX (este) | No disponible (~39 M en el base) | No disponible | WER 12,64 % en fleurs-en (fp16) | Apache 2.0 | Hugging Face, ONNX |
-| openai/whisper-tiny.en | No disponible (~39 M) | No disponible | No disponible en la informacion | Apache 2.0 | Hugging Face, PyTorch |
-| Otras exportaciones ONNX de Whisper | No disponible | No disponible | No disponible | Apache 2.0 (heredada) | No disponible |
+| `Younicorn/whisper-tiny.en-ONNX` | ~39 M (base) | ventana estandar Whisper de 30 s (no detallado en la ficha) | Ingles | apache-2.0 | ONNX (fp32/fp16/int16), 109 descargas, 0 likes |
+| `openai/whisper-tiny.en` | ~39 M | 30 s | Ingles | apache-2.0 | PyTorch (modelo base) |
+| `openai/whisper-tiny` | ~39 M | 30 s | Multilingue | apache-2.0 | PyTorch |
+| Otras exportaciones ONNX de Whisper tiny.en | ~39 M | 30 s | Ingles | apache-2.0 | No disponible en la informacion proporcionada |
 
-No se dispone de datos de benchmarks de los modelos alternativos en la información proporcionada, por lo que la comparación de rendimiento no puede completarse.
+La ventaja diferencial de este repositorio frente a `openai/whisper-tiny.en` es la disponibilidad de grafos ONNX cuantizados con métricas de fidelidad y WER publicadas, además de soporte documentado para WebGPU, WASM, WebNN y NPU. Frente a `whisper-tiny` multilingüe, sacrifica cobertura de idiomas a cambio de mayor precisión en inglés.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés (`en`); no transcribe otros idiomas.
-- El modelo base es Whisper tiny, la variante más pequeña, con menor precisión que variantes mayores; el WER medido en fleurs-en es del 12,64 % en `fp16`.
-- Riesgo de alucinación y errores en audio con ruido, acentos marcados o vocabulario especializado, propio de modelos ASR pequeños.
-- La precisión `int16` no tiene datos de velocidad ni memoria medidos en sus propias condiciones.
-- En navegador, el proveedor WebGPU antiguo de `onnxruntime-web` (importación simple) puede dar salidas incorrectas con algunos grafos `fp16`; se requiere `onnxruntime-web` 1.30 o posterior con `onnxruntime-web/webgpu`.
-- La licencia Apache 2.0 permite uso comercial, pero se hereda del modelo base `openai/whisper-tiny.en`.
-- El repositorio tiene 80 descargas y 0 likes; no hay evidencia de validación comunitaria extensa.
+- Solo inglés: la model card declara `language: ["en"]`; no transcribe otros idiomas.
+- Riesgo de alucinación: como todo Whisper, puede generar texto plausible en segmentos con ruido, silencio o audio no inglés.
+- Sin métricas para `int16`: no se publican WER, velocidad ni memoria de esa precisión, solo su fidelidad coseno de 1.000 al grafo float32.
+- Precisión de `fp16` en navegador: con el import plano de `onnxruntime-web` (proveedor WebGPU antiguo) algunos grafos `fp16` producen salidas incorrectas; es obligatorio `onnxruntime-web/webgpu` 1.30+.
+- Memoria dependiente de la carga: los valores de 865 MB (`fp32`) y 581 MB (`fp16`) corresponden a carga ligera; lotes mayores o el pool de memoria por defecto incrementan el consumo.
+- Repositorio poco adoptado: 109 descargas, 0 likes y actualización reciente (dic. 2026); no hay evidencia de mantenimiento continuado ni de pruebas en producción por terceros.
+- Licencia: apache-2.0, heredada de `openai/whisper-tiny.en`, permisiva para uso comercial con atribución y aviso de licencia.
+- Ficha del repo sin datos de entrenamiento: no se documentan tokens, dataset ni etapas de alineación; deben consultarse en la model card del modelo base.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Younicorn/whisper-tiny.en-ONNX
 - Modelo base: https://huggingface.co/openai/whisper-tiny.en
+- No se han encontrado en la informacion proporcionada papers, blogs, repositorios ni demos adicionales.

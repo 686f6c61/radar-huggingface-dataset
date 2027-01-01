@@ -2,85 +2,101 @@
 
 ## Resumen
 
-Solstice City Background LoRA es un adaptador de estilo (LoRA) de rango 16 para el modelo de generacion de imagenes pixel art Solstice 62M, desarrollado por ThalisAI (thalismind). Su funcion es anadir fondos de ciudad a los sprites generados por el modelo base: con el disparador `city background` y una etiqueta de epoca en el prompt, el sujeto aparece delante de un skyline, una calle lluviosa, una plaza de mercado, un puerto o unos tejados que ocupan el tile completo de 32x32 pixeles.
+Solstice City LoRA es un adaptador de estilo LoRA (Low-Rank Adaptation) desarrollado por ThalisAI para su modelo de generacion de imagenes pixel art Solstice 62M. Su funcion es especifica y acotada: insertar fondos de ciudad completos de 32×32 pixeles detras del sujeto descrito en el caption, variando la arquitectura de los edificios segun una etiqueta de epoca historica incluida en el prompt.
 
-El adaptador pesa 2,5 millones de parametros en fp32 (con una variante bf16 de la mitad de tamano) y se distribuye en formato safetensors, compatible con el script `generate.py` del modelo base y con el nodo LoRA de Pixel Art Nodes para ComfyUI. Es relevante porque demuestra un flujo de trabajo de bajo coste computacional (1,0 a 1,4 GB de VRAM con el text encoder Prism 60M) para generar fondos tematicos coherentes por epoca historica dentro de un pipeline de pixel art de 62M de parametros.
+El adaptador tiene rango 4 y 0,63 millones de parametros en fp32 (0,63M), por lo que es un fichero de muy pequeno tamano que se aplica sobre los pesos del modelo base sin modificarlos. La version publicada es d62-1224 (2026-12-29) y esta pensada para los pesos d62-1224 (1.0) de Solstice 62M; existe una version beta en el subdirectorio `d62-1211/` para los pesos d62-1211.
 
-La version es d62-1211 (17 de diciembre de 2026), entrenada sobre el release d62-1211 Regular de Solstice 62M, y se publica bajo licencia Apache 2.0.
+Su relevancia es de nicho pero practica: permite generar escenas de fondo con coherencia estilistica por epoca (desde templos clasicos hasta rascacielos de vidrio azul) en un pipeline text-to-image muy ligero, que puede ejecutarse en 1,0-1,4 GB de VRAM usando el codificador de texto Solstice Prism 60M en lugar del codificador por defecto, que esta restringido (gated).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre modelo de difusion text-to-image Solstice 62M |
-| Parametros totales | 2,5M (adaptador); rank 16 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de imagenes; no aplica ventana de contexto textual) |
-| Tipos de cuantizacion | fp32 (archivo principal) y bf16 (variante `city-background.bf16.safetensors`) |
-| Idiomas soportados | no disponible (prompts en ingles segun los ejemplos de la model card) |
+| Arquitectura | LoRA (Low-Rank Adaptation) de rango 4 sobre el modelo base Solstice 62M (text-to-image) |
+| Parametros totales | 0,63 millones de parametros (solo el adaptador; el modelo base tiene 62M) |
+| Parametros activos | No aplica (no es un modelo MoE; el adaptador es de rango bajo) |
+| Longitud de contexto | No disponible (modelo text-to-image; no se documenta ventana de contexto textual) |
+| Tipos de cuantizacion | No disponible para el LoRA; el fichero se distribuye en fp32 y bf16 |
+| Idiomas soportados | No disponible (los prompts de ejemplo estan en ingles) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (`city-background.safetensors` en fp32 y `city-background.bf16.safetensors` en bf16) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 16 acoplado a los pesos del modelo base Solstice 62M (release d62-1211, variante Regular). El archivo principal `city-background.safetensors` almacena 2,5M de parametros en fp32 con el mismo formato que los LoRAs propios del release; existe una version bf16 equivalente. El LoRA solo es compatible con los pesos d62-1211 y tambien funciona sobre las variantes Turbo, donde el efecto puede ser mas fuerte y conviene reducir la fuerza.
+El adaptador es un LoRA de rango 4 que se inyecta sobre el modelo base Solstice 62M, un modelo text-to-image de pixel art de 62 millones de parametros. El fichero principal, `city-background.safetensors`, ocupa 0,63M de parametros en fp32 y sigue el mismo formato que los LoRAs propios de la release del modelo base; se ofrece tambien una version en bf16 de la mitad de tamano.
 
-Los datos de entrenamiento proceden de los propios sprites del modelo base, redibujados por un modelo de imagenes: sprites simples generados a partir de captions simples, ampliados y redibujados con Krea 2 usando un LoRA de pixel art del propio autor. La model card menciona un checkpoint intermedio de 750 pasos y el guardado final de 1.500 pasos. No se detallan en la informacion disponible el numero total de tokens, la composicion exacta del dataset ni si se aplico RLHF o DPO.
+La model card indica que las imagenes y notas describen el fichero concreto de este repositorio, que corresponde al guardado en el paso 2.500 sobre un conjunto previo. No se detallan en la informacion disponible el numero de imagenes de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de refuerzo o ajuste por preferencias. Como innovacion practica, el adaptador se activa mediante una frase disparadora (`city background`) seguida de una etiqueta de epoca y una escena, y esta condicionado al caption completo: sin la frase disparadora, las salidas se mantienen cercanas al modelo base (sprites con fondo transparente).
 
 ## Capacidades
 
-- Generacion text-to-image de fondos de ciudad en pixel art de 32x32 pixeles integrados en el tile del sprite.
-- Control de epoca historica mediante etiquetas: ancient classical era, medieval 13th century, renaissance 16th century, 18th century, victorian 19th century, 1920s, 1950s, modern 21st century y futuristic.
-- Control de escena mediante etiquetas: city skyline in daylight / at dusk / at night, rainy street, market square, harbour, rooftops y neon downtown at night (desde 1920).
-- Ajuste de intensidad del efecto con `--lora-strength` (0,75 a 1,0 para escena completa; 0,5 para unos pocos edificios; 1,25 reduce el sujeto y densifica el fondo).
-- Mantenimiento del sujeto centrado con sus propios colores.
-- Compatibilidad con ComfyUI mediante el nodo LoRA de Pixel Art Nodes.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues verificadas.
+- Generacion de fondos de ciudad pixel art a 32×32 pixeles: skyline de dia, al atardecer o de noche, calle lluviosa, plaza de mercado, puerto, tejados y centro urbano de neon.
+- Control estilistico por epoca historica mediante etiquetas en el caption: era clasica antigua, medieval siglo XIII, renacimiento siglo XVI, siglo XVIII, victoriana siglo XIX, anos 1920, anos 1950, moderna siglo XXI y futurista.
+- Generacion de escenas de neon downtown a partir de los anos 1920.
+- Preservacion del sujeto: el sujeto descrito en el caption se mantiene centrado y con sus propios colores delante del fondo.
+- Modulacion del efecto mediante `--lora-strength`: el rango documentado de 0,75 a 1,0 produce una escena completa; a 0,5 el fondo aparece de forma parcial.
+- Integracion con ComfyUI mediante el nodo LoRA de Pixel Art Nodes.
+- Generacion determinista por semilla (`--seed`), con ejemplos documentados en las semillas 42 y 43.
+- No se documentan capacidades de edicion de imagen, control por inpainting, tool calling ni capacidades multilingues del prompt.
 
 ## Casos de uso
 
-- Generacion de fondos para videojuegos pixel art: con `city background, <epoca>, <escena>, <caption>` y fuerza 0,75-1,0 se obtiene un tile opaco de 32x32 con skyline o calle que sirve como escena de fondo para un sprite concreto, sin necesidad de componer capas manualmente.
-- Creacion de tarjetas de escena o iconos con fondo: al no haber fondo transparente a fuerza 0,75 o superior, el resultado funciona directamente como scene card o icono relleno, util para menus, inventarios o fichas de personaje.
-- Ambientacion por epoca historica en prototipos: las etiquetas de era permiten generar variantes de una misma escena (templos de arenisca, ladrillo victoriano, torres de vidrio azul) para prototipar niveles o narrativas sin arte adicional.
-- Generacion de assets para juegos retro en pipelines automatizados: el LoRA se integra en `generate.py` o en ComfyUI, de modo que un script puede producir lotes de sprites con fondo de ciudad usando semillas fijas y captions parametrizadas.
-- Exploracion de prompts y embeddings: los atlases de LoRA y de embeddings del autor permiten inspeccionar el efecto del adaptador y comparar prompts antes de integrarlos en produccion.
-- Educacion y demostracion de tecnicas LoRA: el caso es un ejemplo reproducible de adaptador de bajo rango (2,5M de parametros) sobre un modelo de 62M, util para ensenar fine-tuning eficiente en pixel art.
+- Generacion de fondos para sprites de videojuego: usar `city background, <era>, <scene>, <caption>` con strength 0,75-1,0 para obtener un tile opaco de escena completa que sirva como fondo detras de un personaje o icono, sin necesidad de componer capas manualmente.
+- Creacion de escenas ambientales por epoca para prototipos: introducir la etiqueta de epoca (por ejemplo, `victorian 19th century` frente a `futuristic`) para obtener variaciones de skyline coherentes con un contexto historico concretos en un juego o maqueta.
+- Generacion de miniaturas de escena para interfaz de usuario: como el tile es opaco a strength 0,75 o superior, el resultado se usa directamente como scene card o icono con fondo rellenado, evitando trabajo adicional de composicion sobre un fondo plano.
+- Prototipado de escenarios urbanos en pipelines text-to-image ligeros: el adaptador se ejecuta sobre un modelo base de 62M en 1,0-1,4 GB de VRAM con Solstice Prism 60M como codificador, lo que permite generar escenas en hardware de consumo.
+- Flujos dentro de ComfyUI: cargar `city-background.safetensors` con el nodo LoRA de Pixel Art Nodes para encadenar la generacion con otros nodos de escalado o postproceso en un grafo reutilizable.
+- Evaluacion de estilos de pixel art por epoca para direccion artistica: generar una rejilla de skyline con una epoca fija en daylight y comparar columnas por semilla para escoger paleta y densidad de edificios antes de producir arte final.
+- Generacion de kits de escenarios reproducibles en investigacion: fijar semilla y un prompt canonico (el ejemplo documentado con el gato naranja de pecho blanco) para obtener muestras comparables entre base model y LoRA, utiles como referencia de evaluacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas cuantitativas (FID, CLIP score, precision de concepto u otras); unicamente describen cualitativamente el comportamiento por epoca, escena y strength, con imagenes de ejemplo en las semillas 42 y 43.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 1,0 a 1,4 GB de GPU usando el text encoder Prism 60M (`--text-encoder prism-60m`); el text encoder por defecto es gated y no se detalla su consumo.
-- GPU recomendadas: no disponible de forma explicita; por el rango de VRAM, cabe en GPUs consumer de gama media y baja.
-- Cabe en GPU consumer: si, segun el rango de 1,0 a 1,4 GB indicado para el flujo con Prism 60M.
-- Opciones de despliegue: `generate.py` del modelo base, ComfyUI con Pixel Art Nodes; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de difusion de imagenes).
-- Latencia y throughput estimados: no disponible.
+- VRAM para inferencia: la model card indica que, usando `--text-encoder prism-60m` en lugar del codificador por defecto (restringido), el conjunto se ejecuta en 1,0-1,4 GB de memoria GPU, con el modelo base de 62M mas el LoRA de 0,63M de parametros.
+- El adaptador por si solo es de 0,63M parametros en fp32; la version bf16 reduce el tamano del fichero a la mitad.
+- GPU recomendadas: no se especifican modelos concretos; por el consumo de memoria indicado, cualquier GPU consumer con 2 GB o mas de VRAM es suficiente, pero no se documentan pruebas sobre modelos concretos (A100, H100, RTX 4090, etc.).
+- Cabe en GPU consumer segun el dato de VRAM (1,0-1,4 GB), siempre que se use el text encoder alternativo Solstice Prism 60M.
+- Opciones de despliegue: script propio `generate.py` del repositorio del modelo base (con los ficheros `model.py`, `config.json`, `configs/` y `pytorch/d62-1224/teacher.safetensors`), y ComfyUI mediante Pixel Art Nodes. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI (el modelo es text-to-image, no de texto).
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (LoRA de fondos de ciudad para pixel art de 62M).
+No se han proporcionado datos de benchmarks ni de otros adaptadores LoRA de ciudad para Solstice 62M, por lo que no es posible establecer una comparativa cuantitativa con modelos comparables.
+
+| Criterio | Solstice City LoRA (d62-1224) | Version beta (`d62-1211/`) | Modelo base Solstice 62M |
+|---|---|---|---|
+| Tipo | LoRA de estilo para fondos de ciudad | LoRA equivalente, incompatible con 1.0 | Modelo text-to-image genérico de pixel art |
+| Parametros | 0,63M (rango 4) | No disponible | 62M |
+| Fichero | `city-background.safetensors` (fp32) y version bf16 | No disponible | `pytorch/d62-1224/teacher.safetensors` |
+| Contexto / resolucion | 32×32 pixeles, tile opaco | No disponible | 32×32 pixeles, sprites con fondo transparente |
+| Licencia | Apache 2.0 | No disponible | Apache 2.0 |
+| Compatibilidad | Solo pesos d62-1224 (1.0) | Solo pesos d62-1211 | — |
+| Disponibilidad | Repo ThalisAI/solstice-city-lora | Subdirectorio del mismo repo | ThalisAI/solstice-62m-pixel-art |
 
 ## Limitaciones y advertencias
 
-- El LoRA solo es compatible con los pesos d62-1211 de Solstice 62M; no funciona con otras versiones.
-- A fuerza 0,75 o superior no hay fondo transparente: el tile es completamente opaco, por lo que no sirve como sprite recortado.
-- De noche las distintas epocas se parecen mucho (bloques oscuros con ventanas iluminadas); el control por era es claro sobre todo en skyline diurno.
-- Sin etiqueta de era, el fondo es un skyline moderno azul y concurrido.
-- A fuerza 1,25 el sujeto se reduce y los edificios se densifican.
-- Sin el disparador `city background`, el resultado se mantiene cercano al modelo base.
-- Las notas de comportamiento se basan en las semillas 42 y 43; no hay evaluacion sistematica publicada.
-- Riesgo de sesgos y de alucinacion: no disponible en la informacion proporcionada.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base y del text encoder gated por defecto.
+- El tile generado es completamente opaco a strength 0,75 o superior, por lo que el modelo no sirve para producir sprites recortables con fondo transparente mientras el LoRA este activo.
+- De noche las distintas epocas se parecen mucho: bloques oscuros con ventanas iluminadas en calido, con solo algo mas de vidrio azul en la era futurista. La diferenciacion por epoca solo es fiable en skyline de dia.
+- Sin etiqueta de epoca, el fondo que se genera es un skyline moderno azul y denso, no necesariamente el mas adecuado para el contexto deseado.
+- A strength 1,0 los edificios pueden invadir o cruzar el sujeto (se documentan los casos del arquero y la silla); a 0,5 solo algunos sujetos reciben un parche de edificios y la manzana, el arbol y la silla no reciben ninguno; en la semilla 42 el arbol sigue sin fondo a 0,75.
+- Los ficheros solo son compatibles con los pesos d62-1224 (1.0); los de `d62-1211/` son para la version beta y no son intercambiables.
+- En los modelos Turbo el efecto puede ser mas fuerte, por lo que conviene bajar la fuerza del LoRA si sobreactua.
+- Los prompts se documentan en ingles; no hay datos sobre comportamiento con prompts en castellano u otros idiomas.
+- El codificador de texto por defecto del modelo base esta restringido (gated); es necesario usar Solstice Prism 60M o gestionar el acceso a dicho codificador.
+- Las notas de comportamiento cubren unicamente las semillas 42 y 43; no hay garantia de consistencia con otras semillas.
+- Licencia Apache 2.0: permite uso comercial con las obligaciones habituales de atribucion y avisos del fichero de licencia.
+- No se han publicado metricas objetivas de calidad, por lo que la evaluacion depende de inspeccion visual.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ThalisAI/solstice-city-lora
-- Modelo base: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
-- Text encoder Prism 60M: https://huggingface.co/ThalisAI/solstice-prism-60m-t5gemma2b
-- LoRA Atlas: https://thalismind.github.io/solstice-lora-atlas/#lora=city
-- Embedding Atlas: https://thalismind.github.io/solstice-embedding-atlas/
-- ComfyUI Pixel Art Nodes: https://github.com/thalismind/comfyui-pixel-art-nodes
+- Modelo en Hugging Face: https://huggingface.co/ThalisAI/solstice-city-lora
+- Modelo base Solstice 62M: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
+- Codificador de texto Solstice Prism 60M: https://huggingface.co/ThalisAI/solstice-prism-60m-t5gemma2b
+- Solstice LoRA Atlas: https://thalismind.github.io/solstice-lora-atlas/#lora=city
+- Solstice Embedding Atlas: https://thalismind.github.io/solstice-embedding-atlas/
+- Repositorio de nodos para ComfyUI: https://github.com/thalismind/comfyui-pixel-art-nodes
 - Perfil del autor: https://github.com/thalismind
-- Todos los LoRAs para Solstice 62M: https://huggingface.co/models?other=base_model:adapter:ThalisAI/solstice-62m-pixel-art
+- Todos los LoRA para Solstice 62M: https://huggingface.co/models?other=base_model:adapter:ThalisAI/solstice-62m-pixel-art
+- Fichero de licencia Apache 2.0: https://huggingface.co/ThalisAI/solstice-city-lora/blob/main/LICENSE

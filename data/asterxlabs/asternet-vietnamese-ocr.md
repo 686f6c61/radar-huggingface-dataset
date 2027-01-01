@@ -1,101 +1,91 @@
 # asterxlabs/asternet-vietnamese-ocr
 
 ## Resumen
+AsterNet Vietnamese OCR es un modelo de reconocimiento óptico de caracteres (OCR) especializado en texto vietnamita, desarrollado por AsterXLabs. Se trata de un modelo de visión por computador para conversión de imagen a texto (image-to-text), diseñado para reconocer líneas de texto ya recortadas con altura fija de 64 píxeles y anchura variable. Su arquitectura es no autorregresiva y combina un backbone convolutional SE-ResNet con LSTM bidireccional, atención multi-cabeza y una cabeza de decodificación CTC.
 
-AsterNet es un motor de reconocimiento óptico de caracteres (OCR) neuronal no autorregresivo desarrollado por AsterXLabs, especializado en tipografía vietnamita y orientado a documentos administrativos (CCCD, pasaportes, licencias), facturas financieras y capturas móviles en escena. A diferencia de los OCR basados en transformers generativos que decodifican token a token, AsterNet emplea una arquitectura CTC end-to-end que produce la secuencia completa en una sola pasada, lo que reduce drásticamente la latencia.
+La relevancia del modelo radica en su orientación a dispositivos de borde (edge AI) y su bajo coste computacional: el checkpoint ocupa aproximadamente 40,78 MB con 10,65 millones de parámetros en la versión V1, lo que permite inferencia en CPU con latencias del orden de 60 ms. El modelo se distribuye en formato ONNX para inferencia y PyTorch para fine-tuning, con licencia MIT.
 
-El modelo tiene 10,65 millones de parámetros y un checkpoint de 40,78 MB, lo que lo sitúa en la categoría de edge AI: puede ejecutarse en CPU con latencias de 60,2 ms por línea en un Intel Core i7-13700H y 28,4 ms en un Apple M3/M4 Pro. Su vocabulario de salida cubre 227 clases, suficiente para el repertorio de caracteres y diacríticos del vietnamita en Unicode NFC.
-
-La relevancia actual reside en su combinación de precisión (CER del 3,45% y exact match del 86,0% según la model card) con un tamaño 70% menor que VietOCR (145 MB), además de incluir un motor de auto-polaridad que maneja texto invertido y un rescorer lingüístico neuro-simbólico para coherencia de palabras compuestas. La licencia MIT facilita su integración comercial.
+La versión pública actual es AsterNet V2, nombre de publicación del checkpoint V7 seleccionado en la época 10, que acepta cultivos de líneas de texto de altura 64 y anchura dinámica. Los usuarios deben tener en cuenta que el modelo no incluye un detector de líneas: en la demo se utiliza un detector separado para documentos completos.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida CNN + BiLSTM + Multi-Head Self-Attention con cabeza CTC (no autorregresiva) |
-| Parametros totales | 10.649.106 |
+| Arquitectura | Backbone CNN (SE-ResNet, MobileNetV3 invertido) + BiLSTM de 2 capas + atención multi-cabeza de 4 cabezas + cabeza CTC no autorregresiva |
+| Parametros totales | 10.649.106 (V1); no disponible para V2 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (procesa tiras de imagen de 32 x W x 3; longitud variable por línea) |
-| Tipos de cuantizacion | no disponible (checkpoint de 40,78 MB; exportación ONNX disponible) |
-| Idiomas soportados | vietnamita (vi), inglés (en) |
-| Licencia | MIT |
-| Formato de pesos | PyTorch (checkpoint), ONNX |
+| Longitud de contexto | no disponible (entrada: tira de imagen de 32×W×3 en V1; altura 64 y anchura dinámica en V2) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | Vietnamita (vi), inglés (en) |
+| Licencia | MIT (advertencia: la licencia MIT del badge no documenta los términos de los datos de entrenamiento de V2) |
+| Formato de pesos | ONNX (inferencia), PyTorch .pth (fine-tuning) |
 
 ## Arquitectura y entrenamiento
+AsterNet sigue un flujo no autorregresivo de extremo a extremo. La entrada pasa por un stem de alta frecuencia espacial (HP-Stem) con filtro Laplaciano para preservar los diacríticos vietnamitas de 1-2 píxeles (ă, â, ơ, ư). A continuación, el backbone de residuos invertidos con Squeeze-and-Excitation (2.525.249 parámetros) extrae características espaciales y suprime ruido de fondo; un módulo map-to-sequence convierte el mapa de características en cortes temporales 1D. Encima se apilan un LSTM bidireccional de 2 capas y dimensión 256 (3.153.920 parámetros) y una atención multi-cabeza de 4 cabezas (4.206.592 parámetros), que alimentan una cabeza CTC de 227 clases (116.451 parámetros). Existen además cabezas auxiliares de tono y diacrítico (646.894 parámetros) usadas en el entrenamiento multitarea. El repositorio incluye también un rehecho neuro-simbólico con fonología y n-gramas.
 
-AsterNet combina un stem de alta frecuencia (HP-Stem) con un filtro Laplaciano aprendible que preserva diacríticos de 1-2 píxeles (ă, â, ơ, ư) antes del pooling, un backbone MobileNetV3 con bloques invertidos y Squeeze-and-Excitation (2,53 M parámetros) para suprimir ruido de fondo y marcas de agua, un modelador de secuencia BiLSTM de 2 capas con 256 dimensiones ocultas (3,15 M parámetros), una fusión por self-attention multi-cabeza de 4 cabezas (4,21 M parámetros) para coherencia de palabras compuestas, y una cabeza CTC lineal que proyecta a 227 clases. Se añaden cabezas auxiliares multi-tarea para tonos y diacríticos (646.894 parámetros) que supervisan el aprendizaje de representaciones.
-
-El modelo incluye un motor de auto-polaridad basado en contraste que detecta texto claro sobre fondo oscuro mediante percentiles (P90, P10) y mediana del borde, invirtiendo la imagen cuando es necesario. Tras la decodificación CTC se aplica un rescorer lingüístico neuro-simbólico basado en fonología y n-gramas. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo RLHF o DPO; la model card menciona evaluación sobre el National Vietnamese Benchmark Suite (vi_00 / InkData) pero no detalla el corpus de entrenamiento.
+En la versión V1 el entrenamiento usó como referencia los datos de Appen Vietnamese Documents (CC BY-SA 4.0) y otros conjuntos de terceros con términos variables. El modelo V2 corresponde al checkpoint V7 seleccionado en la época 10. No se dispone de datos sobre el número total de tokens, la composición exacta del dataset ni sobre el uso de RLHF o DPO. Los resultados de evaluación de V2 se midieron sobre un split retenido de V7: coincidencias exactas de línea de 761/1.975 en recibos, 191/353 en recortes Appen y 139/530 en líneas manuscritas reales.
 
 ## Capacidades
-
-- Reconocimiento de texto vietnamita impreso y en escena, con salida en Unicode NFC.
-- Reconocimiento de texto en inglés (segundo idioma declarado).
-- Procesamiento de documentos administrativos: CCCD, pasaportes, licencias.
-- Procesamiento de facturas financieras y documentos con marcas de agua o ruido de escaneo.
-- Manejo de texto invertido (blanco sobre negro, modo oscuro, marcas de tiempo de cámara) mediante auto-polaridad.
-- Decodificación no autorregresiva en una sola pasada, con latencia baja en CPU.
-- Exportación a ONNX para despliegue en entornos sin PyTorch.
-- No se menciona soporte de tool calling, function calling, agentes ni razonamiento multi-paso; es un modelo exclusivamente image-to-text.
+- Reconocimiento de texto vietnamita en líneas recortadas, preservando diacríticos y tonos.
+- Reconocimiento de inglés en la misma tarea OCR.
+- Procesamiento de texto con normalización Unicode NFC.
+- Decodificación CTC no autorregresiva (una sola pasada, sin generación token a token).
+- Cabezas auxiliares de tono y diacrítico entrenadas de forma multitarea.
+- Rehecho lingüístico neuro-simbólico (fonología y n-gramas) para corregir la salida.
+- Módulo de polaridad automática por contraste para manejar texto invertido (blanco sobre oscuro).
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües adicionales: no disponibles más allá de vi y en.
 
 ## Casos de uso
-
-- Digitalización de CCCD y pasaportes en ventanillas administrativas: el modelo procesa tiras de texto de documentos de identidad vietnamitas con preservación de diacríticos, adecuado por su CER del 3,45% y su vocabulario de 227 clases.
-- Lectura de facturas y tickets en sistemas contables: el backbone con SE-Gating suprime marcas de agua y texturas de fondo, y el rescorer n-grama corrige palabras compuestas financieras.
-- OCR en dispositivos móviles sin GPU: con 28,4 ms por línea en Apple M3/M4 y 60,2 ms en Intel i7-13700H, es viable para capturas de cámara en tiempo real en apps de campo.
-- Procesamiento por lotes en servidores CPU: el throughput de 16,6 FPS en un solo hilo x86 permite pipelines de digitalización masiva sin coste de GPU.
-- Extracción de texto de capturas en modo oscuro o con texto invertido: el motor de auto-polaridad invierte automáticamente la imagen cuando detecta contraste negativo, evitando fallos típicos de decodificadores CTC.
-- Integración en sistemas de gestión documental con requisitos de licencia permisiva: la licencia MIT permite uso comercial y modificación sin restricciones de copyleft.
-- Despliegue en edge devices mediante ONNX Runtime: el checkpoint de 40,78 MB y la exportación ONNX facilitan la ejecución en entornos embebidos.
+- Digitalización de recibos y facturas: el modelo reconoce líneas recortadas de texto impreso; en la evaluación V2 obtuvo 761 coincidencias exactas sobre 1.975 recibos retenidos. Es adecuado para pipelines de contabilidad que segmentan cada línea y llaman al modelo.
+- Reconocimiento de documentos administrativos vietnamitas (CCCD, pasaportes, licencias): los diacríticos vietnamitas son críticos para la identidad de nombres y direcciones, y el stem de alta frecuencia está diseñado específicamente para preservarlos.
+- Lector de matrículas y carteles en capturas móviles: el módulo de polaridad automática y la inferencia rápida en CPU permiten su uso en aplicaciones móviles o de borde.
+- OCR integrado en dispositivos de borde: con 10,65M parámetros y 40,78 MB de checkpoint, cabe en GPUs de consumo y puede ejecutarse en CPU con latencias del orden de 60 ms, lo que lo hace viable sin GPU dedicada.
+- Digitalización de líneas manuscritas: la evaluación V2 reporta 139 coincidencias exactas sobre 530 líneas manuscritas reales, adecuado para formularios y notas con segmentación previa.
+- Procesamiento de documentos en servidor con ONNX Runtime: el formato ONNX permite desplegar servicios de OCR sin dependencias de PyTorch y con menor huella de memoria.
+- Fine-tuning sobre corpus propios: el checkpoint .pth permite adaptar el reconocimiento a tipografías o dominios concretos (por ejemplo, tickets de un comercio específico) partiendo de un modelo pequeño y rápido.
 
 ## Benchmarks y rendimiento
+| Metrica | Valor | Conjunto |
+|---|---|---|
+| Exact line matches | 761/1.975 | Recibos (split retenido V7) |
+| Exact line matches | 191/353 | Recortes Appen |
+| Exact line matches | 139/530 | Líneas manuscritas reales |
+| Exact Match (V1) | 86,0 % | Benchmark histórico distinto al de V2 |
+| CER (V1) | 3,45 % | Benchmark histórico distinto al de V2 |
+| Latencia CPU (V1) | 60,2 ms | Inferencia |
 
-Datos declarados en la model card (evaluación sobre 100 líneas representativas del National Vietnamese Benchmark Suite, vi_00 / InkData):
-
-| Metrica | Valor |
-|---|---|
-| Exact Match | 86,0% |
-| CER | 3,45% |
-| WER | no disponible |
-| Latencia CPU (Intel Core i7-13700H, 1 hilo) | 60,2 ms / línea |
-| Throughput CPU (Intel Core i7-13700H, 1 hilo) | 16,6 FPS |
-| Latencia Apple M3/M4 Pro (4 hilos) | 28,4 ms / línea |
-| Throughput Apple M3/M4 Pro (4 hilos) | 35,2 FPS |
-| Latencia Apple M1/M2 (4 hilos) | 34,8 ms / línea |
-| Throughput Apple M1/M2 (4 hilos) | 28,7 FPS |
-
-No se han publicado resultados comparativos con otros modelos (MMLU, HumanEval, GSM8K no aplican a un modelo OCR) en la información disponible.
+Los resultados de V1 proceden de un benchmark distinto al de V2 y no son directamente comparables. No se han publicado resultados de MMLU, HumanEval ni GSM8K por tratarse de un modelo de OCR.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no aplica en CPU; el checkpoint es de 40,78 MB, por lo que en GPU ocuparía una fracción mínima de memoria (no se especifica cifra exacta).
-- GPU recomendadas: no se especifican; el modelo está optimizado para CPU. Cualquier GPU consumer moderna puede ejecutarlo sobradamente.
-- Cabe en cualquier GPU consumer (RTX 4090, RTX 3060, etc.) e incluso en CPU de portátil.
-- Opciones de despliegue: PyTorch nativo y ONNX Runtime (exportación ONNX incluida). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: 60,2 ms/línea y 16,6 FPS en Intel i7-13700H a 1 hilo; 28,4 ms/línea y 35,2 FPS en Apple M3/M4 Pro a 4 hilos.
+- VRAM estimada: inferior a 1 GB para inferencia en las cuantizaciones por defecto (checkpoint de 40,78 MB en V1); no disponible para V2.
+- GPU recomendadas: dado su tamaño (10,65M parámetros), se ejecuta en cualquier GPU de consumo, incluidas RTX 3060, RTX 4090 o GPUs integradas; también es viable en A100/H100 para despliegue a gran volumen.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer y también en CPU.
+- Opciones de despliegue: ONNX Runtime (formato principal de inferencia), PyTorch, integración en pipelines de segmentación con un detector de líneas separado; vLLM, llama.cpp, Ollama y TGI no aplican por no ser un modelo de lenguaje autorregresivo (no disponible en esos formatos).
+- Latencia y throughput: alrededor de 60 ms por línea en CPU según la ficha de V1; el throughput por lotes no está disponible.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Tamano checkpoint | Contexto / entrada | CER | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| AsterNet (este modelo) | 10,65 M | 40,78 MB | Tira 32 x W x 3 | 3,45% | MIT | Hugging Face, ONNX |
-| VietOCR | no disponible | 145 MB | no disponible | no disponible | no disponible | Hugging Face |
-| Otros OCR vietnamitas | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-La model card únicamente compara el tamaño del checkpoint con VietOCR (70% menor), sin aportar datos de precisión ni latencia de VietOCR. No se dispone de información suficiente para comparar con alternativas como PaddleOCR o Tesseract en vietnamita.
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+|---|---|---|---|---|---|
+| AsterNet V2 | no disponible (V1: 10,65M) | Entrada de línea, altura 64, anchura dinámica | ONNX, PyTorch | MIT | Especializado en vietnamita, no autorregresivo, orientado a borde |
+| VietOCR | ~145 MB de checkpoint (según ficha del autor) | Entrada de línea | PyTorch (no disponible) | no disponible en la información | Referencia de la que AsterNet se declara un 70 % más pequeño |
+| Modelos OCR generales de Hugging Face | no disponible | no disponible | no disponible | variable | No hay datos comparativos en la información proporcionada |
 
 ## Limitaciones y advertencias
-
-- Sesgos conocidos: no documentados en la información disponible; al estar especializado en vietnamita, el rendimiento en otros idiomas distintos del inglés puede degradarse.
-- Riesgo de alucinación: al ser un modelo CTC no generativo, el riesgo de texto inventado es bajo, pero el rescorer lingüístico neuro-simbólico podría introducir correcciones incorrectas en palabras fuera de su vocabulario n-grama.
-- Limitaciones de contexto o idioma: solo vietnamita e inglés; no se especifica el rango de longitud de línea soportado ni el comportamiento con imágenes de muy baja resolución.
-- Restricciones de licencia: licencia MIT, sin restricciones para uso comercial; se recomienda mantener el aviso de copyright.
-- Caveats para producción: los benchmarks se declaran sobre 100 líneas de un único conjunto (vi_00 / InkData), muestra pequeña que puede no representar dominios diversos; no se publican datos de entrenamiento ni de validación cruzada; la fecha de creación indicada (2026-10-24) es futura respecto a la fecha actual, lo que conviene verificar.
-- No se especifican requisitos de preprocesado más allá de la normalización de contraste y la tira de entrada 32 x W x 3.
+- El modelo solo acepta líneas de texto recortadas; no detecta líneas por sí mismo y requiere un detector previo.
+- La cobertura de idiomas se limita a vietnamita e inglés.
+- Los términos de los datos de entrenamiento de V2 no están documentados por la licencia MIT; la ficha advierte explícitamente de este riesgo para uso comercial.
+- Los resultados de V2 y V1 usan benchmarks distintos y no son comparables entre sí.
+- Riesgo de alucinación inherente a OCR en entradas de baja calidad o tipografías no vistas; las métricas de coincidencia exacta muestran que 1.214 de 1.975 recibos no coincidieron exactamente en V2.
+- No hay información sobre sesgos, cuantizaciones disponibles ni throughput por lotes.
+- El rendimiento en texto invertido depende del módulo de polaridad automática, que no está documentado con resultados independientes.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/asterxlabs/asternet-vietnamese-ocr
+- Repositorio en Hugging Face: https://huggingface.co/asterxlabs/asternet-vietnamese-ocr
+- Demo en Hugging Face Spaces: https://huggingface.co/spaces/asterxlabs/asternet-vietnamese-ocr
+- ONNX de inferencia: asternet_v2.onnx (en el repositorio)
+- PyTorch para fine-tuning: asternet_v2.pth (en el repositorio)
+- Configuración y SHA-256: config_v2.json (en el repositorio)
+- Benchmarks retenidos: metrics_v2.json (en el repositorio)
 - Página oficial del producto: https://asterxlabs.com/products/4-asternet-mo-hinh-ai-nhan-dang-van-ban-tieng-viet
-- Homepage: https://asterxlabs.com
-- Licencia MIT: https://opensource.org/licenses/MIT
+- Web de AsterXLabs: https://asterxlabs.com

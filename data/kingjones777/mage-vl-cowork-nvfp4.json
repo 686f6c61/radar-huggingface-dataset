@@ -5,7 +5,7 @@
   "author": "kingjones777",
   "url": "https://huggingface.co/kingjones777/Mage-VL-Cowork-NVFP4",
   "created_at": "2026-11-05T21:10:41.000Z",
-  "updated_at": "2026-11-05T21:42:46.000Z",
+  "updated_at": "2026-12-30T14:15:16.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -44,7 +44,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 35,
+  "downloads_30d": 40,
   "trending_score": 0,
   "parameters": 4741793792,
   "parameters_human": "4.74B",

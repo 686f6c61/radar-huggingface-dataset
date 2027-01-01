@@ -2,101 +2,99 @@
 
 ## Resumen
 
-`sanskrit-coders/manipravaalifier-slp1` es un modelo neuronal compacto, publicado por el equipo `sanskrit-coders`, disenado para restaurar palabras sánscritas que han quedado deformadas al escribirse en el alfabeto tamil (una escritura deficiente para representar el sánscrito) y convertirse posteriormente a devanagari mediante la transliteración `sanscript::tamil::transliterate_tamil`. El problema que resuelve es el de la reconstrucción de la ortografía sánscrita correcta dentro de textos de manipravala (textos híbridos sánscrito-tamil), dejando intacto el tamil auténtico. Se distribuye como un grafo ONNX en versión FP32 y cuantizada dinámicamente a INT8, junto con dos diccionarios FST (uno sánscrito de 648.251 entradas y otro tamil nativo de 168.555 entradas).
+Manipravaalifier SLP1 es un modelo compacto desarrollado por sanskrit-coders para restaurar palabras sánscritas que han sido degradadas al escribirse en escritura tamil (deficiente para representar el sánscrito) y luego transliteradas a devanagari mediante `sanscript::tamil::transliterate_tamil`. El modelo actúa como un etiquetador de ediciones (edit-tagger) y deja intacto el texto tamil nativo, resolviendo un problema clásico de los corpus híbridos manipravāḷa, donde coexisten préstamos sánscritos y palabras tamil.
 
-La arquitectura es una conformer bidireccional del tipo "edit-tagger" denominada Extended-SLP1, con una cabeza de identificación de idioma sánscrito/tamil. El tamaño del repositorio es de 0,1 GB y está pensado para inferencia en CPU, sin necesidad de GPU. La relevancia actual reside en que, a diferencia de la transliteración mecánica o la de tablas manuales, combina una red neuronal con diccionarios FST para reducir el CER del 6,39% al 1,32% sobre textos reales no vistos, sin falsos positivos en tamil puro (0 de 56).
+Se distribuye como grafos ONNX en FP32 (49,9 MB) e INT8 dinámico (13,5 MB), junto con dos diccionarios FST en formato Extended-SLP1: uno sánscrito de 648.251 entradas y otro tamil nativo de 168.555 entradas. La inferencia está pensada para CPU y se integra en una CLI escrita en Rust.
 
-Se trata de un lanzamiento reciente (creado y actualizado el 29 de diciembre de 2026) con licencia MIT, orientado a desarrolladores y filólogos que trabajan con corpus indicios y necesitan corrección lingüística de alta precisión en un flujo de transliteración.
+Es relevante ahora porque ofrece una alternativa neuronal ligera (44,1 ms de latencia en CPU) a las herramientas basadas en tablas manuales, con una mejora sustancial en precisión y recall de ediciones de palabra sobre textos reales no vistos (F1 de 84,21 % frente a 32,58 % de la implementación heredada).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Conformer bidireccional (Extended-SLP1 Edit-Tagger) con cabeza de identificación sánscrito/tamil |
+| Arquitectura | Extended-SLP1 Bidirectional Conformer Edit-Tagger (8 capas) con cabeza de identificacion sánscrito/tamil |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP32 y cuantización dinámica INT8 |
-| Idiomas soportados | sánscrito (sa), tamil (ta) |
+| Tipos de cuantizacion | FP32 y INT8 dinamico |
+| Idiomas soportados | sa (sánscrito), ta (tamil) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (opset 18) y ONNX INT8; diccionarios FST |
+| Formato de pesos | ONNX (opset 18); diccionarios FST en Extended-SLP1 |
 
 ## Arquitectura y entrenamiento
 
-El modelo implementa una conformer bidireccional "edit-tagger" que etiqueta cada posición de la secuencia para decidir qué ediciones aplicar sobre el texto transliterado, apoyándose en una cabeza de clasificación para distinguir sánscrito de tamil nativo. Se acompaña de dos diccionarios FST compilados: `sanskrit.fst` (648.251 entradas, a partir de Monier-Williams, Apte, Śabdasāgara y stems de `doc_curation`) y `tamil_native.fst` (168.555 entradas, a partir del Madras University Tamil Lexicon, CRE-A y el *Nālāyira Divya Prabandham*). El pipeline usa un códec Extended-SLP1 descrito en `codec_spec.json`.
+El modelo es un Conformer bidireccional de 8 capas que opera sobre la representacion Extended-SLP1 y genera etiquetas de edicion, acompanadas de una cabeza auxiliar que distingue palabras sánscritas de tamil nativo. Se entrega como un grafo ONNX unico en FP32 (49,9 MB) y una version cuantizada dinamicamente a INT8 (13,5 MB). La decodificacion se apoya en dos diccionarios FST compilados: el sánscrito (648.251 entradas, a partir de Monier-Williams, Apte, Śabdasāgara y datos de `doc_curation`) y el tamil nativo (168.555 entradas, a partir del Madras University Tamil Lexicon, CRE-A y el *Nālāyira Divya Prabandham*).
 
-La información de entrenamiento disponible procede del kernel de Kaggle `vishvasvasuki/manipravaalifier-slp1-conformer-train` y del dataset `vishvasvasuki/manipravaalifier-slp1-data`. No se detalla en la model card el número exacto de tokens de entrenamiento, la composición del dataset ni si se empleó RLHF o DPO. La innovación principal es híbrida: la red neuronal sobre ONNX combinada con los dos FST bidireccionales, lo que permite restaurar no solo palabras sánscritas completas sino también raíces sánscritas dentro de palabras híbridas con flexión tamil.
+El entrenamiento se realizo durante 9 epocas sobre 114.409 secuencias enriquecidas con diccionarios, segun el informe de entrenamiento incluido en el repositorio. No se dispone de informacion sobre el numero total de tokens procesados, la composicion exacta del dataset ni si se aplicaron fases de RLHF o DPO; los artefactos `train_report.json`, `eval_report.json` y `codec_spec.json` recogen los detalles de arquitectura y evaluacion.
 
 ## Capacidades
 
-- Restauración de palabras sánscritas deformadas tras escribir en escritura tamil y transliterar a devanagari.
-- Detección y preservación de tamil nativo (sin falsos positivos reportados en la evaluación de 56 casos de tamil puro).
-- Manejo de palabras híbridas manipravala: identifica raíces sánscritas dentro de palabras con terminaciones morfológicas tamil.
-- Etiquetado de ediciones carácter a carácter y nivel de palabra (edit-tagger).
-- Inferencia en CPU con dos variantes de precisión (FP32 y INT8 dinámico).
-- Integración con flujos de transliteración basados en `sanscript::tamil::transliterate_tamil`.
-- No se reportan capacidades de generación libre de texto, chat, tool calling, agentes ni razonamiento multi-paso; su ámbito es específicamente la corrección de transliteración.
+- Restauracion de palabras sánscritas degradadas por transcripcion tamil-devanagari, incluidas raices sánscritas dentro de palabras hibridas con flexión tamil.
+- Clasificacion de tokens entre sánscrito y tamil nativo mediante la cabeza de identificacion.
+- Transliteracion y normalizacion en el espacio Extended-SLP1.
+- Operacion en CPU con latencia baja (44,1 ms en la evaluacion indicada).
+- Procesamiento por lotes de secuencias (3.142 secuencias en la validacion de *Rahasyatraya-sāra*).
+- Integracion mediante CLI en Rust y exportacion ONNX para otras runtimes.
+- Uso de diccionarios FST como capa de postproceso.
 
 ## Casos de uso
 
-- Limpieza de corpus manipravala para edición filológica digital: aplicar el modelo tras la transliteración tamil→devanagari para restituir la ortografía sánscrita y reducir el CER del 6,39% al 1,32% en textos reales no vistos.
-- Normalización de corpus devanagari procedentes de fuentes tamil-escribanas, mejorando la calidad de vocabulario para entrenamiento posterior de modelos lingüísticos en sánscrito.
-- Búsqueda y recuperación documental sobre textos híbridos: la restauración ortográfica permite indexar correctamente las palabras sánscritas en un motor de búsqueda léxica antes de consultar.
-- Pipeline de digitalización de manuscritos impresos en tamil con abundante léxico sánscrito, donde la transliteración mecánica produce formas irreconocibles y el modelo corrige con 79,42% de F1 en edición de palabras.
-- Integración en herramientas de anotación (por ejemplo, editores de texto con pipeline CLI en Rust) para que traductores revisen las sugerencias del modelo, que decide de forma explícita qué posiciones editar.
-- Procesamiento en servidores sin GPU: al ser ONNX compacto con cuantización INT8, puede ejecutarse en entornos con CPU y baja latencia (51,0 ms de referencia) para validación masiva de corpus.
-- Preprocesamiento de texto en educación o estudios religiosos (por ejemplo, comentarios como el *Rahasyatraya-sāra*), donde se requiere precisión carácter a carácter con falsos positivos nulos en tamil.
+- Edicion digital de textos manipravāḷa: restauracion automatica de pasajes sánscritos mal transliterados en corpus históricos tamil, dejando intacto el tamil nativo del mismo documento.
+- Correccion de corpus académicos: procesamiento en lote de ediciones de textos como el *Rahasyatraya-sāra* para reducir errores de transcripcion antes de la publicacion.
+- Normalizacion de datos para entrenamiento de modelos lingüísticos: limpiar corpus mixtos sánscrito-tamil antes de alimentar modelos mayores.
+- Herramientas de linea de comandos para filologos: uso de la CLI `manipravaalifier` para reparar ficheros de texto con un comando directo, sin requerir GPU.
+- Integracion en pipelines de digitalizacion: conversien de material escaneado y transliterado a sánscrito correcto dentro de flujos automatizados en servidores sin aceleracion grafica.
+- Investigacion diacronica: analisis de palabras hibridas con raiz sánscrita y flexión tamil para estudiar procesos de prestamo lexico.
+- Aplicaciones educativas: asistencia a estudiantes de sánscrito y tamil en la lectura de textos bilingües con transliteracion incierta.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre `eval/gold_benchmark.toml` con textos reales 100% no vistos:
+Evaluacion sobre `eval/gold_benchmark.toml` con textos reales no vistos:
 
 | Motor | CER ↓ | WER ↓ | Word Edit Prec ↑ | Word Edit Rec ↑ | Word Edit F1 ↑ | Pure Tamil FP ↓ | Latencia CPU |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| No-op (transliteración tamil cruda) | 6,39% | 37,27% | 100,00% | 0,00% | 0,00% | 0 / 56 | 0,10 ms |
-| Legacy `sanscript::tamil::manipravaalify` (`manual.tsv`) | 4,97% | 29,81% | 87,80% | 20,00% | 32,58% | 0 / 56 | 0,75 ms |
-| Neural ONNX + dual FST | 1,32% | 10,14% | 83,03% | 76,11% | 79,42% | 0 / 56 | 51,0 ms |
+| No-op (transliterate_tamil directo) | 6,39 % | 37,27 % | 100,00 % | 0,00 % | 0,00 % | 0 / 56 | 0,08 ms |
+| Legacy sanscript manipravaalify (manual.tsv) | 4,97 % | 29,81 % | 87,80 % | 20,00 % | 32,58 % | 0 / 56 | 0,75 ms |
+| Neural ONNX v0.2.0 (1 pasada, sin FST) | 1,15 % | 8,07 % | 87,73 % | 79,44 % | 83,38 % | 0 / 56 | 48,7 ms |
+| Neural ONNX v0.2.0 + FST dual | 1,13 % | 7,87 % | 88,89 % | 80,00 % | 84,21 % | 0 / 56 | 44,1 ms |
 
-Validación *Rahasyatraya-sāra* (3.142 secuencias): F1 de edición de caracteres del 93,77% con FPR de caracteres tamil del 0,10%.
-
-No se han publicado otros benchmarks (por ejemplo, MMLU, HumanEval o GSM8K) en la información disponible; el modelo no es de propósito general.
+Validacion held-out sobre *Rahasyatraya-sāra* (3.142 secuencias): F1 de edicion por caracter del 96,25 % (precisión 95,49 %, recall 97,02 %) con una tasa de falsos positivos en caracteres tamil del 0,044 %.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: el modelo se distribuye como ONNX FP32 (~0,1 GB de repositorio) y ONNX INT8 de un solo archivo, optimizado para CPU.
-- VRAM estimada: no disponible, ya que el diseño es CPU-first y no requiere GPU para funcionar.
-- GPUs recomendadas: no aplica; no hay recomendaciones de GPU en la documentación. Cualquier GPU con soporte ONNX Runtime podría ejecutarlo, pero no se reportan cifras.
-- Consumo en GPU de consumo (RTX 4090, etc.): no aplica como requisito; el tamaño es muy reducido y cabe con holgura en cualquier GPU si se desea, aunque no hay datos de rendimiento en GPU.
-- Opciones de despliegue: ONNX Runtime (formato nativo); CLI Rust `indic-transliteration/manipravaalifier` con subcomandos `download-model` y `run`; no se documenta integración con vLLM, llama.cpp, Ollama ni TGI (no son formatos aplicables).
-- Latencia y throughput: latencia de CPU de 51,0 ms por referencia en el benchmark; throughput no disponible.
+- Inferencia en CPU sin GPU dedicada; la latencia medida es de 44,1 ms por secuencia en el benchmark indicado.
+- Memoria: el artefacto FP32 ocupa 49,9 MB y el INT8 13,5 MB, por lo que cabe holgadamente en cualquier maquina.
+- GPU: no disponible en la informacion proporcionada; el modelo esta disenado explicitamente para CPU.
+- Cualquier GPU consumer o profesional puede cargar el grafo ONNX, aunque no es el caso de uso previsto.
+- Despliegue previsto: CLI en Rust (`manipravaalifier`) y cualquier runtime ONNX; no se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Throughput no publicado; a partir de la latencia medida serian aproximadamente 22 secuencias por segundo en un solo hilo, sujeto a la configuracion.
 
 ## Comparativa con modelos similares
 
-| Método | Enfoque | CER ↓ | Word Edit F1 ↑ | Falsos positivos en tamil puro | Licencia | Disponibilidad |
-|---|---|---:|---:|---:|---|---|
-| `manipravaalifier-slp1` | Conformer ONNX + dual FST | 1,32% | 79,42% | 0 / 56 | MIT | Hugging Face + GitHub |
-| `sanscript::tamil::manipravaalify` (`manual.tsv`) | Tablas manuales | 4,97% | 32,58% | 0 / 56 | No disponible (depende de la librería) | Librería Rust `sanscript` |
-| `transliterate_tamil` (no-op) | Transliteración mecánica | 6,39% | 0,00% | 0 / 56 | No disponible (depende de la librería) | Librería Rust `sanscript` |
-| Modelos neuronales de transliteración Indic genéricos | Seq2seq | no disponible | no disponible | no disponible | no disponible | no disponible |
+El unico comparable presente en la informacion es la implementacion heredada de `sanscript::tamil::manipravaalify`:
 
-La comparativa se limita a los métodos evaluados en el mismo benchmark; no hay otras alternativas con cifras comparables publicadas en la información disponible.
+| Modelo | Planteamiento | Word Edit F1 | CER | Pure Tamil FP | Licencia |
+|---|---|---:|---:|---:|---|
+| Manipravaalifier SLP1 + FST dual | Conformer ONNX + FST | 84,21 % | 1,13 % | 0 / 56 | MIT |
+| Manipravaalifier SLP1 (sin FST) | Conformer ONNX | 83,38 % | 1,15 % | 0 / 56 | MIT |
+| sanscript manipravaalify (legacy) | Tabla manual `manual.tsv` | 32,58 % | 4,97 % | 0 / 56 | MIT |
+| No-op (transliterate_tamil) | Ninguno | 0,00 % | 6,39 % | 0 / 56 | MIT |
+
+No se dispone de informacion sobre otros modelos publicos del mismo ambito para comparar.
 
 ## Limitaciones y advertencias
 
-- Es un modelo especializado en una única tarea (restauración de ortografía sánscrita tras transliteración tamil→devanagari); no sirve como modelo generativo general ni de conversación.
-- No se documenta el número de parámetros, la longitud máxima de contexto ni los datos de entrenamiento; conviene asumir capacidad secuencial limitada hasta verificar `config.json` y `codec_spec.json`.
-- El rendimiento depende de la calidad de los diccionarios FST y de la tabla `manual.tsv` heredada; palabras sánscritas raras o ausentes del léxico pueden quedar sin restaurar o corregirse de modo incorrecto.
-- La evaluación global es limitada: 56 casos de tamil puro para falsos positivos y un benchmark de texto manipravala; no se reportan métricas por dialecto, período o dominio.
-- Riesgo de alucinación léxica: el edit-tagger puede proponer formas sánscritas plausibles que no correspondan al original, aunque el F1 de edición de palabras es del 79,42%.
-- Licencia MIT: permite uso comercial y modificación con atribución; no obstante, las fuentes léxicas subyacentes (Monier-Williams, Apte, Śabdasāgara, Madras University Tamil Lexicon, CRE-A) tienen sus propias condiciones que conviene revisar antes de redistribuir los FST.
-- El proyecto tiene 0 descargas y 1 like en Hugging Face; es un lanzamiento muy reciente sin madurez ni comunidad verificada en producción.
-- No se documentan sesgos ni comportamiento en idiomas distintos de sánscrito y tamil.
+- El modelo es especifico de un par de lenguas y un espacio de codificacion (Extended-SLP1): no sirve para desambiguar otras escrituras indebidas del sánscrito.
+- El rendimiento se ha medido sobre 100 % textos reales no vistos, pero el conjunto de evaluacion y el conjunto de entrenamiento comparten dominios cercanos (textos vaisnavas, corpus lexicograficos); puede degradarse en dominios muy distintos.
+- El repositorio tiene un tamano de 0,1 GB; los FST y ONNX llevan las fuentes de conocimiento, por lo que la calidad depende tambien de la cobertura lexica de Monier-Williams, Apte, Śabdasāgara, Madras University Lexicon, CRE-A y el *Nālāyira Divya Prabandham*.
+- Riesgo de alucinacion: el etiquetador puede proponer ediciones que no correspondan al original si el contexto es ambiguo; se recomienda revision humana en textos críticos.
+- El detector de tamil nativo presenta una tasa de falsos positivos de 0,044 % en validacion; en volumenes muy grandes puede haber alguna cobertura incorrecta.
+- Uso comercial permitido por licencia MIT; no se mencionan restricciones adicionales.
+- No hay informacion sobre contexto maximo; debe comprobarse `codec_spec.json` del repositorio antes de procesar secuencias largas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/sanskrit-coders/manipravaalifier-slp1
-- Repositorio Rust y CLI: https://github.com/indic-transliteration/manipravaalifier
-- Dataset de entrenamiento en Kaggle: `vishvasvasuki/manipravaalifier-slp1-data`
-- Kernel de entrenamiento en Kaggle: `vishvasvasuki/manipravaalifier-slp1-conformer-train`
-- Referencia de `sanscript::tamil::transliterate_tamil` (citada en la model card; sin URL directa disponible)
-- Papel o blog del modelo: no disponible
+- Modelo en Hugging Face: https://huggingface.co/sanskrit-coders/manipravaalifier-slp1
+- Repositorio y CLI en Rust: https://github.com/indic-transliteration/manipravaalifier
+- Kaggle datos de entrenamiento: `vishvasvasuki/manipravaalifier-slp1-data`
+- Kaggle kernel de entrenamiento: `vishvasvasuki/manipravaalifier-slp1-conformer-train`

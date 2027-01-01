@@ -2,115 +2,121 @@
 
 ## Resumen
 
-RegNet (RegNetY) es una familia de redes neuronales convolucionales para clasificacion de imagenes presentada por Radosavovic et al. en 2020. Este repositorio de Hugging Face, publicado por el usuario `fastforks`, no aloja pesos propios: es una model card que describe el empaquetado del checkpoint oficial `regnety_160.tv2_in1k` (RegNetY-16GF entrenado en ImageNet-1k) dentro de la libreria `fastforks`, que descarga los pesos del autor original desde `download.pytorch.org` y los verifica mediante SHA-256.
+RegNetY (fastforks) es la implementación de la familia RegNetY de Radosavovic et al. (2020) dentro del framework fastforks, un runtime centrado en inferencia rápida de modelos de visión. El repositorio no aloja pesos propios: fastforks descarga los checkpoints oficiales de `torchvision` (`regnet_y_16gf-3e4a00f9.pth`) y los verifica mediante SHA-256. Se distribuye una única variante estable, `regnety_160.tv2_in1k@1`, orientada a clasificación de imágenes en ImageNet-1k con salida de logits.
 
-El modelo resuelve la tarea de clasificacion de imagenes en 1000 clases de ImageNet-1k a partir de una unica imagen RGB de 224x224 pixeles, devolviendo logits. Su interes actual no reside en la arquitectura (que data de 2020) sino en la infraestructura de inferencia que lo rodea: `fastforks` ofrece backends `portable` y `kernels` (kernels CUDA propios) con mejoras de velocidad de hasta 6,5x frente al codigo original en fp32, ademas de comprobaciones de paridad numerica contra la implementacion de referencia de `pytorch/vision`.
+La propuesta técnica no es una arquitectura nueva, sino un runtime alternativo con dos backends (portable y kernels CUDA propios) que reduce latencias de inferencia a 2,63 ms en modo portable y 1,70 ms con kernels sobre una RTX 5060 Ti, frente a 12,1 ms del código original en fp32. La entrada está fijada a 224x224 píxeles y el modelo reporta un top-1 del 83,70 % en 5000 imágenes aleatorias de validación de ImageNet-1k, con paridad numérica verificada contra el código de referencia.
 
-La relevancia practica es acotada: se trata de un clasificador de imagenes "clasico" de tipo CNN, util como baseline o componente en pipelines de vision, no de un modelo generativo ni multimodal. El repositorio tiene 12 descargas y 0 likes en el momento de la consulta, y la model card esta generada automaticamente por la herramienta `fastforks-card`.
+Es relevante ahora para desarrolladores que necesitan clasificación de imágenes en producción con baja latencia y footprint de memoria contenido (201–225 MiB asignados en GPU) sin depender de servidores de inferencia pesados. El proyecto fastforks está en fase temprana (37 descargas, 0 likes), lo que conviene tener presente al evaluarlo como dependencia estable.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | RegNetY (CNN con etapas residuales de convoluciones agrupadas y squeeze-excite) |
-| Parametros totales | no disponible (la variante es RegNetY-16GF; el numero exacto de parametros no se indica en la informacion) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision; entrada fija de 224x224) |
-| Tipos de cuantizacion | no disponible (la model card solo menciona ejecucion en fp16 y fp32) |
-| Idiomas soportados | no aplica (clasificacion de imagenes; etiquetas en ingles por ImageNet-1k) |
-| Licencia | codigo BSD-3-Clause; los pesos no tienen licencia separada declarada por los autores (la model card indica "other" / "see-model-card") |
-| Formato de pesos | `.pth` (PyTorch); no se ofrece safetensors ni GGUF |
+| Arquitectura | RegNetY: etapas residuales de convoluciones agrupadas con squeeze-and-excitation |
+| Parámetros totales | 68,8 M (denominación `16gf` de RegNetY, no confirmado en la información suministrada) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica; entrada de imagen fija de 224x224 (redimensionado a lado corto 232 y recorte central) |
+| Tipos de cuantización | fp32 y fp16 documentados; cuantizaciones enteras no disponibles |
+| Idiomas soportados | no aplica (modelo de visión; no hay idiomas declarados) |
+| Licencia | Código BSD-3-Clause; licencia de pesos no declarada por los autores, inferida como BSD-3-Clause por proceder de `torchvision` |
+| Formato de pesos | `.pth` (checkpoint PyTorch oficial de `torchvision`); descarga externa verificada por SHA-256 |
 
 ## Arquitectura y entrenamiento
 
-RegNetY es una CNN disenada mediante busqueda de arquitectura sobre un espacio de diseno parametrizado (ancho, profundidad, grupos de convolucion y factor de cuello de botella). La variante `regnety_160` emplea etapas residuales con convoluciones agrupadas y modulos squeeze-excite. La entrada es una imagen RGB redimensionada por el lado corto a 232 pixeles y recortada al centro a 224x224.
+RegNetY combina la búsqueda de diseño de redes RegNet (Radosavovic et al. 2020) con bloques residuales de convoluciones agrupadas y módulos squeeze-and-excitation. La variante servida es `regnety_160.tv2_in1k`, equivalente a `regnet_y_16gf` de torchvision preentrenada en ImageNet-1k (ILSVRC 2012) mediante el recetario de visión de torchvision (`tv2_in1k`). No se documentan RLHF, DPO ni entrenamiento adicional por parte de fastforks: el checkpoint es el oficial de los autores de torchvision.
 
-El entrenamiento se realizo sobre ImageNet-1k (ILSVRC 2012, clasificacion) segun la model card. No se detalla en la informacion proporcionada el numero de tokens (no aplica), la composicion exacta del dataset mas alla de ImageNet-1k, ni si hubo fases de ajuste fino adicionales. La innovacion tecnica destacable de este empaquetado no esta en el modelo sino en la infraestructura: backends `portable` y `kernels` con kernels CUDA propios (`cudnn_hacc`, `fvm_conv`, `fvm_extra`, `fvm_mb`, `fvm_r3`), verificacion SHA-256 de los pesos descargados y comprobacion de paridad numerica contra el codigo original (error maximo absoluto <= 0,002 en CPU fp32; error medio <= 0,02 y p99 <= 0,08 en GPU fp16).
+Las innovaciones relevantes de esta ficha son de runtime, no de modelo. fastforks ofrece el backend `portable` (implementación PyTorch) y el backend `kernels` con núcleos CUDA propios (`cudnn_hacc`, `fvm_conv`, `fvm_extra`, `fvm_mb`, `fvm_r3`, `dw_conv`, `torch_resize`), que se descargan precompilados desde `fastforks/kernel-libs`. La paridad numérica se comprueba contra el código original en el commit fijado: en CPU fp32 la diferencia máxima absoluta es ≤ 0,002; en GPU fp16 el error medio absoluto es ≤ 0,02 y el percentil 99 ≤ 0,08.
 
 ## Capacidades
 
-- Clasificacion de imagenes en 1000 clases de ImageNet-1k; salida como logits.
-- Entrada de una unica imagen RGB a resolucion fija 224x224 (redimensionado lado corto 232 + recorte central).
-- Ejecucion en CPU (fp32) y GPU (fp16 por defecto) con backends `portable` y `kernels`.
-- Seleccion automatica de backend (`mode="auto"`) segun mediciones registradas.
-- API de conveniencia: `result.top(5)` devuelve las 5 clases mas probables.
-- No soporta tool calling, agentes, razonamiento multi-paso, vision generativa, audio ni capacidades multilingues: es un clasificador discriminativo puro.
-- No dispone de modo "thinking" ni etiquetas think.
+- Clasificación de imágenes en las 1000 clases de ImageNet-1k; la salida son logits y el método `result.top(k)` devuelve las k clases más probables.
+- Inferencia con entrada fija de 224x224 píxeles (redimensionado a 232 en el lado corto y recorte central).
+- Ejecución en GPU con CUDA en fp16 como precisión por defecto, con modo fp32 disponible.
+- Selección automática de backend con `mode="auto"`, que elige `kernels` cuando está disponible y registra la decisión.
+- Ejecución compatible con `torch.compile` y exportación hasta TensorRT (engine fp16), con tiempos de preparación documentados.
+- No soporta tool calling, agentes, razonamiento multi-paso, visión generativa, audio ni capacidades multilingües: es un clasificador puro.
 
 ## Casos de uso
 
-- Clasificacion de imagenes en produccion: el modelo devuelve logits de ImageNet-1k con 83,7 % top-1 en validacion; adecuado como componente de etiquetado automatico en pipelines de ingestion de imagenes.
-- Baseline para investigacion en vision: sirve como referencia CNN clasica frente a modelos mas recientes (ViT, ConvNeXt) en experimentos comparativos, con la ventaja de un coste de inferencia bajo (1,87 ms por imagen con backend `kernels` en RTX 5060 Ti).
-- Filtrado y moderacion de contenido visual: clasificacion rapida de categorias de ImageNet para descartar o enrutar imagenes antes de un modelo mas costoso.
-- Preprocesado en sistemas de recuperacion de imagenes: generar etiquetas de clase que alimenten indices o busquedas por categoria.
-- Despliegue en hardware consumer: con 0,3 GiB de memoria pico en fp16 cabe en GPUs de gama media; util para demos, prototipos y entornos con recursos limitados.
-- Evaluacion de infraestructura de inferencia: el repositorio incluye mediciones comparativas de backend `portable`, `kernels`, `torch.compile` y TensorRT, por lo que sirve para validar stacks de aceleracion en GPUs nuevas (probado en sm_120, RTX 5060 Ti).
-- Extraccion de caracteristicas (con matices): aunque la model card solo documenta la salida de logits, la red puede emplearse como extractor de caracteristicas, si bien esta capacidad no esta verificada en la informacion disponible.
+- Moderación de contenido en pipelines de subida de imágenes: el modelo clasifica una imagen en 2,63 ms (portable) o 1,70 ms (kernels) por petición en una RTX 5060 Ti, lo que permite filtrar en línea imágenes sospechosas antes de almacenarlas.
+- Etiquetado automático de catálogos de comercio electrónico: con un top-1 del 83,7 % sobre ImageNet-1k se puede preasignar categoría a fotografías de producto y reservar la revisión humana para casos de baja confianza.
+- Clasificación en el borde con restricciones de memoria: 201–225 MiB de memoria asignada en GPU en fp16 permiten ejecutar el modelo en GPUs de gama media o en equipos con presupuesto de VRAM reducido.
+- Deduplicación y organización de archivos fotográficos: el modelo asigna una etiqueta de dominio por imagen para construir índices de búsqueda semántica básica sobre grandes colecciones.
+- Servidores de inferencia con presupuesto de latencia estricto: la combinación de backend `kernels` (1,70 ms) o TensorRT (1,78 ms) reduce la latencia en un 7,1x respecto al código original en fp32, útil en endpoints síncronos de clasificación.
+- Investigación comparativa de runtimes: el proyecto incluye protocolo y medidas de paridad numérica contra el código original, por lo que sirve como banco de pruebas para medir el impacto de checkpoints alternativos en inferencia CUDA.
+- Integración en entornos Python sin servidores especializados: la API `classification.load(...)` instalada con `pip install fastforks` permite clasificar una imagen con una sola llamada dentro de un script existente.
 
 ## Benchmarks y rendimiento
 
-Precision en ImageNet-1k val (5000 imagenes aleatorias, top-1 / top-5 %):
+Precisión sobre ImageNet-1k (validación, 5000 imágenes aleatorias, top-1 / top-5 %):
 
 | Variante | Original fp32 | Original fp16 | Portable | Portable fp32 | Kernels |
 |---|---|---|---|---|---|
 | `regnety_160.tv2_in1k` | 83,62 / 96,56 | 83,62 / 96,54 | 83,64 / 96,64 | 83,62 / 96,64 | 83,70 / 96,64 |
 
-Latencia y memoria (entrada 224x224, RTX 5060 Ti 16 GB, sm_120):
+Tiempo de inferencia sintética a 224x224 en RTX 5060 Ti 16 GB (sm_120), fp16 salvo indicación:
 
-| Modelo | Tiempo original fp32 | Original | Portable | Kernels | Aceleracion kernels vs original | Memoria pico (MiB, alloc/reserved) original / portable / kernels |
+| Variante | Original fp32 | Original | Portable | Kernels | Aceleración kernels |
+|---|---|---|---|---|---|
+| `regnety_160.tv2_in1k` | 12,1 ms | 12,2 ms | 2,63 ms | 1,70 ms | 7,1x vs original; 1,5x vs portable |
+
+Tiempo de carga y primera llamada:
+
+| Variante | Carga original | Carga portable | Carga kernels | 1ª llamada original | 1ª llamada portable | 1ª llamada kernels |
 |---|---|---|---|---|---|---|
-| `regnety_160.tv2_in1k` | 12,1 ms | 12,2 ms | 8,08 ms | 1,87 ms | 6,5x vs original, 4,3x vs portable | 512/524 · 208/250 · 202/276 |
+| `regnety_160.tv2_in1k` | 3,07 s | 1,34 s | 1,46 s | 0,48 s | 0,18 s | 0,04 s |
 
-Comparativa con `torch.compile` y TensorRT:
+Compilación y TensorRT (mismo hardware):
 
-| Modelo | Portable | Compile | TensorRT (fp16) | Kernels | Preparacion compile (cold) | ONNX + engine build | Memoria pico portable / compile / kernels / TensorRT |
-|---|---|---|---|---|---|---|---|
-| `regnety_160.tv2_in1k` | 8,08 ms | 5,42 ms | 1,78 ms | 1,87 ms | 8,01 s | 28,1 s | 208/250 · 236/290 · 202/276 · 364/420 MiB |
+| Variante | Portable | Compile | TensorRT fp16 | Kernels | Preparación compile (1ª llamada en frío) | Preparación ONNX + engine |
+|---|---|---|---|---|---|---|
+| `regnety_160.tv2_in1k` | 2,63 ms | 5,42 ms | 1,78 ms | 1,70 ms | 8,01 s | 28,1 s |
 
-Arranque y primera llamada:
+Memoria pico (asignada / reservada, MiB):
 
-| Modelo | Carga original / portable / kernels | Primera llamada original / portable / kernels |
-|---|---|---|
-| `regnety_160.tv2_in1k` | 3,07 s / 2,94 s / 2,74 s | 0,48 s / 0,24 s / 0,05 s |
+| Variante | Original | Portable | Kernels | Compile | TensorRT (engine + torch) |
+|---|---|---|---|---|---|
+| `regnety_160.tv2_in1k` | 512 / 524 | 225 / 312 | 201 / 274 | 236 / 290 | 364 / 420 |
 
-Paridad con el codigo original: CPU fp32 max |diff| <= 0,002; GPU fp16 (portable y kernels) media |diff| <= 0,02 y p99 <= 0,08 sobre los logits.
+Las medidas se registraron el 6 de noviembre de 2026 sobre una NVIDIA GeForce RTX 5060 Ti con torch 2.14.1+cu130 y fastforks 939adfe8 (portable y kernels) y 7c91993 (portable fp32). No se han publicado comparaciones con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 0,3 GiB de memoria pico asignada en fp16 con backend portable en RTX 5060 Ti 16 GB (0,3 GiB reservada). Con TensorRT el pico conjunto (engine + torch) es de 364/420 MiB.
-- GPU recomendadas: cualquier GPU NVIDIA con soporte CUDA reciente; probado en RTX 5060 Ti 16 GB (sm_120). El backend `kernels` requiere un kernel precompilado para la arquitectura de la GPU y un driver NVIDIA reciente; si no existe, lanza `BackendUnavailableError` sin fallback silencioso.
-- Cabe holgadamente en GPU consumer: 0,3 GiB en fp16 deja margen amplio en tarjetas de 4 GB o superiores.
-- Opciones de despliegue: libreria `fastforks` (`pip install fastforks`), backends `portable` y `kernels`, `torch.compile` y TensorRT (via ONNX). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a un clasificador de este tipo).
-- Latencia y throughput: 1,87 ms por imagen con `kernels`, 1,78 ms con TensorRT fp16, 5,42 ms con `torch.compile` y 8,08 ms con portable en RTX 5060 Ti. El throughput no se reporta explicitamente, pero a 1,87 ms/imagen equivale a unas 535 imagenes/s en esa GPU con backend `kernels`.
+- VRAM estimada: 225 MiB asignados / 312 reservados en portable fp16; 201 / 274 MiB con kernels; 512 / 524 MiB en el código original fp32. Es decir, menos de 0,5 GiB en todos los modos.
+- GPU recomendadas: cualquier NVIDIA con CUDA reciente; el backend `kernels` requiere un núcleo precompilado descargado de `fastforks/kernel-libs` para la arquitectura de GPU concreta. Las medidas publicadas son en RTX 5060 Ti 16 GB (sm_120). Para A100, H100 o RTX 4090 no hay datos específicos disponibles.
+- Cabe en cualquier GPU consumer con 1 GiB de VRAM disponible o más, incluidas GPUs de gama de entrada; el ejecutor portable funciona también en CPU.
+- Opciones de despliegue: `fastforks` con backends `portable` (PyTorch) y `kernels` (CUDA), `torch.compile` y exportación a ONNX con engine TensorRT fp16. No se documenta integración con vLLM, llama.cpp, Ollama ni TGI (herramientas orientadas a modelos de lenguaje).
+- Latencia y throughput: 2,63 ms (portable) y 1,70 ms (kernels) por imagen a 224x224 en RTX 5060 Ti; 1,78 ms con TensorRT fp16. El throughput en imágenes por segundo no está publicado explícitamente, pero se deriva del tiempo por petición.
+- Advertencias de despliegue: el backend `kernels` lanza `BackendUnavailableError` si no existe un binario compatible con la GPU y nunca recurre silenciosamente al backend portable.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Entrada | Top-1 ImageNet-1k | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto / entrada | Precisión ImageNet-1k top-1 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| RegNetY-16GF (este repo) | no disponible (variante 16GF) | 224x224 | 83,70 % (kernels) | BSD-3-Clause (codigo); pesos sin licencia separada | Hugging Face (model card, pesos en download.pytorch.org) |
-| Otras variantes RegNetY (p. ej. 800MF, 3.2GF) | no disponible en esta informacion | 224x224 | no disponible | BSD-3-Clause (codigo) | torchvision / fastforks |
-| ViT, ConvNeXt y otros clasificadores de ImageNet | no disponible en esta informacion | variable | no disponible | variable | variable |
+| RegNetY (fastforks, variante 160) | no disponible (denominación 16gf) | imagen 224x224 | 83,70 % (5000 imágenes, kernels) | BSD-3-Clause (código; pesos asumidos) | Hugging Face (`fastforks/regnet`), pesos externos de torchvision |
+| RegNetY 16GF (torchvision) | 68,8 M (no confirmado en la ficha) | imagen 224x224 | 83,62 % (5000 imágenes, fp32) según medidas del propio proyecto | BSD-3-Clause | `pytorch/vision` |
+| Eficientes alternativos (ResNet-50, ConvNeXt) | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone en la informacion proporcionada de datos de benchmarks de modelos alternativos para una comparativa cuantitativa fiable; la comparacion con ViT o ConvNeXt queda como referencia cualitativa de categoria.
+No se han incluido en la información suministrada datos de modelos comparables de terceros; la única comparativa con cifras es contra el propio `torchvision` original, cuyas precisiones figuran en la tabla de benchmarks. Cualquier otra comparación con ResNet, ConvNeXt o EfficientNet queda fuera de lo aportado.
 
 ## Limitaciones y advertencias
 
-- Modelo puramente discriminativo: no genera texto, no razona, no soporta tool calling ni agentes; cualquier uso fuera de clasificacion de imagenes no esta soportado.
-- Restringido a las 1000 clases de ImageNet-1k; no reconoce categorias fuera de ese vocabulario y hereda los sesgos de etiquetado y de representacion del dataset ILSVRC 2012.
-- Entrada fija de 224x224 con un preprocesado concreto (redimensionado lado corto 232 + recorte central); desviarse de ese protocolo puede degradar la precision.
-- Licencia ambigua: el codigo es BSD-3-Clause, pero los autores no declaran una licencia separada para los pesos; la model card indica "other" / "see-model-card" y recomienda revisar las condiciones antes de cualquier uso. El uso comercial figura como "yes" en la tabla de variantes, asumiendo BSD-3-Clause del codigo, pero conviene verificarlo.
-- El repositorio no aloja pesos: depende de la disponibilidad de `download.pytorch.org` y de la integridad SHA-256 registrada; si el enlace original cambia o desaparece, el modelo no se puede cargar.
-- El backend `kernels` exige un kernel precompilado para la arquitectura de GPU concreta y un driver reciente; en arquitecturas no soportadas falla con `BackendUnavailableError` (sin fallback silencioso), lo que puede romper despliegues en hardware no probado.
-- Riesgo de alucinacion: no aplica en el sentido generativo, pero si existe riesgo de clasificaciones erroneas con alta confianza en imagenes fuera de distribucion.
-- La model card esta generada automaticamente (`fastforks-card`) y algunos campos (parametros totales, cuantizacion, idiomas) no estan cubiertos; la documentacion de la precision se basa en una muestra de 5000 imagenes, no en el conjunto completo de validacion.
+- Sesgos: el modelo está entrenado exclusivamente con ImageNet-1k; hereda los sesgos de etiquetado y cobertura de ese dataset (personas, objetos y contextos no representados tendrán confianza baja o errónea). No se documentan evaluaciones de sesgo específicas.
+- Alucinación: al ser un clasificador, no "alucina" texto, pero puede producir etiquetas incorrectas con confianza alta en distribuciones fuera de dominio; conviene aplicar umbral sobre la probabilidad top-1 o servir un conjunto de rechazo.
+- Limitaciones de entrada: la entrada es fija a 224x224 con redimensionado a lado corto 232 y recorte central, lo que puede descartar contenido relevante en imágenes con aspecto extremo.
+- Cobertura léxica: la salida se limita a las 1000 clases de ImageNet-1k; no hay detección de cajas, segmentación ni descripción textual.
+- Licencia: aunque `license_name` es "see-model-card", los autores del checkpoint no declaran una licencia separada de pesos; el proyecto asume BSD-3-Clause a partir del código de `torchvision`. Antes de uso comercial conviene verificar la cadena de licencias y documentar dicha suposición.
+- Madurez del proyecto: versión de desarrollo temprana (37 descargas, 0 likes), sin garantías de estabilidad de API; conviene fijar la versión de `fastforks` y del commit del kernel en producción.
+- Dependencia del backend CUDA: el modo `kernels` depende de núcleos precompilados para la arquitectura de GPU y de drivers NVIDIA recientes; en entornos sin ese binario hay que usar el backend portable o una GPU compatible.
+- No se reportan métricas en datasets adicionales, ni evaluación de robustez ante adversarios, ni de rendimiento en precisión fp8 o int8.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/fastforks/regnet
-- Codigo de fastforks: https://github.com/kleinicke/fastforks
-- Kernels backend: https://huggingface.co/fastforks/kernels
-- Benchmarks y protocolo: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
-- Fichero card.toml con hashes completos: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/classification/models/regnet/card.toml
-- Pesos originales: https://download.pytorch.org/models/regnet_y_16gf-3e4a00f9.pth
-- Codigo original (pytorch/vision, commit 1f1a920d685d): https://github.com/pytorch/vision
-- Licencia original: https://github.com/pytorch/vision/blob/1f1a920d685d46dfbe187934b785b7ecb7a182f2/LICENSE
+- Repositorio en Hugging Face: https://huggingface.co/fastforks/regnet
+- Checkpoint oficial de torchvision (pesos de terceros): https://download.pytorch.org/models/regnet_y_16gf-3e4a00f9.pth
+- Código de fastforks: https://github.com/kleinicke/fastforks
+- Definición del modelo en fastforks (`card.toml`): https://github.com/kleinicke/fastforks/blob/main/src/fastforks/classification/models/regnet/card.toml
+- Documentación de benchmarks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
+- Núcleos CUDA precompilados: https://huggingface.co/fastforks/kernel-libs
+- Código original (`pytorch/vision`, commit fijado): https://github.com/pytorch/vision
+- Licencia de `torchvision`: https://github.com/pytorch/vision/blob/1f1a920d685d46dfbe187934b785b7ecb7a182f2/LICENSE

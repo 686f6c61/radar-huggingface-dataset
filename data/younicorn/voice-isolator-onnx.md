@@ -2,93 +2,98 @@
 
 ## Resumen
 
-voice-isolator-ONNX es una exportación a formato ONNX del modelo inworld/voice-isolator, desarrollado originalmente por Inworld AI y redistribuido por el usuario Younicorn. Se trata de un modelo de audio-a-audio especializado en aislamiento de voz y supresión de ruido, capaz de procesar audio a 48 kHz en banda completa y en modo streaming, lo que lo hace apto para aplicaciones en tiempo real.
+`Younicorn/voice-isolator-ONNX` es una conversión a formato ONNX del modelo de voz `inworld/voice-isolator`, publicado por el usuario Younicorn (no vinculado al autor original). Su propósito es el aislamiento de voz y la supresión de ruido en audio de banda completa a 48 kHz, con soporte para procesamiento en streaming. La contribución principal radica en empaquetar todas las precisiones (fp32, fp16 y q8f16) en un único repositorio con grafos ONNX y pesos externos, de modo que cualquier programa basado en ONNX Runtime (Python, C++, C#, transformers.js) pueda cargarlos directamente.
 
-El modelo no es un modelo de lenguaje, sino un sistema de mejora de habla (speech enhancement) que separa la voz del ruido de fondo en una señal de audio. La versión publicada en este repositorio ofrece únicamente los grafos ONNX en precisión fp32 (257 MB), con pesos externos en archivos `*.onnx_data`, lo que permite su carga directa desde cualquier runtime compatible con ONNX (Python, C++, C#, transformers.js, onnxruntime-web con WebGPU o WASM).
+El modelo está cuantizado a 8 bits en pesos con cómputo en float16 (q8f16), lo que reduce el tamaño a 71 MB con una fidelidad del 1.000 respecto al grafo float32 de referencia. Es relevante ahora porque permite desplegar aislamiento de voz en entornos muy restringidos —navegador con WebGPU/WASM, CPU o GPU de consumo— sin sacrificar calidad medible frente al modelo original en float32.
 
-Su relevancia actual radica en la portabilidad: al estar en ONNX, puede desplegarse tanto en servidores con GPU como en navegador o dispositivos de borde sin depender del framework original. El repositorio ocupa 0,3 GB y se distribuye bajo licencia Apache 2.0, la misma del modelo base.
+La licencia Apache 2.0 y la compatibilidad con ONNX Runtime hacen de esta versión una alternativa práctica para integración en aplicaciones web y pipelines de audio en tiempo real.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de audio-a-audio para aislamiento de voz; arquitectura interna del modelo base no detallada en la informacion proporcionada) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de audio; procesa audio a 48 kHz en banda completa, en modo streaming) |
-| Tipos de cuantizacion | unicamente fp32 (float32); el autor indica que las variantes que perdian calidad o no aportaban nada fueron eliminadas |
-| Idiomas soportados | no disponible (modelo de audio independiente del idioma) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | ONNX con pesos externos (`*.onnx_data`); nombres `onnx/{component}_{precision}.onnx` |
+| Arquitectura | no disponible |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | fp32 (float32), fp16 (float16), q8f16 (pesos 8-bit, cómputo float16) |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | ONNX con pesos externos (`*.onnx_data`) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base inworld/voice-isolator ni los datos de entrenamiento utilizados. Lo que si se especifica es que el modelo opera sobre audio a 48 kHz en banda completa y soporta procesamiento en streaming, lo que implica una arquitectura capaz de procesar tramas de audio de forma incremental con latencia controlada.
+La información disponible no detalla la arquitectura interna del modelo base `inworld/voice-isolator` ni de esta conversión. Se sabe que es un modelo audio-a-audio orientado a aislamiento de voz, con procesamiento de banda completa a 48 kHz y capacidad de streaming, pero no se especifica si la arquitectura subyacente es un transformer, una red convolucional, un modelo híbrido o de otro tipo.
 
-La exportación a ONNX mantiene la fidelidad del grafo fp32 como referencia (similitud coseno = 1 respecto a si mismo). El autor indica que se midieron otras precisiones y se descartaron las que perdian calidad o no ofrecian ventajas, por lo que solo se publica fp32. No se proporciona informacion sobre el numero de tokens o horas de audio de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de ajuste fino o refuerzo.
+Tampoco se documentan los datos de entrenamiento, el número de tokens o frames empleados, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO (habitualmente inaplicables a modelos de audio de este tipo). La innovación técnica documentada es la conversión a ONNX en múltiples precisiones con pesos externos, manteniendo fidelidad 1.000 frente al grafo float32 de referencia en los casos fp16 y q8f16.
 
 ## Capacidades
 
-- Aislamiento de voz: separa la voz humana del ruido de fondo en una senal de audio.
-- Supresion de ruido (noise suppression) y denoising de habla.
-- Mejora de habla (speech enhancement) a 48 kHz en banda completa.
-- Procesamiento en streaming: apto para audio en tiempo real.
-- Ejecucion en multiples entornos: Python, C++, C#, transformers.js, navegador con onnxruntime-web (WebGPU y WASM, version 1.30 o superior).
-- No es un modelo de lenguaje: no genera texto, no soporta tool calling ni razonamiento multi-paso.
+- Aislamiento de voz: separa la voz humana del ruido de fondo en audio de banda completa a 48 kHz.
+- Supresión de ruido: reduce ruido ambiente y artefactos en señales de voz.
+- Procesamiento en streaming: apto para aplicaciones en tiempo real.
+- Audio-a-audio: procesa señal de audio y devuelve audio procesado.
+- Compatibilidad nativa con ONNX Runtime: carga directa en Python, C++, C#, transformers.js.
+- Ejecución en navegador mediante onnxruntime-web 1.30 o superior (WebGPU y WASM).
+- Ejecución en GPU (CUDA) y CPU.
+- Multilingüe a nivel de señal: no depende del idioma, aunque no se documentan idiomas concretos.
+- Tool calling / function calling: no disponible (no aplica a este tipo de modelo).
+- Capacidades de agente o razonamiento multi-paso: no disponibles (no aplica).
 
 ## Casos de uso
 
-- Videollamadas y conferencias en tiempo real: el modelo puede integrarse en el pipeline de audio del cliente para eliminar ruido ambiental (teclados, ventiladores, trafico) antes de enviar la senal al servidor, gracias a su modo streaming y a 48 kHz de banda completa.
-- Edicion de podcast y grabacion: limpieza de pistas de voz grabadas en entornos no controlados, eliminando ruido de fondo sin degradar la calidad de la voz.
-- Asistentes de voz y agentes conversacionales: preprocesado del audio de entrada del microfono para mejorar la relacion senal-ruido antes de pasarlo a un sistema de reconocimiento automatico del habla (ASR).
-- Aplicaciones web en el navegador: al disponer de grafos ONNX compatibles con onnxruntime-web (WebGPU/WASM), puede ejecutarse en el cliente sin enviar audio a un servidor, lo que reduce latencia y mejora la privacidad.
-- Telefonia VoIP y atencion al cliente: mejora de la calidad de llamadas en entornos ruidosos, integrable en pipelines de audio en C++ o C#.
-- Dispositivos de borde y sistemas embebidos: la precision fp32 de 257 MB y la portabilidad de ONNX permiten desplegarlo en hardware variado, aunque el consumo de memoria (7.751 MB en el proceso medido con ONNX Runtime 1.29) debe tenerse en cuenta.
-- Grabacion de campo y periodismo: limpieza de entrevistas grabadas en exteriores con ruido de viento o trafico.
+- Videollamadas en navegador: el grafo q8f16 de 71 MB puede ejecutarse con onnxruntime-web 1.30 vía WebGPU o WASM, permitiendo atenuar ruido ambiental en el cliente sin subir audio a un servidor. La compatibilidad con streaming a 48 kHz lo hace adecuado para audio full-band.
+- Reuniones y transcripción en tiempo real: previo a un sistema de reconocimiento de voz, el modelo aísla la voz para mejorar la tasa de acierto en entornos con ruido (oficinas, teletrabajo). La latencia baja de la versión q8f16 (0,61 runs/s en el hardware de referencia) lo hace viable en streaming.
+- Edición y limpieza de audio en pipelines offline: en procesos por lotes de podcasting o vídeo, la versión fp32 (257 MB) ofrece la referencia de calidad máxima, mientras fp16 y q8f16 sirven para procesado masivo con menor huella de memoria.
+- Aplicaciones móviles y de escritorio: los grafos ONNX con pesos externos pueden integrarse en aplicaciones C++ o C# (por ejemplo, Windows o Linux) sin necesidad de dependencias de Python, reduciendo el coste de despliegue.
+- Separación de voz para creadores de contenido: grabaciones de bajo presupuesto con ruido de fondo pueden mejorarse en local en un portátil con GPU de consumo, gracias a que q8f16 cabe en 5.379 MB de memoria de proceso.
+- Preprocesado en sistemas de asistencia por voz: integrar el aislamiento como paso previo a ASR y TTS en asistentes de voz embebidos, ejecutándose en CPU con fp32 (compatible con CPU) o en GPU con q8f16.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (como PESQ, STOI o DNSMOS) en la informacion disponible. Los unicos datos de rendimiento proporcionados son los de la exportacion ONNX en precision fp32, medidos en una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29:
+No se han publicado resultados de benchmarks convencionales (MMLU, HumanEval, GSM8K, etc.) porque no aplican a un modelo de audio. La model card sí reporta métricas propias medidas en una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29:
 
-| Precision | Tamano | Ejecucion | Calidad (fidelidad a fp32) | Velocidad | Memoria |
+| Precisión | Tamaño | Ejecución | Fidelidad (coseno vs float32) | Velocidad | Memoria de proceso |
 |---|---|---|---|---|---|
-| fp32 | 257 MB | GPU, CPU, WebGPU, WASM | referencia (similitud coseno = 1) | 0,12 runs/s (GPU) | 7.751 MB |
+| fp32 | 257 MB | GPU, CPU, WebGPU, WASM | referencia | 0,12 runs/s (GPU) | 7.751 MB |
+| fp16 | 170 MB | GPU, WebGPU | 1.000 | 0,57 runs/s | 5.515 MB |
+| q8f16 | 71 MB | GPU, WebGPU | 1.000 | 0,61 runs/s | 5.379 MB |
 
-Nota: una "run" equivale a una llamada de todos los componentes sobre entradas grabadas. La memoria indicada es la que consume el proceso en carga ligera; un batch mayor o el pool de memoria por defecto de ONNX Runtime consumen mas.
+Notas de la model card: una "run" es una llamada a todos los componentes sobre entradas grabadas; la memoria corresponde a carga ligera y la velocidad o memoria vacías no se midieron en las condiciones de esa precisión. Las variantes que perdían calidad o no ganaban nada fueron eliminadas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma directa; el autor reporta 7.751 MB de memoria de proceso en carga ligera con fp32 en GPU (RTX 4070 Ti).
-- GPU recomendadas: el autor midio en una NVIDIA RTX 4070 Ti (12 GB) con CUDA; no se especifican otras GPU.
-- Cabe en GPU de consumo: si, segun la medicion en RTX 4070 Ti (12 GB); no se confirma para GPU con menos VRAM.
-- Opciones de despliegue: ONNX Runtime (Python, C++, C#), transformers.js, onnxruntime-web 1.30 o superior (WebGPU y WASM).
-- Latencia y throughput estimados: 0,12 runs/s en GPU (RTX 4070 Ti) para fp32; no se reportan datos de CPU ni de WASM/WebGPU.
+- VRAM/memoria en proceso: 7.751 MB para fp32, 5.515 MB para fp16, 5.379 MB para q8f16 (medidos a carga ligera; lotes mayores o el pool por defecto de ONNX Runtime consumen más).
+- GPU recomendadas: NVIDIA RTX 4070 Ti (12 GB) como hardware de referencia; cualquier GPU CUDA con al menos ~8 GB de memoria es suficiente para fp32 y aún más holgada para fp16/q8f16.
+- GPU de consumo: sí, cabe en tarjetas de consumo tipo RTX 4070 Ti con amplio margen; en modelos con menos de 8 GB es más seguro usar fp16 o q8f16.
+- CPU: fp32 y q8f16 son compatibles con CPU (Intel i7-8700K como referencia); fp16 está restringido a GPU y WebGPU.
+- Navegador: WebGPU requiere onnxruntime-web 1.30 o superior importando `onnxruntime-web/webgpu`; WASM funciona desde la importación estándar. La importación clásica `onnxruntime-web` no carga q8f16 y puede dar salidas erróneas con algunos grafos fp16.
+- Opciones de despliegue: ONNX Runtime (Python, C++, C#, transformers.js) y onnxruntime-web 1.30+ para navegador.
+- Latencia/throughput: a la referencia de un RTX 4070 Ti, entre 0,57 y 0,61 runs/s para fp16 y q8f16, y 0,12 runs/s para fp32; cada run ejecuta todos los componentes sobre una entrada grabada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de modelos comparables en la informacion proporcionada. El modelo base es inworld/voice-isolator, del que esta ficha es una exportacion ONNX; no se han incluido metricas de otros sistemas de aislamiento de voz (como Demucs, RNNoise o DeepFilterNet) para comparar.
+No se dispone de información sobre modelos comparables de la misma categoría elaborada a partir de la información proporcionada. La única referencia directa es el modelo base del que deriva:
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| voice-isolator-ONNX | no disponible | no aplica (audio) | 0,12 runs/s en RTX 4070 Ti (fp32) | Apache 2.0 | ONNX en Hugging Face |
-| inworld/voice-isolator | no disponible | no aplica (audio) | no disponible | Apache 2.0 | modelo base en Hugging Face |
-| Otros modelos de aislamiento de voz | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Formato | Tamaño | Licencia | Notas |
+|---|---|---|---|---|
+| inworld/voice-isolator (original) | pesos del autor original | no disponible | apache-2.0 | Modelo base; su arquitectura y pesos originales no se detallan en la fuente. |
+| Younicorn/voice-isolator-ONNX (esta ficha) | ONNX con pesos externos | 0,5 GB de repositorio (fp32: 257 MB; fp16: 170 MB; q8f16: 71 MB) | apache-2.0 | Empaqueta tres precisiones; soporta GPU, CPU, WebGPU y WASM. |
+
+No se han identificado en la documentación otros modelos comparables (por ejemplo, de aislamiento de voz en ONNX) que se hayan puntuado o listado en esta información.
 
 ## Limitaciones y advertencias
 
-- Solo se publica precision fp32: no hay versiones cuantizadas (int8, fp16) en este repositorio, lo que limita el ahorro de memoria y el rendimiento en hardware con recursos reducidos.
-- Consumo de memoria elevado: 7.751 MB de proceso en carga ligera con ONNX Runtime 1.29; en entornos con poca RAM o VRAM puede ser un cuello de botella.
-- Velocidad baja en GPU: 0,12 runs/s en RTX 4070 Ti para fp32; no se garantiza procesamiento en tiempo real en todos los hardware.
-- Calidad del aislamiento no verificada: no se publican metricas objetivas (PESQ, STOI, DNSMOS) en la informacion disponible, por lo que el rendimiento real en condiciones ruidosas no puede evaluarse a partir de esta ficha.
-- Arquitectura y datos de entrenamiento no documentados: se desconoce el tamano del modelo, el dataset y posibles sesgos en el tipo de ruido o de voz tratados.
-- Licencia Apache 2.0: permite uso comercial, pero debe conservarse el aviso de licencia y la atribucion correspondiente; el modelo base es de Inworld AI.
-- Compatibilidad de navegador: WebGPU y WASM requieren onnxruntime-web 1.30 o superior; versiones anteriores no son compatibles.
-- No apto para tareas de texto: es un modelo de audio-a-audio, no un modelo de lenguaje; no debe esperarse generacion de texto ni razonamiento.
+- Sesgos: no se documentan sesgos conocidos, pero, como modelo de audio orientado a voz, puede degradarse en voces atípicas, idiomas no mayoritarios, señales patológicas o entornos con música y ruido estructurado; no se aparta información al respecto.
+- Alucinación: no aplica en el sentido de modelos de lenguaje, pero en audio puede haber artefactos o supresión agresiva que altere la voz; no se documentan métricas de este tipo.
+- Contexto e idioma: la model card no documenta idiomas soportados ni ventana de contexto temporal máxima; se desconoce la duración máxima por chunk o por ventana.
+- Integración en navegador: usar la importación clásica `onnxruntime-web` impide cargar q8f16 y puede producir salidas erróneas con algunos grafos fp16; es necesario onnxruntime-web 1.30+ con el proveedor WebGPU o WASM.
+- Memoria: las cifras de memoria son de carga ligera; lotes grandes o el pool por defecto de ONNX Runtime aumentan el consumo de forma notable.
+- Licencia: apache-2.0, igual que el modelo base, permite uso comercial con las obligaciones habituales de atribución.
+- Advertencia de procedencia: este repositorio es una conversión no oficial; el autor original de los pesos es Inworld AI, y la calidad depende de la fidelidad de la conversión (reportada como 1.000 en fp16 y q8f16).
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Younicorn/voice-isolator-ONNX
 - Modelo base: https://huggingface.co/inworld/voice-isolator
-- ONNX Runtime: https://onnxruntime.ai/
-- onnxruntime-web: https://www.npmjs.com/package/onnxruntime-web
-- transformers.js: https://github.com/huggingface/transformers.js
+- Documentación de onnxruntime-web: https://www.npmjs.com/package/onnxruntime-web (mencionada en la model card como versión 1.30 o superior)

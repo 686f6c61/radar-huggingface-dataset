@@ -1,78 +1,83 @@
 # Raghava484/edge-scout-1.1
 
 ## Resumen
-Raghava484/edge-scout-1.1 es un ajuste fino (finetune) del modelo instructivo meta-llama/Llama-4-Scout-17B-16E-Instruct, publicado en Hugging Face por el usuario Raghava484 el 25 de diciembre de 2026. Se trata de un modelo de generacion de texto conversacional y multimodal de la familia Llama 4, con arquitectura Mixture of Experts (MoE) y un total de 11.129.164.800 parametros de pesos segun los metadatos del Hub (la ficha del modelo original reporta 17.000 millones, lo que sugiere que este ajuste conserva el backbone de expertos del base). Su relevancia es limitada por ahora: el repositorio tiene 0 descargas, 12 likes y fue actualizado hace apenas unos dias, por lo que es un experimento personal, no un lanzamiento consolidado. Requiere acceso restringido (gated) en Hugging Face, lo que anade una barrera de entrada para cualquier evaluacion en produccion. No hay informacion publica sobre el dataset de ajuste fino, la composicion de datos ni los hiperparametros empleados.
+
+Edge Scout 1.1 es un ajuste fino (fine-tune) de tipo instruct publicado por el usuario Raghava484 en Hugging Face, derivado del modelo meta-llama/Llama-4-Scout-17B-16E-Instruct de Meta. Se distribuye en formato safetensors con código personalizado (`custom_code`) y una licencia CC BY-NC-ND 4.0, lo que restringe su uso a fines no comerciales y prohíbe obras derivadas. El repositorio está marcado como restringido (gated) y ocupa 22,3 GB.
+
+Los metadatos del Hub indican 11.129.164.800 parámetros en los pesos completos, coherente con un modelo Mixture-of-Experts (MoE) del que solo se activa una fracción por token (la arquitectura base, Llama 4 Scout, es de 17B totales con 16 expertos y alrededor de 1B activos). El acceso es muy incipiente: 2 descargas y 13 likes en el momento de la consulta, con creación el 25 de diciembre de 2026.
+
+Su relevancia es limitada y local: no hay información pública sobre el proceso de ajuste, los datos de entrenamiento ni evaluaciones de rendimiento. Los valores de parámetros totales de la ficha reflejan los metadatos del Hub, no necesariamente los parámetros activos reales del modelo MoE base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE) basada en Llama 4 Scout (llama4_text) |
-| Parametros totales | 11.129.164.800 (metadatos del Hub); la ficha del base cita 17B-16E |
+| Arquitectura | MoE (Mixture-of-Experts), derivada de Llama 4 Scout-17B-16E-Instruct |
+| Parametros totales | 11.129.164.800 (según metadatos del Hub) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; puede cuantizarse a GGUF, FP8 o AWQ con herramientas externas) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | llama4 (licencia de Llama 4, no OSI) |
+| Licencia | CC BY-NC-ND 4.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
-El modelo base es Llama 4 Scout Instruct (meta-llama/Llama-4-Scout-17B-16E-Instruct), un transformer con arquitectura Mixture of Experts de 16 expertos, segun el identificador "17B-16E". La ruta completa indica un finetune del checkpoint instructivo (base_model:finetune), orientado a generacion de texto conversacional. El total de parametros de pesos almacenados en el Hub es de 11,13 mil millones, lo que sugiere que este ajuste no incluye todos los pesos del base o bien que la denominacion "17B" del base no corresponde exactamente al conteo de tensores.
 
-No existe informacion disponible sobre los datos de entrenamiento del finetune: ni numero de tokens, ni composicion del dataset, ni si se empleo RLHF, DPO, SFT supervisado o distillation. Tampoco hay detalles sobre tecnicas como decodificacion especulativa, atencion lineal o cuantizacion integrada en el ajuste. Todo lo que se puede afirmar con seguridad es que el modelo deriva del Instruct de Llama 4 Scout y que sus pesos se distribuyen en formato safetensors en un repositorio de 22,3 GB.
+El modelo se presenta como un ajuste del checkpoint instructivo base `meta-llama/Llama-4-Scout-17B-16E-Instruct`, por lo que hereda la arquitectura MoE de Llama 4 Scout (16 expertos enrutables). No se proporciona en la información disponible detalle sobre el número de capas, dimensiones ocultas, mecanismo de atención, ni sobre si el fine-tune ha modificado el enrutamiento o la configuración de expertos.
+
+Tampoco hay datos públicos sobre el volumen de tokens utilizados en el ajuste, la composición del dataset, ni el uso de técnicas de alineación como RLHF o DPO. Se desconoce si el entrenamiento utilizó infraestructura propia, un framework concreto o un método de destilación. La ausencia de estos datos impide verificar la calidad o el propósito exacto del ajuste.
 
 ## Capacidades
-- Generacion de texto conversacional multi-turno en ingles, heredada del checkpoint base Instruct.
-- Razonamiento y generacion de codigo: la familia Llama 4 Scout esta disenada para tareas de instruccion general, aunque el finetune no documenta mejoras especificas.
-- Soporte de tool calling y function calling: presente en el base Instruct de Llama 4; no hay evidencia de que se haya mantenido o reforzado en este finetune.
-- Soporte de agentes y razonamiento multi-paso: no documentado para el finetune.
-- Capacidades multilingues: los idiomas soportados figuran como "no disponibles" en la metadata; se presume herencia del base, sin confirmar.
-- Vision: no documentado en la informacion proporcionada. Aunque Llama 4 Scout es multimodal, la etiqueta llama4_text sugiere que este ajuste opera en modo texto.
+
+- Generación de texto conversacional, como indica el pipeline `text-generation` y el tag `conversational`.
+- Herencia potencial de las capacidades del modelo base Llama 4 Scout-17B-16E-Instruct (razonamiento, código, matemáticas), aunque no confirmadas para este ajuste.
+- Compatibilidad con `custom_code`: requiere cargar código adicional del repositorio para ejecutar el modelo.
+- No se han documentado capacidades específicas de tool calling, function calling, agentes o multimodalidad en este checkpoint.
+- No se conoce si soporta modo thinking ni etiquetas think, visión o audio.
 
 ## Casos de uso
-- Evaluacion experimental de finetunes sobre Llama 4 Scout: el modelo sirve como punto de partida para investigar como afecta el ajuste personalizado al comportamiento del checkpoint Instruct en tareas de dialogo.
-- Prototipos de asistentes conversacionales en entornos de investigacion: con 11,13 mil millones de parametros en safetensors, puede cargarse en GPU de gama alta para pruebas de generacion multi-turno.
-- Generacion de codigo asistida en scripts: la herencia del Instruct de Llama 4 incluye capacidad de generacion de codigo, util para completar tareas acotadas en pipelines locales.
-- Fine-tuning adicional o distillation: al estar en safetensors y ser un finetune del base, puede servir de checkpoint intermedio para nuevos ajustes con LoRA.
-- Analisis de comportamiento de modelos gated: como caso de estudio para evaluar como los culsteres de acceso restringido afectan a la trazabilidad y reproducibilidad en experimentos academicos.
-- Docencia y aprendizaje sobre MoE: el checkpoint permite inspeccionar pesos y configuracion de un MoE de la familia Llama 4 en un entorno controlado, aunque con acceso restringido.
+
+- Experimentación académica con MoE: útil como punto de partida para investigadores que quieran estudiar el comportamiento de un MoE ajustado, dado que el modelo base Llama 4 Scout es conocido y las modificaciones del fine-tune pueden analizarse.
+- Prototipado de chatbots no comerciales: puede emplearse en proyectos personales o de investigación que requieran generación de texto conversacional, siempre que se respete la licencia CC BY-NC-ND.
+- Reproducción de investigaciones abiertas sobre Llama 4: permite comparar el comportamiento del checkpoint ajustado frente al instructivo original.
+- Generación de texto en entornos de baja demanda: con 2 descargas, el modelo no está orientado a producción, pero puede convertirse en base para pruebas internas de laboratorio.
+- Integración en pipelines con `custom_code`: para entornos que gestionen la carga de código personalizado (por ejemplo, frameworks con `trust_remote_code`), es posible ejecutar el modelo para tareas de generación condicionada.
+- Evaluación comparativa de ajustes comunitarios: sirve como ejemplo de fine-tune de bajo perfil para estudiar cómo se publican y documentan modelos en el Hub.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible. La ficha del Hub no aporta metricas de MMLU, HumanEval, GSM8K ni comparativas frente al base Instruct, y la busqueda web no ha devuelto ningun recurso relacionado con el modelo (el unico resultado encontrado en la busqueda web trata sobre seguridad de hogueras infantiles y no guarda relacion con el modelo, por lo que se descarta).
+
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-- VRAM para inferencia en FP16/BF16: ~22,3 GB solo en pesos, aproximadamente 24-26 GB contando KV cache y overhead de runtime. Necesaria al menos una GPU con 24 GB estimados para FP16.
-- VRAM en cuantizacion 8-bit: ~11-12 GB estimados.
-- VRAM en cuantizacion 4-bit (GGUF Q4): ~6-7 GB estimados.
-- GPU recomendadas: A100 40/80 GB, H100 80 GB para FP16 sin cuantizar; RTX 4090 (24 GB) justa para FP16 con control de longitud; RTX 3090 y 4080 requieren cuantizacion.
-- Cabe en GPU consumer con cuantizacion 4-bit en RTX 3060 12 GB en adelante, siempre que el soporte de arquitectura MoE de llama.cpp lo permita.
-- Opciones de despliegue: vLLM, TGI, llama.cpp y Ollama (siempre que implementen la arquitectura Llama 4 Scout MoE), SGLang. No hay datos publicados de latencia ni throughput.
-- El acceso gated obliga a solicitar aprobacion en el Hub antes de descargar los pesos.
+
+- VRAM estimada para inferencia: con pesos safetensors de 22,3 GB, en precisión de 16 bits se requiere aproximadamente 22-24 GB de VRAM para cargar el modelo completo; si se cuantiza a 8 bits, la huella estimada rondaría 11-13 GB, aunque no se han publicado cuantizaciones oficiales.
+- GPU recomendadas: no disponible; para el tamaño del checkpoint serían necesarias GPUs de 24 GB o superiores (RTX 3090/4090, A100 40GB/80GB, H100) según el modo de ejecución y el soporte MoE.
+- Cabida en GPU de consumo: podría caber en una RTX 4090 (24 GB) en 16 bits si no hay overhead adicional, aunque no hay confirmación; en 8 bits cabría en GPUs de 12-16 GB.
+- Opciones de despliegue: no confirmadas. Por el formato safetensors y el `custom_code`, se requeriría `transformers` con `trust_remote_code=True`, o bien vLLM/TGI si estos frameworks soportan la arquitectura MoE subyacente (no verificado).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Raghava484/edge-scout-1.1 | 11,13B (metadatos) | no disponible | llama4 | Gated | Finetune comunitario, 0 descargas, 12 likes |
-| meta-llama/Llama-4-Scout-17B-16E-Instruct | 17B (16E) | no disponible en la informacion | llama4 | Gated | Base oficial; referencia de comparacion |
-| Qwen2.5-14B-Instruct | 14B | no disponible en la informacion | Apache 2.0 | Publico abierto | Alternativa abierta de tamano cercano |
-| Gemma 2 9B Instruct | 9B | no disponible en la informacion | Gemma terms | Gated | Alternativa europea de tamano menor |
+| Raghava484/edge-scout-1.1 | 11,13B (metadatos Hub) | no disponible | no disponible | CC BY-NC-ND 4.0 | Hugging Face (gated) |
+| meta-llama/Llama-4-Scout-17B-16E-Instruct | 17B totales, ~1B activos | no disponible en esta ficha | benchmarks oficiales disponibles (no detallados aquí) | Llama 4 license | Hugging Face (gated) |
+| Alternativas de 11-17B instruct | no disponible | no disponible | no disponible | variable | no disponible |
 
-La tabla se ha elaborado con los datos disponibles en la ficha; los valores de contexto y benchmarks de los competidores no han sido aportados en la informacion proporcionada y no se inventan.
+La comparativa no permite elaborar scoring absoluto: no hay resultados de benchmarks para el modelo ajustado ni detalles públicos del base en la información proporcionada.
 
 ## Limitaciones y advertencias
-- Ausencia total de documentacion: no hay model card detallada ni dataset de entrenamiento, lo que impide evaluar sesgos introducidos por el finetune.
-- Riesgo de alucinacion: heredado del base Instruct y no mitigado con datos publicos de evaluacion; imposible estimar su magnitud en tareas de codigo, matematicas o hechos.
-- Idiomas no declarados en la metadata; no se puede garantizar soporte multilingue distinto del ingles.
-- Restricciones de licencia: la licencia llama4 no es OSI; su uso comercial esta sujeto a los terminos de Llama 4 (politica de uso aceptable, requisitos de atribucion y umbrales de usuarios activos).
-- Acceso restringido (gated): obliga a aceptar condiciones y solicitar aprobacion, lo que limita la reproducibilidad y su uso en entornos automatizados.
-- Repositorio de 22,3 GB en safetensors para un modelo cuyo conteo de parametros del Hub no coincide con la denominacion 17B-16E del base; hay que verificar la configuracion antes de desplegar.
-- Sin datos de benchmarks ni latencia: no se recomienda uso en produccion sin una evaluacion propia previa.
-- Riesgo de sesgos de genero, raza o idioma heredados del base y potencialmente amplificados por un finetune no documentado.
+
+- Licencia CC BY-NC-ND 4.0: prohíbe uso comercial, obras derivadas y requiere atribución; esto limita su uso en producción.
+- Repositorio gated: requiere aceptar condiciones en Hugging Face antes de descargar.
+- `custom_code`: la carga implica ejecutar código del repositorio, lo cual supone un riesgo de seguridad si no se audita el código.
+- Idiomas no documentados: no se sabe qué lenguas cubre el ajuste ni si mantiene la cobertura multilingüe del base.
+- Riesgo de alucinación y sesgos: no se han publicado análisis; al ser un fine-tune comunitario con muy pocas descargas, la calidad y fiabilidad no están validadas.
+- Sin datos de entrenamiento: imposible evaluar la reproducibilidad o las condiciones de generación del ajuste.
+- Posible divergencia respecto al modelo base: se desconoce si las capacidades del Llama 4 Scout original se preservan plenamente.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/Raghava484/edge-scout-1.1
 - Modelo base: https://huggingface.co/meta-llama/Llama-4-Scout-17B-16E-Instruct
-- Resultado web encontrado en la busqueda: https://baby-bangs.com/how-to-childproof-fireplace-hearth/ (no relacionado con el modelo; se incluye por trazabilidad)
-
-No se han encontrado papers, blogs tecnicos, repositorios GitHub ni demos adicionales en la busqueda web realizada.
+- Paper y blogs adicionales: no disponible.

@@ -2,86 +2,94 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-Uncensored-TH-MXFP4 es una version cuantizada en formato MXFP4 de un modelo de tipo Mixture of Experts (MoE) denominado NemoChonk-Nano-95B-A7B, publicado por el usuario neronain en Hugging Face. El nombre indica 95.000 millones de parametros totales y unos 7.000 millones de parametros activos por token, lo que lo situa en la categoria de modelos MoE de gran capacidad total y coste de inferencia reducido. La variante "Uncensored" sugiere que el autor ha eliminado o reducido los filtros de rechazo, y "TH" podria corresponder a un ajuste orientado a modo de razonamiento (probablemente con etiquetas think en la plantilla de conversacion), aunque la model card no lo documenta.
+NemoChonk-Nano-95B-A7B-Uncensored-TH-MXFP4 es un ajuste fino (finetune) del modelo mistralai/NemoChonk-Nano-95B-A7B-Preview, publicado por el usuario neronain. Se trata de un modelo de mezcla de expertos (MoE) de 95.000 millones de parametros totales y aproximadamente 7.000 millones activos por token, con capacidades de entrada de texto e imagen y salida de texto, especializado en tailandes e ingles.
 
-El modelo se publica bajo la licencia mistral-5-ecosystem-open-weight-license, que remite al texto de licencia del repositorio mistralai/NemoChonk-Nano-95B-A7B-Preview. La ficha en Hugging Face no incluye descripcion, pipeline, idiomas, datos de entrenamiento ni resultados de benchmarks. Se trata de un repositorio recien creado, con 0 descargas y 0 likes en el momento de la consulta, por lo que toda la informacion tecnica adicional debe considerarse no disponible.
+La modificacion elimina el comportamiento de rechazo (refusal) presente en el modelo base y anade entrenamiento adicional para respuestas en tailandes. Mantiene el formato de pesos MXFP4 original de los expertos y ocupa 63,4 GB en disco. Destaca por incluir en el repositorio un instalador que despliega el modelo en una unica NVIDIA DGX Spark (GB10, 128 GB de memoria unificada) mediante una API compatible con OpenAI, con 512K tokens de contexto por peticion para cada una de 8 peticiones concurrentes.
 
-Su relevancia actual es limitada pero practica: ofrece una version pre-cuantizada en MXFP4 de un MoE de ~95B/A7B, formato que reduce el peso en memoria aproximadamente a 4 bits por parametro y facilita el despliegue en GPU con soporte de microscaling FP4 (por ejemplo, hardware Blackwell o stacks de inferencia compatibles). No obstante, la ausencia de documentacion, evaluaciones y trazabilidad del ajuste hace que deba tratarse como un artefacto experimental.
+La relevancia actual radica en que permite ejecutar un modelo MoE de 95B con contexto muy largo en hardware de escritorio de gama alta (DGX Spark), sin necesidad de infraestructura de datacenter, y con soporte multilingue especifico para tailandes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts), segun el nombre del modelo; detalles no disponibles |
-| Parametros totales | ~95B (inferido del nombre; no verificado en la model card) |
-| Parametros activos | ~7B (inferido del sufijo A7B; no verificado) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | MXFP4 (formato de pesos publicado) |
-| Idiomas soportados | no disponible |
-| Licencia | mistral-5-ecosystem-open-weight-license |
-| Formato de pesos | safetensors (presunto en un repo de HF sin GGUF declarado; no confirmado) |
+| Arquitectura | Mixture of experts (MoE) |
+| Parametros totales | 95B |
+| Parametros activos | ~7B por token |
+| Longitud de contexto | 512K tokens por defecto, configurable hasta 1M |
+| Tipos de cuantizacion | MXFP4 (expertos), formato original del modelo base |
+| Idiomas soportados | Tailandes (th), ingles (en) |
+| Licencia | mistral-5-ecosystem-open-weight-license (license: other) |
+| Formato de pesos | MXFP4 |
+| Pipeline | image-text-to-text |
+| Tamano en disco | 63,4 GB |
+| Entrada / salida | Texto e imagenes / texto |
+| Hardware probado | 1x NVIDIA DGX Spark (GB10, 128 GB memoria unificada) |
+| Motor de inferencia | NemoChonk-Engine v1.1 (incluido en build/) |
 
 ## Arquitectura y entrenamiento
 
-La model card no proporciona informacion sobre la arquitectura interna, el proceso de entrenamiento, el numero de tokens, la composicion del dataset ni si se aplicaron tecnicas como RLHF, DPO o refuerzos por reglas. La unica fuente informativa es el nombre del repositorio, que apunta a un MoE con ~95B de parametros totales y ~7B activos, y a una cuantizacion en MXFP4.
+El modelo es una mezcla de expertos (MoE) con 95.000 millones de parametros totales y aproximadamente 7.000 millones activos por token, heredada del modelo base mistralai/NemoChonk-Nano-95B-A7B-Preview. Los pesos de los expertos se mantienen en formato MXFP4 sin cambios respecto al modelo base.
 
-El sufijo MXFP4 hace referencia al formato de microscaling FP4 definido en estandares recientes de cuantizacion (bloques compartidos con mantisa de 4 bits), que reduce el uso de memoria y puede aumentar el rendimiento en hardware con unidades FP4 nativas. El sufijo "Uncensored" indica que el ajuste posterior ha eliminado o relajado las politicas de rechazo (safety alignment), y "TH" es probablemente una referencia a un modo de razonamiento con etiquetas think, pero no hay documentacion que lo confirme. Tampoco se indica si el modelo base procede de Mistral AI o de otro autor; la licencia remite a un repositorio de mistralai, lo que sugiere una ascendencia Mistral, sin confirmar. La evidencia disponible es insuficiente para caracterizar la calidad del entrenamiento y la naturaleza del ajuste.
+El ajuste fino realizado por neronain elimina el comportamiento de rechazo (abliterated) y anade entrenamiento adicional en respuestas en tailandes. No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de tecnicas de alineamiento como RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva (asumida por tratarse de un modelo de lenguaje; no verificada en la model card).
-- Razonamiento y modo "think": el sufijo TH sugiere soporte de cadenas de razonamiento con etiquetas think, no documentado.
-- Sin censura o con filtros relajados en la generacion (segun el sufijo "Uncensored").
-- Tool calling / function calling: no disponible.
-- Agentes y multi-step reasoning: no disponible.
-- Capacidades multilingues: no disponible.
-- Vision, audio u otras modalidades: no disponible.
+- Generacion de texto en tailandes e ingles.
+- Comprension de imagenes como entrada (pipeline image-text-to-text).
+- Modo de razonamiento (thinking) configurable mediante `enable_thinking` en el chat template; el presupuesto maximo de tokens de razonamiento es configurable (por defecto 8192).
+- Soporte de tool calling / function calling mediante el campo estandar `tools`.
+- Capacidades agente y razonamiento multi-paso.
+- Comportamiento sin filtro de contenido integrado (uncensored); responde a peticiones que el modelo base declina.
+- Contexto muy largo: 512K tokens por peticion por defecto, hasta 1M.
 
 ## Casos de uso
 
-- Inferencia local avanzada en GPU con soporte FP4: el formato MXFP4 permite cargar un MoE de ~95B en un espacio de memoria muy inferior al de FP16, lo que lo hace adecuado para prototipos en hardware con unidades FP4 o con stacks de cuantizacion experimental.
-- Experimentacion academica con MoE de gran capacidad: util para estudiar comportamiento de enrutamiento de expertos y calidad de generacion en un modelo con ~7B activos por token.
-- Generacion de texto sin filtros en entornos de investigacion controlada: la variante "Uncensored" resulta de interes para estudios sobre alineacion, seguridad y sesgos, siempre que se cumpla la legislacion aplicable.
-- Comparacion de tecnicas de cuantizacion: al existir el modelo en MXFP4, puede servir como caso de prueba frente a otras cuantizaciones (INT8, INT4, GGUF) para medir degradacion de calidad.
-- Prototipado de pipelines de razonamiento con etiquetas think (si se confirma), como entrada de sistemas de rescoring o de generacion estructurada.
-- Base para evaluar requisitos de hardware y rendimiento de MoE cuantizados en nuevos formatos antes de adoptarlos en produccion.
-
-En todos los casos, el uso en produccion no esta respaldado por documentacion suficiente.
+- Atencion al cliente automatizada en tailandes e ingles: el modelo puede gestionar conversaciones multi-turno con contexto de hasta 512K tokens, lo que permite incluir historicos extensos o documentos completos del cliente en una misma peticion.
+- Asistencia en ciberseguridad autorizada: el modelo responde a solicitudes tecnicas que el modelo base rechaza (por ejemplo, explicar y mitigar inyeccion SQL), adecuado para investigacion y trabajo de seguridad en entornos controlados.
+- Procesamiento de documentos largos con imagenes: al aceptar texto e imagenes, puede analizar documentos escaneados o capturas junto a texto extenso dentro de la misma ventana de contexto.
+- Integracion en pipelines agenticos: el soporte de tool calling y razonamiento multi-paso permite usarlo en flujos automatizados con n8n, Continue u otras aplicaciones compatibles con la API de OpenAI.
+- Despliegue local en DGX Spark: el instalador incluido permite servir el modelo en una sola maquina con 128 GB de memoria unificada y API compatible con OpenAI, con 8 peticiones concurrentes y hasta 512K tokens cada una.
+- Traduccion y generacion de contenido bilingue tailandes-ingles: el entrenamiento adicional en tailandes lo hace adecuado para tareas de redaccion y traduccion en ese par de idiomas.
+- Investigacion sobre modelos sin censura y comportamiento de rechazo: util para estudiar como cambia el comportamiento del modelo base tras la ablacion de rechazos.
 
 ## Benchmarks y rendimiento
+
+La model card indica que se comparo el modelo base y este modelo en la misma DGX Spark, con la misma version del motor (v1.04) y la misma configuracion, pero la tabla de resultados no aparece en la informacion proporcionada.
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma verificada. Como referencia orientativa, un MoE de ~95B en MXFP4 (aproximadamente 4 bits por parametro, con escalas de bloque) ocuparia en torno a 50-55 GB solo en pesos, mas activaciones y cache KV; esta cifra es una estimacion y no procede de la model card.
-- GPU recomendadas: no disponible. El formato MXFP4 requiere soporte de microscaling FP4 en software y, para mayor rendimiento, en hardware (por ejemplo, generaciones recientes de GPU con unidades FP4). No hay confirmacion del autor sobre GPU soportadas.
-- Cabe en GPU de consumo: probablemente no en tarjetas de 24 GB como la RTX 4090, dado el tamano estimado del modelo. En configuraciones multi-GPU de consumo (p. ej. dos o mas tarjetas de 24 GB) requiere comprobar la compatibilidad del stack.
-- Opciones de despliegue: no disponible. MXFP4 no es un formato soportado por todas las herramientas habituales (vLLM, llama.cpp, Ollama, TGI); requiere confirmar soporte en el stack escogido.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: el modelo ocupa 63,4 GB en disco en MXFP4; la model card indica que se necesitan 102 GB de memoria libre para cargarlo, pensado para la memoria unificada de 128 GB de la DGX Spark.
+- GPU recomendadas: NVIDIA DGX Spark (GB10, 128 GB de memoria unificada), unico hardware probado y soportado por el instalador incluido.
+- Compatibilidad con consumer GPU: no disponible; el modelo no cabe en GPUs consumer convencionales con 24 GB (RTX 4090) dado su tamano de 63,4 GB y requisito de 102 GB de memoria.
+- Opciones de despliegue: NemoChonk-Engine v1.1 incluido en `build/`, con API compatible con OpenAI y servidor Dockerizado. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion proporcionada.
+- Latencia y throughput: no disponible; la model card no ofrece cifras concretas. Se indica que la instalacion descarga unos 70 GB (64 GB del modelo y 6 GB del motor) y que los pasos posteriores tardan unos 3 minutos.
+- Pool de memoria: 4.194.304 tokens compartidos entre peticiones (8 x 512K), con cache de prompts.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Hardware objetivo | Disponibilidad |
 |---|---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-Uncensored-TH-MXFP4 | ~95B (inferido) | ~7B (inferido) | no disponible | mistral-5-ecosystem-open-weight-license | Hugging Face (0 descargas) |
-| Otros MoE de rango ~90-100B/A7B con documentacion publica | no disponible | no disponible | no disponible | no disponible | no disponible |
+| NemoChonk-Nano-95B-A7B-Uncensored-TH-MXFP4 | 95B totales, ~7B activos | 512K (hasta 1M) | mistral-5-ecosystem-open-weight-license | 1x DGX Spark (128 GB) | Hugging Face |
+| NemoChonk-Nano-95B-A7B-Preview (base) | 95B totales, ~7B activos | no disponible en la informacion | mistral-5-ecosystem-open-weight-license | no disponible | Hugging Face |
 
-No hay informacion suficiente para comparar con alternativas concretas con datos verificables de parametros, contexto, rendimiento y licencia.
+No se dispone en la informacion proporcionada de datos sobre otros modelos comparables de la misma categoria (mismo tamano o misma tarea) ni de resultados de rendimiento comparativos.
 
 ## Limitaciones y advertencias
 
-- Model card vacia: no hay descripcion, pipeline, idiomas ni instrucciones de uso.
-- No hay evaluaciones publicadas; la calidad del modelo resulta desconocida.
-- El calificativo "Uncensored" implica ausencia o relajacion de filtros de seguridad, con riesgos de contenido ofensivo, ilegal o peligroso si se usa sin controles.
-- La licencia mistral-5-ecosystem-open-weight-license puede imponer restricciones de uso comercial; debe revisarse el texto enlazado antes de cualquier despliegue.
-- La cuantizacion MXFP4 introduce degradacion respecto al modelo original en precision (no medida).
-- Sin datos de entrenamiento ni de ascendencia del modelo; riesgo de alucinacion y de sesgos no cuantificado.
-- No hay soporte declarado de herramientas de despliegue habituales para MXFP4; conviene validar el stack antes de invertir en infraestructura.
-- El repositorio tiene 0 descargas y 0 likes, sin evidencia de comunidad ni mantenimiento.
+- Sesgos conocidos: no disponible; no se documentan sesgos especificos en la informacion proporcionada.
+- Riesgo de alucinacion: no disponible; no se documenta en la model card.
+- Limitaciones de idioma: el modelo esta orientado exclusivamente a tailandes e ingles segun la model card; su rendimiento en otros idiomas no esta documentado.
+- Restricciones de licencia: la licencia es mistral-5-ecosystem-open-weight-license; deben revisarse los terminos en LICENSE.md antes de cualquier uso comercial.
+- Sin filtro de contenido: el modelo no tiene filtro de contenido integrado y responde a peticiones que el modelo base declina. La model card advierte de que debe mantenerse activada la API key y anadirse moderacion propia antes de exponerlo a terceros.
+- Responsabilidad legal: el usuario es responsable del uso y debe cumplir la legislacion aplicable.
+- Hardware: requiere una NVIDIA DGX Spark con Docker, 95 GB de disco libre y 102 GB de memoria libre; no es portable a GPUs consumer.
+- Contexto y concurrencia: la longitud de contexto y el numero de peticiones concurrentes comparten un pool de memoria de 4.194.304 tokens; con contextos mas largos caben menos peticiones simultaneas.
+- Motor propietario: la infraccion depende del NemoChonk-Engine v1.1 incluido en el repositorio; no se documenta compatibilidad con otros motores.
 
 ## Enlaces
 
-- Repositorio del modelo: https://huggingface.co/neronain/NemoChonk-Nano-95B-A7B-Uncensored-TH-MXFP4
-- Licencia (enlace referenciado en la model card): https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview/blob/main/LICENSE.md
-- Otros enlaces (paper, blog, demo, repositorio de codigo): no disponible.
+- Hugging Face: https://huggingface.co/neronain/NemoChonk-Nano-95B-A7B-Uncensored-TH-MXFP4
+- Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
+- Instalador (get.sh): https://huggingface.co/neronain/NemoChonk-Nano-95B-A7B-Uncensored-TH-MXFP4/resolve/main/build/get.sh

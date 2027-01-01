@@ -1,95 +1,94 @@
 # Rupert-Griffin12/Naidan-RealSportsMale
 
 ## Resumen
-RealSportsMale (`Naidan-RealSportsMale`) es un LoRA de concepto para generacion de imagen texto-a-imagen que reproduce fotografia realista de hombres jovenes asiaticos de perfil atletico y cotidiano. Lo publica el autor Rupert-Griffin12 dentro de su coleccion «Naidan» de LoRA para Krea 2 y lo distribuye como archivo unico de difusion (`diffusion-single-file`) compatible con ComfyUI.
+RealSportsMale es un LoRA de concepto para generacion de imagen texto-a-imagen (text-to-image), no un modelo de lenguaje. Lo publica el usuario Rupert-Griffin12 dentro de la serie "Naidan" de adaptadores para modelos de difusion artisticos, y esta disenado para producir fotografias realistas de hombres jovenes asiaticos con apariencia atletica, natural y cotidiana.
 
-El LoRA no memoriza una persona concreta: se entreno sobre 205 imagenes seleccionadas manualmente y con leyendas naturales, cubriendo peinados, expresiones, ropa, poses y entornos variados. El disparador es `realsportmale` y la fuerza recomendada de aplicacion se sitúa entre 0,6 y 0,9.
+El adaptador se entrena sobre 205 imagenes seleccionadas manualmente y con subtitulos naturales, cubriendo peinados, expresiones, ropa, poses y entornos variados. No es un LoRA de una persona concreta: es un LoRA conceptual multi-sujeto que evita fijar una unica cara y que se activa con la palabra de disparo `realsportmale`.
 
-Es relevante para quien necesite un bloque de estilo reutilizable que aporte textura de piel realista, rasgos faciales nitidos y complexiones atleticas sin fijar una identidad, sobre checkpoints basados en Krea 2. El repositorio ocupa 0,2 GB y la descarga del peso principal es de 228,6 MB en formato safetensors.
+Su relevancia practica radica en que permite controlar rasgos faciales, textura de piel, complexion, vestuario (ropa deportiva, camisetas, camisetas de tirantes) y escenarios (gimnasio, exterior, calle) mediante el prompt, con un peso recomendado de LoRA entre 0.6 y 0.9. El archivo publicado ocupa 228.6 MB y se distribuye en formato safetensors de archivo unico, compatible con ComfyUI.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre modelo de difusion texto-a-imagen tipo Krea 2; arquitectura base no disponible |
-| Parametros totales | no disponible (repositorio de 0,2 GB; peso LoRA de 228,6 MB) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible (modelo de difusion, no de texto) |
-| Tipos de cuantizacion | no disponible; el archivo distribuido es un safetensors de difusion de archivo unico |
-| Idiomas soportados | zh, en (idiomas de las leyendas y de la documentacion) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (`RealSportsMale_V1--v3279741.safetensors`) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre un modelo base de difusion texto-a-imagen; arquitectura del modelo base no disponible |
+| Parametros totales | No disponible (fichero safetensors de 228.6 MB) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No aplica (no es un modelo de lenguaje) |
+| Tipos de cuantizacion | No disponible (adaptador en safetensors; el checkpoint base de ejemplo es una variante INT8) |
+| Idiomas soportados | zh, en |
+| Licencia | mitnc-1.0 (etiquetada como "other" en Hugging Face) |
+| Formato de pesos | safetensors (archivo unico) |
 
 ## Arquitectura y entrenamiento
-Se trata de un adaptador LoRA, no de un modelo completo: modula las capas de un checkpoint de difusion basado en Krea 2 sin modificar los pesos base. El archivo se publica como single-file safetensors de 228,6 MB, pensado para cargarse como nodo LoRA en ComfyUI o en cualquier flujo compatible con LoRA de difusion.
+Se trata de un LoRA, es decir, un conjunto de matrices de rango reducido que se acoplan a las capas de un modelo de difusion base preentrenado, en este caso orientado a la familia Krea 2. No se proporciona informacion sobre el numero de parametros, el rango del LoRA, las capas objetivo ni la posicion exacta de inyeccion en el modelo base. El modelo base de difusion no esta incluido en el repositorio y debe descargarse por separado.
 
-El conjunto de entrenamiento consta de 205 imagenes filtradas manualmente y anotadas de forma natural, con diversidad de peinados, expresiones, vestuario, poses, tipos de cuerpo y escenarios. El autor indica que se trata de un LoRA de concepto multi-sujeto y no de un LoRA de persona especifica. No se documentan en la informacion disponible el numero de pasos, la tasa de aprendizaje, el rango del LoRA ni si se aplicaron tecnicas de ajuste posteriores como DPO o RLHF. Tampoco se detalla el modelo base exacto de Krea 2 empleado durante el entrenamiento.
+El entrenamiento se realizo sobre 205 imagenes seleccionadas manualmente y con subtitulos en lenguaje natural. La model card indica que el conjunto cubre distintos peinados, expresiones, ropa, poses, tipos de cuerpo y entornos, y que el objetivo es un LoRA conceptual de multiples sujetos que no reproduzca una cara fija. No se detallan el numero de pasos de entrenamiento, la tasa de aprendizaje, la resolucion de entrenamiento ni la composicion exacta del dataset. Tampoco se menciona el uso de RLHF, DPO u otras tecnicas de alineacion, que no aplican a este tipo de adaptador.
+
+La configuracion de ejemplo registrada en la model card usa el checkpoint `homofidelisKrea2NSFW_v10TURBOINT8Convrot`, un peso de LoRA de 0.78, 28 pasos, CFG de 1.35 y sampler Euler con schedule simple. Las imagenes de muestra se generaron ademas con otros LoRA cargados simultaneamente.
 
 ## Capacidades
-- Generacion de imagen texto-a-imagen con estetica de fotografia realista de hombres jovenes asiaticos de aspecto atletico.
-- Disparador `realsportmale` para activar el concepto; control de peinado, ropa, complexion, expresion, accion y luz mediante el prompt.
-- Retratos de rostro claro, planos de medio cuerpo y cuerpo entero.
-- Textura de piel realista y lineas musculares naturales.
-- Indumentaria deportiva, camisetas, camisetas de tirantes y ropa casual.
-- Escenarios de gimnasio, exteriores, calle y entornos cotidianos.
-- Estilos de fotografia con movil, redes sociales y documental realista.
-- Compatibilidad con ComfyUI y con archivos de difusion de un solo peso.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, vision ni audio; no aplican a un LoRA de difusion.
+- Generacion de imagenes fotorrealistas de hombres jovenes asiaticos con estetica deportiva y cotidiana.
+- Control de rasgos faciales, textura de piel y complexion fisica mediante el prompt.
+- Control de peinado, ropa (ropa deportiva, camisetas, camisetas de tirantes), expresion, pose y entorno.
+- Produccion de retratos de primer plano, planos de medio cuerpo y cuerpo entero.
+- Generacion de escenarios de gimnasio, exteriores, calle y situaciones de vida cotidiana.
+- Estilo de fotografia de movil, fotografia de redes sociales y realismo documental.
+- Palabras de activacion: `realsportmale`, con un rango de peso de LoRA recomendado de 0.6 a 0.9 (el ejemplo registrado usa 0.78).
+- Orientacion bilingue de prompts: chino (zh) e ingles (en).
+- No soporta tool calling, razonamiento multi-paso, agentes ni modos de pensamiento, al tratarse de un modelo generativo de imagen.
 
 ## Casos de uso
-- Banco de imagenes para marcas de ropa deportiva: generar fotos de producto con modelos de aspecto atletico variado manteniendo coherencia de textura de piel y estilo fotografico realista.
-- Prototipado rapido de campanas publicitarias: producir variantes de plano (retrato, medio cuerpo, cuerpo entero) a distintos niveles de luz y escenario antes de una sesion fotografica real.
-- Ilustracion editorial y reportajes sobre deporte o vida universitaria: crear escenas de calle, gimnasio y exteriores con estetica documental.
-- Creacion de personajes para narrativa visual y videojuegos: usar el LoRA como capa de realismo para personajes recurrentes, combinando el disparador con descripciones de vestuario y entorno.
-- Generacion de contenido para redes sociales: rapidamente obtener imagenes de estilo fotografia con movil con un rango de fuerza de 0,6-0,9 para ajustar el grado de realismo frente a la adherencia al checkpoint.
-- Pruebas de investigacion sobre control de atributos en LoRA: comparar el efecto de la fuerza del adaptador sobre tono de piel, textura y composicion sobre un mismo checkpoint.
-- Integracion en pipelines de ComfyUI para generacion por lotes: el archivo unico permite automatizar la carga del adaptador y fijar CFG, pasos y sampler de forma reproducible.
+- Ilustracion deportiva para redes sociales: con `realsportmale` y un prompt descriptivo se generan fotos de estilo movil de jovenes atleticos en gimnasio o exterior, utiles para contenido de marca de ropa deportiva o cuentas tematicas, gracias al control de vestuario y entorno.
+- Prototipado de vestuario deportivo: el LoRA permite comparar camisetas, camisetas de tirantes y conjuntos casuales sobre distintas complexiones antes de producir una sesion de fotos real, con peso de LoRA ajustable para mantener un look coherente.
+- Realismo documental para storytelling: se pueden generar escenas cotidianas con luz natural y textura de piel realista para acompanar articulos o campanas digitales, ajustando la intensidad entre 0.6 y 0.9 segun el grado de fidelidad al concepto deseado.
+- Creacion de personajes coherentes en proyectos audiovisuales: al ser un LoRA multi-sujeto, permite generar personajes con un estilo comun pero caras distintas, util para guiones, storyboards o fichas de personaje.
+- Generacion de imagenes para aplicaciones de fitness: escenas de entrenamiento con descripcion precisa de accion, iluminacion y ropa, integrables en una pipeline de texto-a-imagen sobre Krea 2 en ComfyUI.
+- Experimentacion con modelos artisticos en flujos de trabajo de ComfyUI: el archivo safetensors de archivo unico se carga directamente como nodo LoRA y se combina con otros adaptadores, como muestra el ejemplo registrado con peso 0.78, 28 pasos y CFG 1.35.
 
 ## Benchmarks y rendimiento
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada de inferencia: no disponible para el LoRA aislado; depende del checkpoint base de Krea 2 y del rango de resolucion empleado.
-- GPU recomendadas: no disponibles en la informacion proporcionada. Como referencia general de despliegue de modelos de difusion de imagen, se suelen emplear GPU de consumo con 12-24 GB o aceleradores de centro de datos, pero este dato no esta confirmado para este LoRA.
-- Capacidad en GPU de consumo: no disponible.
-- Opciones de despliegue: ComfyUI (soporte explicito en las etiquetas del repositorio) y cualquier cargador de LoRA para archivos de difusion single-file.
-- Latencia y throughput: no disponibles. Los ajustes de ejemplo registrados en la model card son 28 pasos, CFG 1,35, muestreador Euler con planificador simple y fuerza de LoRA 0,78 sobre el checkpoint `homofidelisKrea2NSFW_v10TURBOINT8Convrot`.
+- No se dispone de datos especificos de VRAM para este LoRA; el adaptador pesa 228.6 MB y el consumo real depende del checkpoint base de difusion con el que se utilice.
+- GPU recomendadas: no disponible para el LoRA; el checkpoint base registrado en los ejemplos usa una variante cuantizada en INT8, lo que reduce los requisitos de memoria frente a precision completa.
+- Encaje en GPU de consumo: no disponible; depende del modelo base elegido.
+- Opciones de despliegue: ComfyUI (etiqueta declarada por el autor), flujos de difusion sobre safetensors; vLLM, llama.cpp, Ollama y TGI no aplican a este tipo de adaptador.
+- Latencia y throughput: no disponible; en el ejemplo registrado se emplean 28 pasos con sampler Euler y schedule simple, con CFG de 1.35.
 
 ## Comparativa con modelos similares
-| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| RealSportsMale (este) | LoRA para Krea 2, concepto de hombres asiaticos atleticos | no disponible (228,6 MB) | no aplica | no disponible | no disponible | Hugging Face y Civitai |
-| AsianAthMan (Rupert-Griffin12) | LoRA de la misma coleccion, tema de jovenes atleticos de Asia oriental | no disponible | no aplica | no disponible | no disponible | Hugging Face, guia en la coleccion Krea2-MOSS-LoRA-Collection |
-| US Campus sportmale (Rupert-Griffin12) | LoRA de la misma coleccion, tema de deporte de campus estadounidense | no disponible | no aplica | no disponible | no disponible | Hugging Face, guia en la coleccion |
-| CollegeMale Multifunction (Rupert-Griffin12) | LoRA de la misma coleccion, tema de personajes universitarios deportivos | no disponible | no aplica | no disponible | no disponible | Hugging Face, guia en la coleccion |
+| Modelo | Tipo | Tamano | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Naidan-RealSportsMale | LoRA conceptual (personas y vestuario) | safetensors de 228.6 MB | zh, en | mitnc-1.0 | Hugging Face, Civitai |
+| Naidan-AsianAthMan | LoRA de la misma serie (jovenes atleticos de Asia Oriental) | No disponible | No disponible | No disponible | Hugging Face (Rupert-Griffin12) |
+| Naidan-US-Campus-sportmale | LoRA de la misma serie (deporte universitario estadounidense) | No disponible | No disponible | No disponible | Hugging Face (Rupert-Griffin12) |
+| Naidan-CollegeMale-Multifunction | LoRA de la misma serie (personaje universitario) | No disponible | No disponible | No disponible | Hugging Face (Rupert-Griffin12) |
 
-No se dispone de valores numericos de parametros, contexto ni rendimiento para ninguno de los adaptadores comparados.
+Los datos de parametros, contexto y rendimiento del resto de adaptadores de la serie no estan disponibles en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-- Sesgos: el modelo se entreno con 205 imagenes de hombres jovenes asiaticos; sesga por edad, origen aparente y complexion atletica. No esta pensado para generar otros perfiles.
-- Riesgo de alucinacion: como modelo de difusion, puede producir artefactos anatomicos, manos mal formadas o texturas irreales, especialmente con fuerzas de LoRA altas o resoluciones bajas.
-- Contexto e idioma: los prompts estan documentados en chino e ingles; no se garantiza un comportamiento equivalente con otros idiomas.
-- Licencia: no disponible en la informacion proporcionada. Antes de un uso comercial hay que consultar los terminos de uso en Civitai y los del checkpoint base.
-- Restricciones del checkpoint base: el ejemplo publicado emplea un checkpoint de la familia Krea 2, cuyo nombre de archivo incluye una etiqueta NSFW; el LoRA es un adaptador, por lo que su uso queda sujeto a los terminos y limitaciones del checkpoint con el que se cargue.
-- Versiones: el autor recomienda en Civitai migrar a una version posterior entrenada con un conjunto distinto, publicada en otra entrada (modelVersionId 3408191). La version presente en este repositorio puede quedar obsoleta.
-- Repositorio sin traccion: 0 descargas y 0 likes en el momento de la consulta; no hay validacion comunitaria ni benchmarks publicados.
-- Uso de personas: al ser un LoRA de concepto, conviene revisar que los resultados no se parezcan accidentalmente a personas reales, sobre todo en la fuerza de LoRA mas alta del rango recomendado.
+- Sesgos conocidos: el entrenamiento usa 205 imagenes seleccionadas manualmente, por lo que el sesgo de seleccion puede limitar la diversidad de rasgos, edades percibidas y contextos representados.
+- Riesgo de alucinacion: en generacion de imagen se traduce en artefactos, manos deformes o inconsistencias anatomica, mas probables a pesos de LoRA altos o con prompts poco detallados.
+- Limitaciones de idioma: la model card declara soporte de zh y en; no se garantiza un comportamiento equivalente en castellano.
+- Restricciones de licencia: mitnc-1.0, clasificada como "other" en Hugging Face, con texto completo en el archivo LICENSE del repositorio; conviene revisarla antes de uso comercial, ya que las condiciones podrian diferir de una licencia permisiva estandar.
+- El modelo base no se incluye: se debe disponer de un checkpoint compatible con la familia Krea 2 y respetar su propia licencia.
+- El ejemplo registrado usa un checkpoint con la etiqueta NSFW en su nombre; el uso en produccion requiere evaluar implicaciones de contenido sensible y moderacion.
+- El adaptador puede combinarse con otros LoRA, como en el ejemplo de la model card, lo que anade variabilidad al resultado y hace recomendable fijar el peso entre 0.6 y 0.9.
+- No dispone de datos de rendimiento reproducibles ni de evaluaciones cuantitativas publicadas.
 
 ## Enlaces
 - Repositorio en Hugging Face: https://huggingface.co/Rupert-Griffin12/Naidan-RealSportsMale
-- Descarga directa del peso: https://huggingface.co/Rupert-Griffin12/Naidan-RealSportsMale/resolve/main/RealSportsMale_V1--v3279741.safetensors?download=true
-- Portfolio y guia del autor: https://rupert-griffin12-naidan-portfolio.static.hf.space/
-- Serie «People»: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/series/people
+- Archivo de pesos: https://huggingface.co/Rupert-Griffin12/Naidan-RealSportsMale/resolve/main/RealSportsMale_V1--v3279741.safetensors
+- Licencia: https://huggingface.co/Rupert-Griffin12/Naidan-RealSportsMale/blob/main/LICENSE
+- Sumas SHA-256: https://huggingface.co/Rupert-Griffin12/Naidan-RealSportsMale/blob/main/SHA256SUMS.txt
+- Listado original en Civitai: https://civitai.com/models/2900592
+- Version en Civitai: https://civitai.com/models/2900592?modelVersionId=3279741
+- Version mejorada indicada por el autor: https://civitai.com/models/3004112?modelVersionId=3408191
+- Imagenes de ejemplo en Civitai: https://civitai.com/images/141283133 y https://civitai.com/images/141297151
+- Portafolio de Naidan: https://rupert-griffin12-naidan-portfolio.static.hf.space/
+- Serie de personas y vestuario: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/series/people
+- Serie de campus y deporte: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/series/people/people-sport
 - Guia de uso: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/guide
-- Entrada de Krea 2 en el portfolio: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/v/3279741
-- Modelo en Civitai: https://civitai.com/models/2900592?modelVersionId=3279741
-- Terminos de uso en Civitai: https://civitai.com/models/2900592
-- Version recomendada en Civitai: https://civitai.com/models/3004112?modelVersionId=3408191
-- Coleccion Krea2-MOSS-LoRA: https://huggingface.co/Rupert-Griffin12/Krea2-MOSS-LoRA-Collection
-- Relacionados: AsianAthMan https://huggingface.co/Rupert-Griffin12/Krea2-MOSS-LoRA-Collection/blob/main/guides/2839911.md
-- Relacionados: US Campus sportmale https://huggingface.co/Rupert-Griffin12/Krea2-MOSS-LoRA-Collection/blob/main/guides/2876698.md
-- Relacionados: CollegeMale Multifunction https://huggingface.co/Rupert-Griffin12/Krea2-MOSS-LoRA-Collection/blob/main/guides/2842845.md
-- Relacionados: HotNerd-CollegeEngineeringmale https://huggingface.co/Rupert-Griffin12/Krea2-MOSS-LoRA-Collection/blob/main/guides/2854402.md
-- Relacionados: Tracksuit https://huggingface.co/Rupert-Griffin12/Krea2-MOSS-LoRA-Collection/blob/main/guides/3055927.md
-- Serie People & Wardrobe: https://huggingface.co/Rupert-Griffin12/Krea2-MOSS-LoRA-Collection/blob/main/series/people.md
-- Serie Campus & sport: https://huggingface.co/Rupert-Griffin12/Krea2-MOSS-LoRA-Collection/blob/main/series/people-sport.md
+- Estadisticas: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/stats?work=2900592
+- Version Krea 2: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/v/3279741
+- Coleccion en Hugging Face: https://huggingface.co/collections/Rupert-Griffin12/naidan-07-people-and-wardrobe-6b339d4abcea3e87479c06fe
+- Modelos relacionados: https://huggingface.co/Rupert-Griffin12/Naidan-AsianAthMan, https://huggingface.co/Rupert-Griffin12/Naidan-US-Campus-sportmale, https://huggingface.co/Rupert-Griffin12/Naidan-CollegeMale-Multifunction, https://huggingface.co/Rupert-Griffin12/Naidan-HotNerd-CollegeEngineeringmale, https://huggingface.co/Rupert-Griffin12/Naidan-Tracksuit

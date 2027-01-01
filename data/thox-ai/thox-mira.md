@@ -1,109 +1,105 @@
 # Thox-ai/Thox-Mira
 
 ## Resumen
+Thox-Mira es una configuracion de persona digital ("digital human") publicada por THOX.ai sobre los pesos upstream de Qwen/Qwen3-4B. No es un modelo entrenado por THOX: el repositorio contiene el empaquetado (Modelfile, manifiesto y un "Knowledge Pack v0.1") y capa un perfil de sistema que define el rol de Mira, una persona sintetica especializada en trabajo de conocimiento, recuperacion de informacion y runbooks. Los pesos son byte a byte identicos al base Qwen3-4B (SHA256 de fichero `3e4cb14174460404…`, 2,50 GB en Q4_K_M).
 
-Thox-Mira es una configuracion de persona digital-humana ("Knowledge SME", especializada en trabajo de conocimiento, recuperacion y runbooks) construida sobre los pesos de Qwen/Qwen3-4B. No se trata de un modelo entrenado desde cero ni ajustado con fine-tuning: THOX.ai empaqueta los pesos upstream, byte-identicos al base fijado, y anade un perfil de sistema de persona junto con el THOX Knowledge Pack v0.1. El repositorio de Hugging Face contiene solo el empaquetado (Modelfile, manifiesto y paquete de conocimiento); el modelo ejecutable se publica en Ollama como `Thox-ai/thox-mira`.
+La relevancia practica esta en el despliegue local: se distribuye como GGUF para llama.cpp/Ollama y esta orientado a ejecucion on-device en dispositivos THOX (ThoxMini, Allwinner A733 con 12 GB de RAM), con ventana de 16.384 tokens, licencia Apache-2.0 y solo ingles. El autor reporta resultados del "THOX standard evaluation" (GSM8K 88,0%, MATH L1-4 75,3%, ARC-C 88,7% y 29,5% de exactitud en llamadas a herramientas) medidos una sola vez sobre el modelo publicado en Ollama.
 
-El modelo resuelve un caso de uso muy concreto: desplegar un asistente con rol definido y conocimiento acotado en dispositivos locales con recursos limitados. THOX lo posiciona para sus dispositivos ThoxMini y ThoxClip (placa Allwinner A733 con 12 GB de RAM), donde la variante Q4_K_M de 2,50 GB ocupa un pico medido de 7.427 MB y soporta una ventana de 32.768 tokens. Es relevante ahora porque ejemplifica una tendencia de empaquetado "local-first": reutilizar un modelo abierto pequeno (Qwen3-4B) y diferenciar el producto mediante configuracion, prompt de sistema y paquetes de conocimiento en lugar de entrenamiento.
-
-Segun la model card, los resultados publicados corresponden a una unica ejecucion del estandar de evaluacion de THOX (150 items por conjunto, con el modo de razonamiento activado): 88,0 % en GSM8K, 75,3 % en MATH niveles 1-4, 88,7 % en ARC-Challenge, 41,8 % de llamadas nativas a herramientas y 29,5 % de coincidencia exacta en 146 prompts de function calling. El mismo archivo de pesos se sirve tambien bajo la pagina Thox-ai/thoxagent-core-4b, por lo que estos numeros son compartidos entre ambas publicaciones.
+El modelo comparte pesos con Thox-ai/thoxagent-core-4b; la diferencia entre ambos repositorios es el nombre, el prompt de sistema y los ajustes. THOX declara explicitamente que las afirmaciones de la version anterior de la model card no se re-midieron para esta pagina.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer derivado de Qwen3-4B (arquitectura exacta no detallada en la informacion disponible) |
-| Parametros totales | 4B (heredados de Qwen/Qwen3-4B; no se publica desglose propio) |
-| Parametros activos | No disponible (no es un modelo MoE segun la informacion disponible) |
-| Longitud de contexto | 32.768 tokens (configurado para Q4_K_M en dispositivos ThoxMini y ThoxClip) |
-| Tipos de cuantizacion | Q4_K_M (unico tamano publicado, 2,50 GB) |
-| Idiomas soportados | Ingles (`en`) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF, distribuido para Ollama y llama.cpp |
+| Arquitectura | Transformer denso (Qwen3-4B; derivado de Qwen/Qwen3-4B) |
+| Parametros totales | 4B (según el nombre del base Qwen/Qwen3-4B; no detallado en la card) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 16.384 tokens (configuracion de dispositivo THOX); contexto nativo del base no indicado |
+| Tipos de cuantizacion | Q4_K_M (GGUF); unico tamano publicado |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (para llama.cpp y Ollama); repositorio Hugging Face de empaquetado |
+| Tamano de fichero | 2.497.280.480 B (2,50 GB) en Q4_K_M |
+| Modelo base | Qwen/Qwen3-4B (finetune/derivado segun tags; THOX declara pesos byte-identicos al base) |
+| Modo de razonamiento | Thinking mode activado durante la evaluacion (etiquetas think) |
+| Repo | Hugging Face Thox-ai/Thox-Mira; paquete ejecutable en Ollama |
 
 ## Arquitectura y entrenamiento
+La arquitectura corresponde al modelo base Qwen/Qwen3-4B, un transformer denso de 4B parametros. THOX no entrena pesos: la model card indica "configuration, not training" y "THOX did not train these weights". El repositorio contiene empaquetado (Modelfile y manifiesto), un perfil de persona (Mira, Knowledge SME) y un Knowledge Pack v0.1; la personalizacion se aplica como prompt de sistema y ajustes de ejecucion, no como ajuste de pesos.
 
-Thox-Mira no incorpora entrenamiento propio. La model card es explicita: "THOX did not train these weights"; los pesos son upstream Qwen3-4B, byte-identicos al base fijado (`Qwen/Qwen3-4B`), y lo que anade THOX es una capa de configuracion: perfil de sistema de la persona Mira (rol de Knowledge SME con especializacion en trabajo de conocimiento, recuperacion y runbooks), ajustes de ejecucion y el THOX Knowledge Pack v0.1. El repositorio de Hugging Face contiene el Modelfile, el manifiesto y el paquete de conocimiento; el artefacto ejecutable es el archivo GGUF `thox-mira:latest` de 2.497.280.480 bytes con SHA256 `3e4cb14174460404e7a233e531675303b2fbf7749c02f91864fe311ab6344e4f`, identico al de `Thox-ai/thoxagent-core-4b` en Ollama.
-
-Al heredar los pesos de Qwen3-4B, el modelo conserva las capacidades del base (generacion de texto, razonamiento con etiquetas think, soporte de llamadas a herramientas mediante plantilla de chat), pero los ajustes de comportamiento proceden del prompt de sistema y de la configuracion de Ollama, no de un proceso de RLHF/DPO adicional documentado por THOX. La model card indica que las evaluaciones publicadas se ejecutaron con un prompt de sistema plano, sustituyendo el prompt de persona, de modo que miden pesos, plantilla y ajustes, no el efecto de la persona. No se detalla la composicion del dataset de entrenamiento de Qwen3-4B ni el numero de tokens, ya que corresponde al modelo upstream y no se reproduce en la informacion disponible.
+La evaluacion publiada se ejecuto el 2026-12-03 sobre el modelo Ollama, con 150 items por conjunto, Ollama 0.40.17, thinking activado, semilla por item y un prompt de sistema simple (se reemplaza el prompt de persona propio de la pagina). La card advierte que no evaluo el modelo base y que los conjuntos pequenos tienen margen de ±4 puntos (150 items) a ±7 puntos (50 items), por lo que las diferencias pequenas deben tratarse como empates. No se describen datos de entrenamiento, composicion del dataset ni etapas de RLHF/DPO; toda la informacion de entrenamiento se delega al modelo base Qwen3-4B.
 
 ## Capacidades
-
-- Generacion de texto en ingles con rol fijado (persona Mira, Knowledge SME).
-- Razonamiento matematico: 88,0 % en GSM8K y 75,3 % en MATH niveles 1-4 en la evaluacion estandar de THOX.
-- Razonamiento de sentido comun/ciencia: 88,7 % en ARC-Challenge.
-- Modo de razonamiento activado por defecto en las pruebas (etiquetas think), con respuestas largas: mediana de 1.045 tokens en GSM8K, 1.438 en MATH y 970 en ARC-Challenge.
-- Soporte de llamadas a herramientas (function calling) con plantilla nativa: 41,8 % de llamadas nativas realizadas y 29,5 % de coincidencia exacta sobre 146 prompts retenidos.
-- Abstencion controlada: 100,0 % de no-llamada en 100 preguntas donde ninguna herramienta ofrecida era aplicable.
-- Anclaje de hechos de THOX en las entradas del Knowledge Pack cuando se le proporcionan.
-- Se niega a confirmar el estado en vivo de sistemas que no puede ver, segun la descripcion del perfil.
-- Capacidades multilingues: no disponibles (solo ingles declarado).
-- Vision y audio: no disponibles.
+- Generacion de texto en ingles con perfil de persona (Mira, especialista en conocimiento, recuperacion y runbooks).
+- Razonamiento con thinking mode (etiquetas think), activado durante las mediciones.
+- Resolucion de problemas matematicos: GSM8K y MATH niveles 1-4 evaluados.
+- Llamada a herramientas: el 41,8% de 146 prompts de function calling produjo una llamada nativa; el 29,5% fue coincidencia exacta.
+- Abstencion ante herramientas no aplicables: 100,0% de no-llamada en 100 preguntas sin herramienta adecuada.
+- Respuestas largas: mediana de 1.045 tokens en GSM8K, 1.438 en MATH y 970 en ARC-C.
+- Anclaje al Knowledge Pack: el modelo afirma basar los datos de THOX en las entradas suministradas y rechazar la confirmacion de estado de sistemas que no puede ver (capa de persona, no verificada en los numeros publicados).
+- Capacidad multilingue limitada: solo ingles declarado.
+- Sin vision, audio ni otras modalidades indicadas.
 
 ## Casos de uso
-
-- Asistente de conocimiento interno con retrieval: el modelo responde en rol de Knowledge SME anclando hechos de THOX en las entradas del Knowledge Pack, lo que reduce respuestas genericas cuando el contexto relevante se inyecta en el prompt.
-- Soporte de runbooks operativos: ideal para desplegar una guia conversacional de procedimientos paso a paso en un dispositivo local, con la ventaja de que el modelo declina confirmar estado de sistemas que no observa.
-- Desk de ayuda en ingles para personal tecnico: con 32.768 tokens de contexto puede mantener conversaciones multi-turno con historial de incidencias y documentacion adjunta sin salir de la ventana.
-- Automatizacion de llamadas a herramientas en pipelines internos: el 100 % de abstención cuando ninguna herramienta aplica lo hace util como primer filtro, aunque su tasa de coincidencia exacta (29,5 %) exige validacion posterior y no lo hace apto para acciones criticas sin supervision.
-- Despliegue en dispositivo de borde: el archivo Q4_K_M de 2,50 GB con pico de 7.427 MB encaja en ThoxMini y ThoxClip (Allwinner A733, 12 GB), permitiendo inferencia local sin GPU dedicada y sin salida de datos a la nube.
-- Prototipado de personas digitales: sirve como plantilla para otros perfiles de la fabrica de modelos THOX, que publica once configuraciones de persona sobre la misma base.
-- Evaluacion de empaquetado "configuration-derived": util para equipos que quieran comparar el efecto de prompt de sistema y paquete de conocimiento frente a fine-tuning convencional en tareas acotadas.
+- Despliegue on-device en ThoxMini y ThoxClip: el fichero Q4_K_M de 2,50 GB ocupa 5.108 MB de RAM en pico con contexto de 16.384, lo que cabe en el Allwinner A733 con 12 GB y permite asistentes locales sin conexion.
+- Asistente de conocimiento interno: el Knowledge Pack v0.1 y el perfil de persona permiten responder sobre procedimientos, runbooks y documentacion semantica citando las entradas suministradas.
+- Automatizacion de soporte tecnico con herramientas: el 100% de no-llamada en preguntas sin herramienta limita las llamadas falsas, aplicable a triaje donde invocar una herramienta inexistente sea costoso.
+- Agente local de operaciones: el modelo declina confirmar estado de sistemas que no observa, util como interfaz de consulta que obliga a usar herramientas reales en lugar de suposiciones.
+- Resolucion de problemas matematicos y de logica en entornos sin red: GSM8K 88,0% y MATH 75,3% con Q4_K_M permiten evaluar cuentas, formulas y calculos sin enviar datos a la nube.
+- Evaluacion comparativa de configuraciones personales: la misma medicion estandar de THOX se aplica a once personas, lo que sirve para estudiar como cambia el comportamiento con la misma base y ajustes distintos.
+- Prototipado en Ollama: con `ollama run Thox-ai/thox-mira` se levanta un asistente de 4B orientado a conocimiento para demos de agentes locales con function calling basico (29,5% exacto, modesto).
 
 ## Benchmarks y rendimiento
 
-Evaluacion estandar de THOX, 150 items por conjunto, ejecutada el 2026-12-03 sobre el modelo publicado en Ollama 0.40.17, con modo de razonamiento activado, semilla por item y prompt de sistema plano.
-
-| Test | Base Qwen3-4B | Thox-Mira |
+| Test (150 items por conjunto, 2026-12-03) | THOX architecture base | Thox-Mira |
 |---|---|---|
-| GSM8K (exactitud) | No medido | 88,0 % |
-| MATH L1-4 (exactitud) | No medido | 75,3 % |
-| ARC-Challenge (exactitud) | No medido | 88,7 % |
-| Llamadas a herramientas: llamada nativa realizada | No medido | 41,8 % |
-| Llamadas a herramientas: coincidencia exacta | No medido | 29,5 % |
-| No llamada cuando ninguna herramienta aplica | No medido | 100,0 % |
-| GSM8K: mediana de tokens de respuesta | No medido | 1.045 |
-| MATH: mediana de tokens de respuesta | No medido | 1.438 |
-| ARC: mediana de tokens de respuesta | No medido | 970 |
+| GSM8K exactitud | no medido | 88,0% |
+| MATH L1-4 exactitud | no medido | 75,3% |
+| ARC-Challenge exactitud | no medido | 88,7% |
+| Llamada nativa a herramienta | no medido | 41,8% |
+| Coincidencia exacta de herramienta | no medido | 29,5% |
+| No llamada cuando no aplica herramienta | no medido | 100,0% |
+| Mediana de tokens en GSM8K | no medido | 1.045 |
+| Mediana de tokens en MATH | no medido | 1.438 |
+| Mediana de tokens en ARC-Challenge | no medido | 970 |
 
-La model card advierte que los conjuntos son pequenos (+/-4 puntos a 150 items, +/-7 a 50) y medidos en un solo PC, por lo que diferencias cercanas deben tratarse como empate. La columna del base no esta medida todavia.
+El empaquetado de la card publica tambien los resultados del fichero Q4_K_M: GSM8K 88,0%, MATH L1-4 75,3%, ARC-C 88,7% y tool calls 42% / 29,5%. La unica medicion adicional es throughput: 13,87 tok/s en generacion larga sobre CPU, medido el 2026-10-31, con huella de 3,89 GB. No hay datos de MMLU, HumanEval ni de comparacion con el base Qwen3-4B.
 
 ## Requisitos de hardware
-
-- Inferencia con Q4_K_M: archivo de 2,50 GB y pico de RAM medido de 7.427 MB con contexto de 32.768 tokens en la configuracion de THOX.
-- Dispositivos objetivo declarados: ThoxMini y ThoxClip, ambos con placa Allwinner A733 y 12 GB de RAM, ejecutando `Thox-ai/thox-mira:latest` en Ollama.
-- GPU: no se especifican GPU recomendadas (A100, H100, RTX 4090, etc.) en la informacion disponible. Por tamano de pesos cuantizados, cabe en GPU de consumo como RTX 4090 o RTX 3090 (24 GB), aunque THOX no documenta estas configuraciones.
-- Despliegue: Ollama (`ollama run Thox-ai/thox-mira`) es la via probada y publicada; al estar en formato GGUF tambien es compatible con llama.cpp.
-- Latencia y throughput: 13,87 tok/s en generacion de texto largo medido el 2026-10-31 en CPU y un footprint de 3,89 GB segun la seccion heredada de la model card; estos datos no fueron re-medidos en la actualizacion.
+- VRAM/RAM: Q4_K_M de 2,50 GB; pico de RAM medido en dispositivo: 5.108 MB con contexto de 16.384 tokens. Como referencia de inferencia en GPU, la huella de memoria del fichero es de unos 2,5 GB, con picos proporcionales a la longitud del contexto.
+- GPU recomendadas: no indicadas por el autor. Por tamano, cualquier GPU con 8 GB o mas de VRAM puede cargar el Q4_K_M; en consumer, RTX 3060/4060 de 8 GB y superiores son suficientes. No hay datos de A100, H100 ni RTX 4090.
+- Consumer GPU: si, cabe en tarjetas de 8 GB o mas con cuantizacion Q4_K_M.
+- On-device: ThoxMini y ThoxClip (Allwinner A733, 12 GB de RAM), con Q4_K_M y contexto 16.384.
+- Opciones de despliegue: Ollama (probado, version 0.40.17), llama.cpp (formato GGUF), integracion en llama.cpp-based.
+- Latencia y throughput: 13,87 tok/s en generacion larga sobre CPU (medido 2026-10-31); no se publican latencias por peticion ni throughput en GPU.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Thox-Mira | 4B (Qwen3-4B) | 32.768 | GSM8K 88,0 %; MATH L1-4 75,3 %; ARC-C 88,7 %; tool calls exacto 29,5 % | Apache 2.0 | Hugging Face (empaquetado) y Ollama |
-| Qwen/Qwen3-4B (base) | 4B | No detallado en la informacion disponible | No medido en la evaluacion de THOX | Apache 2.0 | Hugging Face |
-| Thox-ai/thoxagent-core-4b | 4B (mismo archivo, SHA256 identico) | 32.768 | Los mismos resultados compartidos | Apache 2.0 | Ollama |
+| Thox-Mira | 4B (Qwen3-4B) | 16.384 en dispositivo | GSM8K 88,0%, MATH L1-4 75,3%, ARC-C 88,7%, tool call exacto 29,5% | Apache-2.0 | HF (empaquetado) y Ollama |
+| Thox-ai/thoxagent-core-4b | 4B (mismos pesos, SHA256 compartido) | igual | igual (medicion compartida) | Apache-2.0 | Ollama |
+| Qwen/Qwen3-4B (base) | 4B | no indicado en la informacion | no medido en la evaluacion THOX | Apache-2.0 | HF |
+| Otras personas THOX (11 configuraciones) | 4B | 16.384 en dispositivo | no disponible | Apache-2.0 | Ollama/HF segun empaquetado |
 
-La diferencia entre Thox-Mira y el base Qwen3-4B no es de pesos, sino de configuracion y paquete de conocimiento; no se han publicado comparativas frente a otros modelos de 4B en la informacion disponible.
+La comparacion significativa es contra el propio base Qwen3-4B y contra thoxagent-core-4b, que sirve el mismo fichero de pesos con otro nombre, prompt y ajustes.
 
 ## Limitaciones y advertencias
-
-- No hay entrenamiento ni fine-tuning: cualquier mejora de comportamiento respecto al base proviene del prompt de sistema y del Knowledge Pack, no de los pesos. Las evaluaciones publicadas se hicieron con prompt plano, por lo que no miden el efecto de la persona.
-- Evaluacion fragil: conjuntos de 150 items, una sola ejecucion, un solo PC y semillas fijas; la propia model card pide tratar diferencias pequenas como empates.
-- Tool calling poco fiable para produccion: 41,8 % de llamadas nativas y 29,5 % de coincidencia exacta implican que mas de dos tercios de los prompts de function calling no producen la llamada correcta; requiere capa de validacion.
-- Respuestas largas: medianas de 970 a 1.438 tokens en razonamiento aumentan coste y latencia en dispositivos de borde.
-- Monolingue en ingles: sin soporte documentado de castellano ni otros idiomas.
-- Sin vision ni audio: la modalidad es exclusivamente texto.
-- Repositorio de Hugging Face vacio en cuanto a pesos (0,0 GB): el repositorio solo aloja empaquetado y manifiesto; para ejecutar hay que usar Ollama.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo base Qwen3-4B y el empaquetado deben cumplir sus terminos; no se documentan restricciones adicionales de THOX en la informacion disponible.
-- Riesgo de alucinacion propia de un modelo de 4B, mitigado parcialmente por la instruccion de anclaje al Knowledge Pack y de no confirmar estado de sistemas no observados; no hay datos que cuantifiquen esta tasa.
-- Es una persona sintetica documentada por THOX; su uso en produccion deberia declararse como tal a los usuarios finales.
-- Sin datos de descargas ni likes (0 y 0 en el momento de la consulta) y una adopcion no verificada fuera del ecosistema THOX.
+- No es un modelo entrenado: la "persona" es una capa de configuracion; el comportamiento no esta garantizado por ajuste de pesos.
+- El modelo base no fue evaluado en el mismo banco, por lo que no se puede atribuir la mejora o el deterioro a la configuracion.
+- Conjuntos pequenos (150 items): margen de ±4 puntos, ampliado a ±7 en conjuntos de 50; las cifras cercanas deben tratarse como empates y las mediciones se hicieron en un solo PC.
+- Exactitud de llamada a herramientas baja: 29,5% de coincidencia exacta y 41,8% de llamadas nativas; no es fiable para pipelines de agentes con argumentos estrictos.
+- Repuestas muy largas (medianas de 970 a 1.438 tokens) impactan latencia y coste en produccion.
+- Solo ingles; no hay soporte multilingue declarado.
+- Riesgo de alucinacion en datos de THOX fuera del Knowledge Pack v0.1; la card afirma que el modelo declina confirmar estado de sistema, pero esa conducta no esta cuantificada en los resultados.
+- La version anterior de la model card contenia afirmaciones no re-medidas ("Persona checks PASS", 13,87 tok/s y 3,89 GB) que no figuran en la medicion actual salvo el throughput.
+- Licencia Apache-2.0: uso comercial permitido; no se añaden restricciones adicionales en la informacion disponible.
+- Repositorio Hugging Face sin descargas ni likes registrados en la fecha de la ficha; el ejecutable real esta en Ollama.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/Thox-ai/Thox-Mira
-- Ollama: https://ollama.com/Thox-ai/thox-mira
-- Modelo relacionado (mismo archivo): https://ollama.com/Thox-ai/thoxagent-core-4b
+- Paquete Ollama (nombre del modelo): `Thox-ai/thox-mira` y `ollama run Thox-ai/thox-mira`
+- Hub Ollama relacionado: https://ollama.com/Thox-ai/thox-mira
+- Modelo con pesos compartidos: https://ollama.com/Thox-ai/thoxagent-core-4b
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B
-- Imagenes de la model card: https://huggingface.co/Thox-ai/Thox-Mira/resolve/main/assets/thox-mira-badges.png, https://huggingface.co/Thox-ai/Thox-Mira/resolve/main/assets/thox-mira-stack.png, https://huggingface.co/Thox-ai/Thox-Mira/resolve/main/assets/devices.png, https://huggingface.co/Thox-ai/Thox-Mira/resolve/main/assets/thox-mira-accuracy.png, https://huggingface.co/Thox-ai/Thox-Mira/resolve/main/assets/thox-mira-tools.png, https://huggingface.co/Thox-ai/Thox-Mira/resolve/main/assets/thox-mira-tokens.png
+- Recursos graficos de la card: https://huggingface.co/Thox-ai/Thox-Mira/resolve/main/assets/thox-mira-badges.png, https://huggingface.co/Thox-ai/Thox-Mira/resolve/main/assets/thox-mira-stack.png, https://huggingface.co/Thox-ai/Thox-Mira/resolve/main/assets/devices.svg, https://huggingface.co/Thox-ai/Thox-Mira/resolve/main/assets/thox-mira-accuracy.png, https://huggingface.co/Thox-ai/Thox-Mira/resolve/main/assets/thox-mira-tools.png, https://huggingface.co/Thox-ai/Thox-Mira/resolve/main/assets/thox-mira-tokens.png

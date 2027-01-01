@@ -1,119 +1,121 @@
 # Chulinz/Qwen4-35B-A3B-DFlash2-Thai
 
 ## Resumen
-Qwen4-35B-A3B-DFlash2-Thai es un drafter de decodificacion especulativa (speculative decoding) para el modelo objetivo Qwen4-35B-A3B, afinado por Chulinz sobre el drafter base RadixArk/Qwen4-35B-A3B-Dflash2. No es un modelo autonomo: propone tokens candidatos que el Qwen4 objetivo verifica, de modo que necesita siempre un modelo destino compatible para ejecutarse. Su especializacion es el tailandes, con el ingles como idioma secundario.
 
-El modelo mantiene la arquitectura original del drafter (5 capas, 395 millones de parametros, block size 8, BF16) y se entrena con 15.292 conversaciones generadas integramente por Qwen4-35B-A3B, sin participacion de terceros. El resultado es un incremento medible en la tasa de aceptacion de tokens en tailandes (2,379 frente a 2,008 tokens aceptados por ronda en el drafter original) y una mejora de velocidad de servicio del 10-11 % en HyperFlare sobre una DGX Spark (GB10).
+Qwen4-35B-A3B-DFlash2-Thai es un modelo *drafter* de decodificación especulativa para el modelo objetivo Qwen4-35B-A3B, desarrollado por el usuario Chulinz a partir del drafter original de RadixArk y ajustado específicamente sobre conversaciones en tailandés. No es un modelo de generación autónomo: propone tokens candidatos que el modelo Qwen4-35B-A3B verifica, de modo que su utilidad es puramente acelerar la inferencia del modelo objetivo.
 
-Es relevante ahora porque coincide con la maduracion del ecosistema de decodificacion especulativa para Qwen4 en vLLM (PR 72364), SGLang (PR 55681) y HyperFlare, y demuestra que un drafter especializado por idioma puede recuperar velocidad en entornos con recursos limitados donde el modelo objetivo de 35B ya es costoso de servir. El repo ocupa 0,8 GB y se publica bajo licencia Apache 2.0.
+El ajuste se realizó sobre 15.292 conversaciones sintéticas (aproximadamente 95 % en tailandés y 5 % en inglés) y mantiene la arquitectura original del drafter: 5 capas, 395 millones de parámetros y tamaño de bloque 8 en BF16. El resultado declarado es una mejora de velocidad del 10-13 % en HyperFlare y SGLang y del 13-20 % en vLLM frente al drafter original de RadixArk para generación en tailandés, con el rendimiento en inglés sin cambios.
+
+Su relevancia radica en que la decodificación especulativa es una de las pocas técnicas que reduce la latencia sin degradar la calidad (el modelo objetivo verifica cada token), y este drafter especializado en tailandés permite aplicar esa técnica con ganancias medibles en un idioma con menos recursos que el inglés. Se distribuye con licencia Apache 2.0 y está pensado para su uso con los motores HyperFlare, vLLM y SGLang.
 
 ## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer drafter de decodificacion especulativa (5 capas, block size 8, BF16); requiere Qwen4-35B-A3B como modelo objetivo |
-| Parametros totales | 395.158.784 (395M) |
-| Parametros activos | No aplica: el drafter son 5 capas densas; el modelo objetivo Qwen4-35B-A3B es MoE con 3B activos, segun su denominacion |
-| Longitud de contexto | No disponible en la informacion proporcionada (el ejemplo de vLLM usa --max-model-len 16384 para el objetivo) |
-| Tipos de cuantizacion | No disponible para el drafter (se distribuye en BF16); el objetivo probado usa NVFP4 y MXFP8 |
-| Idiomas soportados | Tailandes (th) e ingles (en) |
+| Arquitectura | Drafter de decodificación especulativa basado en transformer, 5 capas, tamaño de bloque 8 (arquitectura del drafter RadixArk sin cambios) |
+| Parametros totales | 395.158.784 (395 M) |
+| Parametros activos | no disponible (el drafter no es MoE; el modelo objetivo Qwen4-35B-A3B sí lo es, con 3B activos) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | BF16 en los pesos del drafter; el modelo objetivo asociado se distribuye en NVFP4 |
+| Idiomas soportados | tailandés (th), inglés (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
-El drafter conserva la arquitectura del RadixArk/Qwen4-35B-A3B-Dflash2 sin cambios: 5 capas, 395 millones de parametros, block size de 8 tokens y precision BF16. Funciona como cabecera de prediccion especulativa: genera bloques de tokens candidatos que el modelo Qwen4-35B-A3B valida en un unico paso de verificacion, reduciendo el coste por token generado cuando la aceptacion es alta. En configuracion vLLM se anade la clave `"aux_hidden_state": "hc_mix"` en `config.json` para que el drafter lea la entrada de atencion mixta del Qwen4; el drafter original carece de esa linea.
 
-El entrenamiento parte del drafter RadixArk y utiliza 15.292 conversaciones en las que tanto preguntas como respuestas fueron generadas por Qwen4-35B-A3B. La model card indica explicitamente que no hubo terceros implicados en los datos. No se documentan detalles de fases de RLHF, DPO, numero total de tokens de entrenamiento ni composicion del dataset mas alla de esas conversaciones. Las evaluaciones se hicieron con el build editado de Qwen4 que genero los datos de entrenamiento, lo que conviene tener en cuenta al reproducir resultados.
+El modelo es un *drafter* de decodificación especulativa de 395 millones de parámetros y 5 capas, heredado sin cambios estructurales del drafter original `RadixArk/Qwen4-35B-A3B-Dflash2`. Opera con un tamaño de bloque de 8: en cada ronda propone hasta 8 tokens candidatos que el modelo objetivo Qwen4-35B-A3B verifica en paralelo, aceptando los que coinciden con su distribución. El campo `aux_hidden_state` con valor `hc_mix` en `config.json` indica que el drafter consume estados ocultos intermedios del modelo objetivo, una técnica habitual en drafters acoplados al modelo verificado.
+
+El entrenamiento se realizó con SpecForge durante 1 época (3.823 pasos) y una tasa de aprendizaje de `2e-4`. Los datos consisten en 15.292 conversaciones sintéticas generadas con Qwen4-35B-A3B, sin datasets de terceros, con una composición aproximada del 95 % en tailandés (chat, estudio, redacción, trabajo de oficina, código, traducción y preguntas de atención al cliente) y un 5 % en inglés. El modelo objetivo empleado durante la generación de datos fue una versión NVFP4 de Qwen4-35B-A3B con una edición previa de la cabeza de salida (`unmixed`).
 
 ## Capacidades
-- Prediccion especulativa de tokens en tailandes e ingles para acelerar la inferencia de Qwen4-35B-A3B.
-- Mejora de la tasa de aceptacion en tailandes: 2,379 tokens aceptados por ronda frente a 2,008 del drafter original (evaluacion con 199 preguntas y 70.928 tokens de respuesta).
-- Incremento de velocidad en HyperFlare: +10 % en una peticion tailandesa y +11 % con cuatro peticiones concurrentes sobre DGX Spark (GB10).
-- Mejora en vLLM: 66,8 tokens/s frente a 55,5 del drafter original y 58,0 sin drafter en tailandes de una peticion; 2,57 tokens aceptados por ronda frente a 2,28.
-- Mejora en SGLang: 51,7 tokens/s frente a 43,9 del drafter original en tailandes de una peticion; 123,6 frente a 106,8 con cuatro peticiones.
-- No aporta capacidades generativas propias, vision, audio, tool calling ni modo de razonamiento: sus funciones dependen del modelo objetivo.
-- Funciona con las opciones de decodificacion especulativa de vLLM (`method: dflash`, 7 tokens especulativos), SGLang (`DFLASH`, block size 8) y HyperFlare (`--speculative-method dflash2 --mtp-draft-tokens 7`).
+
+- Propuesta de tokens candidatos para decodificación especulativa: hasta 8 tokens por bloque (block size 8), verificados por Qwen4-35B-A3B.
+- Optimizado para conversaciones multirronda en tailandés; el ajuste cubre chat, redacción, estudio, oficina, código, traducción y preguntas de cliente.
+- Mantiene el comportamiento del drafter original en inglés (sin mejora ni regresión significativa declarada).
+- No genera respuestas de forma autónoma: requiere siempre un modelo objetivo Qwen4-35B-A3B.
+- Integración declarada con tres motores: HyperFlare, vLLM y SGLang.
+- Capacidades de visión, audio, tool calling, agentes y modo de razonamiento (thinking): no verificadas con este drafter según el propio autor.
+- Soporte multilingüe: limitado a tailandés e inglés según los metadatos del repositorio.
 
 ## Casos de uso
-- Atencion al cliente en tailandes: desplegando Qwen4-35B-A3B como objetivo con este drafter, se obtiene un 10-11 % mas de tokens por segundo en HyperFlare y hasta un 20 % en SGLang sobre la linea base sin drafter, lo que reduce la latencia percibida en conversaciones en tailandes.
-- Asistentes conversacionales multironda para usuarios tailandeses: la tasa de aceptacion de 2,379 tokens por ronda indica que el drafter acierta mas predicciones en texto conversacional real escrito por personas, adecuado para chats de soporte o educacion.
-- Servicio con concurrencia moderada en hardware de un solo nodo: con cuatro peticiones tailandesas concurrentes el modelo ofrece 185,2-185,1 tokens/s totales en HyperFlare frente a 164,9-168,5 del drafter original, util para APIs internas con trafico medio.
-- Despliegue en DGX Spark (GB10) con memoria unificada: la model card documenta configuraciones especificas de vLLM, SGLang y HyperFlare que caben en la memoria compartida GPU-sistema, por lo que es una opcion realista para prototipos y entornos de desarrollo.
-- Pipelines bilingues th/en: el drafter mantiene el rendimiento en ingles dentro de un margen de -4 % a +4 % segun la prueba, de modo que un servicio que mezcla ambos idiomas no pierde velocidad sustancial al optar por el drafter especializado.
-- Investigacion sobre decodificacion especulativa por idioma: sirve como referencia reproducible para medir el efecto de especializar drafter por idioma (tailandes frente a base) con datos de aceptacion por ronda y throughput en vLLM, SGLang y HyperFlare.
+
+- Atención al cliente en tailandés de baja latencia: desplegando Qwen4-35B-A3B con este drafter en vLLM o SGLang, el modelo responde en tailandés con un 10-13 % más de tokens por segundo que con el drafter original, lo que reduce el tiempo de primera respuesta percibido en chats concurrentes.
+- Chatbots de soporte con múltiples usuarios simultáneos: las pruebas con 4 peticiones concurrentes en tailandés muestran 185,2 tok/s en HyperFlare frente a 164,9/168,5 del drafter original, adecuado para servicios con carga moderada por GPU.
+- Aplicaciones de estudio y redacción en tailandés: el drafter se entrenó específicamente con conversaciones de estudio y redacción, por lo que la tasa de aceptación de tokens (2,379 tokens aceptados por ronda frente a 2,008 del original en 199 preguntas tailandesas) mejora en esos dominios.
+- Traducción inglés-tailandés en producción: un asistente bilingüe que sirva tanto consultas en inglés como en tailandés mantiene el rendimiento en inglés (sin regresión en las pruebas) y acelera las respuestas en tailandés, sin necesidad de manteners dos despliegues distintos.
+- Generación de código con comentarios o documentación en tailandés: los datos de entrenamiento incluyen código, y el modelo objetivo Qwen4-35B-A3B aporta la capacidad de razonamiento y programación; el drafter acelera la generación sin alterar la calidad (todos los tokens se verifican).
+- Despliegue en hardware de gama de estación de trabajo (DGX Spark / GB10): con un modelo objetivo en NVFP4 y este drafter en BF16, se alcanzan cifras de 75-76 tok/s en tailandés con una sola petición en HyperFlare, viable para prototipos y entornos de desarrollo.
+- Evaluación de pipelines de decodificación especulativa: útil como caso de referencia para comparar motores (HyperFlare, vLLM, SGLang) en una tarea real de idioma no inglés, con datos publicados de tokens por ronda y throughput.
 
 ## Benchmarks y rendimiento
-La informacion proporcionada incluye resultados propios del autor comparando el drafter original con este drafter sobre el modelo objetivo Qwen4-35B-A3B. No se reportan MMLU, HumanEval, GSM8K ni otros benchmarks estandar: se trata de pruebas de aceptacion y velocidad propias de decodificacion especulativa.
 
-Tokens aceptados por ronda (199 preguntas en tailandes, 70.928 tokens de respuesta, objetivo Qwen4 editado):
+El autor publica mediciones de velocidad de servicio y de tokens aceptados por ronda en una DGX Spark (GB10) con el modelo objetivo Qwen4-35B-A3B-NVFP4-unmixed, 32 peticiones en tailandés y 20 en inglés, hasta 300 tokens por respuesta, temperatura 0,7, top_p 0,8, top_k 20 y modo think desactivado.
 
-| Preguntas | Drafter original | Este drafter |
+Velocidad de servicio (tokens por segundo):
+
+| Motor y prueba | Sin drafter | Drafter original RadixArk | Este drafter |
+|---|---:|---:|---:|
+| HyperFlare, tailandés 1 petición | — | 68,6 / 69,4 | 75,3 / 76,1 |
+| HyperFlare, tailandés 4 peticiones | — | 164,9 / 168,5 | 185,2 / 185,1 |
+| HyperFlare, inglés 1 petición | — | 129,2 / 126,7 | 120,4 / 124,8 |
+| HyperFlare, inglés 4 peticiones | — | 243,1 / 252,1 | 244,3 / 248,4 |
+| vLLM, tailandés 1 petición | 58,0 | 55,5 | 66,8 |
+| vLLM, tailandés 4 peticiones | 145,4 | 128,0 | 145,2 |
+| vLLM, inglés 1 petición | 58,0 | 106,3 | 106,0 |
+| vLLM, inglés 4 peticiones | 137,7 | 208,9 | 219,0 |
+| SGLang, tailandés 1 petición | 28,8 | 46,4 | 51,7 |
+| SGLang, tailandés 4 peticiones | 93,3 | 109,0 | 123,6 |
+| SGLang, inglés 1 petición | 28,7 | 81,6 | 81,9 |
+| SGLang, inglés 4 peticiones | 93,2 | 167,2 | 168,3 |
+
+Tokens aceptados por ronda en 199 preguntas tailandesas escritas por personas y no usadas en entrenamiento (70.928 tokens de respuesta, objetivo: la versión editada de Qwen4 que generó los datos):
+
+| Conjunto | Drafter original | Este drafter |
 |---|---:|---:|
 | Todas (199) | 2,008 | 2,379 |
 | Aya (99) | 1,971 | 2,271 |
 | OASST2 (100) | 2,033 | 2,452 |
 
-Velocidad servida en HyperFlare sobre DGX Spark (GB10), dos ejecuciones alternas por drafter, objetivo Qwen4-35B-A3B-NVFP4-unmixed:
-
-| Prueba | Drafter original | Este drafter | Cambio en la media |
-|---|---:|---:|---:|
-| Tailandes, 1 peticion | 68,6 / 69,4 | 75,3 / 76,1 | +10 % |
-| Tailandes, 4 peticiones | 164,9 / 168,5 | 185,2 / 185,1 | +11 % |
-| Ingles, 1 peticion | 129,2 / 126,7 | 120,4 / 124,8 | -4 % |
-| Ingles, 4 peticiones | 243,1 / 252,1 | 244,3 / 248,4 | 0 % |
-
-Velocidad servida en vLLM, una ejecucion por columna, mismo objetivo:
-
-| Prueba | Sin drafter | Drafter original | Este drafter |
-|---|---:|---:|---:|
-| Tailandes, 1 peticion | 58,0 | 55,5 | 66,8 |
-| Tailandes, 4 peticiones | 145,4 | 128,0 | 145,2 |
-| Ingles, 1 peticion | 58,0 | 106,3 | 106,0 |
-| Ingles, 4 peticiones | 137,7 | 208,9 | 219,0 |
-| Tokens por ronda, ejecucion completa | No aplica | 2,28 | 2,57 |
-
-Velocidad servida en SGLang, una ejecucion por columna, objetivo: copia no publicada de la primera version de Qwen4 (revision `a62557649e2f`) con tabla n-gram en FP8 y capas densas en BF16:
-
-| Prueba | Sin drafter | Drafter original | Este drafter |
-|---|---:|---:|---:|
-| Tailandes, 1 peticion | 29,6 | 43,9 | 51,7 |
-| Tailandes, 4 peticiones | 94,5 | 106,8 | 123,6 |
-| Ingles, 1 peticion | 29,6 | 82,2 | 79,8 |
-| Ingles, 4 peticiones | 89,8 | 167,5 | 173,7 |
-| Tokens por ronda, ejecucion completa | No aplica | 2,26 | 2,53 |
+Tokens por ronda en ejecución completa: 2,28 (original) frente a 2,57 (este drafter) en vLLM; 2,31 frente a 2,49 en SGLang. No se publican resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) porque el drafter no genera respuestas finales: la calidad la determina el modelo objetivo verificado.
 
 ## Requisitos de hardware
-- VRAM del drafter en BF16: aproximadamente 0,8 GB segun el tamano del repo (395M parametros). El modelo objetivo Qwen4-35B-A3B es el que domina los requisitos y no se detalla en la informacion disponible.
-- Pruebas realizadas en una DGX Spark (GB10), con GPU de memoria compartida con el sistema; en vLLM se uso `--gpu-memory-utilization 0.45 --max-num-seqs 8` y `VLLM_ENGINE_READY_TIMEOUT_S=1800` para evitar timeouts de carga.
-- En SGLang sobre DGX Spark se requirieron `--mem-fraction-static 0.78 --max-total-tokens 163840 --max-mamba-cache-size 40`.
-- En HyperFlare sobre DGX Spark se usaron `--kv-cache-limit memory --memory-limit -20G --embedding-table-storage ram --prefix-cache-memory 8G` y `--mtp-draft-tokens 7`.
-- Opciones de despliegue documentadas: vLLM (requiere PR 72364, probado con imagen nightly del 2026-12-26), SGLang v1.0.1 (requiere PR 55681), HyperFlare (receta `qwen38/draft_config.py` parcheada). No se documenta llama.cpp ni Ollama; al depender de Qwen4-35B-A3B y de decodificacion especulativa, estas opciones no parecen viables.
-- Throughput observado en DGX Spark: hasta 185,1 tokens/s agregados en tailandes con cuatro peticiones concurrentes en HyperFlare, y 219,0 tokens/s agregados en ingles con cuatro peticiones en vLLM.
-- La model card no detalla requisitos para GPU de datacenter (A100, H100, etc.); no disponible.
+
+- VRAM del drafter: 395 M de parámetros en BF16 equivalen a aproximadamente 0,8 GB de pesos (el tamaño del repositorio es de 0,8 GB), más las estructuras del motor de decodificación especulativa.
+- VRAM total: la del modelo objetivo Qwen4-35B-A3B en NVFP4 (el autor no publica el requisito exacto de VRAM del objetivo).
+- GPU recomendadas: DGX Spark con GB10 es la plataforma validada por el autor. Otras GPU (A100, H100, RTX 4090, etc.) no han sido probadas según la model card.
+- Cabe en GPU de consumo: no verificado; el autor indica explícitamente que otras GPU no se han probado.
+- Opciones de despliegue: HyperFlare (re-exportar tras redirigir `draft_config.py` a este repositorio), vLLM (requiere PR 72364, de 2026-12-18, para leer `"aux_hidden_state": "hc_mix"` en `config.json`) y SGLang (requiere PR 55681, de 2026-12-09, y la rama `sglang` del modelo objetivo).
+- Latencia y throughput: según las tablas anteriores, 75-76 tok/s en tailandés con una petición en HyperFlare, 185 tok/s con cuatro peticiones; 66,8 tok/s en vLLM con una petición y 145,2 tok/s con cuatro; 51,7 tok/s en SGLang con una petición y 123,6 tok/s con cuatro (todo sobre DGX Spark GB10 con objetivo NVFP4).
 
 ## Comparativa con modelos similares
-| Modelo | Rol | Parametros | Contexto | Rendimiento en tailandes | Licencia |
-|---|---|---:|---|---|---|
-| Chulinz/Qwen4-35B-A3B-DFlash2-Thai | Drafter especulativo afinado para th/en | 395M | No disponible | 2,379 tokens aceptados/ronda; 75,3-76,1 tok/s (1 peticion, HyperFlare) | Apache 2.0 |
-| RadixArk/Qwen4-35B-A3B-Dflash2 | Drafter original base | 395M | No disponible | 2,008 tokens aceptados/ronda; 68,6-69,4 tok/s (1 peticion, HyperFlare) | No disponible en la informacion |
-| Sin drafter (Qwen4-35B-A3B directo) | Generacion directa | 35B (3B activos) | 16.384 en la configuracion vLLM de ejemplo | 58,0 tok/s en vLLM (1 peticion); 29,6 tok/s en SGLang (objetivo de prueba) | Apache 2.0 (según el repo de ejemplo) |
+
+| Modelo | Tipo | Parámetros | Contexto | Rendimiento en tailandés | Licencia | Estado |
+|---|---|---:|---|---|---|---|
+| Chulinz/Qwen4-35B-A3B-DFlash2-Thai | Drafter especulativo (ajuste fino) | 395 M | no disponible | 2,379 tokens aceptados/ronda; +10-13 % HyperFlare/SGLang, +13-20 % vLLM frente al original | Apache 2.0 | Disponible en HF |
+| RadixArk/Qwen4-35B-A3B-Dflash2 | Drafter especulativo original | 395 M | no disponible | 2,008 tokens aceptados/ronda; referencia sin especialización en tailandés | Apache 2.0 (según la model card) | Disponible en HF |
+| Qwen4-35B-A3B (modelo objetivo) | LLM MoE (3B activos) | 35 B totales | no disponible | No aplica como drafter; es el verificador | no disponible | Disponible en HF |
+
+No se dispone de datos de otros drafters especializados en tailandés ni de comparaciones con alternativas de otros motores en la información proporcionada.
 
 ## Limitaciones y advertencias
-- No es un modelo autonomo: requiere siempre un modelo objetivo Qwen4-35B-A3B compatible; no produce texto por si mismo.
-- En ingles el beneficio es nulo o ligeramente negativo: -4 % en HyperFlare con una peticion y practicamente paridad con cuatro; en SGLang, 79,8 tok/s frente a 82,2 del drafter original.
-- En vLLM con cuatro peticiones tailandesas concurrentes el drafter apenas empata con la ejecucion sin drafter (145,2 frente a 145,4 tok/s), lo que indica que la ganancia dependende la carga.
-- La evaluacion de aceptacion se hizo con el build editado de Qwen4 que genero los datos de entrenamiento; con otros build u otros modelos objetivo los resultados pueden variar.
-- Compatibilidad dependiente de versiones concretas: vLLM requiere PR 72364 (fusionado el 2026-12-18) y SGLang requiere PR 55681 (fusionado el 2026-12-09); SGLang v1.0.1 no carga el objetivo Qwen4-35B-A3B-NVFP4-unmixed sin esa correccion y no se ha probado con RadixArk/Qwen4-35B-A3B-NVFP4.
-- Los datos de entrenamiento son integramente sinteticos (preguntas y respuestas generadas por Qwen4-35B-A3B), sin terceros; el drafter puede heredar sesgos del modelo que genero esos datos y no se han publicado evaluaciones de sesgo ni de calidad de salida.
-- No se han publicado datos de benchmarks estandar (MMLU, HumanEval, GSM8K): no es comparable en calidad generativa porque delega la generacion en el objetivo.
-- El repo tiene 2 descargas y 0 likes en el momento de la consulta: es un artefacto reciente y poco validado por terceros.
-- El despliegue en entornos de memoria compartida (DGX Spark) exige ajustes especificos; sin ellos se agota la memoria o se supera el tiempo de carga.
-- Licencia Apache 2.0 permite uso comercial, pero la licencia y condiciones del modelo objetivo y de las herramientas (vLLM, SGLang, HyperFlare) deben verificarse por separado.
+
+- Uso solo en inglés: el autor recomienda el drafter original de RadixArk, ya que este no aporta mejora en inglés (incluso se observa una caída del 4 % en HyperFlare con una petición).
+- Composición de la evaluación: la tasa de aprendizaje se eligió entre dos valores sobre el mismo conjunto de 199 preguntas tailandesas, por lo que las puntuaciones de aceptación pueden ser ligeramente optimistas; algunas de las peticiones de velocidad provienen de ese mismo conjunto.
+- Número de ejecuciones: las velocidades de vLLM y SGLang son ejecuciones únicas por columna; solo HyperFlare reporta dos ejecuciones alternas.
+- Áreas no probadas: modo de razonamiento (thinking), documentos largos, entrada de imágenes, tool calling, otros idiomas, otros ajustes de muestreo, respuestas de más de 300 tokens, más de 4 peticiones concurrentes, otras GPU, el modelo en BF16 y Qwen4 sin la edición `unmixed` de la cabeza de salida.
+- Calidad de las respuestas: el modelo objetivo verifica cada token, por lo que los errores y sesgos de Qwen4 persisten; el autor no ha comparado salidas con y sin el drafter, de modo que no se garantiza que la calidad sea idéntica en la práctica.
+- Dependencia de versiones de motor: requiere PR específicos de vLLM y SGLang, y en HyperFlare es necesario re-exportar el modelo redirigiendo `draft_config.py` a este repositorio; los motores con versiones anteriores no leerán correctamente la configuración.
+- Restricciones de licencia: Apache 2.0, sin restricciones adicionales conocidas para uso comercial, pero las obligaciones de atribución del drafter original de RadixArk y del modelo base Qwen4 se aplican en cascada.
+- El repositorio tiene 297 descargas y 0 *likes* en el momento de la consulta, por lo que la validación por parte de la comunidad es todavía muy limitada.
 
 ## Enlaces
+
 - Repositorio Hugging Face: https://huggingface.co/Chulinz/Qwen4-35B-A3B-DFlash2-Thai
-- Drafter base: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
-- Modelo objetivo usado en las pruebas: https://huggingface.co/Chulinz/Qwen4-35B-A3B-NVFP4-unmixed
-- Objetivo alternativo compatible en formato soportado: https://huggingface.co/RadixArk/Qwen4-35B-A3B-NVFP4
+- Drafter original (base): https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- Modelo objetivo recomendado: https://huggingface.co/Chulinz/Qwen4-35B-A3B-NVFP4-unmixed
+- Rama `sglang` del modelo objetivo: https://huggingface.co/Chulinz/Qwen4-35B-A3B-NVFP4-unmixed/tree/sglang
+- Modelo base Qwen4-35B-A3B (Qwen Team): https://huggingface.co/Qwen/Qwen4-35B-A3B
 - PR de vLLM 72364: https://github.com/vllm-project/vllm/pull/72364
 - PR de SGLang 55681: https://github.com/sgl-project/sglang/pull/55681
-- Articulo referenciado en los tags (arXiv:2603.18567): https://arxiv.org/abs/2603.18567
+- Artículo asociado (arXiv): arxiv:2603.18567 (referencia presente en las etiquetas del repositorio; detalles no disponibles)
+- Créditos citados por el autor: RadixArk (https://huggingface.co/RadixArk), Qwen (https://huggingface.co/Qwen), local-inference-lab (https://huggingface.co/local-inference-lab), NVIDIA (https://huggingface.co/nvidia) y SpecForge

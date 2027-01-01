@@ -1,93 +1,98 @@
 # bha6kar/Phi-4-mini-finance-decision
 
 ## Resumen
-Phi-4-mini-finance-decision es un adaptador LoRA publicado por el usuario bha6kar sobre el modelo base microsoft/Phi-4-mini-instruct (3.800 millones de parámetros). Convierte al modelo en un clasificador de decisiones financieras tipificadas: lee un registro financiero y responde a una pregunta concreta devolviendo una probabilidad calibrada sobre un conjunto fijo de opciones.
 
-Cubre cuatro flujos de trabajo: transacciones con tarjeta, facturas de proveedores, notas de gastos y actualizaciones de resultados. La contribución principal es la calibración: el adaptador reduce el error de calibración esperado (ECE) de 0,157 a 0,028 y eleva la exactitud por pregunta del 55,0 % al 81,6 % respecto al modelo base.
+Phi-4-mini-finance-decision es un adaptador LoRA publicado por el usuario bha6kar sobre el modelo base microsoft/Phi-4-mini-instruct (3.800 millones de parámetros). Su función es leer un registro financiero estructurado (transacciones de tarjeta, facturas de proveedor, notas de gastos o actualizaciones de resultados) y responder a una pregunta tipificada devolviendo una distribución de probabilidad sobre un conjunto fijo de opciones, en lugar de generar texto libre.
 
-Es relevante ahora porque demuestra un patrón de modelos pequeños entrenados con etiquetas blandas para toma de decisiones auditables, donde interesa más la distribución de probabilidad que la respuesta puntual. El adaptador se entrenó con MLX en Apple Silicon y se distribuye con licencia MIT, orientado a demostración e investigación más que a producción.
+La propuesta técnica se centra en la calibración: el adaptador se entrena con etiquetas suaves (soft labels) obtenidas a partir de tres pasadas de anotación independientes, de modo que la distribución objetivo conserva el desacuerdo entre anotadores. En el conjunto de test de 400 registros y 1.600 preguntas, el adaptador mejora la precisión por pregunta del 55,0 % al 81,6 % y reduce el error de calibración esperado (ECE) de 0,157 a 0,028 respecto al modelo base.
+
+Es relevante porque demuestra un patrón de decisión tipificada con un modelo pequeño (3,8B) que cabe en Apple Silicon y expone probabilidades interpretables en lugar de texto generado, un formato útil para enrutado y revisión humana en flujos financieros. El repositorio tiene 0 descargas y 1 like en el momento de la consulta.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (base Phi-4-mini-instruct) con adaptador LoRA |
-| Parámetros totales | 3.800 millones en el modelo base; parámetros del adaptador LoRA: no disponible |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
+| Arquitectura | Adaptador LoRA sobre transformer decoder-only (base: microsoft/Phi-4-mini-instruct) |
+| Parámetros totales | 3.800 millones (modelo base); parámetros del adaptador no disponibles |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible (los pesos se distribuyen en formato MLX sin cuantizar según el tamaño del repo) |
 | Idiomas soportados | Inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | MLX (adaptador LoRA sobre el modelo base) |
+| Formato de pesos | MLX (librería mlx; sin safetensors ni GGUF publicados) |
 
 ## Arquitectura y entrenamiento
-El adaptador se aplica sobre Phi-4-mini-instruct, un transformer decoder-only de 3.800 millones de parámetros. La configuración LoRA usa rango 16, escala 20 y se aplica en 16 capas. El entrenamiento se hizo con MLX en Apple Silicon, con tasa de aprendizaje 5e-5, 2 épocas y tamaño de lote 16, conservando la mejor época según pérdida de validación (0,547 tras la época 1 y 0,472 tras la época 2).
 
-La innovación está en los objetivos y los datos. Los datos son sintéticos: un modelo maestro (gpt-6-luna) generó 2.000 registros variados repartidos entre los cuatro flujos, y cada registro recibió tres pasadas de anotación independientes que se agruparon en etiquetas blandas con suavizado de 0,02, de modo que el objetivo conserva el desacuerdo entre anotadores. La función de pérdida es entropía cruzada de etiquetas blandas sobre la distribución del siguiente token restringida a las letras de las opciones. El conjunto de entrenamiento tiene 1.600 registros (10 % reservado a validación) y 400 para prueba.
+El adaptador se aplica sobre Phi-4-mini-instruct, un transformer decoder-only de 3,8B parámetros. El ajuste fino emplea LoRA con rango 16, escala 20 y 16 capas, tasa de aprendizaje 5e-5, 2 épocas y tamaño de lote 16; se conserva la época con mejor pérdida de validación (0,547 tras la época 1 y 0,472 tras la época 2). El entrenamiento se ejecutó en Apple Silicon con la librería MLX.
+
+Los datos son sintéticos: un modelo profesor denominado gpt-6-luna generó 2.000 registros variados distribuidos en cuatro flujos de trabajo. Cada registro recibió tres pasadas de anotación independientes cuyas salidas se agruparon en etiquetas suaves con suavizado de 0,02, preservando el desacuerdo entre anotadores. El reparto es de 1.600 registros para entrenamiento (10 % reservado para validación) y 400 para test. La función de pérdida es entropía cruzada sobre etiquetas suaves aplicada a la distribución del siguiente token restringida a las letras de las opciones, de modo que la inferencia debe leerse sobre los logits de esas letras en lugar de muestrear texto.
 
 ## Capacidades
-- Clasificación de decisiones financieras en cuatro flujos: `card_transactions`, `supplier_invoices`, `expense_claims` y `earnings_updates`.
-- Respuesta a preguntas tipificadas con opciones fijas: por ejemplo, categoría, riesgo de fraude, necesidad de revisión y acción en transacciones con tarjeta; duplicado sospechoso, riesgo por cambio de cuenta bancaria, ruta y urgencia en facturas; sentimiento, guía, partidas no recurrentes materiales y riesgo de crédito en resultados.
-- Salida como una letra de opción; la distribución de probabilidad se obtiene leyendo los logits del siguiente token sobre las letras de las opciones.
-- Probabilidades calibradas (ECE de 0,028), adecuadas para umbrales y enrutado de decisiones.
-- Generación de texto heredada del modelo base Phi-4-mini-instruct: razonamiento, código y matemáticas básicas (capacidades no evaluadas en este adaptador).
+
+- Clasificación tipificada con salida probabilística: devuelve una letra de opción y permite leer la distribución softmax sobre las letras de las opciones.
+- Flujos cubiertos: `card_transactions` (category, fraud_risk, needs_review, action), `supplier_invoices` (duplicate_suspected, bank_change_risk, route, urgency), `expense_claims` (category, within_policy, action, risk) y `earnings_updates` (sentiment, guidance, one_offs_material, credit_risk).
+- Calibración de probabilidades: ECE de 0,028 en el conjunto de test, frente a 0,157 del modelo base.
+- Procesamiento de registros financieros en texto estructurado con múltiples campos.
+- No hay soporte documentado de tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido.
 - Capacidad multilingüe limitada al inglés.
-- No se documenta soporte de tool calling, agentes ni visión en el adaptador.
 
 ## Casos de uso
-- Enrutado de facturas de proveedores: el adaptador responde a `route` y `urgency` sobre el texto de la factura; las probabilidades permiten autoaprobar por debajo de un umbral y escalar al gestor de presupuesto o a finanzas por encima. Es adecuado porque la pregunta `route` obtiene una exactitud del 79,0 %.
-- Detección de duplicados y riesgo por cambio de cuenta en cuentas a pagar: preguntas `duplicate_suspected` y `bank_change_risk` sobre el registro de factura, con umbral de probabilidad para bloquear el pago y enviar a revisión manual.
-- Categorización de transacciones con tarjeta: pregunta `category` sobre el registro de la operación, con `fraud_risk` y `needs_review` como señales complementarias; el flujo `card_transactions` alcanza un 88,8 % de exactitud por pregunta.
-- Triage de notas de gastos: preguntas `within_policy`, `action` y `risk` para determinar si un gasto está dentro de política, si requiere corrección o escalado; `expense_claims` obtiene un 76,8 %.
-- Análisis preliminar de actualizaciones de resultados: `sentiment`, `guidance` y `one_offs_material` sobre el texto de la actualización, útil para priorizar documentos antes de la revisión de un analista; `earnings_updates` obtiene un 81,8 %.
-- Evaluación de métodos de calibración: el adaptador sirve como referencia reproducible para comparar ECE y pérdida blanda entre modelos pequeños de decisión en tareas financieras sintéticas.
+
+- Enrutado de facturas de proveedor: el modelo responde a `route` con opciones como `auto_approve`, `budget_holder`, `finance_manager` o `reject`, y la probabilidad asociada permite fijar un umbral de autoaprobación y desviar el resto a revisión humana.
+- Detección de riesgo por cambio de datos bancarios: la pregunta `bank_change_risk` sobre facturas con datos de cuenta modificados recientemente sirve como señal previa en un control antifraude de proveedores.
+- Triaje de notas de gastos: las preguntas `within_policy` y `action` permiten preclasificar gastos conforme a política y separar los que requieren justificación adicional.
+- Marcado de posibles duplicados: la pregunta `duplicate_suspected` sobre facturas entrantes se usaría como filtro de primera pasada antes de la conciliación contable.
+- Análisis de comunicados de resultados: las preguntas `sentiment`, `guidance`, `one_offs_material` y `credit_risk` permiten extraer etiquetas estructuradas de un texto de resultados para alimentar un panel o un pipeline de scoring.
+- Clasificación de transacciones de tarjeta: `category` y `fraud_risk` proporcionan etiquetas con probabilidad para categorización de movimientos y priorización de alertas.
+- Revisión asistida con umbral de confianza: al leer la distribución sobre las opciones, los casos con probabilidad baja pueden enviarse a un revisor, lo que reduce el volumen de revisión manual.
 
 ## Benchmarks y rendimiento
 
-Conjunto de prueba reservado de 400 registros y 1.600 preguntas. ECE = error de calibración esperado en 10 bins.
+Conjunto de test reservado de 400 registros y 1.600 preguntas. ECE es el error de calibración esperado sobre 10 bins.
 
-| Modelo | Exactitud por pregunta | Exactitud por registro completo | ECE | Pérdida blanda |
+| Modelo | Precisión por pregunta | Precisión por registro completo | ECE | Soft loss |
 |---|---|---|---|---|
 | Phi-4-mini-instruct base | 55,0 % | 15,8 % | 0,157 | 1,086 |
 | Este adaptador | 81,6 % | 49,8 % | 0,028 | 0,500 |
-| Qwen3.5-0.8B entrenado igual | 81,7 % | 47,8 % | 0,026 | 0,498 |
+| Qwen3.5-0.8B afinado del mismo modo | 81,7 % | 47,8 % | 0,026 | 0,498 |
 
-Exactitud por flujo de trabajo de este adaptador: transacciones con tarjeta 88,8 %, facturas de proveedores 79,0 %, notas de gastos 76,8 %, actualizaciones de resultados 81,8 %.
+Desglose por flujo de trabajo de este adaptador: transacciones de tarjeta 88,8 %, facturas de proveedor 79,0 %, notas de gastos 76,8 %, actualizaciones de resultados 81,8 %.
 
 ## Requisitos de hardware
-- VRAM estimada: no disponible en la información proporcionada. El modelo base Phi-4-mini-instruct tiene 3.800 millones de parámetros; en pesos de 16 bits ocuparía del orden de 7,6 GB, cifra estimada y no confirmada por la fuente.
-- Motor documentado: MLX (`mlx_lm`), sobre Apple Silicon.
-- GPU recomendadas: no disponibles; el flujo de uso indicado es Apple Silicon con MLX.
-- Otras opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponibles.
-- Latencia y throughput estimados: no disponibles.
+
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia del modelo base de 3,8B en FP16 serían necesarios del orden de 8 GB de memoria para los pesos, cifra no confirmada por el autor.
+- GPU recomendadas: no disponible. El adaptador se entrenó e infiere con MLX, orientado a Apple Silicon (series M).
+- Cabe en GPU de consumo: el modelo base de 3,8B es compatible con GPU de consumo en cuantizaciones reducidas, pero no hay datos publicados de cuantización ni de consumo de memoria para este adaptador.
+- Opciones de despliegue: MLX (`mlx_lm`) con `adapter_path` mediante `snapshot_download` de `huggingface_hub`. No se documentan vLLM, llama.cpp, Ollama ni TGI, y no se publican pesos en GGUF ni safetensors.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Exactitud por pregunta | ECE | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Precisión por pregunta (test del autor) | ECE | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| bha6kar/Phi-4-mini-finance-decision | 3.800 millones (base) + LoRA | no disponible | 81,6 % | 0,028 | MIT | Hugging Face, MLX |
-| bha6kar/Qwen3.5-0.8B-finance-decision | 0,8B (base) + LoRA | no disponible | 81,7 % | 0,026 | no disponible | Hugging Face |
-| microsoft/Phi-4-mini-instruct | 3.800 millones | no disponible | 55,0 % | 0,157 | no disponible | Hugging Face |
-| mrm8488/Qwen3.5-0.8B-ft-decision-8k | 0,8B (base) + LoRA | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| Este adaptador (Phi-4-mini, 3,8B) | 3.800 M | No disponible | 81,6 % | 0,028 | MIT | MLX, Hugging Face |
+| Qwen3.5-0.8B-finance-decision | 800 M (implícito en el nombre) | No disponible | 81,7 % | 0,026 | No disponible | MLX, Hugging Face |
+| Phi-4-mini-instruct base | 3.800 M | No disponible | 55,0 % | 0,157 | No disponible en la información | Hugging Face |
 
-El adaptador sobre Qwen3.5-0.8B logra la misma exactitud por pregunta con menos de una cuarta parte del tamaño; este adaptador es ligeramente mejor en exactitud por registro completo (49,8 % frente a 47,8 %).
+El adaptador de Qwen3.5-0.8B alcanza la misma precisión por pregunta con menos de una cuarta parte del tamaño y mejor ECE; este adaptador obtiene una precisión ligeramente superior en registro completo (49,8 % frente a 47,8 %).
 
 ## Limitaciones y advertencias
-- Los registros y las etiquetas son sintéticos y redactados desde una perspectiva del Reino Unido.
+
+- Los registros y las etiquetas son sintéticos y redactados desde una perspectiva británica (importes en GBP, referencias a normativa local).
 - El modelo no se ha probado con transacciones, facturas ni notas de gastos reales.
-- Está pensado como demostración de modelos pequeños de decisión calibrados, no como base para decisiones financieras, de fraude o de crédito reales.
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Riesgo de alucinación: no evaluado; la tarea se restringe a elegir entre opciones fijas, pero el modelo base conserva capacidad generativa libre.
-- Cobertura de idioma limitada al inglés.
-- Depende del modelo base: hay que cargar microsoft/Phi-4-mini-instruct junto con el adaptador; no es un modelo autónomo.
-- Las opciones válidas por pregunta están definidas en `config/decision.yaml` del repositorio asociado; usarlas fuera de ese conjunto no es fiable.
-- No se documentan cuantizaciones ni requisitos de hardware probados.
+- El autor lo presenta como una demostración de modelos pequeños de decisión calibrada y advierte explícitamente de que no debe usarse como base para decisiones financieras, de fraude o de crédito reales.
+- Riesgo de alucinación: aunque la salida se restringe a letras de opción, el modelo puede asignar probabilidad alta a una opción incorrecta si el registro se aleja de la distribución sintética de entrenamiento.
+- Solo se ha validado en inglés; no hay evaluación multilingüe.
+- Dependencia de la infraestructura MLX: no hay pesos en GGUF ni safetensors, por lo que el despliegue fuera de Apple Silicon exige exportación previa no documentada.
+- Licencia MIT para el adaptador; los términos del modelo base deben verificarse por separado antes de uso comercial.
+- Repositorio con 0 descargas y 1 like: no existe validación independiente más allá de los resultados reportados por el autor.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/bha6kar/Phi-4-mini-finance-decision
 - Modelo base: https://huggingface.co/microsoft/Phi-4-mini-instruct
-- Código, datos y resultados: https://github.com/th3jarvis/finance-slm-foundry
-- Configuración de opciones: https://github.com/th3jarvis/finance-slm-foundry/blob/main/config/decision.yaml
-- Adaptador comparado (Qwen3.5-0.8B): https://huggingface.co/bha6kar/Qwen3.5-0.8B-finance-decision
-- Inspiración del enfoque: https://huggingface.co/mrm8488/Qwen3.5-0.8B-ft-decision-8k
+- Repositorio de código, datos y resultados: https://github.com/th3jarvis/finance-slm-foundry
+- Configuración de opciones por pregunta: https://github.com/th3jarvis/finance-slm-foundry/blob/main/config/decision.yaml
+- Adaptador comparable: https://huggingface.co/bha6kar/Qwen3.5-0.8B-finance-decision
+- Trabajo que inspiró el enfoque: https://huggingface.co/mrm8488/Qwen3.5-0.8B-ft-decision-8k
 - Librería MLX: https://github.com/ml-explore/mlx

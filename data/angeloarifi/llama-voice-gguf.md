@@ -1,111 +1,102 @@
 # angeloarifi/llama-voice-gguf
 
 ## Resumen
+`angeloarifi/llama-voice-gguf` es un repositorio GGUF de tipo audio-to-audio que actúa como índice maestro y paquete de descarga del proyecto llama-voice.cpp, desarrollado por ArifiLabs y publicado bajo la cuenta `angeloarifi`. No es un modelo único de un solo cerebro: agrupa y cataloga 25 repositorios GGUF independientes de voz, organizados en cinco etapas de un pipeline (limpieza/denoise, detección de turno y VAD, STT, identificación de hablante/diarización y TTS), que la CLI `llama-voice-cli` descarga de forma verificada por SHA-256 y sin dependencia de Python.
 
-`angeloarifi/llama-voice-gguf` es un repositorio de la librería GGUF publicado por el usuario angeloarifi que actúa como paquete de descarga "todo en uno" y como índice maestro del ecosistema **llama-voice.cpp** de ArifiLabs, un stack de IA de voz local orientado a pipelines de audio-a-audio (limpieza, detección de turno, STT, diarización, TTS y códecs). El repo no contiene un único modelo, sino un conjunto de pesos GGUF verificados por SHA-256 que respaldan el comando `llama-voice-cli --download lite|balanced|studio`.
+La propuesta resuelve el problema de desplegar voz local en tiempo real sin GPU: los packs `lite` (485 MiB), `balanced` (834 MiB) y `studio` (986 MiB) cubren desde CPU pura hasta reuniones de 8 hablantes a 48 kHz. Los metadatos del Hub reportan 455.944.695 parámetros en pesos completos, un tamaño de repo de 2.5 GB y 3.303 descargas, con etiquetas de TTS, STT, VAD, diarización y Wyoming.
 
-El pipeline declarado es `audio-to-audio` y la licencia es Apache-2.0. Los metadatos del Hub indican 455.944.695 parámetros totales y un tamaño de repositorio de 2,5 GB, coherente con un bundle multipropósito que agrupa varios modelos pequeños en lugar de una única red grande. El repositorio se presenta como el punto de entrada oficial para desplegar voz local sin Python y con requisitos de GPU nulos o mínimos, lo que lo hace relevante para integraciones en domótica, asistentes de escritorio y aplicaciones de reuniones.
-
-La propuesta diferencial es la orquestación: en lugar de un modelo monolítico, el ecosistema separa las etapas del pipeline (limpieza, turno, STT, identificación de hablante, TTS, códec) en 25 repositorios GGUF independientes, cada uno con su propio rol y licencia. Este repo centraliza la selección y descarga de esos componentes.
+Ahora mismo es relevante porque el propio autor ha marcado el repositorio como archivado histórico: `llama-voice.cpp` será reemplazado por Sada, un motor de audio Vulkan en clean-room que usará pesos F16 y F32 sin cuantización para modelos por debajo de 300 MB, dejando los ficheros Q8_0 y Q5_0 en vía de deprecación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (bundle de múltiples modelos GGUF del stack llama-voice.cpp; el repo no describe una arquitectura única) |
-| Parametros totales | 455.944.695 (metadatos del Hub, agregado del bundle) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF (cuantizaciones concretas por submodelo no especificadas; el catálogo menciona Q5_0 en OmniVoice) |
-| Idiomas soportados | No disponible en el repo; el catálogo de componentes cita 99 idiomas vía Whisper, 14 idiomas vía Cohere Transcribe y 600+ vía OmniVoice |
+| Arquitectura | no disponible (repositorio índice de modelos GGUF heterogéneos por etapa de pipeline de voz) |
+| Parametros totales | 455.944.695 (según metadatos completos del Hub) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (modelos de audio con ventanas de procesamiento propias, no se detallan) |
+| Tipos de cuantizacion | Q8_0, Q5_0 (mencionados como deprecated en favor de F16/F32 con Sada) |
+| Idiomas soportados | no disponible en metadatos; la card cita capacidades por modelo: 99 idiomas con Whisper, 600+ idiomas con OmniVoice, 14 idiomas con Cohere Transcribe |
 | Licencia | Apache-2.0 |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
+El repositorio no corresponde a una arquitectura única, sino a un catálogo de modelos cuantizados en GGUF candidatos a ejecutarse sobre el motor `llama-voice.cpp`. Cada etapa del pipeline usa arquitecturas distintas: denoisers causales (DPDFNet a 16/48 kHz), extracción de hablante objetivo (VoxLock, 24 ms), VAD y end-of-turn (SAVA de 25,5M parámetros con 4 horizontes de EOT, Silero VAD v5 de 1,18 MiB, openWakeWord de 4,71 MiB), STT (Cohere Transcribe 2.0 Nano y 2B, Whisper Large v3 Turbo y Tiny, Moonshine Streaming Medium en Conformer), identificación y diarización (WeSpeaker ResNet34-LM, Nemotron 3 Diarization) y TTS (OmniVoice, Qwen3-TTS 12 Hz, Breeze-TTS-2, Kokoro-82M).
 
-El repositorio no documenta el entrenamiento de un modelo propio: es un agregador de pesos GGUF de terceros y de ArifiLabs empaquetados para el runtime `llama-voice.cpp`. Los componentes del catálogo cubren etapas distintas del pipeline de voz: denoising causal (DPDFNet, VoxLock), detección de actividad de voz y turno (SAVA, Silero VAD v5, Srota-Turn, openWakeWord, Sidechat), reconocimiento de voz (Cohere Transcribe 2.0 Nano y 2B, Whisper Large v3 Turbo y Tiny, Moonshine Streaming Medium), identificación de hablante (WeSpeaker ResNet34-LM, Nemotron-3 Diarization), síntesis de voz (OmniVoice, Qwen3-TTS-12Hz, Breeze-TTS-2, Kokoro-82M, Kale-TTS-1-Nano, Reverb-TTS) y códecs (Higgs-Audio-V2-Codec).
-
-Las innovaciones técnicas destacadas en la documentación son la ejecución en CPU pura con velocidades declaradas entre 161x y 654x tiempo real, la verificación SHA-256 de cada GGUF descargado, el soporte de integración con Wyoming (protocolo de Home Assistant) y la cancelación de eco acústico Bluetooth con reenganche automático de 400 ms. No se detallan número de tokens de entrenamiento, composición de datasets ni procesos de RLHF/DPO para los componentes.
+No hay información en los datos proporcionados sobre volúmenes de entrenamiento, composición de datasets, ni si se aplicaron técnicas de RLHF o DPO. Los datos técnicos disponibles son de rendimiento de inferencia: 161x a 654x en tiempo real sobre CPU con 0 MiB de GPU en `llama-voice.cpp v0.7.3`, con auto-relock de 400 ms para AEC Bluetooth.
 
 ## Capacidades
-
-- Paquete de descarga turnkey para el CLI `llama-voice-cli` con tres perfiles: `lite` (485 MiB, solo CPU), `balanced` (834 MiB, domótica y clonación) y `studio` (986 MiB, reuniones de 8 hablantes y 48 kHz).
-- Índice maestro de 25 repositorios GGUF independientes organizados por etapa del pipeline.
-- Pipeline de voz completo: limpieza de audio, detección de turno, STT, diarización, TTS y códecs.
-- Soporte multilingüe delegado a los submodelos (hasta 99 idiomas con Whisper, 14 con Cohere Transcribe, 600+ con OmniVoice).
-- Integración con Wyoming para asistentes de voz en Home Assistant.
-- Ejecución sin Python y sin GPU en los perfiles de CPU.
-- Clonación de voz zero-shot (vía OmniVoice, 5 segundos de referencia).
-- Diarización de hasta 8 hablantes con solapamiento (vía Nemotron-3 Diarization).
-- Detección de wake word 24/7 (openWakeWord, 4,71 MiB, ~3 % CPU).
-- Clasificación de ruido ambiental y conversación de fondo (Sidechat, 37,3 MiB).
+- Generación de voz (TTS) con modelos como OmniVoice (600+ idiomas, clonación zero-shot y Voice Design), Qwen3-TTS en streaming a 12 Hz con 512 ms hasta el primer audio y Breeze-TTS-2 con Dual-CFG y marcas inline de risa y suspiro.
+- Reconocimiento de voz (STT) con Cohere Transcribe 2.0 Nano (14 idiomas, 177x RT en Vulkan y 79x RT en CPU), Cohere Transcribe 2.0 de 2B y Whisper Large v3 Turbo como respaldo en 99 idiomas.
+- Detección de actividad de voz (VAD) y gestión de turnos: SAVA con predicción de fin de turno en 4 horizontes y Srota-Turn para turn-taking estéreo full-duplex en 8,35 ms.
+- Limpieza de audio: cinco denoisers causales de DPDFNet a 16 y 48 kHz, y extracción de hablante objetivo de VoxLock en solape.
+- Identificación de hablante y diarización: WeSpeaker ResNet34-LM para VoicePrint y Nemotron 3 Diarization para hasta 8 hablantes con solapes.
+- Activación por palabra clave con openWakeWord y clasificación de conversación ambiental (Sidechat).
+- Procesamiento de audio a audio de extremo a extremo mediante la CLI, con descarga verificada por SHA-256 y sin Python.
+- Integración con Wyoming, el protocolo habitualmente usado en asistentes de voz tipo Home Assistant.
+- No se documentan capacidades de generación de texto, razonamiento, código ni matemáticas: el propósito es exclusivamente audio.
 
 ## Casos de uso
-
-- **Asistente de voz para domótica (Home Assistant)**: usar el perfil `balanced` con DPDFNet-8, Cohere Transcribe 2.0 Nano y LavaSR/AP-BWE para respuestas locales en menos de 200 ms. La integración Wyoming permite conectar el pipeline al ecosistema de Home Assistant sin escribir código adicional.
-- **Transcripción de reuniones con diarización**: usar el perfil `studio` con Nemotron-3 Diarization (8 hablantes, solapamiento) y Whisper Large v3 Turbo como STT. El pipeline completo se ejecuta en CPU con velocidades declaradas de 140x RT en diarización.
-- **Dictado de escritorio multilingüe**: desplegar Cohere Transcribe 2.0 (2B, 14 idiomas) o Whisper Large v3 Turbo (99 idiomas) como backend de dictado. El perfil `balanced` prioriza latencia; el perfil `studio` prioriza precisión.
-- **Clonación de voz y generación de audiolibros**: usar OmniVoice Q5_0 (414 MiB, ~4x RT) con Overtone Base 48 kHz para clonar una voz a partir de 5 segundos de audio y generar locuciones en 600+ idiomas.
-- **Atención al cliente telefónica con cancelación de eco**: el stack incluye AEC Bluetooth con reenganche de 400 ms y VAD SAVA con detección de fin de turno en 4 horizontes, adecuado para líneas de voz en tiempo real.
-- **Asistente de voz para portátiles sin GPU**: el perfil `lite` (485 MiB) con Kokoro-82M (22,8x RT) o Kale Nano (22,6 MiB, 91x CPU) permite respuestas habladas en máquinas de 8 GB sin acelerador.
-- **Transcripción de podcasts y vídeos en inglés**: usar Breeze-TTS-2 con Overtone Base 48 kHz, que soporta marcadores inline `(laugh)`/`(sigh)` y salida de 12 a 24 kHz.
-- **Activación manos libres 24/7 en dispositivos edge**: openWakeWord (4,71 MiB, ~3 % CPU) más Silero VAD v5 (1,18 MiB) permiten wake word y gate de voz en dispositivos de 2-4 GB.
+- Atención al cliente telefónica en local: combinar Cohere Transcribe 2.0 Nano con un TTS como OmniVoice permite transcribir y responder en 14 o más idiomas con latencia baja y sin enviar audio a la nube.
+- Domótica por voz: el pack `balanced` con SAVA, Silero VAD, openWakeWord y Cohere Nano permite respuestas en menos de 200 ms en un equipo con CPU, integrándose en Home Assistant mediante Wyoming.
+- Actuación y doblaje: Breeze-TTS-2 con Overtone Base a 48 kHz y marcas inline de risa o suspiro sirve para generar locuciones de vídeo y podcast con fraseo natural y rango de 12 a 24 kHz.
+- Clonación de voz: OmniVoice Q5_0 clona un hablante a partir de 5 segundos de audio y cubre más de 600 idiomas, útil para voces regionales o localización.
+- Transcripción de reuniones: el pack `studio` con Nemotron 3 Diarization (hasta 8 hablantes, 360,7x RT en Vulkan) y un STT permiten actas separadas por interlocutor a 48 kHz.
+- Dictado diario en portátiles sin GPU: Kokoro-82M (162 MiB, 22,8x RT) o Kale Nano (22,6 MiB, 91x en CPU) permiten dictado y respuesta vocal en máquinas de 8 GB sin tarjeta gráfica.
+- Dispositivos de borde de 2 a 4 GB: Whisper Tiny (36,9 MiB) y Silero VAD v5 (1,18 MiB) permiten transcripción con detección de voz en microcontroladores y Raspberry Pi.
+- Automatización de CI o ingesta de audio: al no requerir Python ni GPU, el pipeline puede ejecutarse en contenedores como paso de procesamiento por lotes con coste de infraestructura bajo.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible. La documentación cita métricas de velocidad relativas al tiempo real (RT) en CPU y Vulkan, pero no compara con benchmarks estándar como MMLU, HumanEval o GSM8K.
-
-| Metrica declarada | Valor | Componente |
-|---|---|---|
-| Velocidad CPU (rango global) | 161x a 654x RT | llama-voice.cpp v0.7.3, 0 MiB GPU |
-| Cohere Transcribe 2.0 Nano | 177x RT Vulkan / 79x RT CPU | STT 14 idiomas |
-| Cohere Transcribe 2.0 (2B) | 57,7x RT | STT 14 idiomas |
-| Nemotron-3 Diarization | 360,7x RT Vulkan / 140x RT CPU | Diarización 8 hablantes |
-| Kokoro-82M | 22,8x RT | TTS 54 voces, 9 idiomas |
-| Kale-TTS-1-Nano | 118,5x RT CPU | TTS inglés edge |
-| OmniVoice Q5_0 | ~4x RT | TTS 600+ idiomas, clonación |
-| SAVA | 29,3x RT en 1 núcleo CPU | VAD + EOT |
-| Silero VAD v5 | 1.819x RT | Gate de voz |
-| openWakeWord | ~3 % CPU | Wake word 24/7 |
-| Breeze-TTS-2 | No disponible | TTS teatral Dual-CFG |
-| Qwen3-TTS-12Hz | 512 ms TTFA | TTS streaming 12 Hz |
+No se han publicado resultados de benchmarks en la informacion disponible. El único dato de rendimiento es el ritmo en tiempo real del motor: 161x a 654x RT sobre CPU con 0 MiB de GPU en `llama-voice.cpp v0.7.3`, más cifras por modelo (Kokoro-82M 22,8x RT, Cohere Transcribe Nano 177x RT en Vulkan y 79x RT en CPU, Nemotron 3 Diarization 360,7x RT en Vulkan y 140x en CPU, Silero VAD v5 1.819x RT, openWakeWord aproximadamente 3 % de CPU).
 
 ## Requisitos de hardware
-
-- **Perfil `lite`**: 485 MiB de pesos, funciona en CPU sin GPU. Adecuado para portátiles y máquinas de 8 GB.
-- **Perfil `balanced`**: 834 MiB de pesos, orientado a domótica y clonación de voz; puede ejecutarse en CPU o con aceleración Vulkan.
-- **Perfil `studio`**: 986 MiB de pesos, para reuniones de 8 hablantes y audio de 48 kHz; recomendable GPU con soporte Vulkan o CUDA.
-- **VRAM**: 0 MiB en los componentes de limpieza, turno, identificación y varios TTS (DPDFNet, VoxLock, WeSpeaker, Kokoro, Kale). Whisper Large v3 Turbo declara 0 VRAM en reposo (carga perezosa).
-- **GPU recomendadas**: no se especifican modelos concretos; la documentación cita Vulkan como backend acelerado. La ejecución en GPU dedicada (A100, H100, RTX 4090) no está documentada.
-- **Opciones de despliegue**: `llama-voice-cli` con descarga verificada por SHA-256; integración con Wyoming (Home Assistant); ejecución en CPU pura y en Vulkan.
-- **Latencia y throughput**: se declara respuesta en vivo por debajo de 200 ms en el perfil `balanced` y 512 ms de TTFA en Qwen3-TTS-12Hz. El resto de cifras están en la tabla de benchmarks.
+- VRAM estimada: 0 MiB de GPU para la mayoría de los modelos, según los datos publicados; el motor está optimizado para CPU.
+- Packs oficiales: `lite` 485 MiB (solo CPU), `balanced` 834 MiB (domótica y clonación), `studio` 986 MiB (8 hablantes y 48 kHz).
+- GPU recomendadas: no se especifican modelos concretos; se cita aceleración Vulkan para Cohere Transcribe Nano, Moonshine y Nemotron Diarization, por lo que cualquier GPU con Vulkan es candidata.
+- Cabe en GPU de consumo: no es requisito; la propuesta es explícitamente CPU-only y también funciona con aceleración Vulkan opcional.
+- Despliegue: `llama-voice-cli --download <pack>`, integración Wyoming, y ficheros GGUF estándar descargados con verificación SHA-256.
+- Latencia y throughput: 161x a 654x RT en CPU (0 MiB GPU); auto-relock de 400 ms para AEC Bluetooth; Qwen3-TTS con 512 ms hasta el primer audio; Srota-Turn con 8,35 ms; VoxLock con 24 ms.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Tipo | Tamaño | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `angeloarifi/llama-voice-gguf` | 455,9 M (bundle) | No disponible | Pipeline de voz completo en GGUF | Apache-2.0 | Hugging Face, 2.510 descargas |
-| Whisper Large v3 Turbo (referencia STT) | 809 M | 30 s por ventana | STT 99 idiomas | MIT | Hugging Face |
-| Kokoro-82M (referencia TTS) | 82 M | No aplica | TTS 54 voces, 9 idiomas | Apache-2.0 | Hugging Face |
-| Cohere Transcribe 2.0 (referencia STT) | 2 B | No disponible | STT 14 idiomas | Apache-2.0 | Hugging Face (ArifiLabs GGUF) |
-
-La comparativa directa no está disponible porque el repo agrega componentes heterogéneos en lugar de ser un modelo único. Frente a un STT aislado como Whisper, la ventaja es la orquestación integrada con limpieza, VAD y diarización; la desventaja es la ausencia de una arquitectura única y de benchmarks estandarizados.
+| `angeloarifi/llama-voice-gguf` | Índice GGUF de pipeline de voz | 2.5 GB de repo, 455,9M parámetros | Voz local CPU-first, 25 modelos por etapa | Apache-2.0 | Hugging Face, archivado como histórico |
+| Whisper (varios tamaños) | STT | Tiny 36,9 MiB a Large v3 Turbo 582 MiB | Transcripción multilingüe | MIT | Widely available, incluido en este catálogo |
+| Silero VAD | VAD | 1,18 MiB | Detección de actividad de voz | MIT | Ampliamente usado, incluido en este catálogo |
+| Kokoro-82M | TTS | 82M y 162 MiB en GGUF | Voz rápida en CPU, 54 voces | Apache-2.0 en el repo citado | Hugging Face |
+| OmniVoice | TTS y clonación | 414 MiB en Q5_0 | 600+ idiomas y clonación zero-shot | Apache-2.0 | Hugging Face |
 
 ## Limitaciones y advertencias
-
-- El repositorio no es un modelo único: es un índice y un bundle de descarga. Los parámetros totales (455,9 M) son un agregado y no corresponden a una red ejecutable por sí sola.
-- No hay información sobre sesgos, alucinación ni evaluación cualitativa de los submodelos.
-- Los idiomas soportados dependen del submodelo elegido; el repo no declara un conjunto propio.
-- Licencias mezcladas: aunque el repo es Apache-2.0, el catálogo incluye componentes con Breeze-NC, CC-BY-NC-4.0, MIT, BSD-2-Clause y OpenMDW-1.1. Es imprescindible revisar la licencia de cada submodelo antes de uso comercial.
-- Las cifras de velocidad (161x-654x RT) son declaradas por el autor y no se han verificado de forma independiente en la información disponible.
-- Los requisitos de GPU dedicada (A100, H100, RTX 4090) no están documentados; el stack está optimizado para CPU y Vulkan.
-- La fecha de creación del repo (2026-12-06) y la actualización (2026-12-22) son posteriores a la fecha actual; conviene verificar la vigencia del contenido.
-- El repo tiene 0 likes y 2.510 descargas, lo que indica adopción limitada y poca validación comunitaria.
-- No se documenta el proceso de cuantización ni la precisión numérica de cada GGUF.
+- Repositorio en deprecación: el aviso del autor indica que `llama-voice.cpp` será sustituido por Sada, con pesos F16/F32 por defecto para modelos de menos de 300 MB; los ficheros Q8_0 y Q5_0 están marcados como candidatos a deprecación y el repo quedará como archivo histórico.
+- Compatibilidad atada a versión: los pesos están verificados en `llama-voice.cpp v0.7.3`; versiones anteriores o posteriores no garantizan los ritmos RT publicados.
+- No es un modelo de lenguaje: no ofrece generación de texto, razonamiento ni código; no debe usarse como sustituto de un LLM local.
+- Idiomas: no hay un campo global de idiomas en los metadatos; el multilingüismo depende de cada submodelo (Whisper 99 idiomas, OmniVoice 600+, Cohere 14). Los idiomas no cubiertos por el submodelo elegido no se atienden.
+- Licencias mixtas: aunque la licencia raíz es Apache-2.0, el catálogo incluye modelos con MIT, BSD-2-Clause, OpenMDW-1.1 y Breeze-NC (no comercial), por lo que el uso comercial requiere revisar cada submodelo.
+- Los benchmarks de calidad (métricas EER, WER, MOS) no están publicados en los datos disponibles más allá de referencias puntuales, como 0,00 % EER en WeSpeaker; no deben asumirse generalizaciones sin medirlas en el dominio propio.
+- El tamaño de repo de 2.5 GB corresponde al catálogo completo, no al pack a descargar; descargar todo el repo es innecesario y el autor lo desaconseja explícitamente.
+- Riesgo de calidad en TTS y clonación: no se documentan sesgos por idioma, sexo o acento; conviene evaluar antes de producción.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/angeloarifi/llama-voice-gguf
-- Repositorio GitHub del runtime: https://github.com/ArifiLabs/llama-voice.cpp
-- Colección completa de 25 modelos: https://huggingface.co/collections/ArifiLabs/local-voice-ai-gguf-6b1a2267c1ca6f3c94fb4723
-- Benchmarks y comparativas en vivo: https://arifilabs.com/llama-voice-cpp/benchmarks.html
+- Hugging Face: https://huggingface.co/angeloarifi/llama-voice-gguf
+- Repo del motor: https://github.com/ArifiLabs/llama-voice.cpp
+- Benchmarks y comparativas: https://arifilabs.com/llama-voice-cpp/benchmarks.html
+- Colección completa GGUF de voz: https://huggingface.co/collections/ArifiLabs/local-voice-ai-gguf-6b1a2267c1ca6f3c94fb4723
+- DPDFNet GGUF: https://huggingface.co/ArifiLabs/DPDFNet-GGUF
+- VoxLock GGUF: https://huggingface.co/ArifiLabs/VoxLock-GGUF
+- SAVA GGUF: https://huggingface.co/ArifiLabs/SAVA-GGUF
+- Silero VAD v5 GGUF: https://huggingface.co/ArifiLabs/Silero-VAD-v5-GGUF
+- Srota-Turn GGUF: https://huggingface.co/ArifiLabs/Srota-Turn-GGUF
+- openWakeWord GGUF: https://huggingface.co/ArifiLabs/openWakeWord-GGUF
+- Sidechat GGUF: https://huggingface.co/ArifiLabs/Sidechat-GGUF
+- Cohere Transcribe 2.0 Nano GGUF: https://huggingface.co/ArifiLabs/Cohere-Transcribe-2.0-Nano-GGUF
+- Cohere Transcribe 2.0 GGUF: https://huggingface.co/ArifiLabs/Cohere-Transcribe-2.0-GGUF
+- Whisper Large v3 Turbo GGUF: https://huggingface.co/ArifiLabs/Whisper-Large-v3-Turbo-GGUF
+- Whisper Tiny GGUF: https://huggingface.co/ArifiLabs/Whisper-Tiny-GGUF
+- Moonshine Streaming Medium GGUF: https://huggingface.co/ArifiLabs/Moonshine-Streaming-Medium-GGUF
+- WeSpeaker ResNet34-LM GGUF: https://huggingface.co/ArifiLabs/WeSpeaker-ResNet34-LM-GGUF
+- Nemotron 3 Diarization GGUF: https://huggingface.co/ArifiLabs/Nemotron-3-Diarization-GGUF
+- OmniVoice GGUF: https://huggingface.co/ArifiLabs/OmniVoice-GGUF
+- Qwen3-TTS 12 Hz GGUF: https://huggingface.co/ArifiLabs/Qwen3-TTS-12Hz-GGUF
+- Breeze-TTS-2 GGUF: https://huggingface.co/ArifiLabs/Breeze-TTS-2-GGUF
+- Kokoro-82M GGUF: https://huggingface.co/ArifiLabs/Kokoro-82M-GGUF

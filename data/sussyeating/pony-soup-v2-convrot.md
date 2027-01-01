@@ -1,61 +1,54 @@
 # SUSSYEATING/Pony-Soup-V2-ConvRot
 
 ## Resumen
+Pony-Soup-V2-ConvRot es un conjunto de checkpoints cuantizados en un único archivo de tipo `safetensors` del modelo de difusión text-to-image AstraliteHeart/pony-soup-v2, una variante de Stable Diffusion v1.5 especializada en el estilo Pony Diffusion. Lo publica el usuario SUSSYEATING y su propósito es ofrecer versiones de precisión reducida (INT8, INT6 y INT4) que se ejecutan de forma nativa en ComfyUI mediante el nodo estándar `Load Checkpoint` y los kernels `comfy-kitchen`, sin nodos adicionales.
 
-Pony Soup V2 ConvRot es un conjunto de checkpoints cuantizados en un solo archivo de tipo diffusion-single-file para ComfyUI, derivados del modelo de difusion AstraliteHeart/pony-soup-v2 (a su vez construido sobre Stable Diffusion v1.5). Lo publica el usuario SUSSYEATING y ofrece tres niveles de cuantizacion ConvRot: INT8 (int8_tensorwise), INT6 (w6a8_int8) e INT4 (asym_w4a8_int8), todos en formato safetensors y cargables directamente con el nodo Load Checkpoint de ComfyUI 0.45.0 o superior mediante los kernels nativos de comfy-kitchen.
+El interés actual radica en que reduce el peso del checkpoint desde los 2,13 GB de FP16 (4,27 GB en FP32) hasta 1,87 GB (INT8), 1,82 GB (INT6) y 1,75 GB (INT4), manteniendo el codificador de texto CLIP ViT-L/14, las capas Conv2d y el VAE en FP16. Incluye métricas de fidelidad frente a FP16 (coseno, SSIM, PSNR y LPIPS) y tiempos de inferencia medidos en una RTX 5070 de 12 GB, además de comparativas visuales y flujos de trabajo JSON para ComfyUI.
 
-El modelo resuelve el problema de ejecutar un checkpoint de SD 1.5 afinado para la estetica Pony Diffusion en GPUs con poca VRAM: reduce el peso de los pesos de 2,13 GB en FP16 a entre 1,87 GB (INT8) y 1,75 GB (INT4), preservando en FP16 las capas Conv2d, el codificador de texto CLIP ViT-L/14 y el VAE personalizado del modelo base. Es relevante porque permite inferencia text-to-image en resoluciones de 512x512, 768x768, 512x768 y 768x512 con CLIP skip 1 y 2 en GPUs de consumo como la RTX 5070 de 12 GB, donde la version FP16 de referencia tarda 1,83 s por imagen.
-
-La cuantizacion es estricta por nivel (sin capas de respaldo INT8 mezcladas en los niveles INT6 e INT4) y el autor publica metricas de fidelidad frente a FP16 (coseno, SSIM, PSNR, LPIPS) y comparativas visuales para 10 casos de prueba. La licencia es CreativeML Open RAIL-M, heredada del modelo base.
+Con 333 descargas y creado en diciembre de 2026, el repositorio ocupa 5,4 GB e incluye los tres niveles de cuantización junto con sus informes de métricas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Difusion latente (UNet + CLIP ViT-L/14 + VAE), derivada de Stable Diffusion v1.5 / Pony Diffusion |
-| Parametros totales | no disponible (pesos en FP16: 2,13 GB; FP32: 4,27 GB) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo text-to-image sin ventana de contexto textual) |
-| Tipos de cuantizacion | INT8 (int8_tensorwise), INT6 (w6a8_int8), INT4 (asym_w4a8_int8); Conv2d, CLIP y VAE en FP16 |
-| Idiomas soportados | no disponible (prompts en texto; el modelo base usa CLIP ViT-L/14) |
-| Licencia | creativeml-openrail-m |
-| Formato de pesos | safetensors (diffusion-single-file) |
-| Tamano del repo | 5,4 GB |
-| Resoluciones soportadas | 512x512, 768x768, 512x768, 768x512 |
-| CLIP skip | 1 y 2 |
-| Modelo base | AstraliteHeart/pony-soup-v2 |
+| Arquitectura | UNet de difusión tipo Stable Diffusion v1.5 con encoder de texto CLIP ViT-L/14 y VAE personalizado de Pony Soup V2 |
+| Parametros totales | no disponible |
+| Longitud de contexto | no disponible (resoluciones soportadas: 512×512, 768×768, 512×768 y 768×512) |
+| Tipos de cuantizacion | INT8 (`int8_tensorwise`), INT6 (`w6a8_int8`) e INT4 (`asym_w4a8_int8`), sin capas mixtas de respaldo INT8 |
+| Idiomas soportados | no disponible |
+| Licencia | CreativeML Open RAIL-M |
+| Formato de pesos | safetensors (single-file para ComfyUI) |
+| Tamaño de archivo | 1,87 GB (INT8), 1,82 GB (INT6) y 1,75 GB (INT4), frente a 2,13 GB en FP16 |
+| Biblioteca | diffusion-single-file |
+| Modelo base | AstraliteHeart/pony-soup-v2 (relación: quantized) |
 
 ## Arquitectura y entrenamiento
+El modelo es una cuantización posterior al entrenamiento (PTQ) de los pesos FP32 de AstraliteHeart/pony-soup-v2, un checkpoint de difusión basado en Stable Diffusion v1-5 con ajuste fino al estilo Pony Diffusion. La cuantización aplica el método ConvRot, que rota las activaciones y pesos antes deconsultar la cuantización entera para reducir el error de reconstrucción en las capas convolucionales. Las capas Conv2d, el encoder de texto CLIP ViT-L/14 y el VAE propio de Pony Soup V2 se conservan en FP16 para preservar la calidad de generación.
 
-La arquitectura es la de Stable Diffusion v1.5: un UNet de difusion latente que opera sobre representaciones comprimidas por un VAE, condicionado por un codificador de texto CLIP ViT-L/14. El modelo base, pony-soup-v2, es un fine-tuning orientado a la estetica Pony Diffusion. Este repositorio no entrena un modelo nuevo: aplica cuantizacion ConvRot a los pesos FP32 del modelo base y los empaqueta en checkpoints de archivo unico para ComfyUI.
-
-La cuantizacion ConvRot reduce los pesos del UNet a INT8, INT6 o INT4 segun la variante, manteniendo en FP16 las capas Conv2d, el text encoder CLIP ViT-L/14 y el VAE personalizado de Pony Soup V2. Cada nivel es estrictamente de un solo ancho de bit, sin capas de respaldo INT8 mezcladas. No se dispone de informacion sobre el dataset de entrenamiento del modelo base, el numero de tokens, ni si se emplearon tecnicas de RLHF o DPO; tampoco se documenta ningun mecanismo de decodificacion especulativa ni atencion lineal.
+Los tres niveles publicados son estrictamente de ancho de bits único: INT8 con pesos `int8_tensorwise`, INT6 con esquema `w6a8_int8` y INT4 con esquema asimétrico `asym_w4a8_int8`. No hubo entrenamiento adicional; se trata de derivados cuantizados de los pesos de precisión completa del modelo base. La evaluación se realizó con 30 pasos, muestreadores `euler`/`normal`, resoluciones de 512, 768 y rectangular, y tanto CLIP skip 1 como CLIP skip 2.
 
 ## Capacidades
-
-- Generacion de imagenes text-to-image en resoluciones 512x512, 768x768, 512x768 y 768x512.
-- Ejecucion nativa en ComfyUI mediante el nodo Load Checkpoint (ComfyUI >= 0.45.0) con kernels comfy-kitchen, sin nodos adicionales.
-- Compatibilidad con CLIP skip 1 y CLIP skip 2.
-- Soporte de image-to-image (I2I), incluido en el conjunto de evaluacion del autor.
-- Cuantizacion en tres niveles (INT8, INT6, INT4) para ajustar el uso de VRAM.
-- Inferencia en GPU CUDA; no se documenta soporte de CPU ni de otros backends.
-- No se documenta soporte de tool calling, agentes, razonamiento multi-paso ni capacidades de audio o vision mas alla del pipeline text-to-image.
+- Generación de imágenes text-to-image con estilo Pony Diffusion.
+- Imagen a imagen (I2I), según los casos de evaluación incluidos.
+- Soporte para CLIP skip 1 (`CLIP Set Last Layer = -1`) y CLIP skip 2 (`-2`).
+- Resoluciones soportadas: 512×512, 768×768, 512×768 y 768×512.
+- Ejecución nativa en ComfyUI >= v0.45.0 mediante el nodo `Load Checkpoint` con kernels `comfy-kitchen` (requiere GPU CUDA).
+- Tres niveles de compresión intercambiables según presupuesto de VRAM y calidad deseada.
+- VAE propio en FP16 integrado en el checkpoint.
 
 ## Casos de uso
-
-- Generacion de ilustraciones en estilo Pony Diffusion en equipos con GPU de 12 GB: el checkpoint INT8 ocupa 1,87 GB y tarda 1,77 s por imagen en una RTX 5070, por lo que permite iterar rapidamente sobre prompts en 512x512 y 768x768.
-- Despliegue en ComfyUI sin nodos personalizados: al cargarse con el nodo Load Checkpoint estandar (ComfyUI >= 0.45.0), se integra en flujos existentes de generacion de imagenes sin instalar extensiones.
-- Prototipado en GPUs de consumo con VRAM limitada: la variante INT4 (1,75 GB) reduce el peso un 59,0 % frente a FP32 y un 18,0 % frente a FP16, lo que facilita ejecutar el modelo junto a otros componentes del pipeline.
-- Generacion de imagenes verticales y horizontales: el soporte de 512x768 y 768x512 cubre formatos de retrato y paisaje sin recortes, con CLIP skip 1 y 2 segun el estilo deseado.
-- Image-to-image para variaciones de una imagen de referencia: el modelo admite I2I y el autor lo incluye en su bateria de evaluacion de 10 casos, util para refinar composiciones existentes.
-- Evaluacion comparativa de cuantizaciones: las metricas publicadas (coseno, SSIM, PSNR, LPIPS) permiten elegir el nivel de cuantizacion segun la tolerancia a perdida de fidelidad, por ejemplo INT8 para maxima calidad o INT4 para minimo consumo de VRAM.
-- Integracion en pipelines de generacion por lotes en CUDA: el tiempo de calentamiento de 1,77 s por imagen en INT8 y 2,66-2,78 s en INT4/INT6 permite estimar el throughput de lotes pequenos en una sola GPU.
+- Generación de arte conceptual en equipos con VRAM limitada: la versión INT8 de 1,87 GB cabe en GPU de 8 GB y mantiene una similitud coseno media de 0,99147 frente a FP16, adecuada para iteración rápida.
+- Producción de ilustraciones con flujos guardados: los JSON de workflow incluidos permiten cargar el pipeline text-to-image directamente en ComfyUI sin reconstruir la cadena de nodos.
+- Prototipado de estilos en resoluciones rectangulares: soporta 512×768 y 768×512, útil para personajes de cuerpo entero o paisajes sin recortes adicionales.
+- Despliegue en entornos con almacenamiento reducido: la versión INT4 ocupa 1,75 GB, un 59 % menos que FP32, para distribuir checkpoints en contenedores o nodos de cómputo con disco limitado.
+- Pipelines de variación de imagen: el soporte I2I evaluado permite servir actualizaciones sobre imágenes existentes manteniendo CLIP skip 1 o 2 según la preferencia del flujo.
+- Comparación y selección de niveles de cuantización: los informes JSON de métricas permiten estimar la pérdida de fidelidad (SSIM, PSNR, LPIPS) antes de decidir entre INT8, INT6 e INT4.
+- Servicio de generación con latencia controlada: en una RTX 5070 de 12 GB el nivel INT8 calienta 1,77 s por imagen (frente a 1,83 s en FP16), un dato útil para planificar throughput en entornos de baja concurrencia.
 
 ## Benchmarks y rendimiento
+Evaluación en RTX 5070 de 12 GB sobre 10 casos (512×512, 768×768, 512×768, 768×512, CLIP skip 1 y 2, I2I) frente a FP16 de AstraliteHeart/pony-soup-v2:
 
-Metricas de fidelidad frente a FP16 (AstraliteHeart/pony-soup-v2) en 10 casos (512x512, 768x768, 512x768, 768x512, CLIP skip 1 y 2, I2I), medidas en una RTX 5070 de 12 GB:
-
-| Nivel | Coseno medio / minimo | SSIM medio / minimo | PSNR medio / minimo | LPIPS medio / maximo | Tiempo caliente por imagen |
+| Nivel | Coseno media / mín. | SSIM media / mín. | PSNR media / mín. | LPIPS media / máx. | Tiempo caliente por imagen |
 |---|---|---|---|---|---|
 | FP16 (referencia) | ref | ref | ref | ref | 1,83 s |
 | BF16 (referencia) | 0,99539 / 0,98557 | 0,96522 / 0,90825 | 34,00 / 24,99 dB | 0,0247 / 0,0809 | 1,85 s |
@@ -63,47 +56,43 @@ Metricas de fidelidad frente a FP16 (AstraliteHeart/pony-soup-v2) en 10 casos (5
 | INT6 ConvRot | 0,98286 / 0,92494 | 0,92348 / 0,82772 | 29,26 / 18,46 dB | 0,0626 / 0,1667 | 2,78 s |
 | INT4 ConvRot | 0,96062 / 0,85212 | 0,80271 / 0,54056 | 22,78 / 13,37 dB | 0,1643 / 0,3877 | 2,66 s |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, FID, CLIP score) en la informacion disponible.
-
 ## Requisitos de hardware
-
-- VRAM estimada: no disponible de forma explicita; los pesos ocupan 1,87 GB (INT8), 1,82 GB (INT6) y 1,75 GB (INT4), a lo que hay que sumar activaciones, CLIP y VAE en FP16.
-- GPU recomendada por el autor para las mediciones: RTX 5070 de 12 GB.
-- Requiere GPU CUDA con kernels comfy-kitchen; no se documenta ejecucion en CPU.
-- Cabe en GPU de consumo: si, segun las mediciones del autor en una RTX 5070 de 12 GB; no se especifican otros modelos de GPU.
-- Opciones de despliegue: ComfyUI >= 0.45.0 con el nodo Load Checkpoint y kernels comfy-kitchen. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de difusion de este tipo).
-- Latencia: 1,77 s por imagen en INT8, 2,78 s en INT6 y 2,66 s en INT4 (tiempo caliente, 10 casos, RTX 5070 12 GB); la referencia FP16 tarda 1,83 s.
-- Throughput: no disponible.
+- Almacenamiento: 1,87 GB (INT8), 1,82 GB (INT6) y 1,75 GB (INT4) por checkpoint; repositorio completo de 5,4 GB.
+- Inferencia en ComfyUI >= v0.45.0 con kernels `comfy-kitchen` y GPU CUDA.
+- GPU de referencia de la evaluación: RTX 5070 de 12 GB.
+- Latencia medida (tiempo caliente por imagen, 10 casos): 1,77 s en INT8, 2,78 s en INT6 y 2,66 s en INT4.
+- VRAM mínima recomendada: no disponible de forma explícita; los checkpoints compactos son aptos para GPU de consumo, aunque no se publica un umbral exacto.
+- Opciones de despliegue: ComfyUI nativo con `Load Checkpoint`; no se listan soportes para vLLM, llama.cpp, Ollama ni TGI por tratarse de un modelo de difusión.
+- Throughput: no disponible más allá de los tiempos por imagen anteriores.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros / peso | Contexto / resolucion | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Pony Soup V2 ConvRot INT8 | 1,87 GB (pesos) | 512x512 a 768x512 | Coseno 0,99147; SSIM 0,96054; 1,77 s/img | creativeml-openrail-m | Hugging Face, ComfyUI |
-| Pony Soup V2 ConvRot INT6 | 1,82 GB (pesos) | 512x512 a 768x512 | Coseno 0,98286; SSIM 0,92348; 2,78 s/img | creativeml-openrail-m | Hugging Face, ComfyUI |
-| Pony Soup V2 ConvRot INT4 | 1,75 GB (pesos) | 512x512 a 768x512 | Coseno 0,96062; SSIM 0,80271; 2,66 s/img | creativeml-openrail-m | Hugging Face, ComfyUI |
-| AstraliteHeart/pony-soup-v2 (FP16) | 2,13 GB (pesos) | 512x512 a 768x512 | Referencia; 1,83 s/img | creativeml-openrail-m | Hugging Face |
-| AstraliteHeart/pony-soup-v2 (FP32) | 4,27 GB (pesos) | 512x512 a 768x512 | no disponible | creativeml-openrail-m | Hugging Face |
+| Modelo | Tipo | Tamaño de checkpoint | Contexto/resolución | Fidelidad frente a FP16 | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Pony-Soup-V2-ConvRot (este) | Cuantizado INT8/INT6/INT4 de SD1.5 Pony | 1,75–1,87 GB | Hasta 768×768 y 512×768 | Coseno 0,99147 (INT8), 0,96062 (INT4) | CreativeML Open RAIL-M | Hugging Face, ComfyUI |
+| AstraliteHeart/pony-soup-v2 | Modelo base FP16/FP32 | 2,13 GB FP16 | Mismas resoluciones | Referencia | CreativeML Open RAIL-M | Hugging Face |
+| Stable Diffusion v1.5 original | Difusión SD1.5 | ~2 GB FP16 | 512×512 nativo | No aplica | CreativeML Open RAIL-M | Hugging Face |
 
-No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
+No se dispone de datos de benchmarks comparativos con otros modelos cuantizados de Pony Diffusion en la información proporcionada.
 
 ## Limitaciones y advertencias
-
-- La cuantizacion INT4 degrada notablemente la fidelidad: SSIM minimo de 0,54056, PSNR minimo de 13,37 dB y LPIPS maximo de 0,3877 frente a la referencia FP16; no es adecuada si se exige maxima calidad visual.
-- INT6 presenta un tiempo por imagen (2,78 s) superior al de INT8 (1,77 s) y a la referencia FP16 (1,83 s) en las mediciones del autor, por lo que no ofrece ventaja de velocidad frente a INT8.
-- El modelo hereda los sesgos y riesgos del modelo base Pony Soup V2 y de Stable Diffusion v1.5; no se documentan sesgos especificos en la informacion disponible.
-- Riesgo de alucinacion visual y artefactos propios de modelos de difusion; no se documenta una evaluacion de seguridad de contenido.
-- La licencia CreativeML Open RAIL-M impone restricciones de uso basadas en el uso (Use-Based Restrictions, seccion III parrafo 5 y anexo A) y obliga a propagar LICENSE.md y NOTICE en cualquier redistribucion.
-- Requiere ComfyUI >= 0.45.0 y GPU CUDA con kernels comfy-kitchen; no funciona en versiones anteriores ni en entornos sin CUDA.
-- No se documentan idiomas soportados ni calidad multilingue de los prompts; el codificador de texto es CLIP ViT-L/14.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validacion de la comunidad.
+- La pérdida de fidelidad crece con la compresión: el nivel INT6 cae a SSIM media de 0,92348 y PSNR de 29,26 dB, y el INT4 a SSIM 0,80271 y LPIPS 0,1643, lo que puede degradar detalles finos y texturas.
+- Los tiempos de inferencia de INT6 (2,78 s) e INT4 (2,66 s) son peores que los de INT8 (1,77 s) en la configuración medida.
+- La cuantización es posterior al entrenamiento y no se han publicado evaluaciones cualitativas exhaustivas de sesgos del modelo base en esta ficha.
+- El uso está sujeto a las restricciones de la licencia CreativeML Open RAIL-M (Use-Based Restrictions), que se deben propagar junto con el archivo `NOTICE` en cualquier redistribución.
+- Requiere ComfyUI >= v0.45.0 con GPU CUDA para aprovechar los kernels nativos; no se documenta compatibilidad fuera de ese ecosistema.
+- No se especifican idiomas soportados por el encoder de texto; las descripciones deben escribirse principalmente en inglés, como es habitual en SD1.5.
+- Es un derivado de Pony Diffusion con sesgos heredados no medidos en la documentación disponible; el modelo no es adecuado para contenido sujeto a las restricciones de la licencia.
 
 ## Enlaces
-
 - Repositorio en Hugging Face: https://huggingface.co/SUSSYEATING/Pony-Soup-V2-ConvRot
 - Modelo base: https://huggingface.co/AstraliteHeart/pony-soup-v2
-- Licencia (LICENSE.md): https://huggingface.co/SUSSYEATING/Pony-Soup-V2-ConvRot/blob/main/LICENSE.md
-- Atribuciones (NOTICE): https://huggingface.co/SUSSYEATING/Pony-Soup-V2-ConvRot/blob/main/NOTICE
-- Metricas INT8: https://huggingface.co/SUSSYEATING/Pony-Soup-V2-ConvRot/blob/main/metrics/pony_soup_v2_int8.json
-- Metricas INT6: https://huggingface.co/SUSSYEATING/Pony-Soup-V2-ConvRot/blob/main/metrics/pony_soup_v2_int6.json
-- Metricas INT4: https://huggingface.co/SUSSYEATING/Pony-Soup-V2-ConvRot/blob/main/metrics/pony_soup_v2_int4.json
+- Checkpoint INT8: https://huggingface.co/SUSSYEATING/Pony-Soup-V2-ConvRot/blob/main/pony-soup-v2-int8-convrot.safetensors
+- Checkpoint INT6: https://huggingface.co/SUSSYEATING/Pony-Soup-V2-ConvRot/blob/main/pony-soup-v2-int6-convrot.safetensors
+- Checkpoint INT4: https://huggingface.co/SUSSYEATING/Pony-Soup-V2-ConvRot/blob/main/pony-soup-v2-int4-convrot.safetensors
+- Métricas INT8: https://huggingface.co/SUSSYEATING/Pony-Soup-V2-ConvRot/blob/main/metrics/pony_soup_v2_int8.json
+- Métricas INT6: https://huggingface.co/SUSSYEATING/Pony-Soup-V2-ConvRot/blob/main/metrics/pony_soup_v2_int6.json
+- Métricas INT4: https://huggingface.co/SUSSYEATING/Pony-Soup-V2-ConvRot/blob/main/metrics/pony_soup_v2_int4.json
+- Workflow text-to-image (JSON): https://huggingface.co/SUSSYEATING/Pony-Soup-V2-ConvRot/blob/main/workflows/pony_soup_v2_t2i.json
+- Licencia: https://huggingface.co/SUSSYEATING/Pony-Soup-V2-ConvRot/blob/main/LICENSE.md
+- Aviso de atribución: https://huggingface.co/SUSSYEATING/Pony-Soup-V2-ConvRot/blob/main/NOTICE

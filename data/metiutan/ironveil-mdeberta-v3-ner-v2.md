@@ -2,92 +2,97 @@
 
 ## Resumen
 
-Metiutan/ironveil-mdeberta-v3-ner-v2 es un modelo de reconocimiento de entidades nombradas (NER) mediante token classification, fine-tuneado a partir de microsoft/mdeberta-v3-base. Lo desarrolla el usuario Metiutan para el proyecto IronVeil, una herramienta orientada a la deteccion y proteccion de datos personales. El modelo etiqueta en formato BIO las entidades PERSON y ADDRESS, consideradas datos personales, en textos en indonesio, ingles y mezcla de ambos (code-switching ID-EN).
+El modelo `Metiutan/ironveil-mdeberta-v3-ner-v2` es un modelo de reconocimiento de entidades nombradas (NER) en formato BIO para token classification, desarrollado por Metiutan y afinado a partir de `microsoft/mdeberta-v3-base`. Su tarea concreta es identificar datos personales de tipo `PERSON` y `ADDRESS` en textos en indonesio, inglés y casos de alternancia de códigos (code-switching) entre ambos idiomas.
 
-Su interes practico radica en que se distribuye ya exportado a ONNX con cuantizacion dinamica INT8 (QUInt8, opset 14), lo que facilita el despliegue en entornos con recursos limitados o air-gapped. La model card reporta metricas muy altas en el split de validacion, con un Micro Entity F1 de 0,9791, lo que lo hace directamente usable como primer filtro de anonimizacion o enmascarado de datos personales. El repositorio ocupa 0,9 GB y se publica bajo licencia MIT.
+El modelo se ha creado para el proyecto IronVeil, una herramienta de privacidad y anonimización, y se distribuye principalmente como un grafo ONNX cuantizado dinámicamente en INT8 (`QUInt8`, opset 14), lo que reduce el coste de inferencia en entornos de producción y permite despliegues en local o air-gapped.
+
+La arquitectura subyacente es DeBERTa-v2 (`mdeberta-v3-base`), un transformer encoder con atención desenredada y mecanismo de posición relativa mejorado. El repositorio ocupa 1,3 GB e incluye el modelo ONNX, la configuración con las cinco etiquetas BIO y los ficheros del tokenizador rápido. Por su enfoque en privacidad, sus métricas de validación (Micro Entity F1 de 0,9766) y su licencia MIT, resulta relevante para pipelines de anonimización de datos y cumplimiento normativo en entornos multilingües.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DeBERTa-v3 (mDeBERTa-v3), transformer con token classification, exportado a ONNX |
-| Parametros totales | no disponible (modelo base: microsoft/mdeberta-v3-base) |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | DeBERTa-v2 (transformer encoder con atención desenredada) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | INT8 dinamica (QUInt8) sobre pesos lineales |
-| Idiomas soportados | indonesio (id), ingles (en) y code-switching ID-EN |
+| Tipos de cuantizacion | INT8 dinámica (`QUInt8`, opset 14) en ONNX |
+| Idiomas soportados | indonesio (`id`), inglés (`en`) y code-switching id-en |
 | Licencia | MIT |
-| Formato de pesos | ONNX (`onnx/model.onnx`, opset 14) |
+| Formato de pesos | ONNX (`onnx/model.onnx`); repositorio de 1,3 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de microsoft/mdeberta-v3-base, un transformer encode-only de la familia DeBERTa-v3 optimizado para texto multilingue. Sobre esa base se ha realizado un fine-tuning de token classification supervisada con etiquetas en formato BIO de cinco clases: `O`, `B-PERSON`, `I-PERSON`, `B-ADDRESS` e `I-ADDRESS`. El resultado se ha exportado a ONNX (opset 14) y cuantizado dinamicamente a INT8 con tipo QUInt8 aplicado a los pesos lineales.
+El modelo parte de `microsoft/mdeberta-v3-base`, un encoder multilingüe basado en DeBERTa-v2 que utiliza atención desenredada (disentangled attention) y codificación relativa de posiciones. Sobre esa base se ha realizado un ajuste fino supervisado para token classification con esquema BIO de cinco etiquetas: `O`, `B-PERSON`, `I-PERSON`, `B-ADDRESS` e `I-ADDRESS`.
 
-La model card no detalla el tamano del dataset de entrenamiento, la composicion de los datos ni si hubo tecnicas adicionales como RLHF o DPO (poco habituales en tareas de token classification). Tampoco se especifica la longitud maxima de secuencia empleada en el entrenamiento. La informacion disponible se limita a las metricas de validacion reportadas: Micro Entity F1 de 0,9791, precision micro de 0,9768, recall micro de 0,9814, recall de PERSON de 0,9733 y recall de ADDRESS de 1,0000.
+La información disponible no detalla el volumen de datos de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO (no aplicables habitualmente a un modelo de token classification). El autor sí documenta que el modelo se ha exportado a ONNX con cuantización dinámica INT8 (`QUInt8`, opset 14) y que incluye un tokenizador rápido (`tokenizer.json`, `tokenizer_config.json`, `spm.model`). La versión publicada corresponde a la segunda iteración (`v2`) del modelo NER de IronVeil.
 
 ## Capacidades
 
-- Reconocimiento de entidades nombradas limitado a dos tipos de dato personal: PERSON (nombres de personas) y ADDRESS (direcciones).
-- Etiquetado en formato BIO estricto con cinco etiquetas explicitas en `config.json`.
-- Procesamiento de texto en indonesio, ingles y oraciones con code-switching entre ambos idiomas.
-- Inferencia optimizada mediante ONNX Runtime con cuantizacion INT8.
-- Integracion directa con IronVeil a traves de variables de entorno (`NER_ONNX_ENABLED`, `NER_ONNX_BACKEND`, `NER_ONNX_MODEL_ID`, `NER_ONNX_THRESHOLD`).
-- No se documentan capacidades de tool calling, generacion de texto, razonamiento, agentes ni vision.
+- Reconocimiento de entidades nombradas en formato BIO para token classification.
+- Detección de entidades `PERSON` y `ADDRESS` (datos personales).
+- Soporte de textos en indonesio, inglés y alternancia de códigos entre ambos idiomas.
+- Inferencia en formato ONNX con cuantización INT8 dinámica (`QUInt8`).
+- Integración con el proyecto IronVeil para anonimización y pipelines de privacidad.
+- Ejecución en modo air-gapped mediante descarga única del repositorio y uso local.
+- No se documenta soporte de tool calling, agentes, razonamiento multi-paso ni modalidades de visión o audio.
 
 ## Casos de uso
 
-- Anonimizacion de documentos en pipelines de proteccion de datos: el modelo detecta nombres y direcciones y permite enmascararlos o sustituirlos antes de almacenar o compartir el texto, aprovechando su precision reportada (Micro Precision 0,9768).
-- Cumplimiento normativo y privacidad by design en aplicaciones que manejan datos personales: sirve como capa previa de redaccion o seudonimizacion sobre registros antes de enviarlos a sistemas externos.
-- Despliegue air-gapped: el modelo puede descargarse una vez y referenciarse por ruta local (`NER_ONNX_MODEL_PATH`), lo que encaja en entornos on-premise sin acceso a internet.
-- Moderacion y revision de contenido en plataformas de atencion al cliente que reciben tickets en indonesio e ingles: extrae nombres y direcciones para clasificacion o auditoria.
-- Preprocesado para sistemas OCR o extraccion documental: se usa como paso de limpieza de datos personales antes de otros modelos aguas abajo.
-- Filtrado de registros en tareas de anotacion: como pre-etiquetador automatico para acelerar el etiquetado humano de corpora ID-EN.
-- Sistemas de registro y trazabilidad en salud o banca: deteccion de datos identificativos en formularios o transcripciones antes de su almacenamiento.
+- Anonimización de datos en pipelines de privacidad: el modelo identifica nombres y direcciones en textos en indonesio e inglés para sustituirlos o enmascararlos antes de almacenar o compartir datos, gracias a su F1 de 0,9766 en entidades.
+- Cumplimiento normativo y protección de datos: en flujos de tratamiento de documentos de clientes, permite detectar y redactar datos personales antes de exportar registros fuera del perímetro de confianza.
+- Procesamiento de conversaciones bilingües: en atención al cliente o foros con mezcla de indonesio e inglés, el modelo reconoce entidades pese al code-switching, escenario donde muchos NER monolingües fallan.
+- Redacción de documentos antes de enviarlos a modelos generativos: se puede usar como prefiltro para eliminar `PERSON` y `ADDRESS` de prompts enviados a APIs externas de terceros.
+- Despliegue local en entornos air-gapped: el repositorio incluye el modelo ONNX y el tokenizador, lo que permite apuntar `NER_ONNX_MODEL_PATH` a un directorio local sin conexión a internet.
+- Sistemas de detección de fugas de información: en auditorías de logs o correos exportados, el modelo ayuda a localizar direcciones y nombres filtrados antes de compartir conjuntos de datos.
+- Etiquetado asistido para anotación: puede servir como preanotador en herramientas de etiquetado de entidades para acelerar el etiquetado manual en corpus indonesio-inglés.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---:|
-| Micro Entity F1 | 0,9791 |
-| Micro Precision | 0,9768 |
-| Micro Recall | 0,9814 |
-| PERSON Recall | 0,9733 |
-| ADDRESS Recall | 1,0000 |
+Métricas de validación en la partición held-out publicadas por el autor:
 
-Datos correspondientes al split de validacion (held-out) reportados por el autor. No se han publicado comparativas frente a modelos similares en la informacion disponible.
+| Metrica | Valor |
+|---|---|
+| Micro Entity F1 | 0,9766 |
+| Micro Precision | 0,9741 |
+| Micro Recall | 0,9791 |
+| Recall PERSON | 0,9674 |
+| Recall ADDRESS | 1,0000 |
+
+No se han publicado resultados de benchmarks comparativos con otros modelos (por ejemplo MMLU, HumanEval o GSM8K) en la información disponible, lo que es coherente con el alcance de un modelo de token classification.
 
 ## Requisitos de hardware
 
-- El modelo se distribuye cuantizado a INT8 en ONNX, lo que reduce considerablemente el consumo de memoria respecto al modelo base en precision completa; el repositorio completo ocupa 0,9 GB.
-- Al estar basado en mdeberta-v3-base, es adecuado para CPU y GPU de gama media; un despliegue solo con CPU mediante ONNX Runtime es viable para cargas por lotes.
-- Cabe en GPUs consumer como RTX 3060 en adelante; no requiere GPU de datacenter.
-- Despliegue recomendado con ONNX Runtime (backend `token_classification` de IronVeil). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI al no tratarse de un modelo generativo.
-- Latencia y throughput: no disponibles.
+- El repositorio ocupa 1,3 GB y el modelo publicado está cuantizado en INT8 dinámico (`QUInt8`), lo que reduce el consumo de memoria frente al modelo base en fp32.
+- Al no estar publicados los parámetros totales, no es posible dar una cifra exacta de VRAM; como referencia, `mdeberta-v3-base` tiene del orden de cientos de millones de parámetros y el modelo ONNX INT8 cabe holgadamente en GPUs de consumo.
+- GPUs recomendadas: no disponible; el autor no especifica GPU objetivo ni configuración de referencia.
+- Opciones de despliegue: runtime ONNX (según la documentación de IronVeil), con backend `token_classification`; no se documenta vLLM, llama.cpp, Ollama ni TGI, al no tratarse de un modelo generativo.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Tarea | Idiomas | Licencia | Disponibilidad |
+| Modelo | Tarea | Idioma | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Metiutan/ironveil-mdeberta-v3-ner-v2 | mDeBERTa-v3, ONNX INT8 | NER (PERSON, ADDRESS) | id, en, ID-EN | MIT | Hugging Face |
-| microsoft/mdeberta-v3-base | mDeBERTa-v3 | Encoder multilingue base | multilingue | MIT | Hugging Face |
-| Modelos NER multilingues de la familia XLM-R | XLM-RoBERTa | NER general | multilingue | MIT (segun modelo) | Hugging Face |
+| `Metiutan/ironveil-mdeberta-v3-ner-v2` | NER BIO (PERSON, ADDRESS) | id, en, code-switching | ONNX INT8 | MIT | Hugging Face, 113 descargas |
+| `microsoft/mdeberta-v3-base` | Encoder base multilingüe | multilingüe | safetensors/PyTorch | MIT (según el repositorio base) | Hugging Face |
+| `Babelscape/wikineural-multilingual-ner` | NER multilingüe general | multilingüe | PyTorch | según repositorio | Hugging Face |
+| `Davlan/xlm-roberta-base-ner-hrl` | NER multilingüe | multilingüe | PyTorch | según repositorio | Hugging Face |
 
-Como alternativa directa puede usarse el modelo base sin fine-tunear, aunque carece de las etiquetas especificas de PERSON y ADDRESS. Otros modelos NER multilingues (por ejemplo, variantes basadas en XLM-RoBERTa) ofrecen cobertura de entidades mas amplia pero no esta optimizacion INT8 para IronVeil. No se dispone de datos comparativos de rendimiento con estas alternativas en la informacion proporcionada.
+La comparación con otros NER especializados en anonimización de datos personales para indonesio-inglés queda como no disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo detecta dos tipos de entidad (PERSON y ADDRESS); no reconoce telefonos, correos electronicos, documentos de identidad, organizaciones ni ubicaciones genericas.
-- Los idiomas soportados se limitan a indonesio, ingles y code-switching entre ambos; el rendimiento fuera de ese ambito no esta documentado.
-- No se documenta el tamano ni la composicion del dataset de entrenamiento, lo que dificulta estimar sesgos y generalizacion.
-- El recall de PERSON (0,9733) es ligeramente inferior al de ADDRESS (1,0000), por lo que pueden escaparse algunos nombres.
-- El umbral de decision (`NER_ONNX_THRESHOLD=0.50`) es configurable; umbrales mayores aumentarian la precision a costa del recall.
-- La cuantizacion INT8 puede introducir pequenas perdidas de precision respecto al modelo en punto flotante, no cuantificadas en la model card.
-- Licencia MIT: permite uso comercial y modificacion con atribucion; no obstante, conviene revisar la licencia del modelo base microsoft/mdeberta-v3-base.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta; ecosistema de mantenimiento y soporte limitado.
+- El alcance del modelo se limita a dos tipos de entidad (`PERSON` y `ADDRESS`); otras categorías de datos personales (correo, teléfono, DNI/NIK, direcciones IP) no están cubiertas.
+- Solo se han documentado los idiomas indonesio e inglés y su code-switching; el rendimiento en otros idiomas no está validado.
+- No se detallan datos de entrenamiento, composición de dataset ni evaluación de sesgos, por lo que el comportamiento ante dominios alejados de la distribución de entrenamiento es incierto.
+- El modelo puede cometer errores de etiquetado, especialmente en entidades ambiguas o en contextos atípicos; las métricas de validación (F1 de 0,9766) proceden de una única partición no pública.
+- La cuantización INT8 introduce pérdida de precisión frente al modelo fp32 original, si bien el autor no publica el delta frente a la versión sin cuantizar.
+- La licencia MIT permite uso comercial con atribución; es necesario cumplir las obligaciones de la licencia del modelo base (`microsoft/mdeberta-v3-base`) según el aviso correspondiente.
+- El hecho de realizar NER no implica que el modelo anonimice por sí mismo: la sustitución, enmascarado o redacción final depende de la lógica de IronVeil o del pipeline que lo integre.
+- En entornos air-gapped conviene descargar el repositorio completo y fijar `NER_ONNX_MODEL_PATH`, ya que el modelo no realiza descargas en tiempo de ejecución por sí mismo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Metiutan/ironveil-mdeberta-v3-ner-v2
+- Modelo en Hugging Face: https://huggingface.co/Metiutan/ironveil-mdeberta-v3-ner-v2
 - Repositorio IronVeil: https://github.com/Mettyoutan/ironveil
 - Modelo base: https://huggingface.co/microsoft/mdeberta-v3-base
-- Paper DeBERTa-v3: no disponible en la informacion proporcionada.

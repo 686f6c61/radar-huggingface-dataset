@@ -5,7 +5,7 @@
   "author": "PotatoForge",
   "url": "https://huggingface.co/PotatoForge/Z-Image-Turbo-INT6-Convrot",
   "created_at": "2026-08-26T16:32:25.000Z",
-  "updated_at": "2026-08-26T16:50:22.000Z",
+  "updated_at": "2026-12-28T12:05:31.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -42,31 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "srcphag/Z-Image-Turbo · Hugging Face",
-      "url": "https://huggingface.co/srcphag/Z-Image-Turbo",
-      "snippet": "🖼️ Showcase 📸 Photorealistic Quality: Z-Image-Turbo delivers strong photorealistic image generation while maintaining excellent aesthetic quality. 📖 Accurate Bilingual Text Rendering: Z-Image-Turbo excels at accurately rendering complex Chinese and English text. 💡 Prompt Enhancing & Reasoning: Prompt Enhancer empowers the model with reasoning capabilities, enabling it to ..."
-    },
-    {
-      "title": "Tongyi-MAI/Z-Image-Turbo · Hugging Face",
-      "url": "https://huggingface.co/Tongyi-MAI/Z-Image-Turbo",
-      "snippet": "🖼️ Showcase 📸 Photorealistic Quality: Z-Image-Turbo delivers strong photorealistic image generation while maintaining excellent aesthetic quality. 📖 Accurate Bilingual Text Rendering: Z-Image-Turbo excels at accurately rendering complex Chinese and English text. 💡 Prompt Enhancing & Reasoning: Prompt Enhancer empowers the model with reasoning capabilities, enabling it to ..."
-    },
-    {
-      "title": "Z-Image Turbo | Free AI Image Generator in Seconds",
-      "url": "https://zimageturbo.io/en",
-      "snippet": "Generate stunning AI images in under 1 second with Z-Image Turbo. Free 6B parameter model with photorealistic quality. No sign-up required. Try it now!"
-    },
-    {
-      "title": "GitHub - Aaryan-Kapoor/z-image-turbo: A professional web interface for ...",
-      "url": "https://github.com/Aaryan-Kapoor/z-image-turbo",
-      "snippet": "A professional web interface for the Tongyi-MAI Z-Image-Turbo model — lightning-fast text-to-image generation with 6B parameters. Z-Image-Turbo now includes a powerful MCP server that exposes image generation capabilities through the standardized Model Context Protocol. This allows AI assistants ..."
-    },
-    {
-      "title": "Z Image Turbo - Turbo | ZImage Checkpoint | Civitai",
-      "url": "https://civitai.com/models/2168935/z-image-turbo",
-      "snippet": "Z-Image is a powerful and highly efficient image generation model with 6B parameters. It is currently has three variants: 🚀 Z-Image-Turbo (this model) - A distilled version of Z-Image that matches or exceeds leading competitors with only 8 NFEs (Number of Function Evaluations)."
-    }
-  ]
+  "sources": []
 }

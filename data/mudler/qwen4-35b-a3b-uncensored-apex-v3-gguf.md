@@ -2,110 +2,111 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Uncensored APEX v3 GGUF es un paquete de cuatro cuantizaciones GGUF del modelo OpenUncensored/Qwen4-35B-A3B-Uncensored, publicado por mudler, autor vinculado al equipo de LocalAI. El modelo base es un Mixture-of-Experts de 35B de parametros totales con 3B activos por token, segun indica la nomenclatura del identificador, y ha sido abladado (uncensored) para eliminar los filtros de rechazo tipicos de los modelos alineados. El objetivo de esta publicacion es ofrecer versiones cuantizadas en formatos nativos de llama.cpp listas para ejecucion local.
+Qwen4-35B-A3B-Uncensored-APEX-v3-GGUF es un conjunto de cuatro cuantizaciones GGUF (Mini, Compact, Balanced y Quality) del modelo OpenUncensored/Qwen4-35B-A3B-Uncensored, publicado por mudler, autor vinculado al equipo de LocalAI y al proyecto APEX. El modelo base es un MoE (mixture-of-experts) de la familia Qwen4 con 35B de parametros totales y 3B activos, y esta version ha sido "ablacionada" (uncensored), es decir, se ha eliminado el filtrado de seguridad para permitir respuestas sin rechazos.
 
-La relevancia tecnica esta en el metodo de cuantizacion APEX: asigna un tipo de bloque distinto a cada tensor segun su importancia (con matriz de importancia, imatrix) y, ademas, aplica un codificador con realimentacion de error de covarianza completa de estilo GPTQ sobre los 120 tensores de expertos enrutados para reajustar enteros y escalas sin cambiar el formato GGUF. Los archivos ocupan entre 27,22 GB (Mini) y 36,03 GB (Quality), e incluyen todos los 912 tensores del modelo, incluido el bloque 40 de prediccion multi-token.
+El aporte principal de esta ficha no es el modelo en si, sino la metodologia de cuantizacion APEX: en lugar de forzar un unico tipo de bloque para todos los pesos, se asigna un tipo de llama.cpp (stock) por tensor y por bloque, y despues se aplica un encoder estilo GPTQ con feedback de error de covarianza completa sobre los tensores de expertos enrutados. El resultado son ficheros que se cargan en llama.cpp sin modificaciones y que, segun el autor, quedan mas cerca del BF16 que alternativas de terceros de tamano similar.
 
-El repositorio mide la perdida frente a BF16 con divergencia KL en texto publico, pero no aporta evaluaciones de tareas ni referencias de velocidad. Es una publicacion reciente (creada el 29 de diciembre de 2026) con 0 descargas y 0 me gusta en el momento de la consulta.
+El rango de tamanos va de 27,22 GB (Mini) a 36,03 GB (Quality), todos por debajo de un Q8_0 completo. El modelo esta pensado para despliegues locales con llama.cpp y llama-server, con soporte de plantillas Jinja y endpoints compatibles con la API de OpenAI. La licencia declarada es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE); variante Qwen4, con bloques de atencion, atencion lineal, expertos compartidos y bloque de prediccion multi-token (`nextn`) |
-| Parametros totales | 56 376 690 560 segun metadatos del Hub (etiquetado comercialmente como 35B-A3B) |
-| Parametros activos | No disponible de forma explicita; la nomenclatura 35B-A3B sugiere aproximadamente 3B activos por token |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | GGUF con tipos de bloque de llama.cpp: IQ2_S, IQ3_XXS, IQ3_S, IQ4_XS, IQ4_NL, Q4_K, Q5_K, Q6_K, Q8_0; token_embd en Q5_K; tabla n-gram por capa en IQ4_NL |
-| Idiomas soportados | No disponibles |
+| Arquitectura | Transformer MoE (mixture-of-experts), con bloque `nextn` de prediccion multi-token en la capa 40 |
+| Parametros totales | 56.376.690.560 (segun metadatos del Hub); nombre comercial: 35B |
+| Parametros activos | 3B (segun nombre del modelo) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF stock de llama.cpp, con receta APEX por tensor/bloque: IQ2_S, IQ3_XXS, IQ3_S, IQ4_XS, IQ4_NL, Q4_K, Q5_K, Q6_K, Q8_0 segun tier |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizado), cuatro variantes en un mismo repositorio |
+| Formato de pesos | GGUF (912 tensores, incluye `per_layer_token_embd` a IQ4_NL y bloque 40) |
 
-Tamanos de los archivos (en GB decimales):
+Tabla de ficheros disponibles:
 
-| Variante | Archivo | Tamano (GB) | Uso segun el autor |
+| Tier | Fichero | Tamano (GB) | USO |
 |---|---|---:|---|
-| Mini | Qwen4-35B-A3B-Uncensored-APEX-v3-Mini-MFD.gguf | 27,22 | El mas pequeno y con mayor perdida frente a BF16 |
-| Compact | Qwen4-35B-A3B-Uncensored-APEX-v3-Compact-KTD.gguf | 29,51 | Intermedio entre Mini y Balanced |
-| Balanced | Qwen4-35B-A3B-Uncensored-APEX-v3-Balanced-BC.gguf | 32,79 | Calidad similar al mejor archivo de terceros de su tamano |
-| Quality | Qwen4-35B-A3B-Uncensored-APEX-v3-Quality-Q4f.gguf | 36,03 | El mas cercano a BF16 de los cuatro |
+| Mini | `Qwen4-35B-A3B-Uncensored-APEX-v3-Mini-MFD.gguf` | 27,22 | El mas pequeno; mayor perdida frente a BF16 |
+| Compact | `Qwen4-35B-A3B-Uncensored-APEX-v3-Compact-KTD.gguf` | 29,51 | Intermedio entre Mini y Balanced |
+| Balanced | `Qwen4-35B-A3B-Uncensored-APEX-v3-Balanced-BC.gguf` | 32,79 | Equiparable al mejor archivo de terceros de su tamano |
+| Quality | `Qwen4-35B-A3B-Uncensored-APEX-v3-Quality-Q4f.gguf` | 36,03 | El mas cercano a BF16 de los cuatro |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un Mixture-of-Experts de la familia Qwen4 con capas de atencion y de atencion lineal, expertos compartidos, un bloque adicional de prediccion multi-token (`nextn`, bloque 40) y una tabla de n-gramas por capa (`per_layer_token_embd`, 11,52 GB) que ocupa una parte muy significativa de cada archivo. Los archivos contienen los 912 tensores completos, a diferencia de los GGUF oficiales y de algunos de terceros, que solo incluyen 882 y omiten el bloque 40. No se han publicado detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO; tampoco hay proyector de vision en el repositorio.
+El modelo base es un transformer con mezcla de expertos (MoE) de la familia Qwen4, identificado en el nombre como Qwen4-35B-A3B: 35B de parametros nominales, de los que aproximadamente 3B se activan por token. La arquitectura incluye un bloque `nextn` de prediccion multi-token en la capa 40 (30 tensores), que el resto de GGUF publicados de terceros no incluye (suelen quedarse en 882 tensores frentes a los 912 de estos ficheros). El autor advierte de que no ha probado decodificacion especulativa con ese bloque. No se dispone de informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni si hubo RLHF o DPO.
 
-La cuantizacion APEX combina dos pasos. Primero se elige un tipo de bloque estandar de llama.cpp por tensor y por bloque segun una receta, con ponderacion mediante matriz de importancia. Despues, un codificador de estilo GPTQ con realimentacion de error de covarianza completa reescribe los 120 tensores de expertos enrutados (gate, up y down, bloques 0 a 39) para ajustar la salida de la capa a BF16 en lugar de ajustar los pesos; en la variante Mini tambien se re-codifican atencion, atencion lineal y expertos compartidos. Las variantes Mini y Compact incorporan ademas un plegado de temperatura en las escalas fp16 de `output.weight` (T = 1,0299 y T = 1,0172), ajustado sobre texto de calibracion reservado; Balanced no lo aplica porque la ganancia medida quedaba por debajo del umbral del 0,3 %.
+El proceso de cuantizacion es la parte tecnicamente distintiva: APEX asigna un tipo de bloque llama.cpp (por ejemplo IQ2_S, IQ3_XXS, IQ4_XS, Q4_K, Q5_K) por tensor y por bloque, eligiendo precision de forma heterogenea segun la sensibilidad de cada tensor. Despues, tras `llama-quantize`, un encoder estilo GPTQ con feedback de error de covarianza completa reajusta los enteros almacenados y las escalas de bloque dentro de esos mismos tipos stock para minimizar la desviacion de la salida de capa frente a BF16, no de los pesos en si. El fichero resultante sigue siendo GGUF estandar y llama.cpp no necesita cambios. Se uso una importance matrix (imatrix) publicada en el repositorio (`imatrix/Qwen4-35B-A3B-Uncensored-APEX-v2-imatrix.gguf`, 389.494.336 bytes), calculada sobre los pesos BF16 del modelo con 1.512 chunks de 512 tokens.
+
+Todas las variantes comparten: `token_embd` a Q5_K; `output.weight` a Q6_K en Mini, Compact y Balanced, y Q8_0 en Quality; `per_layer_token_embd` a IQ4_NL (11,52 GB, una parte importante de cada fichero); y expertos enrutados de la capa 40 a Q4_K. Los tipos concretos de expertos enrutados varian por tier (Mini: IQ2_S/IQ3_XXS/IQ3_S; Compact: IQ3_S/IQ4_XS/Q4_K; Balanced: IQ4_XS/Q4_K/Q5_K; Quality: Q4_K/Q5_K).
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, en formato compatible con endpoints y con plantilla de chat (`--jinja` en llama-server).
-- Modelo abladado (uncensored): no incorpora los mecanismos habituales de rechazo del modelo alineado de origen, lo que permite respuestas sobre temas que otros modelos filtran.
-- Modo de razonamiento tipo MoE con expertos compartidos y bloque de prediccion multi-token; el repositorio no documenta si el modo de pensamiento esta activo ni como se invoca.
-- Soporte de tool calling y de flujos agenticos no confirmado empiricamente, aunque el autor menciona conjuntos de evaluacion de texto agentico en la medicion de KL.
+- Generacion de texto conversacional en formato chat, compatible con plantillas Jinja (`llama-server --jinja`) y endpoints compatibles con OpenAI.
+- Modelo MoE de 35B con 3B activos: latencia de decodificacion propia de un modelo de 3B activos, con capacidad expresiva de 35B.
+- Sin filtrado de seguridad (uncensored): responde a peticiones que modelos alineados rechazarian.
+- No incluye proyector de vision en el repositorio; el autor no probo entrada de imagenes.
+- Soporte de tool calling / function calling: no disponible explicitamente en la documentacion; depende de la plantilla del modelo base.
+- Capacidades de agente y razonamiento multi-paso: no verificadas en la documentacion (el autor menciona "agentic text" solo como conjunto de evaluacion de cuantizacion).
 - Capacidades multilingues: no disponibles.
-- Vision y audio: no soportados; no hay proyector de vision y no se probo entrada de imagen.
-- Decodificacion especulativa: el bloque 40 esta presente, pero el autor indica que no se ha probado decodificacion especulativa con el.
+- Etiquetas think / modo razonamiento: no documentadas en la informacion disponible.
 
 ## Casos de uso
 
-- Ejecucion local de un MoE de gran tamano en una sola GPU de gama alta: las variantes Balanced (32,79 GB) y Quality (36,03 GB) caben en GPU con 48 GB o mas y permiten servir el modelo con llama-server sin infraestructura en la nube.
-- Asistentes conversacionales sin filtros de rechazo: para investigacion sobre comportamiento de modelos abladados, analisis de seguridad y evaluacion de riesgos de contenido, donde se necesita comparar respuestas con y sin alineacion.
-- Generacion de texto en entornos sin conectividad: al ser GGUF nativo de llama.cpp, se puede distribuir en equipos de escritorio o portatiles con 32 a 48 GB de VRAM y ejecutar con llama-cli o llama-server.
-- Prototipado de pipelines agenticos: el modelo se carga con `--jinja` y la plantilla de chat, lo que permite probar flujos multi-paso y llamadas a herramientas, aunque sin evaluaciones publicadas que lo respalden.
-- Evaluacion de tecnicas de cuantizacion: el repositorio documenta divergencia KL frente a BF16 para cada variante, por lo que sirve como caso de estudio para medir el impacto de IQ2_S, IQ3_XXS, IQ3_S, IQ4_XS, Q4_K y Q5_K en un MoE grande.
-- Redaccion de texto largo con presupuesto de memoria ajustado: la variante Mini (27,22 GB) es la opcion mas ligera del conjunto, adecuada cuando la VRAM disponible ronda los 32 GB incluyendo contexto y buffers.
-- Investigacion academica sobre modelos abiertos: la licencia Apache 2.0 permite uso comercial y modificacion con atribucion, lo que facilita su inclusion en estudios comparativos.
+- Despliegue local en estaciones de trabajo con GPU de 24 GB o 32 GB: las variantes Mini (27,22 GB) y Compact (29,51 GB) permiten ejecutar un modelo de 35B con 3B activos en tarjetas como RTX 3090/4090 con offload parcial o en GPUs de 32 GB con llama.cpp, manteniendo buena fidelidad frente a BF16.
+- Servidor de chat con API compatible con OpenAI: `llama-server -m <fichero> --jinja` expone endpoints compatibles, util para integrar el modelo detras de aplicaciones existentes sin cambiar el cliente.
+- Investigacion sobre cuantizacion de MoE: el repositorio incluye el imatrix publicado y la receta por tier, lo que permite reproducir y comparar el metodo APEX frente a cuantizaciones stock mediante `llama-quantize --imatrix`.
+- Comparativa experimental de tecnicas de compresion: los cuatro tiers (27,22 a 36,03 GB) ofrecen puntos de Trade-off de tamano frente a divergencia KL respecto a BF16, utiles para estudios de cuantizacion.
+- Generacion de texto sin censura para casos de investigacion en seguridad, red-teaming o analisis de contenido: el modelo base es una ablacion (uncensored) y puede usarse para evaluar como modelos sin filtros responden a peticiones sensibles en un entorno controlado.
+- Pipeline de generacion de codigo o texto conversacional en entornos sin conectividad externa (air-gapped): al ser GGUF stock, se ejecuta en llama.cpp/llama-cli sobre CPU o GPU sin dependencias adicionales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K ni similares) en la informacion disponible. El autor solo reporta metricas de fidelidad de cuantizacion frente a BF16 medidas con divergencia KL en texto publico:
+No se han publicado resultados de benchmarks de tareas en la informacion disponible. El autor indica explicitamente que no hay evaluaciones de tareas ni benchmarks de velocidad para estos ficheros.
 
-| Afirmacion del autor | Resultado |
+Lo unico documentado son metricas de divergencia KL frente a una copia BF16 del modelo, medidas sobre texto publico (ocho conjuntos de scoring):
+
+| Aspecto | Resultado declarado |
 |---|---|
-| Mini vs. mejores archivos de terceros de su tamano | 33 % mas cercano a BF16 |
-| Compact vs. mejores archivos de terceros de su tamano | 20 % mas cercano a BF16 |
-| Balanced vs. mejor archivo de terceros de su tamano | Empatado, no superior |
-| Quality vs. mejor archivo de terceros de su tamano | 3 % mas cercano; empate en texto agentico |
-| Todas las variantes vs. Q8_0 simple del mismo modelo | Mas alejadas de BF16 que Q8_0 |
-
-No hay referencias de velocidad ni de evaluacion de tareas.
+| Mini frente a terceros de su tamano | 33% menos divergencia KL que el mejor archivo de terceros evaluado |
+| Compact frente a terceros de su tamano | 20% menos divergencia KL que el mejor archivo de terceros evaluado |
+| Balanced frente a terceros de su tamano | Empata con el mejor archivo de terceros |
+| Quality frente a terceros de su tamano | 3% menos divergencia KL; la mejora procede de texto en prosa, empata en texto agentico |
+| Todos los tiers frente a Q8_0 | Cada tier esta mas lejos de BF16 que un Q8_0 simple del modelo (esperado en 3/4 bits) |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 27,22 GB (Mini), 29,51 GB (Compact), 32,79 GB (Balanced) y 36,03 GB (Quality) solo para los pesos; el uso real es mayor porque incluye el contexto y los buffers.
-- Precision recomendada por el modelo: no disponible; el autor recomienda mantener la tabla n-gram por capa en memoria del sistema con `-ot per_layer_token_embd=CPU` durante la evaluacion, aunque no es obligatorio.
-- GPU recomendadas: A100 40 GB o H100 80 GB para todas las variantes; para las mas ligeras, tarjetas consumer de 32 GB o 48 GB como RTX 5090 o RTX 4090 48 GB.
-- Cabe en GPU consumer: si, en modelos con 32 GB o 48 GB de VRAM; en GPUs de 16 GB o 24 GB habria que recurrir a offloading parcial, opcion no documentada.
-- Opciones de despliegue: llama.cpp (commit `cbe12fce` o posterior, obligatorio por el soporte de la arquitectura Qwen4), `llama-cli` y `llama-server --jinja`; otros backends como Metal, Vulkan, ROCm o CPU pura no se han probado.
-- Latencia y throughput estimados: no disponibles; el autor no ha publicado mediciones de velocidad.
+- VRAM estimada: el tamano del fichero es el minimo; en ejecucion hay que sumar contexto y buffers. Rango de 27,22 GB (Mini) a 36,03 GB (Quality) en disco. El `per_layer_token_embd` ocupa 11,52 GB y el autor lo mantuvo en memoria del sistema con `-ot per_layer_token_embd=CPU`, lo que reduce la VRAM necesaria a costa de RAM.
+- GPU recomendadas: no se han publicado pruebas de rendimiento por GPU. Por tamano, las variantes Mini/Compact encajan mejor en GPUs de 32 GB o con offload CPU-GPU; las variantes Balanced y Quality se acercan al limite de una GPU de 40 GB o 48 GB.
+- Cabe en consumer GPU: Mini (27,22 GB) y Compact (29,51 GB) pueden caber en RTX 3090/4090 (24 GB) solo con offload parcial a CPU o cuantizacion adicional; en gamas de 32 GB (RTX 5090 o similar) la variante Compact seria la opcion mas realista.
+- Opciones de despliegue: llama.cpp (compilacion con commit `cbe12fce` o posterior, que incluye la arquitectura Qwen4) y llama-server (`--jinja` para plantillas). El autor indica que no probo backends Metal, Vulkan, ROCm ni solo-CPU.
+- Latencia y throughput: no disponibles; no se han publicado benchmarks de velocidad.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Qwen4-35B-A3B-Uncensored APEX v3 (este) | 56,4B totales segun Hub, ~3B activos | No disponible | Apache 2.0 | Cuantizacion APEX con GPTQ en expertos y bloque 40 incluido |
-| OpenUncensored/Qwen4-35B-A3B-Uncensored | Mismo modelo base | No disponible | Apache 2.0 | Modelo BF16 de origen, sin cuantizar |
-| GGUF oficiales de Qwen4-35B-A3B | Mismo modelo base | No disponible | Apache 2.0 | 882 tensores, sin bloque 40 |
-| GGUF de terceros del mismo tamano | Mismo modelo base | No disponible | Apache 2.0 | Segun el autor, Mini y Compact tienen 33 % y 20 % mas de divergencia KL |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-Uncensored-APEX-v3 (este) | 35B (3B activos), 56,38B en metadatos Hub | no disponible | Sin evals de tarea; KL frente a BF16 similar o mejor que terceros de su tamano | Apache 2.0 | GGUF 27,22-36,03 GB en llama.cpp |
+| OpenUncensored/Qwen4-35B-A3B-Uncensored | mismo modelo base | no disponible | Es la referencia BF16 de este repositorio | no disponible en el repo evaluado | Pesos base |
+| GGUF oficiales de Qwen4 | mismo modelo base | no disponible | 882 tensores (sin bloque `nextn`); no incluyen block 40 | no disponible | GGUF oficiales |
+| Archivos GGUF de terceros de tamano comparable | mismo modelo base | no disponible | Este autor los evaluo y queda por encima o empata en divergencia KL | no disponible | En el Hub |
 
 ## Limitaciones y advertencias
 
-- Modelo abladado (uncensored): se han retirado los mecanismos de rechazo, por lo que puede generar contenido sensible, ofensivo o peligroso; el autor remite explicitamente a una seccion de uso responsable.
-- Riesgo de alucinacion: no hay evaluaciones de tareas publicadas que cuantifiquen la fiabilidad del modelo base ni el impacto de la cuantizacion en tareas de razonamiento.
-- Idiomas soportados no disponibles; no se puede garantizar calidad fuera del ingles.
-- Licencia Apache 2.0 con atribucion y aviso de cambios; no se documentan restricciones adicionales para uso comercial.
-- Soporte de backend limitado: solo se probo con llama.cpp commit `cbe12fce` o posterior; no se probaron Metal, Vulkan, ROCm, CPU pura ni decodificacion especulativa con el bloque 40.
-- La perdida frente a BF16 es mayor que la de un Q8_0 simple del mismo modelo, como es esperable en cuantizaciones de 3 y 4 bits.
-- La divergencia KL se midio en texto publico y agentico; no hay garantias extensibles a otros dominios.
-- El repositorio ocupa 125,6 GB: se debe descargar solo uno de los cuatro archivos.
-- El uso de memoria real supera el tamano del archivo por el contexto y los buffers.
-- No hay proyector de vision y no se probo entrada de imagen.
-- El modelo es muy reciente en el Hub (0 descargas, 0 me gusta), sin validacion cruzada de terceros.
+- Modelo uncensored (ablated): no aplica filtrado de seguridad, lo que puede producir respuestas a peticiones sensibles. El autor recomienda usarlo de forma responsable.
+- Sin evaluaciones de tareas ni de velocidad: no hay datos objetivos de razonamiento, codigo, matematicas ni throughput.
+- La imatrix fue calculada con un dataset no publicado (etiqueta `apex_v2`), lo que limita la reproducibilidad de la cuantizacion.
+- No se ha probado decodificacion especulativa con el bloque `nextn` (capa 40, 30 tensores).
+- No probados backends diferentes de llama.cpp (Metal, Vulkan, ROCm, CPU-only) ni configuraciones de velocidad/memoria distintas de la usada en el scoring.
+- Sin proyector de vision: no hay capacidad multimodal de imagen.
+- Idiomas no especificados; el soporte multilingue no esta documentado.
+- Contexto maximo no documentado.
+- Requisitos de RAM/VRAM dependen de si se mantiene el `per_layer_token_embd` (11,52 GB) en GPU o en CPU; el comportamiento esperado fuera de la configuracion documentada no se ha validado.
+- Licencia Apache 2.0: permite uso comercial, pero el estado uncensored y la ausencia de evals de seguridad implican que el usuario asume la responsabilidad de filtrado aguas abajo.
 
 ## Enlaces
 
-- Modelo GGUF: https://huggingface.co/mudler/Qwen4-35B-A3B-Uncensored-APEX-v3-GGUF
+- Ficha del modelo en Hugging Face: https://huggingface.co/mudler/Qwen4-35B-A3B-Uncensored-APEX-v3-GGUF
 - Modelo base: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
-- Proyecto APEX: https://github.com/localai-org/apex-quant
 - Equipo LocalAI: https://github.com/mudler/LocalAI
-- Commit de llama.cpp con soporte Qwen4: https://github.com/ggml-org/llama.cpp/commit/cbe12fcefd4a7380bc3fafce8b91f6309e0f79f4
+- Proyecto APEX: https://github.com/localai-org/apex-quant
+- Commit de llama.cpp usado para el scoring: https://github.com/ggml-org/llama.cpp/commit/cbe12fcefd4a7380bc3fafce8b91f6309e0f79f4
+- Importance matrix incluida en el repositorio: `imatrix/Qwen4-35B-A3B-Uncensored-APEX-v2-imatrix.gguf` (389.494.336 bytes, sha256 `d9643fd9abbbfb1b433c6c600811be145a9d467b6d00f1186a12b045d9305366`)

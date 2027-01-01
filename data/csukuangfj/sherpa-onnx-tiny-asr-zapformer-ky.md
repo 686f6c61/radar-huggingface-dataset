@@ -2,81 +2,91 @@
 
 ## Resumen
 
-sherpa-onnx-tiny-asr-zapformer-ky es una exportacion a ONNX del modelo de reconocimiento automatico del habla TinyASR (variante Zapformer) para el idioma kirguis (codigo `ky`), publicada por el usuario csukuangfj dentro del ecosistema sherpa-onnx. El modelo base es TelegramMessenger/TinyASR, concretamente el checkpoint conjunto kazajo-kirguis en precision float32, del que se han exportado los componentes encoder, decoder y joiner a grafos ONNX con cuantizacion dinamica a int8.
+`csukuangfj/sherpa-onnx-tiny-asr-zapformer-ky` es una exportación a ONNX del modelo de reconocimiento automático del habla TinyASR (arquitectura Zapformer) especializado en el idioma kirguís (código `ky`). Lo publica el desarrollador csukuangfj, mantenedor del proyecto sherpa-onnx, a partir del checkpoint multimodal kazajo-kirguís del repositorio `TelegramMessenger/TinyASR`.
 
-Su relevancia practica esta en que permite ejecutar ASR en kirguis en local, sin GPU dedicada, usando el runtime de ONNX Runtime a traves de sherpa-onnx, en escenarios de baja latencia y despliegue en dispositivos. El repositorio ocupa 0,3 GB, incluye ficheros FP32 e int8 y el vocabulario convertido a `tokens.txt`. No se detalla en la informacion disponible el numero de parametros ni la longitud de contexto del modelo base.
+El modelo resuelve la transcripción de voz a texto para kirguís en entornos donde no se dispone de infraestructura de GPU o donde se necesita inferencia ligera y portátil, gracias al formato ONNX y a la cuantización dinámica a int8 incluida en el repositorio. Su relevancia actual radica en que llena un hueco de cobertura para una lengua de bajos recursos como el kirguís dentro del ecosistema sherpa-onnx, que permite desplegarlo en C++, Python, Android, iOS o navegador.
+
+El repositorio ocupa 0,5 GB e incluye los grafos del encoder, decoder y joiner en versión FP32 e int8 junto con el vocabulario (`tokens.txt`), listos para ejecutarse con ONNX Runtime sin necesidad de conversión previa.
 
 ## Especificaciones tecnicas
 
-| Parametro | Valor |
+| Parametros | Valor |
 |---|---|
-| Arquitectura | Zapformer (encoder, decoder y joiner con cuantizacion dinamica ONNX); el modelo base TinyASR es una arquitectura tipo transducer, sin detalle publicado en la informacion disponible |
+| Arquitectura | Zapformer (encoder-decoder con joiner, estilo Transducer), exportada a ONNX |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Parametros activos | no disponible (no es un modelo MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP32 (grafos originales exportados) e int8 mediante cuantizacion dinamica de ONNX Runtime (`*.int8.onnx`) |
-| Idiomas soportados | kirguis (`ky`); el checkpoint de origen es conjunto kazajo-kirguis (`kk-ky`) |
-| Licencia | GPL-3.0 |
-| Formato de pesos | ONNX (`*.onnx` y `*.int8.onnx`), mas `tokens.txt` |
+| Tipos de cuantizacion | FP32 e int8 (cuantización dinámica de ONNX Runtime) |
+| Idiomas soportados | kirguís (`ky`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | ONNX (`model.onnx`, `model.int8.onnx` para encoder, decoder y joiner); vocabulario en `tokens.txt` |
+| Tamano del repositorio | 0,5 GB |
+| Modelo base | TelegramMessenger/TinyASR (checkpoint kk-ky, SHA-256 `6748de2ff5ff57b2bd66dd311b00f47c011f0611f72989808fcb1d1514f58bb3`) |
+| Entrada de audio | PCM de 16 bits (según el ejemplo de prueba con audio de Google FLEURS) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un export del checkpoint kk-ky de TelegramMessenger/TinyASR (SHA-256 `6748de2ff5ff57b2bd66dd311b00f47c011f0611f72989808fcb1d1514f58bb3`). La exportacion se realiza con el script `scripts/tiny_asr/export_onnx.py` de sherpa-onnx, que separa encoder, decoder y joiner en grafos ONNX independientes y aplica cuantizacion dinamica de ONNX Runtime para generar las variantes int8 a partir de los grafos FP32. Ademas, convierte el fichero `tokens.json` del autor original a `tokens.txt` para su uso con sherpa-onnx.
+El modelo subyacente es TinyASR, una arquitectura de tipo Zapformer orientada a reconocimiento del habla, que se exporta como un sistema Transducer compuesto por tres grafos independientes: encoder, decoder y joiner. Esta descomposición es la que permite ejecutar la inferencia de forma incremental y con baja latencia en sherpa-onnx. La exportación se realiza mediante el script `scripts/tiny_asr/export_onnx.py` del repositorio sherpa-onnx, que además aplica cuantización dinámica de ONNX Runtime para generar los ficheros `*.int8.onnx` a partir de los grafos FP32 y convierte el `tokens.json` original en `tokens.txt`.
 
-No se dispone en la informacion proporcionada de datos sobre volumen de entrenamiento, composicion del dataset, uso de RLHF/DPO ni innovaciones tecnicas concretas del modelo base. Tampoco se detalla la arquitectura interna de TinyASR mas alla de la nomenclatura Zapformer y de la presencia de encoder, decoder y joiner.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni sobre si se aplicaron técnicas de RLHF o DPO. El checkpoint de origen cubre conjuntamente kazajo y kirguís (`kk-ky`), aunque esta exportación concreta está etiquetada únicamente para kirguís. Tampoco se documentan innovaciones adicionales como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla en kirguis a partir de audio convertido a PCM de 16 bits.
-- Inferencia local mediante ONNX Runtime y sherpa-onnx, con variantes cuantizadas int8 para reducir huella de memoria y coste computacional.
-- Transcripcion de audio de un solo hablante o de conversaciones; no se especifica diarizacion.
-- No se documenta soporte de tool calling, agentes, modo de razonamiento ni capacidades multimodales distintas del audio.
-- El modelo base es multilingue (checkpoint kk-ky), pero esta exportacion esta etiquetada exclusivamente para `ky`.
+- Reconocimiento automático del habla (ASR) en kirguís a partir de audio PCM de 16 bits.
+- Inferencia en formato ONNX, ejecutable con ONNX Runtime en CPU sin dependencias de GPU.
+- Dos variantes de precisión: FP32 para máxima fidelidad e int8 para menor huella de memoria y mayor velocidad.
+- Integración nativa con el runtime sherpa-onnx, que ofrece bindings para C++, Python, Android, iOS, WebAssembly y otras plataformas.
+- No se documentan capacidades de traducción, diarización, puntuación, tool calling ni agentes.
+- No se documenta modo de razonamiento ni capacidades multimodales más allá del audio de entrada.
 
 ## Casos de uso
 
-- Transcripcion de audio en kirguis en aplicaciones de escritorio o moviles: el modelo se integra con sherpa-onnx y ONNX Runtime para transcribir ficheros WAV sin conexion, con la variante int8 para minimizar el consumo de memoria.
-- Subtitulado y actas de reuniones en kirguis: el pipeline encoder-decoder-joiner permite procesar audio de forma incremental si el runtime lo soporta, adecuado para generar transcripciones de reuniones o entrevistas.
-- Procesamiento por lotes de corpus de voz: para investigadores que necesitan transcribir colecciones de audio en kirguis (por ejemplo, datos tipo FLEURS) sin depender de servicios en la nube.
-- Integracion en asistentes de voz locales: al ejecutarse en CPU con ONNX, puede alimentar comandos de voz o dictado en aplicaciones de escritorio y sistemas embebidos.
-- Evaluacion de ASR de bajo recurso: util como linea base reproducible para comparar modelos en kirguis, dado que el repositorio incluye ficheros FP32 e int8 y el audio de prueba de FLEURS.
-- Prototipado academico y docencia: facilita experimentar con modelos de reconocimiento de voz en lenguas turquicas de bajos recursos sin requerir infraestructura GPU.
+- Transcripción de voz en aplicaciones móviles sin conexión: el modelo en int8 y formato ONNX puede embeberse en apps Android o iOS mediante sherpa-onnx para dictado o notas de voz en kirguís sin enviar audio a la nube.
+- Subtitulado y archivado de contenido en kirguís: útil para digitalizar grabaciones de radio, entrevistas o material educativo en una lengua con pocos recursos ASR disponibles.
+- Atención al cliente en centros de llamadas kirguises: transcripción en tiempo real en servidores CPU, con coste reducido al no requerir GPU.
+- Procesamiento por lotes de corpus lingüísticos: investigadores pueden transcribir grandes volúmenes de audio kirguís (por ejemplo, de FLEURS u otros corpus) en infraestructura modesta.
+- Sistemas de accesibilidad para personas con discapacidad auditiva: generación de subtítulos en directo en entornos con recursos limitados.
+- Integración en asistentes de voz embebidos: el tamaño reducido del repo (0,5 GB, y menos aún usando solo los grafos int8) permite desplegarlo en dispositivos de borde (Raspberry Pi, placas ARM).
+- Pipelines de transcripción en backend con sherpa-onnx y Python: combinable con VAD y diarización del mismo ecosistema para construir un sistema completo de actas de reuniones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma exacta al no conocerse el numero de parametros. El repositorio ocupa 0,3 GB e incluye variantes FP32 e int8, por lo que la huella en memoria sera del orden de cientos de MB; la variante int8 reduce aproximadamente a la mitad el peso de los tensores respecto a FP32.
-- GPU recomendadas: no se especifican; el modelo esta pensado para ONNX Runtime y puede ejecutarse en CPU. Cualquier GPU compatible con ONNX Runtime (por ejemplo, RTX 4090, A100, H100) puede acelerar la inferencia, pero no hay datos publicados de rendimiento.
-- Cabe en GPU de consumo: si, al tratarse de un modelo pequeno en ONNX; no se dispone de cifras exactas de VRAM por variante.
-- Opciones de despliegue: sherpa-onnx (runtime principal), ONNX Runtime directamente y, potencialmente, llama.cpp no aplica por no ser un modelo GGUF.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible de forma explícita; al ser un modelo ONNX ejecutable en CPU, no requiere VRAM dedicada. El repositorio completo pesa 0,5 GB, y los grafos int8 son sustancialmente menores que los FP32.
+- GPU recomendadas: no se especifican; el modelo está pensado para ejecución en CPU con ONNX Runtime. Cualquier GPU con soporte ONNX Runtime (por ejemplo, RTX 4090, A100, H100) puede acelerar la inferencia, pero no es requisito.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer si se desea aceleración, aunque el diseño apunta a CPU.
+- Opciones de despliegue: sherpa-onnx (runtime principal, con bindings C++, Python, Android, iOS, WASM), ONNX Runtime directamente, y cualquier framework que cargue grafos ONNX (por ejemplo, Python `onnxruntime`). No se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo ASR.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| sherpa-onnx-tiny-asr-zapformer-ky | no disponible | no disponible | sin benchmarks publicados | GPL-3.0 | Hugging Face, ONNX |
-| TelegramMessenger/TinyASR (checkpoint kk-ky) | no disponible | no disponible | sin datos en la informacion disponible | segun LICENSE del modelo base | Hugging Face, safetensors FP32 |
-| Otros modelos ASR para kirguis | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la información proporcionada. Como referencia cualitativa:
 
-No se dispone de datos suficientes en la informacion proporcionada para una comparativa cuantitativa con alternativas.
+| Modelo | Idioma | Formato | Licencia | Notas |
+|---|---|---|---|---|
+| csukuangfj/sherpa-onnx-tiny-asr-zapformer-ky | kirguís (`ky`) | ONNX (FP32 e int8) | Apache 2.0 | Exportación sherpa-onnx del checkpoint kk-ky de TinyASR |
+| TelegramMessenger/TinyASR (checkpoint kk-ky) | kazajo y kirguís | safetensors (FP32) | no disponible en la información | Modelo base original en PyTorch |
+| Otros modelos ASR kirguís de sherpa-onnx | kirguís | ONNX | variable | No se detallan en la información disponible |
 
 ## Limitaciones y advertencias
 
-- Licencia GPL-3.0: impone obligaciones de copyleft; el uso comercial en productos propietarios requiere evaluacion legal, ya que distribuir el modelo o derivados puede obligar a liberar el codigo bajo GPL.
-- Riesgo de alucinacion y errores de transcripcion: como todo modelo ASR, puede producir palabras inexistentes o incorrectas, especialmente con ruido, acentos o audio de baja calidad; no hay datos publicados de WER.
-- Cobertura linguistica limitada: etiquetado solo para kirguis (`ky`), aunque el checkpoint de origen es kk-ky; el rendimiento fuera de esos idiomas no esta documentado.
-- Modelo base de investigacion: no se detalla el proceso de entrenamiento ni evaluaciones, por lo que la fiabilidad en produccion debe validarse con datos propios.
-- Sin datos de parametros, contexto ni rendimiento: dificulta dimensionar infraestructura sin pruebas propias.
-- La cuantizacion int8 puede degradar ligeramente la precision respecto a FP32; conviene comparar ambas variantes en el caso de uso concreto.
+- Cobertura lingüística limitada al kirguís: aunque el checkpoint de origen cubre kazajo y kirguís, esta exportación está etiquetada solo para `ky`; el rendimiento en kazajo o en mezcla de idiomas no está documentado.
+- Posibles sesgos derivados de los datos de entrenamiento de TinyASR, no documentados en la información disponible.
+- Riesgo de alucinación o transcripciones erróneas en audio con ruido, acentos no representados o vocabulario técnico fuera del dominio de entrenamiento.
+- No se documentan métricas de calidad (WER/CER) ni evaluación formal; el único audio de prueba referenciado es un fichero de Google FLEURS.
+- La licencia es Apache 2.0, lo que permite uso comercial, pero conviene verificar la licencia del modelo base TinyASR en su repositorio original antes de producción.
+- El modelo no incluye puntuación, normalización de texto ni detección de hablantes; estas funciones deben añadirse en el pipeline.
+- Al ser una exportación cuantizada dinámicamente a int8, puede existir una degradación de precisión respecto a los grafos FP32, no cuantificada en la información disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/csukuangfj/sherpa-onnx-tiny-asr-zapformer-ky
-- Modelo base: https://huggingface.co/TelegramMessenger/TinyASR
-- Checkpoint original kk-ky: https://huggingface.co/TelegramMessenger/TinyASR/blob/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/checkpoints/float32/kk-ky/model.safetensors
-- Repositorio sherpa-onnx: https://github.com/k2-fsa/sherpa-onnx
-- Audio de prueba FLEURS (ky_kg): https://huggingface.co/datasets/google/fleurs/resolve/70bb2e84b976b7e960aa89f1c648e09c59f894dd/data/ky_kg/audio/test.tar.gz
+- Repositorio en Hugging Face: https://huggingface.co/csukuangfj/sherpa-onnx-tiny-asr-zapformer-ky
+- Modelo base TinyASR: https://huggingface.co/TelegramMessenger/TinyASR
+- Checkpoint kk-ky original (safetensors): https://huggingface.co/TelegramMessenger/TinyASR/blob/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/checkpoints/float32/kk-ky/model.safetensors
+- Directorio del checkpoint en TinyASR: https://huggingface.co/TelegramMessenger/TinyASR/tree/7a22af6ecb5b28aab96afb92be6b528b079a4d7d
+- sherpa-onnx (GitHub): https://github.com/k2-fsa/sherpa-onnx
+- Audio de prueba (Google FLEURS, ky_kg): https://huggingface.co/datasets/google/fleurs/resolve/70bb2e84b976b7e960aa89f1c648e09c59f894dd/data/ky_kg/audio/test.tar.gz
+- Licencia CC BY 4.0 de FLEURS: https://creativecommons.org/licenses/by/4.0/

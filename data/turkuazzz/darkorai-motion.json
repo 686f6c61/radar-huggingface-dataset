@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "turkuazzz/DarkorAi-Motion",
+  "slug": "turkuazzz-darkorai-motion",
+  "author": "turkuazzz",
+  "url": "https://huggingface.co/turkuazzz/DarkorAi-Motion",
+  "created_at": "2027-01-01T09:27:01.000Z",
+  "updated_at": "2027-01-01T09:27:15.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "pytorch",
+  "languages": [
+    "en",
+    "tr"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "darkorbit",
+    "optical-flow",
+    "gru",
+    "video",
+    "time-series",
+    "en",
+    "tr",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 10628,
+  "parameters_human": "10628",
+  "storage_bytes": 43144,
+  "storage_human": "43144 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

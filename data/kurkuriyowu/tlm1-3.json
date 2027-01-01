@@ -22,7 +22,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 0,
+  "downloads_30d": 67,
   "trending_score": 0,
   "parameters": 2614341888,
   "parameters_human": "2.61B",
@@ -39,8 +39,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "tvtalksrc/TLM1.3",
+  "renamed_at": "2027-01-01T11:28:09.164Z",
   "benchmarks": [],
   "sources": []
 }

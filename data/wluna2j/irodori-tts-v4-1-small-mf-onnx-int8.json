@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "wluna2j/irodori-tts-v4-1-small-mf-onnx-int8",
+  "slug": "wluna2j-irodori-tts-v4-1-small-mf-onnx-int8",
+  "author": "wluna2j",
+  "url": "https://huggingface.co/wluna2j/irodori-tts-v4-1-small-mf-onnx-int8",
+  "created_at": "2027-01-01T10:09:32.000Z",
+  "updated_at": "2027-01-01T10:10:05.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": "onnx",
+  "languages": [
+    "ja"
+  ],
+  "tags": [
+    "onnx",
+    "text-to-speech",
+    "onnxruntime",
+    "int8",
+    "meanflow",
+    "ja",
+    "base_model:Aratako/Irodori-TTS-v4.1-Small-MF",
+    "base_model:quantized:Aratako/Irodori-TTS-v4.1-Small-MF",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1226901304,
+  "storage_human": "1.2 GB",
+  "context_length": null,
+  "base_model": "Aratako/Irodori-TTS-v4.1-Small-MF",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

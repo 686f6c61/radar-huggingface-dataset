@@ -5,7 +5,7 @@
   "author": "Younicorn",
   "url": "https://huggingface.co/Younicorn/mxbai-edge-colbert-v0-17m-ONNX",
   "created_at": "2026-12-12T01:37:52.000Z",
-  "updated_at": "2026-12-27T01:03:53.000Z",
+  "updated_at": "2026-12-31T21:27:58.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "sentence-similarity",
@@ -40,8 +40,8 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 490470382,
-  "storage_human": "490 MB",
+  "storage_bytes": 508017171,
+  "storage_human": "508 MB",
   "context_length": null,
   "base_model": "mixedbread-ai/mxbai-edge-colbert-v0-17m",
   "formats": [
@@ -56,31 +56,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "How to Manage Your Addresses in Microsoft Edge Wallet",
-      "url": "https://geekrewind.com/how-to-delete-address-from-wallet-in-microsoft-edge/",
-      "snippet": "Aug 9, 2023 · Manage your Microsoft Edge Wallet addresses by adding or removing them for seamless online shopping and autofill …"
-    },
-    {
-      "title": "Comment configurer votre portefeuille Edge - Bord",
-      "url": "https://prankmike.com/comment-configurer-votre-portefeuille-edge",
-      "snippet": "Comment configurer votre Edge Wallet sur un PC Windows Si tu veux savoir comment configurer votre portefeuille Edge , suivez les …"
-    },
-    {
-      "title": "Ronin Wallet - Microsoft Edge Add-ons",
-      "url": "https://microsoftedge.microsoft.com/addons/detail/ronin-wallet/kjmoohlgokccodicjjfebfomlbljgfhk",
-      "snippet": "Ronin Wallet is your boarding pass to a new digital nation. This extension allows users to play Axie Infinity and other decentralized …"
-    },
-    {
-      "title": "Wallets and services, trusted third-party entities | Ledger",
-      "url": "https://www.ledger.com/ledger-wallets-and-services",
-      "snippet": "Ledger Compatible Services You can manage over 5,500 coins and tokens on Ledger Wallet For others, you need to use external …"
-    },
-    {
-      "title": "OKX Wallet - Microsoft Edge Add-ons",
-      "url": "https://microsoftedge.microsoft.com/addons/detail/okx-wallet/pbpjkcldjiffchgbbndmhojiacbgflha",
-      "snippet": "OKX Wallet is a secure, self-custodial crypto wallet extension built for modern traders. Manage assets across 140+ blockchain …"
-    }
-  ]
+  "sources": []
 }

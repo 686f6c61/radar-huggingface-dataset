@@ -1,104 +1,101 @@
 # MizanBench/ALLaM-7B-Think-AR
 
 ## Resumen
+ALLaM-7B-Think-AR es un modelo de razonamiento en arabe de 7.000 millones de parametros, publicado por MizanBench (Rolu Labs Research) y obtenido mediante post-entrenamiento controlado del modelo base humain-ai/ALLaM-7B-Instruct-preview. Su objetivo es que el razonamiento interno (bloque entre etiquetas think) se realice de forma nativa en arabe, en lugar de pivotar al ingles, con el fin de evitar la perdida de calidad en tareas ligadas a la lengua arabe como la ortografia, el abjad oriental, el derecho laboral saudi, la herencia (mirath) o el zakat.
 
-ALLaM-7B-Think-AR es un modelo de razonamiento de 7.000 millones de parámetros especializado en árabe, desarrollado por MizanBench como un ajuste posterior (post-training) de `humain-ai/ALLaM-7B-Instruct-preview` (el modelo soberano de Humain, Arabia Saudí). El modelo introduce un modo de razonamiento con etiquetas think nativo en árabe, entrenado mediante SFT de arranque en frío y GRPO (Group Relative Policy Optimization) online con recompensas verificables (RLVR).
+La arquitectura es un transformer causal con tokenizador SentencePiece exportado como PreTrainedTokenizerFast compatible con OALL, 7.000.559.616 parametros totales, licencia Apache 2.0 y pesos en safetensors (repositorio de 14,0 GB). Soporta arabe e ingles, tiene una ventana de contexto que no se detalla en la informacion disponible y esta orientado a generacion de texto conversacional con modo de razonamiento explicito.
 
-Su relevancia radica en que demuestra que el razonamiento en el propio idioma (en lugar de pivotar a inglés) mejora tareas cultural y lingüísticamente específicas del árabe, como derecho laboral saudí, herencia (mirath), zakat, ortografía árabe y el sistema abjad oriental. Según la model card, alcanza un 55,62 % en MizanBench-Test (frente al 23,12 % del modelo base) y un 95 % en restricciones IFEval en árabe, con una reducción del 38,7 % en tokens por problema resuelto. La arquitectura de base es un transformer decoder-only de 7B con contexto de 32.768 tokens (dato heredado del modelo base ALLaM-7B).
+Es relevante porque demuestra una receta reproducible de RLVR (RL con verificador) en arabe: SFT de arranque en frio con etiquetas think en arabe mas GRPO con recorte y una recompensa compuesta por verificador exacto, pureza de escritura arabe en el bloque think y formato, con resultados medidos en MizanBench-Test, Arabic-GSM8K y evaluaciones OOD.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivado de ALLaM-7B-Instruct-preview) |
-| Parametros totales | 7B (aproximadamente 7.000 millones) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la información proporcionada (el modelo base ALLaM-7B declara 32.768 tokens) |
-| Tipos de cuantizacion | No disponible (pesos publicados en bf16; compatible con cuantización estándar de transformers) |
-| Idiomas soportados | Árabe (ar) e inglés (en) |
+| Arquitectura | Transformer causal (familia LLaMA, modelo base ALLaM-7B-Instruct-preview) |
+| Parametros totales | 7.000.559.616 |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada (pesos publicados en safetensors; no se documentan GGUF ni AWQ) |
+| Idiomas soportados | Arabe (ar) e ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (librería transformers, tokenizer `PreTrainedTokenizerFast`) |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
+Se trata de un transformer causal denso de 7.000 millones de parametros partido del checkpoint instructivo de ALLaM. El post-entrenamiento tiene dos fases: (1) SFT de arranque en frio 1-a-1 para inducir un bloque de razonamiento entre etiquetas think escrito en arabe nativo; y (2) GRPO en linea ("Online Clipped-Surrogate GRPO") con una recompensa conjunta definida como R(y) = 1,00 * r_exact_verifier(visible) + 0,15 * r_ar_think_purity(ar_ratio >= 0,90) + 0,05 * r_format(y). Es decir, la recompensa principal es un verificador deterministico y exacto sobre la respuesta visible, complementado por un termino de pureza de escritura arabe dentro del bloque think y otro de formato.
 
-El modelo parte de `humain-ai/ALLaM-7B-Instruct-preview` y se somete a un post-entrenamiento en dos fases: primero un SFT de arranque en frío con etiquetas think nativas en árabe (controlado 1-a-1 frente a una variante pivotada a inglés) y después GRPO online con surrogate recortado (clipped-surrogate). La función de recompensa combina tres términos: un verificador determinista exacto sobre la respuesta visible (peso 1,00), una recompensa de pureza de script árabe en el bloque de razonamiento (peso 0,15, exigiendo una ratio de árabe ≥ 0,90) y una recompensa de formato (peso 0,05).
-
-Los datos de entrenamiento citados son `MizanBench/ArabRLVR-Test` e `IFM/Arabic-gsm8k_verified`. El tokenizer se exporta como `PreTrainedTokenizerFast` compatible con OALL, con `model_input_names: ["input_ids", "attention_mask"]`, sin `sp_model_kwargs` y con paridad bit a bit respecto al SentencePiece del modelo base. No se especifica el número total de tokens de entrenamiento ni la composición detallada del dataset más allá de las dos fuentes citadas.
+Los conjuntos de datos citados son MizanBench/ArabRLVR-Test e IFM/Arabic-gsm8k_verified para la parte de RLVR. El tokenizador se exporta como PreTrainedTokenizerFast con model_input_names ["input_ids", "attention_mask"], sin sp_model_kwargs y con paridad bit a bit respecto al SentencePiece del modelo base, lo que segun el autor asegura compatibilidad con OALL. No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion completa del dataset ni el uso de RLHF o DPO.
 
 ## Capacidades
-
-- Generación de texto y razonamiento en árabe con modo think nativo (etiquetas think en árabe, con pureza de script ≥ 90 % en el bloque de razonamiento).
-- Razonamiento matemático y aritmético en árabe (evaluado en Arabic-GSM8K y ArMATH).
-- Resolución de problemas de dominio cultural saudí: derecho laboral (artículo 84 del sistema laboral), mirath (herencia) y zakat.
-- Ortografía árabe y sistema abjad oriental (evaluado con 50 % de acierto, +40 pp sobre el pivote en inglés).
-- Cumplimiento de restricciones de formato en árabe (IFEval en árabe: 95 %).
-- Comprensión y generación en inglés (modelo bilingüe ar/en).
-- Soporte de plantilla de chat (`apply_chat_template`) para conversaciones multi-turno.
-- No se documenta soporte explícito de tool calling, function calling, agentes, visión ni audio en la información disponible.
+- Generacion de texto conversacional en arabe e ingles con modo de razonamiento explicito en etiquetas think.
+- Razonamiento aritmetico y resolucion de problemas matematicos en arabe (evaluado en Arabic-GSM8K y ArMATH).
+- Razonamiento y conocimiento normativo saudita: derecho laboral, herencia (mirath) y zakat.
+- Ortografia y transliteracion arabes, incluido el abjad oriental, sin corrupcion por pivotar al ingles.
+- Cumplimiento de instrucciones con restricciones verificables en arabe (IFEval en arabe: 95,0% en la evaluacion reportada).
+- Razonamiento en un solo paso con razonamiento intermedio acotado: 262,9 tokens por problema resuelto, 99,8% de bloques think cerrados correctamente y 0,2% de truncamiento.
+- No se documentan capacidades de vision, audio ni soporte explicito de tool calling o function calling en la informacion disponible.
 
 ## Casos de uso
-
-- Asesoría laboral automatizada en Arabia Saudí: el modelo puede calcular indemnizaciones por fin de servicio (por ejemplo, según el artículo 84 del sistema laboral) razonando en árabe con las etiquetas think, lo que evita errores de transliteración y mejora la precisión en normativa local (75 % en el subconjunto Saudi Labor/Mirath/Zakat).
-- Cálculo de herencia (mirath) y zakat: aplicación práctica para herramientas de finanzas islámicas que requieren razonamiento paso a paso en árabe sobre reglas jurídicas y porcentajes.
-- Tutoría educativa en árabe: resolución de problemas de matemáticas de nivel escolar (Arabic-GSM8K, ArMATH) con explicaciones intermedias en árabe, útil en plataformas de aprendizaje para estudiantes arabófonos.
-- Generación de contenido con restricciones de formato: redacción de respuestas que deben cumplir instrucciones estrictas (longitud, estructura, palabras clave) en árabe, gracias al 95 % en IFEval en árabe.
-- Procesamiento de documentos y ortografía árabe: corrección y normalización de texto árabe, incluyendo el sistema abjad oriental, en pipelines de digitalización de documentos históricos o administrativos.
-- Atención al cliente bilingüe ar/en: conversaciones multi-turno con plantilla de chat, con un coste de 262,9 tokens por problema resuelto y solo un 0,2 % de truncamiento, lo que reduce el coste de inferencia frente al modelo base.
-- Evaluación comparativa de modelos árabes: uso como referencia en el leaderboard de MizanBench para medir razonamiento nativo en árabe frente a enfoques pivotados a inglés.
+- Calculo de indemnizaciones y prestaciones laborales en Arabia Saudi: el modelo razona sobre la normativa (por ejemplo, la articulacion sobre indemnizacion por fin de servicio) citando el articulo aplicable y operando con la cifra de salario y anos de servicio dentro del bloque think en arabe; en la particion especifica de laboral saudita obtuvo 15/20, lo que lo hace adecuado para asistentes de RR. HH. en entornos arabofonos.
+- Reparto de herencia (mirath) como ayuda de calculo: el modelo descompone cuotas y proporciones legales en arabe nativo, reduciendo errores de transcripcion de terminos tecnicos (faraid) que suelen aparecer cuando el razonamiento se hace en ingles y se traduce despues.
+- Cumplimiento de instrucciones con formato estricto en arabe: generacion de respuestas sujetas a restricciones verificables (longitud, formato de lista, palabras prohibidas) para pipelines de generacion de contenido, donde el modelo alcanza el 95,0% en IFEval en arabe.
+- Educacion y tutoria en matematicas para estudiantes arabofonos: resolucion de problemas de tipo GSM8K con explicacion razonada en arabe, usando 262,9 tokens por problema resuelto, lo que abarata la inferencia respecto al modelo base (428,9 tokens).
+- Normalizacion y tratamiento de texto arabe con abjad y variantes ortograficas: verificacion y correccion de transliteraciones y numeracion abjad en contenidos historicos o religiosos, ambito donde el pivot al ingles degrada la salida y el modelo nativo evita esa corrupcion.
+- Base para destilacion y evaluacion comparativa en arabe: por su licencia Apache 2.0 y sus resultados publicados con pruebas estadisticas (McNemar exacto), sirve como referencia reproducible para otros equipos que entrenen razonadores en lenguas minoritarias o de bajos recursos.
+- Evaluacion de sistemas de razonamiento en produccion regional: el modo think cerrado en el 99,8% de los casos y un truncamiento del 0,2% permiten integrarlo en pipelines con ventana de salida acotada (640 tokens en el ejemplo de la model card) sin tolerar respuestas cortadas.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (bf16, decodificación greedy `do_sample=False`):
+Evaluacion cero fugas en bf16 y decodificacion voraz (do_sample=False):
 
-| Modelo | MizanBench-Test (160) | Arabic-GSM8K (200) | ArMATH OOD (200) | OALL/Arabic_EXAMS OOD (537) | Macro Avg | Think AR % | Tokens/Solved | Truncamiento |
+| Modelo | MizanBench-Test (160) | Arabic-GSM8K (200) | ArMATH OOD (200) | OALL/Arabic_EXAMS OOD (537) | Media macro | Think AR interno | Tokens por problema resuelto | Truncamiento |
 |---|---|---|---|---|---|---|---|---|
-| Base ALLaM-7B-Instruct-preview | 23,12 % (37/160) | 55,50 % | 82,50 % | 54,56 % | 53,92 % | Direct AR | 428,9 | 7,9 % |
-| Controlled EN-Pivot think SFT | 55,62 % (89/160) | 58,50 % | 81,50 % | 54,75 % | 62,59 % | 0,2 % | 299,0 | 0,7 % |
-| Native-AR think SFT | 49,38 % (79/160) | 56,50 % | 78,50 % | 54,19 % | 59,64 % | 100,0 % | 322,1 | 1,8 % |
-| ALLaM-7B-Think-AR (SFT+GRPO) | 55,62 % (89/160) | 56,00 % | 78,50 % | 54,75 % | 61,22 % | 100,0 % | 262,9 | 0,2 % |
+| Base ALLaM-7B-Instruct-preview | 23,12% (37/160) | 55,50% | 82,50% | 54,56% | 53,92% | Arabe directo | 428,9 | 7,9% |
+| Controlled EN-Pivot think SFT | 55,62% (89/160) | 58,50% | 81,50% | 54,75% | 62,59% | 0,2% | 299,0 | 0,7% |
+| Native-AR think SFT | 49,38% (79/160) | 56,50% | 78,50% | 54,19% | 59,64% | 100,0% | 322,1 | 1,8% |
+| ALLaM-7B-Think-AR (SFT+GRPO) | 55,62% (89/160) | 56,00% | 78,50% | 54,75% | 61,22% | 100,0% | 262,9 | 0,2% |
 
-Resultados adicionales citados:
+Resultados destacados reportados por el autor (pruebas McNemar exactas de dos colas):
 
-| Subconjunto | Resultado | Comparación |
-|---|---|---|
-| Saudi Labor / Mirath / Zakat (n=20) | 75,0 % (15/20) | +70,0 pp vs. base (p=0,0005); +30,0 pp vs. Native-AR SFT (p=0,0312) |
-| Eastern Abjad & Arabic Orthography (n=20) | 50,0 % (10/20) | +40,0 pp vs. pivote en inglés (p=0,0215) |
-| Arabic IFEval Constraints (n=20) | 95,0 % (19/20) | Supera baselines API frontera de 428B (70 %) |
-| MizanBench-Test (n=160) | +32,50 pp vs. base | +57 / -5, McNemar p=3,07e-12 |
-| OALL/Arabic_EXAMS OOD (n=537) | 54,75 % | +0,19 pp vs. base (p=1,0000), sin olvido OOD |
+| Prueba | Resultado | Ganancia frente a base | Significacion |
+|---|---|---|---|
+| MizanBench-Test (n=160) | 55,62% | +32,50 pp (+57 / -5) | p = 3,07e-12 |
+| Laboral saudita / Mirath / Zakat (n=20) | 75,0% (15/20) | +70,0 pp | p = 0,0005 |
+| Abjad oriental y ortografia arabe (n=20) | 50,0% (10/20) | +40,0 pp frente a pivot al ingles | p = 0,0215 |
+| IFEval en arabe (n=20) | 95,0% (19/20) | Supera baselines de API frontier de 428B (70%) | No reportado |
+| OALL/Arabic_EXAMS (n=537) | 54,75% | +0,19 pp | p = 1,0000 |
+| GRPO frente a SFT nativo en laboral saudita (n=20) | 75,0% frente a 50,0% | +30,0 pp | p = 0,0312 |
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia en bf16: aproximadamente 14-16 GB para pesos (7B × 2 bytes) más overhead de activaciones y caché KV; en cuantización de 8 bits, alrededor de 8-9 GB; en 4 bits, alrededor de 5-6 GB (estimaciones estándar para un modelo denso de 7B; no publicadas por el autor).
-- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para bf16 con comodidad; GPUs consumer de 16 GB (RTX 4080, RTX 4060 Ti 16 GB) viables con cuantización de 8 o 4 bits.
-- Cabe en GPU consumer: sí, en RTX 4090 en bf16 y en GPUs de 8-16 GB con cuantización.
-- Opciones de despliegue: transformers (método documentado en la model card), vLLM, TGI, llama.cpp/Ollama (si se dispone de conversión GGUF, no publicada por el autor).
-- Latencia y throughput: no disponibles. La model card reporta 262,9 tokens por problema resuelto (frente a 428,9 del base) y un 0,2 % de truncamiento, lo que indica una reducción de coste de generación, pero no cifras de latencia o tokens por segundo.
+- Inferencia en bf16: el repositorio ocupa 14,0 GB, por lo que se necesita aproximadamente esa cantidad de VRAM para cargar los pesos completos en precision bf16 (mas memoria para elite de contexto y KV cache).
+- GPU recomendadas: A100 40/80 GB, H100 80 GB o L40S/A6000 de 48 GB para bf16 en un solo dispositivo; en consumer GPU, RTX 4090 (24 GB) o similares con 24 GB permiten bf16 con holgura de KV cache limitada y admiten cuantizacion a 8 o 4 bits para reducir requisitos, aunque la informacion disponible no documenta checkpoints cuantizados.
+- Despliegue: compatible con transformers y text-generation-inference (tags text-generation-inference y endpoints_compatible); no se documentan recetas propias para llama.cpp, Ollama o vLLM, pero al ser una arquitectura de la familia LLaMA son compatibles en la practica con esos motores previa conversion de pesos.
+- Latencia y throughput: no disponibles en la informacion proporcionada. Como referencia de coste computacional, el modelo consume 262,9 tokens por problema resuelto, un 38,7% menos que el modelo base (428,9 tokens).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Rendimiento destacado | Disponibilidad |
+| Modelo | Parametros | Contexto | MizanBench-Test | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ALLaM-7B-Think-AR | 7B | No disponible (base: 32.768) | Apache 2.0 | 55,62 % MizanBench-Test; 95 % IFEval árabe | Hugging Face (MizanBench) |
-| ALLaM-7B-Instruct-preview (base) | 7B | 32.768 | Apache 2.0 | 23,12 % MizanBench-Test; 53,92 % macro avg | Hugging Face (humain-ai) |
-| Controlled EN-Pivot think SFT | 7B | No disponible | No disponible | 62,59 % macro avg; 0,2 % think AR | No disponible |
-| Native-AR think SFT | 7B | No disponible | No disponible | 59,64 % macro avg; 100 % think AR | No disponible |
+| ALLaM-7B-Think-AR (este) | 7.000.559.616 | No disponible | 55,62% | Apache 2.0 | Hugging Face MizanBench |
+| humain-ai/ALLaM-7B-Instruct-preview | 7B | No disponible | 23,12% | No disponible en la informacion aportada | Hugging Face humain-ai |
+| Controlled EN-Pivot think SFT (variante del mismo autor) | 7B | No disponible | 55,62% | Apache 2.0 | Repositorios del autor |
+| Rahimiqbal/Rolu-Arabic-9B-v2 | 9B | No disponible | No disponible | No disponible | Hugging Face Rahimiqbal |
 
-No se dispone en la información proporcionada de comparativas con otros modelos árabes de 7B-9B (por ejemplo, variantes de Jais o Silma); la model card solo afirma que es el modelo abierto 7B-9B número 1 en el subconjunto Saudi Labor/Mirath/Zakat (75 %).
+Nota: no se dispone de datos de benchmarks de Rolu-Arabic-9B-v2 en la informacion proporcionada; la model card lo menciona como modelo insignia de 9B del mismo autor, sin cifras comparativas.
 
 ## Limitaciones y advertencias
-
-- Sesgos conocidos: no documentados en la información disponible; al estar entrenado con datos y benchmarks centrados en Arabia Saudí, puede presentar sesgo hacia normativa y contextos saudíes.
-- Riesgo de alucinación: no se reporta tasa de alucinación; el modelo es de 7B y el modo think no elimina el riesgo en preguntas abiertas.
-- Limitaciones de contexto e idioma: solo árabe e inglés; el contexto máximo no se especifica en la model card (heredado del base, 32.768 tokens). El rendimiento en ArMATH OOD (78,5 %) es inferior al del base (82,5 %), lo que indica cierta degradación fuera de distribución.
-- Restricciones de licencia: Apache 2.0, permite uso comercial con atribución y conservación del aviso de licencia; el modelo base también es Apache 2.0.
-- Caveats para producción: el modelo tiene 0 descargas y 0 likes en el momento de la ficha, por lo que no hay validación comunitaria; los benchmarks son internos (MizanBench) y con tamaños de muestra pequeños en varios subconjuntos (n=20), lo que limita la generalización estadística; el truncamiento del 0,2 % y el formato think cerrado en el 99,8 % de casos implican que conviene validar el parseo de etiquetas think en producción; no se documenta soporte de tool calling ni de agentes.
+- El beneficio nativo en razonamiento en arabe no es uniforme: frente al SFT con pivot al ingles, el modelo nativo obtiene la misma puntuacion en MizanBench-Test (55,62%) pero queda por debajo en Arabic-GSM8K (56,00% frente a 58,50%) y en ArMATH OOD (78,50% frente a 81,50%), ademas de quedar 1,37 pp por debajo de la mejor variante en la media macro (61,22% frente a 62,59%).
+- Riesgo de alucinacion en contenido normativo y religioso: los resultados en laboral saudita, mirath y zakat se basan en 20 ejemplos, por lo que sus porcentajes tienen alta varianza; no deben tomarse como sustituto de validacion profesional en asesoramiento legal o financiero.
+- Restriccion de idiomas: solo se declaran arabe e ingles; el rendimiento en otras lenguas no ha sido evaluado y no es un objetivo del modelo.
+- Longitud de contexto no documentada, lo que impide planificar tareas de contexto largo y obliga a validar empíricamente el limite real de tokens de entrada.
+- El entrenamiento con SFT y GRPO puede introducir sesgos derivados de los conjuntos de datos de RLVR (MizanBench/ArabRLVR-Test y IFM/Arabic-gsm8k_verified), cuya composicion completa no esta documentada.
+- Aunque la licencia es Apache 2.0 (permite uso comercial sin restricciones de copyleft), los terminos del modelo base ALLaM-7B-Instruct-preview no se detallan en la informacion aportada y conviene verificarlos antes de desplegar en produccion.
+- El modelo no documenta soporte de tool calling ni function calling, por lo que no debe asumirse en pipelines de agentes sin validacion previa.
+- La precision en aleatoriedad nula (decodificacion voraz) es la reportada; con muestreo las cifras pueden variar y no hay evaluacion publicada al respecto.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/MizanBench/ALLaM-7B-Think-AR
 - Modelo base: https://huggingface.co/humain-ai/ALLaM-7B-Instruct-preview
+- Repositorio de benchmark: https://github.com/abdulrahimiqbal/mizanbench
 - Leaderboard: https://huggingface.co/spaces/MizanBench/Leaderboard
-- Repositorio del benchmark: https://github.com/abdulrahimiqbal/mizanbench
-- Dataset de evaluación: https://huggingface.co/datasets/MizanBench/ArabRLVR-Test
-- Dataset de matemáticas: https://huggingface.co/datasets/IFM/Arabic-gsm8k_verified
+- Pagina de investigacion: https://rolulabs.xyz/research/mizanbench
+- Modelo insignia de 9B del autor: https://huggingface.co/Rahimiqbal/Rolu-Arabic-9B-v2

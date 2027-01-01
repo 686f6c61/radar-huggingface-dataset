@@ -2,104 +2,104 @@
 
 ## Resumen
 
-NVIDIA-Nemotron-3.5-Decision-8B-qtensor-GGUF es una cuantizacion post-entrenamiento (PTQ) en formato GGUF del modelo nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16, publicada por QTensor (Trent Ian Parsons). El modelo base es un modelo de decision tipado y no conversacional (`NemotronForDecision`) con 34 capas, atencion bidireccional y 8.489.553.920 parametros, disenado para emitir decisiones tipadas con probabilidades asociadas en lugar de generar texto de chat.
+NVIDIA-Nemotron-3.5-Decision-8B-qtensor-GGUF es una compilación GGUF cuantizada mediante post-training quantization (PTQ) del modelo `nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16`, publicada por Qtensor (Trent Ian Parsons, Australia). No es un modelo de chat generativo: es un modelo de decisión tipado (`NemotronForDecision`) con atención bidireccional de 34 capas y unos 8.489 millones de parámetros, servido a través del endpoint específico `POST /v1/systemone` de `llama.cpp`, no mediante `/v1/chat/completions`.
 
-La publicacion es relevante porque demuestra que una asignacion de precision guiada por roles (cabezal de decision `output.weight` y 69 normalizaciones fijados en BF16/F32, KV de atencion en Q8_0 o superior y capas de frontera L00-L02 y L31-L33 protegidas) permite reducir el peso de 15,82 GiB a 6,09 GiB manteniendo exactamente la precision del modelo BF16 en el conjunto de test de 400 casos.
+El problema que resuelve es ejecutar un modelo de decisión de NVIDIA en hardware de consumo con una degradación mínima de la estabilidad de decisión. Para ello, Qtensor aplica su asignador Role-Constrained Fisher-MILP, que mantiene la cabeza de decisión (`output.weight`) y las 69 normalizaciones en BF16/F32 sin pérdida, protege las claves y valores de atención (`attn_k`, `attn_v`) y las capas de borde (L00–L02, L31–L33) a Q8_0 o Q6_K o superior, y comprime el resto. El resultado, `qtensor_balanced`, ocupa 6,09 GiB (6,54 GB) frente a los 15,82 GiB del BF16 de referencia.
 
-El artefacto se ejecuta nativamente en `llama.cpp >= b13263` mediante el endpoint `POST /v1/systemone`, no a traves de `/v1/chat/completions`, y su uso previsto es la evaluacion y ejecucion de decisiones estructuradas en entornos con recursos limitados (edge AI).
+Es relevante porque, según la evaluación publicada por el autor sobre `LocalLLaMA/typed-decisions`, empata en exactitud con el BF16 (0,5915) y supera a un Q8_0 estándar 2,32 GiB más grande, con el menor KL, Brier y ECE de las cinco variantes probadas. El repositorio tiene 277 descargas y 0 likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer `NemotronForDecision` de 34 capas con atencion bidireccional (modelo de decision tipado, no chat) |
-| Parametros totales | 8.489.553.920 (metadatos del Hub) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | 16.384 tokens (configuracion de referencia `--ctx-size 16384`) |
-| Tipos de cuantizacion | GGUF mixto: `BF16`/`F32` (cabezal `output.weight` y 69 normas), `Q8_0` o `>= Q6_K` (KV de atencion y capas L00-L02, L31-L33); metodo Role-Constrained Fisher-MILP con `imatrix` |
-| Idiomas soportados | no disponible |
-| Licencia | open-mdw-1.1 (NVIDIA OpenMDW-1.1) |
-| Formato de pesos | GGUF (6,09 GiB / 6,54 GB; 6.536.742.368 bytes) |
+| Arquitectura | Transformer (`NemotronForDecision`) con atención bidireccional, 34 capas; modelo de decisión tipado no conversacional |
+| Parametros totales | 8.489.553.920 (~8,49 B) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | 16.384 tokens en la configuración de evaluación publicada (`--ctx-size 16384`); el modelo base requiere que todo el prompt quepa en un único `--ubatch-size` |
+| Tipos de cuantizacion | Esquema mixto: cabeza de decisión en BF16/F32, todas las normalizaciones en BF16/F32, `attn_k`/`attn_v` y capas L00–L02 y L31–L33 en Q8_0 o ≥ Q6_K, capas internas cuantizadas con imatrix (el archivo distribuido es el tier `qtensor_balanced`); en la ablación se usaron `IQ3_XXS` para `ffn_gate`/`ffn_up` internos. Se compara con `stock_q8_0` y `stock_q4_k_m` |
+| Idiomas soportados | No disponible (la model card no declara lista de idiomas) |
+| Licencia | NVIDIA OpenMDW-1.1 (`license: other`, `license_name: open-mdw-1.1`) |
+| Formato de pesos | GGUF (`llama.cpp >= b13263`), 6,09 GiB / 6,54 GB, SHA-256 `2efe36a8536212666b4ab65edc888237f19fff765f6d83d624fc5b1a9413ec1a` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `NemotronForDecision` emplea atencion bidireccional, lo que implica que el prompt completo debe procesarse en un unico `--ubatch-size` para que la atencion funcione correctamente. No es un modelo conversacional: la salida se obtiene en el endpoint `POST /v1/systemone` con una estructura `{ model, state, questions }` y es de tipo clasificacion/decision, tal como indica el `pipeline_tag: text-classification`.
+El modelo subyacente es `NemotronForDecision`, una red de 34 capas con atención bidireccional en lugar de causal, pensada para recibir un estado (`state`) completo y un conjunto de preguntas tipadas (`questions`) y emitir decisiones con probabilidades. El pipeline declarado en el Hub es `text-classification` y el modelo no es conversacional: no genera texto libre ni se sirve por la ruta de chat. La atención bidireccional implica que todo el prompt debe procesarse en una sola operación, de ahí la recomendación de usar `--batch-size` y `--ubatch-size` iguales a la longitud de contexto.
 
-Esta publicacion no entrena ni ajusta el modelo: es PTQ puro, sin forks en tiempo de ejecucion. El asignador Role-Constrained Fisher-MILP de QTensor decide la precision por tensor usando importancia Fisher y un problema MILP con restricciones de rol; el presupuesto liberado en el interior de las capas se reinvierte en mantener a `BF16` el cabezal de decision (`output.weight`) y las 69 normalizaciones, que son los tensores que mas afectan a la estabilidad de las decisiones. El modelo base requiere etiquetas `think` y etiquetas de modo de razonamiento segun su model card original de NVIDIA, aunque esta publicacion no documenta el modo de conversacion.
+Esta publicación no entrena ni ajusta nada: es una cuantización pura post-entrenamiento (PTQ) con asignación de precisión por rol (Role-Constrained Fisher-MILP) y una matriz de importancias (imatrix) para las capas comprimidas. El autor documenta dos variantes: `qtensor_balanced` (distribuida) y `qtensor_compact` (ablación no publicada de 4,79 GiB que fuerza 41 tensores internos `ffn_gate`/`ffn_up` a IQ3_XXS para financiar la cabeza en BF16, a costa de un peor flip rate). No se especifican en la información disponible los datos de entrenamiento originales de NVIDIA (número de tokens, composición del dataset ni si hubo RLHF/DPO); la información solo menciona avisos de atribución a los modelos upstream `NVIDIA-Nemotron-3.5-Decision-8B-BF16`, `Nemotron-Labs-Diffusion-8B` y `Ministral-3-8B-Instruct-2512`.
 
 ## Capacidades
 
-- Emision de decisiones tipadas con probabilidades por pregunta a traves de `POST /v1/systemone`, recibiendo `state` y hasta 5 `questions` por peticion.
-- Clasificacion y puntuacion con conjuntos de preguntas tipadas (dataset de referencia `LocalLLaMA/typed-decisions`, 2.000 decisiones por 400 casos).
-- Atencion bidireccional sobre el prompt completo, adecuada para evaluar una situacion con contexto global en lugar de generacion autoregresiva.
-- Ejecucion local en CPU/GPU con GGUF y `llama.cpp >= b13263`; no requiere servicios externos.
-- Capacidades de chat: no disponibles por diseno (el endpoint de conversacion no es el previsto).
-- Tool calling, agentes y razonamiento multi-paso: no disponibles declarados; el pipeline es `text-classification`.
-- Vision y audio: no disponibles.
-- Idiomas: no disponibles (no declarados en la informacion).
+- Decisión tipada a partir de un estado y un conjunto de preguntas: devuelve probabilidades por pregunta a través del endpoint `POST /v1/systemone`, compatible con endpoints de `llama.cpp`.
+- Evaluación en modo "accurate" con varias preguntas por petición (en la evaluación publicada, 1 petición con `state` y 5 `questions`, 2.000 decisiones sobre 400 casos).
+- Uso de atención bidireccional sobre todo el prompt, lo que permite razonamiento no causal sobre la totalidad del estado aportado.
+- Ejecución nativa en `llama.cpp >= b13263`, sin forks de código ni cambios en tiempo de ejecución.
+- Cuantización híbrida con preservación de precisión en la cabeza de decisión y las normalizaciones, y calibración realizada con una partición de entrenamiento disjunta de `LocalLLaMA/typed-decisions`.
+- No se documentan capacidades de generación de texto libre, código, matemáticas, visión, audio, tool calling, agentes ni modo de razonamiento (etiquetas think); la información disponible no las menciona.
 
 ## Casos de uso
 
-- Enrutamiento y triaje de peticiones en edge: el modelo permite emitir una decision tipada por solicitud (por ejemplo, prioridad o categoria) dentro de `POST /v1/systemone` con 16.384 tokens de contexto, util cuando no se necesita texto generativo y se busca un artefacto de 6,09 GiB en una GPU de 16 GB.
-- Control de calidad automatizado en pipelines: se le pasa un `state` (artefacto, registro, fragmento) y preguntas de validacion, y devuelve decisiones con probabilidad; al conservar la cabecera en BF16 la cuantizacion no altera la decision exacta en el 97 % de los casos frente a BF16.
-- Sistemas de clasificacion de documentos regulatorios o contractuales: la ventana de 16.384 tokens permite codificar secciones completas y un banco de preguntas tipadas, con una tasa bajo de falsos router de decision (3,00 % de flip rate medido) y un ECE 10-bin de 0,09718.
-- Despliegue de agentes ligeros con decision previa: integrar el endpoint `/v1/systemone` como paso de criba antes de invocar un modelo generativo mayor evita costes de GPU y reduce el numero de generaciones.
-- Investigacion sobre cuantizacion: el repositorio publica una ablation (`qtensor_compact`, 4,79 GiB) junto a `stock_q8_0` y `stock_q4_k_m`, de modo que sirve como banco reproducible de evaluacion de PTQ en un modelo de decision real.
-- Servicio local en una RTX 5080 (16 GB) con latencia media de 64,33 ms por decision y pico de VRAM de 12,67 GiB, apto para servidores de una sola GPU en entornos self-hosted.
-- Prototipado de decision basada en preguntas (catedra, riesgo, aceptacion): la estructura `state` + 5 `questions` acota la tarea y evita el coste de prompt engineering de chat.
+- Enrutado y clasificación de decisiones en producción: el modelo emite probabilidades para preguntas tipadas sobre un estado, por lo que puede integrarse como componente de decisión en un pipeline que use `POST /v1/systemone`, sin necesidad de mantener un modelo de 16 GiB en memoria.
+- Ejecución en hardware de consumo: con 6,09 GiB de pesos, el `qtensor_balanced` cabe en GPUs de 12–16 GB, lo que permite evaluar o servir un modelo de decisión de 8B en estaciones de trabajo con RTX 4080/5080 o similares.
+- Sistemas de evaluación y encuestas estructuradas: cada petición puede contener un estado y hasta 5 preguntas en modo "accurate", lo que reduce el número de llamadas y el overhead frente a consultar pregunta a pregunta.
+- Triaje automatizado con probabilidades: al conservar el Brier (0,22134) y el ECE (0,09718) más bajos de las variantes probadas, es adecuado cuando el sistema consumidor necesita umbrales calibrados, aunque el propio autor advierte de que las probabilidades no están garantizadas como calibradas en todos los contextos.
+- Despliegue en entornos con licencia OpenMDW-1.1: equipos que ya operan modelos NVIDIA bajo OpenMDW-1.1 y necesitan una versión cuantizada con atribución upstream conservada en `LICENSE` y `NOTICE`.
+- Reducción de huella de memoria en servicios basados en `llama.cpp`: frente al `stock_q8_0` (8,41 GiB), `qtensor_balanced` ahorra 2,32 GiB con exactitud equivalente y menor KL, útil cuando el margen de VRAM está ajustado (12,67 GiB de pico en la prueba).
+- Evaluación comparativa de esquemas de cuantización: disponible como referencia reproducible para medir flip rate y deriva de probabilidades entre tier de 4,79/4,84/6,09/8,41/15,82 GiB.
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre `LocalLLaMA/typed-decisions`, split `all/test` (SHA `1820d0db672ae8e97b09812870415ab624bd18ec`, 400 casos / 2.000 decisiones), con `llama.cpp b13559`, `POST /v1/systemone`, `--ctx-size 16384 --parallel 1 --batch-size 16384 --ubatch-size 16384`, en RTX 5080 (16 GB). Calibracion en split `train` disjunto (1.200 casos, sin solapamiento con los 400 de test).
+Evaluación publicada por el autor con `llama.cpp b13559`, `POST /v1/systemone`, sobre el split `all/test` de `LocalLLaMA/typed-decisions` (SHA `1820d0db672ae8e97b09812870415ab624bd18ec`, 400 casos / 2.000 decisiones), en NVIDIA RTX 5080 (16 GB), `--ctx-size 16384 --parallel 1 --batch-size 16384 --ubatch-size 16384`. Calibración con el split `train` (1.200 casos, sin solapamiento).
 
-| Modelo / Tier | Tamano (GiB / GB) | Acc | KL vs. Gold | Brier | ECE 10-bin | Exact vs. BF16 | Flip rate | Med ms/dec | Peak VRAM (GiB) |
-|---|---|---|---|---|---|---|---|---|---|
-| `bf16_ref` (-ngl 22) | 15,82 / 16,99 | 0,5915 | 0,62891 | 0,22447 | 0,10270 | 100,0 % | 0,00 % | 609,37 | 15,49 |
-| `stock_q8_0` | 8,41 / 9,03 | 0,5910 | 0,62865 | 0,22446 | 0,10481 | 99,40 % | 0,60 % | 57,32 | 14,79 |
-| **`qtensor_balanced` (entregado)** | **6,09 / 6,54** | **0,5915** | **0,62451** | **0,22134** | **0,09718** | 97,00 % | 3,00 % | 64,33 | **12,67** |
-| `stock_q4_k_m` | 4,84 / 5,20 | 0,5810 | 0,62773 | 0,22394 | 0,10839 | 95,75 % | 4,25 % | 61,89 | 11,44 |
-| `qtensor_compact` (ablation) | 4,79 / 5,14 | 0,5810 | 0,64646 | 0,22571 | 0,11206 | 92,75 % | 7,25 % | 62,72 | 11,47 |
+| Modelo / tier | Tamano | Acc dataset | KL vs. Gold | Brier | ECE 10 bin | Exact vs. BF16 | Flip rate | Desviacion media / maxima de prob. | Mediana ms/decisión | Pico VRAM |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `bf16_ref` (`-ngl 22`) | 15,82 GiB / 16,99 GB | 0,5915 | 0,62891 | 0,22447 | 0,10270 | 100,0 % | 0,00 % | 0,0000 / 0,0000 | 609,37 | 15,49 GiB |
+| `stock_q8_0` | 8,41 GiB / 9,03 GB | 0,5910 | 0,62865 | 0,22446 | 0,10481 | 99,40 % | 0,60 % | 0,0049 / 0,0681 | 57,32 | 14,79 GiB |
+| **`qtensor_balanced` (publicado)** | **6,09 GiB / 6,54 GB** | **0,5915** | **0,62451** | **0,22134** | **0,09718** | 97,00 % | 3,00 % | 0,0209 / 0,2918 | 64,33 | **12,67 GiB** |
+| `stock_q4_k_m` | 4,84 GiB / 5,20 GB | 0,5810 | 0,62773 | 0,22394 | 0,10839 | 95,75 % | 4,25 % | 0,0311 / 0,6054 | 61,89 | 11,44 GiB |
+| `qtensor_compact` (ablación, no publicado) | 4,79 GiB / 5,14 GB | 0,5810 | 0,64646 | 0,22571 | 0,11206 | 92,75 % | 7,25 % | 0,0606 / 0,6892 | 62,72 | 11,47 GiB |
+
+No hay datos de benchmarks generales (MMLU, HumanEval, GSM8K u otros) en la información disponible; el modelo es de decisión, no de generación.
 
 ## Requisitos de hardware
 
-- VRAM pico medida con la build entregada: 12,67 GiB en RTX 5080 (16 GB) a 16.384 tokens de contexto y un solo slot (`--parallel 1`).
-- Inferencia con BF16 de referencia: 15,82 GiB de pesos (pico 15,49 GiB con offload parcial `-ngl 22`); no cabe completa en GPU de 16 GB.
-- GPUs verificadas: NVIDIA RTX 5080 de 16 GB. Para tarjetas de 12 GB o menos no hay datos publicados de ejecucion completa.
-- Recomendaciones no verificadas para este modelo: no disponibles.
-- Despliegue: `llama-server` (llama.cpp >= b13263 con soporte `/v1/systemone`), invocado con `-ngl 999`, `-fa on`, `--batch-size 16384` y `--ubatch-size 16384` (obligatorio por atencion bidireccional). No se soportan Ollama, vLLM ni TGI segun la informacion disponible.
-- Latencia media: 64,33 ms por decision con `qtensor_balanced`; 57,32 ms con `stock_q8_0`; 609,37 ms con BF16 parcialmente descargado.
-- Tamano de archivo: `Nemotron-3.5-Decision-8B-qtensor_balanced.gguf`, 6.536.742.368 bytes, SHA-256 `2efe36a8536212666b4ab65edc888237f19fff765f6d83d624fc5b1a9413ec1a`.
+- Peso del archivo: 6,09 GiB (6,54 GB; 6.536.742.368 bytes), un único GGUF `Nemotron-3.5-Decision-8B-qtensor_balanced.gguf`.
+- VRAM de pico medida en la evaluación: 12,67 GiB con contexto de 16.384 y atención completa (Flash Attention activada).
+- GPU recomendada por el autor en la evaluación: NVIDIA RTX 5080 de 16 GB, con `-ngl 999 -fa on`. El BF16 de referencia (15,82 GiB) requirió descarga parcial con `-ngl 22` y alcanzó 15,49 GiB de pico.
+- En GPU de consumo: los 6,09 GiB de pesos caben en tarjetas de 12–16 GB, aunque el pico con contexto completo alcanza 12,67 GiB, por lo que una tarjeta de 12 GB exactos queda en el límite; con contextos más cortos es viable en 12 GB.
+- Opciones de despliegue: exclusivamente `llama.cpp >= b13263` mediante `llama-server` y `POST /v1/systemone`; no se documentan soporte de vLLM, Ollama ni TGI en la información disponible.
+- Latencia y throughput: mediana de 64,33 ms por decisión con 1 petición de 5 preguntas, en RTX 5080 con los parámetros indicados. No se publican cifras de throughput agregado.
+- Restricción operativa: la atención bidireccional exige `--batch-size` y `--ubatch-size` iguales a la longitud máxima del prompt (16.384 en la configuración publicada), lo que impide procesar prompts más largos que ese valor sin reconfigurar.
 
 ## Comparativa con modelos similares
 
-| Build | Tamano | Acc | KL | Brier | ECE 10-bin | Ms/dec | VRAM pico | Licencia |
-|---|---|---|---|---|---|---|---|---|
-| `bf16_ref` (nvidia, BF16) | 15,82 GiB | 0,5915 | 0,62891 | 0,22447 | 0,10270 | 609,37 | 15,49 GiB | OpenMDW-1.1 |
-| `qtensor_balanced` (esta) | 6,09 GiB | 0,5915 | 0,62451 | 0,22134 | 0,09718 | 64,33 | 12,67 GiB | OpenMDW-1.1 |
-| `stock_q8_0` | 8,41 GiB | 0,5910 | 0,62865 | 0,22446 | 0,10481 | 57,32 | 14,79 GiB | OpenMDW-1.1 |
-| `stock_q4_k_m` | 4,84 GiB | 0,5810 | 0,62773 | 0,22394 | 0,10839 | 61,89 | 14,79 GiB | OpenMDW-1.1 |
-| `qtensor_compact` | 4,79 GiB | 0,5810 | 0,64646 | 0,22571 | 0,11206 | 62,72 | 11,47 GiB | OpenMDW-1.1 |
+Comparativa con las variantes del mismo modelo base incluidas en la evaluación del autor; no hay modelos de terceros con benchmark comparable en la información disponible.
 
-Otras referencias citadas en la carta (no medidas en esta tabla): los modelos base `nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16`, `Nemotron-Labs-Diffusion-8B` y `Ministral-3-8B-Instruct-2512`, cuyas licencias se preservan en el `NOTICE`.
+| Modelo | Parametros | Contexto | Rendimiento en `typed-decisions` (Acc / KL / ECE) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `qtensor_balanced` (este repo) | 8,49 B | 16.384 | 0,5915 / 0,62451 / 0,09718 | OpenMDW-1.1 | GGUF, 6,09 GiB, publicado |
+| `nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16` | 8,49 B | No disponible | 0,5915 / 0,62891 / 0,10270 | OpenMDW-1.1 | Pesos BF16 (referencia, 15,82 GiB en GGUF) |
+| `stock_q8_0` (misma base) | 8,49 B | 16.384 | 0,5910 / 0,62865 / 0,10481 | OpenMDW-1.1 | GGUF, 8,41 GiB |
+| `stock_q4_k_m` (misma base) | 8,49 B | 16.384 | 0,5810 / 0,62773 / 0,10839 | OpenMDW-1.1 | GGUF, 4,84 GiB |
+| `qtensor_compact` (ablación) | 8,49 B | 16.384 | 0,5810 / 0,64646 / 0,11206 | OpenMDW-1.1 | No publicado |
 
 ## Limitaciones y advertencias
 
-- No es un modelo de chat: el endpoint valido es `POST /v1/systemone`; usar `/v1/chat/completions` no es el flujo previsto.
-- Requiere `llama.cpp >= b13263` (builds de la carta usan b13559) y un `--ubatch-size` igual o superior al prompt completo por la atencion bidireccional; con contexto truncado o fragmentado el comportamiento no esta garantizado.
-- Las probabilidades brutas no estan garantizadas como probabilidades calibradas de correccion en todos los entornos de uso (segun la model card de NVIDIA citada por el autor).
-- Riesgo de deriva en cuantizaciones mas agresivas: `qtensor_compact` sube el flip rate al 7,25 % y el KL a 0,64646; solo se distribuye la version `qtensor_balanced`.
-- Frente a BF16, `qtensor_balanced` cambia la decision exacta en un 3,00 % de los casos y tiene un desplazamiento maximo de probabilidad de 0,2918.
-- Licencia NVIDIA OpenMDW-1.1 con `LICENSE` y `NOTICE` obligatorios; revisar las restricciones de uso comercial antes de produccion (no se detallan en la informacion disponible).
-- Idiomas: no declarados, por lo que no se puede asumir soporte multilingue.
-- Contexto maximo 16.384 tokens en la configuracion verificada; no hay datos sobre ventanas mayores.
-- Sesgos: no disponibles.
-- La evaluacion se realizo con 400 casos y 2.000 decisiones; la precision de 0,5915 no es una garantia de rendimiento en dominios distintos al del dataset.
+- No es un modelo de chat: la ruta `/v1/chat/completions` no aplica; debe usarse `POST /v1/systemone`. Integrarlo en pilas que asumen una API conversacional estándar requiere adaptador.
+- La atención bidireccional obliga a procesar el prompt completo en una sola microbatch, lo que limita la longitud máxima a `--ubatch-size` y condiciona el uso de memoria al tamaño del estado más las preguntas.
+- El autor advierte de que las probabilidades brutas del modelo upstream no están garantizadas como probabilidades calibradas de corrección en todos los contextos de uso; las métricas Brier y ECE publicadas corresponden a un único dataset.
+- La exactitud en el test es 0,5915 (59,15 %), de modo que el modelo está lejos de ser fiable como decisor autónomo sin verificación humana o heurísticas adicionales.
+- Flip rate del 3,00 % frente a BF16 y desviación máxima de probabilidad de 0,2918 implican que algunas decisiones cambian de categoría respecto al modelo sin cuantizar; para aplicaciones donde un flip es crítico conviene validar el tier con Q8_0 o BF16.
+- Idiomas soportados no declarados; no se puede asumir multilingüismo.
+- Restricciones de licencia: OpenMDW-1.1 con atribución obligatoria a NVIDIA y a los avisos de `Nemotron-Labs-Diffusion-8B` y `Ministral-3-8B-Instruct-2512` incluidos en `LICENSE` y `NOTICE`; deben conservarse en cualquier redistribución o servicio derivado.
+- Requiere `llama.cpp >= b13263`; versiones anteriores no sirven la ruta `/v1/systemone` ni procesan correctamente la atención bidireccional.
+- La cuantización se calibra con un conjunto de entrenamiento que, aunque disjunto del test, es específico del dataset `typed-decisions`; el comportamiento sobre otros dominios de decisión no está verificado.
+- No se documentan datos de sesgo, entrenamiento ni composición del dataset del modelo base; cualquier requisito de cumplimiento que dependa de esas propiedades no se puede satisfacer con la información disponible.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Qtensor/NVIDIA-Nemotron-3.5-Decision-8B-qtensor-GGUF
 - Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16
-- Dataset de evaluacion: https://huggingface.co/datasets/LocalLLaMA/typed-decisions
-- Web de QTensor y precios: https://qtensor.com.au/#pricing
-- Contacto (consultoria y pilotos): consult@qtensor.com.au
-- Licencia: archivo `LICENSE` en el repositorio (NVIDIA OpenMDW-1.1)
+- Dataset de evaluación: https://huggingface.co/datasets/LocalLLaMA/typed-decisions
+- Sitio y tarifas de QTensor: https://qtensor.com.au/#pricing
+- Toolkit de evaluación y WDDM: https://qtensor.com.au/toolkit/
+- Contacto: consult@qtensor.com.au

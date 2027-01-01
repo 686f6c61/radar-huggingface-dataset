@@ -2,110 +2,123 @@
 
 ## Resumen
 
-Violet-translate-model es un repositorio de modelos GGUF cuantizados en Q4_0, publicados por el usuario hanyuec8, orientados a la traduccion de manga japones a coreano en la aplicacion `violet.ai` (Violet Lite / translation_lab_v2). El repositorio agrupa dos tiers: un Tier 1 basado en `tencent/HY-MT1.5-1.8B` con vocabulario podado a 49.152 tokens (1,64B parametros reales, 909,1 MiB en disco) y un Tier 2 basado en `Qwen/Qwen3-0.6B` con vocabulario podado a 32.768 tokens (0,47B parametros reales, 263,9 MiB), afinado con SFT y DPO sobre pares japones-coreano.
+`hanyuec8/violet-translate-model` es un repositorio de modelos GGUF destilados y recortados en vocabulario, pensados para traduccion de japones a coreano de manga en dispositivo dentro de la aplicacion `violet.ai` (`Violet Lite` / `translation_lab_v2`). El autor, `hanyuec8`, publica dos niveles: un Tier 1 derivado de `tencent/HY-MT1.5-1.8B` (1,64B parametros, arquitectura no especificada en la informacion disponible) y un Tier 2 derivado de `Qwen/Qwen3-0.6B` con 0,47B parametros y vocabulario reducido a 32.768 entradas.
 
-Su relevancia practica reside en el enfoque: modelos muy pequenos, con vocabulario reducido y cuantizacion Q4_0, disenados para ejecucion en dispositivo (movil), con mediciones reales de latencia y consumo de memoria en un Galaxy S25 usando la NPU. Es un caso de estudio util para quien necesite traduccion especializada de bajo coste en lugar de un LLM generalista grande.
+El modelo resuelve un problema muy concreto: ejecutar traduccion de dialogos de manga con formato de bloques multilinea (`1|..8|`) en movil, con latencias de centenas de milisegundos por burbuja y consumo de RAM inferior a 500 MB en NPU. Es relevante porque demuestra que un modelo de 0,47B afinado con SFT sobre 55.000 pares reales y cuantizado con `imatrix Q4_0` puede alcanzar un 99,0 % de alineacion exacta de bloques y chrF++ de 23,35 en un conjunto de evaluacion de 300 bloques, sin fugas de instrucciones ni de hanja en la prueba de 20 paginas.
+
+El repositorio ocupa 1,8 GB y no declara licencia ni pipeline en los metadatos del Hub. Los pesos completos suman 1.644.308.480 parametros segun los metadatos del Hub, correspondientes al Tier 1.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (base `tencent/HY-MT1.5-1.8B` en Tier 1; `Qwen/Qwen3-0.6B` en Tier 2), con vocabulario podado |
-| Parametros totales | Tier 1: 1.644.308.480 (1,64B). Tier 2: 474.021.888 (0,47B) |
-| Parametros activos | No disponible (no se indica que sean MoE) |
-| Longitud de contexto | No disponible (el Tier 2 se etiqueta como `32k`, sin detalle de contexto efectivo) |
-| Tipos de cuantizacion | Q4_0 (GGUF) |
-| Idiomas soportados | ja, ko, en, zh (la tarea principal es ja a ko) |
-| Licencia | No disponible |
-| Formato de pesos | GGUF (llama.cpp) |
-| Tamano del repo | 1,5 GB |
-| Vocabulario | Tier 1: 49.152 tokens. Tier 2: 32.768 tokens |
+| Arquitectura | no disponible (derivado de `tencent/HY-MT1.5-1.8B` en Tier 1 y de `Qwen/Qwen3-0.6B` en Tier 2) |
+| Parametros totales | Tier 1: 1.644.308.480 (1,64B); Tier 2: 474.021.888 (0,47B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (Tier 2 etiquetado como `32k` en el nombre de fichero; `max_chunk_input_tokens=350` en el arnes de prueba) |
+| Tipos de cuantizacion | `Q4_0` con `imatrix` (formato GGUF) |
+| Idiomas soportados | `ja`, `ko`, `en`, `zh` |
+| Licencia | no disponible |
+| Formato de pesos | GGUF (compatible con `llama.cpp`) |
 
 ## Arquitectura y entrenamiento
 
-Ambos tiers parten de modelos base publicos de arquitectura transformer decoder-only, a los que se ha aplicado una poda de vocabulario (de ahi la reduccion de parametros reales frente al modelo original) y una cuantizacion Q4_0 para GGUF. El Tier 1 se describe como base preentrenada con vocabulario podado, sin detalle adicional de entrenamiento.
+No se detalla la arquitectura interna en la informacion disponible. El Tier 1 parte de `tencent/HY-MT1.5-1.8B` como base preentrenada con vocabulario podado a 49.152 entradas, sin SFT adicional declarado. El Tier 2 parte de `Qwen/Qwen3-0.6B`, reduce el vocabulario a 32.768 entradas y aplica un SFT de lotes multilinea `v5` sobre 55.000 pares reales con el formato `1|..8|`, seguido de cuantizacion `Q4_0` con matriz de importancia (`imatrix`).
 
-El Tier 2 es el mas documentado: parte de Qwen3-0.6B, se poda el vocabulario a 32.768 tokens y se somete a un SFT con 274.000 ejemplos (version `v3`) seguido de DPO on-policy con 8.000 ejemplos. El conjunto de datos se genero con profesores `Qwen/Qwen3-32B-AWQ` y `qwen/qwen3.8-27b`, produciendo 280.823 pares unicos, orientados a la traduccion de dialogos de manga japones-coreano. No se detallan hiperparametros, duracion de entrenamiento ni composicion exacta del dataset.
+La innovacion practica es el formato de prompt `qwen3_compact_v1`: `<|im_start|>user\n<|ja2ko|>\n1|...\n<|im_end|>\n<|im_start|>assistant\n`, sin linea de instruccion textual. Esto elimina las fugas de prompt que la version `v3` (`qwen3_compact_v2`) producia al copiar instrucciones tipo `"Transliterate person and proper names..."` en la salida coreana (6 de 111 burbujas en la prueba de 20 paginas). El checkpoint seleccionado es `ckpt_sft_v5` (99,0 % de alineacion exacta) frente a una variante DPO (95,33 %).
 
 ## Capacidades
 
-- Traduccion de texto japones a coreano, con salida que respeta un formato estricto de burbuja (`1|`), con un 100 % de cumplimiento en el holdout evaluado.
-- Traduccion multilingue limitada a los idiomas declarados: ja, ko, en, zh.
-- Generacion de texto conversacional (etiqueta `conversational` en el Hub), aunque el ajuste esta orientado a traduccion.
-- Ejecucion en dispositivo con aceleracion por NPU (HTP, 28/28 capas) y modo solo CPU.
-- Salida en streaming por burbuja, con metrica de primer token/burbuja.
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido.
+- Traduccion directa japones coreano con etiqueta de tarea `<|ja2ko|>` y formato de bloques numerados `1|..8|`.
+- Traduccion multilinea en lote (hasta 8 lineas por peticion, `max_batch_lines=8`), con recuperacion limpia de alineacion: 0 fallos de recuperacion en la prueba de 20 paginas.
+- Gestion de dialogos de manga con burbujas consecutivas y contexto de pagina: `max_chunk_input_tokens=350`.
+- Ejecucion en dispositivo: 28 de 28 capas en el NPU `HTP` de un Galaxy S25 (`SM_S931N`), con 111 de 112 burbujas procesadas.
+- Multilingue segun metadatos (`ja`, `ko`, `en`, `zh`), aunque el entrenamiento declarado se centra en `ja` a `ko`.
+- Compatible con `llama.cpp` y marcado como `endpoints_compatible` y `conversational` en los tags del Hub.
+- No se declara soporte de tool calling, razonamiento multi-paso, vision ni audio.
 
 ## Casos de uso
 
-- Traduccion de manga en aplicacion movil: el Tier 2 (263,9 MiB) cabe en memoria de un telefono y procesa una pagina de 20 paneles en 25,35 s con NPU, lo que permite traducir capitulos completos en local sin conexion.
-- Traduccion por burbuja con streaming: la latencia media de 598,7 ms por burbuja en NPU permite mostrar traducciones progresivas mientras el usuario lee, con un primer resultado en 663,2 ms.
-- Aplicaciones de lectura sin conexion: al ejecutarse con llama.cpp y pesos Q4_0, no requiere servidor ni API externa, util para lectores de manga offline.
-- Traduccion de dialogos en juegos o visual novels japonesas: el ajuste sobre pares ja-ko de dialogo encaja con lineas cortas y contexto conversacional.
-- Prototipado de pipelines de traduccion especializada: el Tier 1 (1,64B) sirve como base para fine-tuning adicional con vocabulario reducido y menor huella de memoria.
-- Evaluacion de cuantizacion y despliegue en edge: el repositorio incluye manifiestos (`model_manifest.json`) y metricas de RAM/RSS que facilitan reproducir el despliegue en Android con NPU.
-- Traduccion asistida en entornos con recursos limitados: el modo solo CPU mantiene 84,9 caracteres por segundo con 751 MB de RAM media, viable en dispositivos sin NPU.
+- Lector de manga en movil con traduccion japones coreano en tiempo real: el Tier 2 (0,47B) procesa bloques de hasta 8 lineas con latencia media de 660,7 ms por traduccion y 627,7 ms hasta la primera burbuja en streaming en NPU, con 482,6 MB de RAM media.
+- Aplicaciones de traduccion sin conexion: al ser GGUF `Q4_0` de 264,4 MiB (Tier 2) o 909,1 MiB (Tier 1), cabe integro en memoria y funciona sin red en dispositivos moviles con `llama.cpp`.
+- Localizacion de catalogos de manga en lote: el formato `1|..8|` permite agrupar lineas por pagina y mantener alineacion exacta (99,0 % en 300 bloques de evaluacion, 20 de 1.363 lineas perdidas).
+- Pipelines editoriales con revision humana: el modelo sirve de primera pasada y el editor corrige solo los casos marcados, dado que la tasa de fugas de hanja y kana es baja (0 hanja y 1 kana en la prueba de 20 paginas `v5`).
+- Prototipado en CPU sin acelerador: el baseline `v3` en CPU reporta 1.172,4 ms de traduccion media y 84,9 caracteres por segundo, suficiente para traduccion por lotes no interactiva.
+- Evaluacion de modelos de traduccion de bajo recurso: el repositorio publica manifiestos (`tier1/model_manifest.json`, `tier2/model_manifest.json`) y datos de evaluacion que sirven de referencia para comparar estrategias de poda de vocabulario y SFT frente a DPO.
+- Integracion en arneses propios de `translation_lab_v2`: los ficheros `tier1/` y `tier2/` estan disenados para esa aplicacion y sus nombres de fichero identifican base, tamano de vocabulario y cuantizacion.
 
 ## Benchmarks y rendimiento
 
-Holdout offline (`manga_holdout.jsonl`, 391 lineas) para el Tier 2 (`qwen3-0.47b-jako-32k-v3-dpo-q4_0`):
+Evaluacion offline de bloques multilinea del Tier 2 (`sft_v5_eval.json`, 300 bloques / 1.363 lineas):
 
 | Metrica | Valor |
 |---|---|
-| chrF++ (word_order=2) | 27,15 (frente a baseline Stage 2: 19,31; v2: 25,04) |
-| Cumplimiento de formato (`1\|`) | 391 / 391 (100 %) |
-| Profesores | Qwen3-32B-AWQ y qwen3.8-27b (280.823 pares unicos) |
+| Alineacion exacta de bloque | 99,0 % (DPO: 95,33 %) |
+| chrF++ | 23,35 (DPO: 16,09) |
+| Lineas perdidas | 20 / 1.363 (1,47 %) |
+| Fugas kana / hanja / bucles | 1 / 4 / 6 |
 
-Benchmark en dispositivo real (20 paginas de manga, Galaxy S25 / SM_S931N, 111/112 burbujas):
+Comparativa en dispositivo de 20 paginas en Galaxy S25 (`SM_S931N`, NPU `HTP` 28/28 capas, 111/112 burbujas):
 
-| Metrica | NPU (HTP, 28/28 capas) | Solo CPU |
-|---|---|---|
-| Espera percibida media / total 20 paginas | 1.267,3 ms / 25,35 s | 1.691,2 ms / 33,82 s |
-| Latencia de traduccion media | 598,7 ms | 1.172,4 ms |
-| Primera burbuja (streaming medio) | 663,2 ms | 1.030,4 ms |
-| Velocidad de generacion | 135,0 c/s | 84,9 c/s |
-| Uso de CPU | 35,7 % (2,86 / 8 nucleos) | 59,0 % (4,72 / 8 nucleos) |
-| RAM media / maxima | 414 MB / 641 MB | 751 MB / 928 MB |
-| RSS media / maxima | 596 MB / 889 MB | 1.191 MB / 1.424 MB |
+| Metrica | `v3` | `v5` | Diferencia |
+|---|---|---|---|
+| Fallos de recuperacion de lote | 0 | 0 | igual |
+| Fugas de hanja | 3 | 0 | -3 |
+| Fugas de instruccion de prompt | 6 | 0 | -6 |
+| Kana / cirilico / repeticiones / vacios | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 | igual |
+| Espera percibida (media / total 20 pags.) | 1.312,6 ms / 26,25 s | 1.016,5 ms / 20,33 s | inferior en `v5` |
+| Latencia de traduccion (media) | 616,7 ms | 660,7 ms | +44,0 ms (+7,1 %) |
+| Primera burbuja (media en streaming) | 790,6 ms | 627,7 ms | -20,6 % |
+| Velocidad global (caracteres / ms de traduccion) | 156,0 c/s | 130,9 c/s | `v5` un 10,1 % mas conciso |
+| Velocidad media por pagina | 122,9 c/s | 98,8 c/s | no disponible el desglose completo |
+| RAM (media / max) | 408,4 MB / 418 MB | 482,6 MB / 505 MB | +74,2 MB |
+| RSS (media / max) | 540,3 MB / 551 MB | 668,2 MB / 698 MB | +127,9 MB |
 
-No se han publicado resultados de benchmarks comparativos con otros modelos en la informacion disponible.
+Baseline `v3` de referencia:
+
+| Metrica | Valor |
+|---|---|
+| Holdout offline (`manga_holdout.jsonl`, 391 lineas) | chrF++ 27,15; cumplimiento de formato 391/391 |
+| NPU (`HTP`, 28/28 capas) | 1.267,3 ms de espera percibida (25,35 s), 598,7 ms de traduccion media, 135,0 c/s, RAM 414 / 641 MB |
+| Solo CPU | 1.691,2 ms de espera percibida (33,82 s), 1.172,4 ms de traduccion media, 84,9 c/s, RAM 751 / 928 MB |
 
 ## Requisitos de hardware
 
-- Tier 1 (1,64B, Q4_0, 909,1 MiB): inferencia viable en GPU consumer de 8 GB o menos; en CPU requiere aproximadamente 1 GB de RAM mas overhead. No se proporcionan mediciones de latencia para este tier.
-- Tier 2 (0,47B, Q4_0, 263,9 MiB): cabe en cualquier GPU consumer moderna (RTX 3060, RTX 4090, etc.) y en moviles; medido en Galaxy S25 con 414 MB de RAM media en NPU y 751 MB en CPU.
-- Aceleracion: la NPU HTP del Snapdragon del Galaxy S25 ejecuta las 28/28 capas, reduciendo la latencia media de traduccion de 1.172,4 ms a 598,7 ms.
-- Despliegue: llama.cpp (formato GGUF nativo, etiqueta `llama.cpp`), integrable en Ollama o servidores compatibles con endpoints; no se documenta soporte de vLLM ni TGI.
-- Throughput: 135,0 c/s en NPU y 84,9 c/s en CPU para el Tier 2 en el dispositivo medido.
+- Tier 2 (`qwen3-0.47b-jako-32k-q4_0.gguf`): 264,4 MiB en disco; en movil, RAM media de 482,6 MB y maxima de 505 MB, RSS medio de 668,2 MB y maximo de 698 MB con el arnes `translation_lab_v2`.
+- Tier 1 (`hy-mt1.5-1.6b-cjk-en-base-q4_0.gguf`): 909,1 MiB en disco; no se publican mediciones de RAM ni latencia en la informacion disponible.
+- NPU: Tier 2 ejecuta 28 de 28 capas en `HTP` de un Galaxy S25 (`SM_S931N`). No se especifican otros chips.
+- GPU dedicadas (A100, H100, RTX 4090) y consumo de VRAM: no disponible.
+- Si cabe en GPU de consumo: si por tamano (0,47B y 1,64B en `Q4_0`), pero no hay datos publicados de ejecucion en RTX u otras GPU de consumo.
+- Opciones de despliegue: `llama.cpp` y GGUF compatibles; el resto de runtimes (vLLM, Ollama, TGI) no estan verificados en la informacion disponible.
+- Latencia y rendimiento: en NPU, 660,7 ms de traduccion media y 627,7 ms hasta la primera burbuja para `v5`; 1.172,4 ms de traduccion media en CPU con `v3`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento declarado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| violet-translate-model Tier 2 | 0,47B (Q4_0) | No disponible | Traduccion ja-ko de manga en dispositivo | No disponible | GGUF en Hugging Face |
-| Qwen3-0.6B (base) | 0,6B | No disponible en esta ficha | LLM generalista multilingue | Apache 2.0 (segun el autor) | Hugging Face |
-| tencent/HY-MT1.5-1.8B (base Tier 1) | 1,8B | No disponible en esta ficha | Traduccion automatica | No disponible | Hugging Face |
-
-La ventaja del modelo frente a sus bases es la reduccion de vocabulario y la cuantizacion Q4_0, que disminuyen el tamano a 263,9 MiB (Tier 2) y 909,1 MiB (Tier 1) y permiten ejecucion movil; el coste es una especializacion fuerte en ja-ko que limita su uso generalista.
+| `hanyuec8/violet-translate-model` Tier 2 | 0,47B | no disponible (nombre `32k`) | chrF++ 23,35; 99,0 % alineacion; 660,7 ms por traduccion en NPU | no disponible | GGUF en Hugging Face |
+| `hanyuec8/violet-translate-model` Tier 1 | 1,64B | no disponible | no disponible | no disponible | GGUF en Hugging Face |
+| `Qwen/Qwen3-0.6B` (base) | 0,6B | no disponible | no disponible como traductor ja-ko | no disponible | Hugging Face |
+| `tencent/HY-MT1.5-1.8B` (base) | 1,8B | no disponible | no disponible | no disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Especializacion estrecha: el ajuste se centra en traduccion ja-ko de dialogos de manga; el rendimiento fuera de ese dominio no esta evaluado.
-- Licencia no disponible: no se indica licencia en el Hub ni en la model card, lo que impide confirmar si el uso comercial esta permitido; conviene verificar antes de integrarlo en produccion.
-- Herencia de licencias: al derivar de Qwen3-0.6B y HY-MT1.5-1.8B, las condiciones de los modelos base pueden aplicar y no se detallan.
-- Riesgo de alucinacion en traduccion: no se reportan metricas de fidelidad semantica mas alla de chrF++ (27,15), que es una metrica de solapamiento de caracteres y no garantiza correccion de contenido.
-- Cobertura de idiomas declarada (ja, ko, en, zh) sin evaluacion por idioma; el uso fuera de ja-ko no esta validado.
-- Contexto efectivo no documentado: la etiqueta `32k` del Tier 2 no aclara si es longitud de entrenamiento o ventana real de inferencia.
-- Datos de entrenamiento generados por profesores LLM: pueden introducir sesgos y errores sistematicos heredados de los modelos profesores.
-- Metricas de dispositivo limitadas a un unico terminal (Galaxy S25); el rendimiento en otros SoC o sin NPU puede diferir.
-- Sin soporte documentado de tool calling, agentes ni vision, lo que restringe su uso a tareas de traduccion y generacion de texto.
+- Sesgos: no se han publicado analisis de sesgos en la informacion disponible.
+- Riesgo de alucinacion: el autor reconoce que las lineas de titulo sinteticas con prefijo `■` pueden alucinar; las burbujas de dialogo normales se comportan limpiamente.
+- Fugas de formato: la version `v3` filtraba instrucciones del prompt en coreano (6 de 111 burbujas); `v5` lo corrige mediante el formato `qwen3_compact_v1`, pero cualquier cambio de prompt puede reintroducir el problema.
+- Cobertura de idioma: el entrenamiento declarado es japones coreano; aunque los metadatos listan `en` y `zh`, no hay evaluacion publicada para esas direcciones.
+- Rendimiento dependiente de la pagina: 667 ms de los 880 ms de delta entre `v5` y `v3` en 20 paginas provienen de una sola pagina densa (`P15`, 12 burbujas).
+- Licencia: no disponible en el Hub. Antes de uso comercial hay que contactar con el autor y verificar las licencias de los modelos base (`tencent/HY-MT1.5-1.8B` y `Qwen/Qwen3-0.6B`).
+- Validacion: solo hay 389 descargas y 0 likes, con una unica evaluacion interna de 300 bloques y 111 burbujas; conviene validar en un conjunto propio antes de produccion.
+- La cuantizacion `Q4_0` con `imatrix` es agresiva; el Tier 2 no dispone de variantes de mayor precision publicadas.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/hanyuec8/violet-translate-model
-- Tier 1 (GGUF): https://huggingface.co/hanyuec8/violet-translate-model/blob/main/tier1/hy-mt1.5-1.6b-cjk-en-base-q4_0.gguf
-- Tier 2 (GGUF): https://huggingface.co/hanyuec8/violet-translate-model/blob/main/tier2/qwen3-0.47b-jako-32k-q4_0.gguf
 - Manifiesto Tier 1: https://huggingface.co/hanyuec8/violet-translate-model/blob/main/tier1/model_manifest.json
 - Manifiesto Tier 2: https://huggingface.co/hanyuec8/violet-translate-model/blob/main/tier2/model_manifest.json
+- Pesos Tier 1: https://huggingface.co/hanyuec8/violet-translate-model/blob/main/tier1/hy-mt1.5-1.6b-cjk-en-base-q4_0.gguf
+- Pesos Tier 2: https://huggingface.co/hanyuec8/violet-translate-model/blob/main/tier2/qwen3-0.47b-jako-32k-q4_0.gguf
 - Modelo base Tier 1: https://huggingface.co/tencent/HY-MT1.5-1.8B
 - Modelo base Tier 2: https://huggingface.co/Qwen/Qwen3-0.6B
+- `llama.cpp`: https://github.com/ggml-org/llama.cpp

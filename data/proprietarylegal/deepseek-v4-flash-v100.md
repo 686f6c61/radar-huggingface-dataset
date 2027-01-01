@@ -2,115 +2,117 @@
 
 ## Resumen
 
-DeepSeek-V4-Flash-V100 es un repositorio de recetas de despliegue y parches para ejecutar el modelo DeepSeek-V4-Flash (un transformer disperso tipo MoE de 284B parametros totales y unos 13B activos) sobre ocho tarjetas NVIDIA V100-SXM2-32GB de 2017 mediante llama.cpp. No contiene pesos: los pesos son los ficheros GGUF de unsloth (`UD-Q4_K_XL`, 144 GiB en 5 shards), y lo que publica este repositorio son parches, notas de investigacion y mediciones.
+DeepSeek-V4-Flash-V100 es una receta de despliegue y un conjunto de parches para ejecutar el modelo DeepSeek-V4-Flash (284 000 millones de parametros totales, unos 13 000 millones activos) sobre tarjetas NVIDIA V100-SXM2-32GB de 32 GB mediante llama.cpp. Lo publica ProprietaryLegal (PLI Labs), el brazo de investigacion de Proprietary Legal, y su autor es Nick Mermiges, Esq. El repositorio no contiene pesos del modelo: contiene notas, parches, instrucciones de compilacion y mediciones realizadas el 7 de julio de 2026.
 
-El trabajo lo firma Nick Mermiges, fundador de PLI Labs (ProprietaryLegal), orientado a despliegue legal on-premises sobre hardware propio. Su relevancia es doble: por un lado documenta por primera vez mediciones de DeepSeek-V4-Flash en la generacion Volta (sm70), con 12,9 tok/s de generacion y 205-209 tok/s de lectura de prompt con 8K tokens de contexto; por otro, identifica y reporta el fallo de llama.cpp que hacia que el modelo devolviera texto incoherente con la cache K cuantizada (`--cache-type-k q8_0`) manteniendo un endpoint `/health` sano.
+El interes tecnico principal es doble. Por un lado, documenta por primera vez, segun el autor, mediciones publicadas de este modelo en GPU Volta (sm70), una generacion de hardware de 2017 que no suele recibir soporte optimizado. Por otro, identifica y explica un fallo de llama.cpp que provocaba respuestas incoherentes cuando la cache K se cuantizaba a `q8_0`: la rotacion aplicada a una cache KV cuantizada sacaba a DeepSeek-V4 de su atencion dispersa y lo llevaba a un camino alternativo con matematicas incorrectas. El fallo se reporto el 7 de julio de 2026 (issue #25382) y llama.cpp lo corrigio el mismo dia (PR #25202).
 
-El repositorio esta marcado como superseded: para DeepSeek-V4.1-Flash sobre ocho o doce V100 existen recetas posteriores (Volta 8X AmPLIfy y Volta 12X AmPLIfy).
+Los pesos utilizados son los ficheros GGUF de unsloth (`unsloth/DeepSeek-V4-Flash-GGUF`), en cuantizacion `UD-Q4_K_XL` (144 GiB repartidos en cinco shards). El modelo base, DeepSeek-V4-Flash, es de DeepSeek y se distribuye bajo licencia Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer disperso (sparse attention) tipo mixture-of-experts, segun la model card del modelo base |
-| Parametros totales | 284B |
-| Parametros activos | ~13B |
-| Longitud de contexto | 8192 tokens en la receta medida (`-c 8192`); limite maximo del modelo base: no disponible |
-| Tipos de cuantizacion | GGUF `UD-Q4_K_XL` (144 GiB, 5 ficheros) de unsloth; cache KV en f16 recomendada (q8_0 requiere llama.cpp posterior al 2026-07-07 o parches) |
-| Idiomas soportados | no disponible (la model card no los detalla) |
-| Licencia | Apache-2.0 (texto y parches del repositorio; el modelo base tambien es Apache-2.0) |
-| Formato de pesos | GGUF (no incluidos en este repositorio) |
+| Arquitectura | Transformer con atencion dispersa (sparse attention), segun la model card; detalles internos no disponibles |
+| Parametros totales | 284 000 millones (284B) |
+| Parametros activos | unos 13 000 millones (13B), lo que implica mezcla de expertos |
+| Longitud de contexto | 8192 tokens en la configuracion medida (`-c 8192`); maximo nativo no disponible |
+| Tipos de cuantizacion | `UD-Q4_K_XL` (144 GiB, 5 shards) medido; `UD-Q8_K_XL` referenciado en un informe de terceros; `q8_0` para cache KV (no recomendado sin el fix); `f16` para cache KV (recomendado) |
+| Idiomas soportados | no disponible |
+| Licencia | Apache-2.0 (codigo y parches de PLI Labs; modelo base Apache-2.0/MIT segun la model card) |
+| Formato de pesos | GGUF (no se incluyen pesos en este repositorio) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es DeepSeek-V4-Flash, de arquitectura transformer con atencion dispersa y diseno mixture-of-experts: 284B parametros en total con aproximadamente 13B activos por token. El repositorio no documenta datos de entrenamiento, numero de tokens, composicion del dataset ni si hubo RLHF o DPO; toda la informacion se centra en el servido en Volta.
+El modelo base DeepSeek-V4-Flash emplea atencion dispersa, un mecanismo que el repositorio describe como sensible a la rotacion de la cache KV: cuando llama.cpp cuantiza la cache K a `q8_0`, aplica una rotacion que en este modelo desvia la ejecucion hacia un camino alternativo de respaldo con matematicas erroneas, produciendo texto incoherente con el endpoint `/health` aun respondiendo como sano. El parche raiz desactiva esa rotacion para este modelo; el parche `patches-rotation-aware/` la implementa correctamente, con un coste aproximado del 6,8 % en velocidad de decodificacion.
 
-La innovacion tecnica documentada es de infraestructura, no de entrenamiento. Con una cache KV cuantizada, llama.cpp aplica una rotacion de la clave; en este modelo esa rotacion lo sacaba de su atencion dispersa a un camino de respaldo con matematicas incorrectas, produciendo texto incoherente en CPU y CUDA. La incidencia se reporto en llama.cpp el 2026-07-07 (issue #25382) y se corrigio ese mismo dia upstream (PR #25202). El repositorio incluye cuatro parches que desactivan la rotacion para este modelo, un conjunto experimental `patches-rotation-aware/` que hace la rotacion correctamente (un 6,8 % mas lento en decodificacion, con una sola ejecucion de prueba) y un experimento de tensor parallel (`patches-tensor-parallel/`) que carga en ocho tarjetas pero falla en un assert al empezar a generar.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni sobre si hubo RLHF, DPO u otras fases de ajuste. El repositorio tampoco describe innovaciones de entrenamiento del modelo base; su aportacion es de inferencia: soporte en sm70, gestion de cache KV cuantizada, pruebas de division por capas (`-sm layer`) y un experimento inacabado de paralelismo tensorial (`-sm tensor`), que falla con un assert al iniciar la generacion. llama.cpp incorpora soporte de paralelismo tensorial para este modelo desde el 24 de agosto de 2026 (PR #26490), aunque el autor no lo ha probado en V100.
 
 ## Capacidades
 
-- Generacion de texto en contexto largo: en las pruebas se recupera una frase exacta dentro de un prompt de unos 7.000 tokens.
-- Redaccion y cribado legal: el autor reporta una pantalla de redaccion legal con 6 aciertos de 6.
-- Ejecucion de inferencia en GPU Volta mediante llama.cpp compilado con `-DCMAKE_CUDA_ARCHITECTURES=70`.
-- Servido como endpoint HTTP con `/health` via `llama-server`.
-- Reparto por capas entre tarjetas (`-sm layer`) y FlashAttention (`-fa 1`) con cache KV en f16.
-- No hay evidencia en este repositorio de tool calling, function calling, agentes, capacidades multimodales ni soporte de audio: no disponible.
+- Generacion de texto en ingles, con redaccion juridica verificada en las pruebas del autor (pantalla de redaccion legal: 6 de 6 respuestas correctas).
+- Recuperacion exacta de informacion en contexto: en una prueba con un prompt de unos 7000 tokens, el modelo reprodujo palabra por palabra una frase contenida en el prompt.
+- Razonamiento de largo alcance dentro de la ventana configurada (8192 tokens en las mediciones).
+- Ejecucion en hardware Volta (V100) mediante llama.cpp con FlashAttention activado y cache KV en `f16`.
+- Capacidades de tool calling y function calling: no disponibles en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponibles.
+- Capacidades especiales (modo de pensamiento, vision, audio): no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Despliegue legal on-premises: el repo esta orientado a ejecutar un modelo de 284B sin salir de hardware propio, con pesos abiertos y licencia Apache-2.0, para organizaciones que no pueden enviar documentos a APIs externas.
-- Aprovechamiento de parques de V100 existentes: permite dar uso a tarjetas V100-SXM2-32GB de 2017 sin migrar a A100/H100, con 12,9 tok/s por peticion y una decodificacion predecible.
-- Revision de documentos extensos: con 8K de contexto y 205-209 tok/s de lectura de prompt, se pueden procesar contratos y escritos de miles de tokens y localizar pasajes concretos.
-- Redaccion asistida con verificacion posterior: el cribado legal 6/6 documentado sirve como base para borradores que un abogado revisa, no para salida automatica.
-- Reproduccion de incidencias de servido: los parches y `RESEARCH-NOTES.md` permiten a otros equipos diagnosticar cache KV cuantizada y atencion dispersa en llama.cpp.
-- Referencia para portar recetas a otras generaciones: el mismo patron (reparto por capas, FlashAttention, f16 en cache) se reutiliza en las recetas Volta 8X y 12X AmPLIfy para DeepSeek-V4.1-Flash.
-- Evaluacion interna de infraestructura: las cifras de escalado (10 tarjetas rinden casi igual y 14 caen a la mitad por trafico PCIe) sirven para dimensionar nodos antes de comprar hardware.
+- Redaccion juridica asistida en equipos propios: el autor valida el modelo en una prueba de redaccion legal (6 de 6 respuestas superadas) sobre GPU V100 ya amortizadas, lo que permite usarlo en entornos on-premises sin enviar documentos de clientes a la nube.
+- Recuperacion de citas exactas sobre contratos extensos: con 8192 tokens de contexto y recuperacion literal verificada en un prompt de unos 7000 tokens, es adecuado para localizar y reproducir clausulas concretas de un documento cargado en contexto.
+- Despliegue en centros de datos con hardware antiguo: organizaciones con granjas de V100-SXM2-32GB pueden servir un modelo de 284B (13B activos) sin renovar a A100/H100, usando la receta de compilacion con CUDA 12.6 y `CMAKE_CUDA_ARCHITECTURES=70`.
+- Procesamiento por lotes de documentos legales con throughput moderado: con lectura de prompts a 205-209 tok/s y generacion de 12,9 tok/s en un solo flujo, es adecuado para tareas asincronas donde la latencia no es critica.
+- Escaneo y triaje de expedientes: la ejecucion de capa dividida (`-sm layer`) permite repartir un GGUF de 144 GiB entre ocho tarjetas, habilitando pipelines internos de clasificacion y extraccion sin salida a internet.
+- Entornos sujetos a requisitos de residencia de datos: al ser Apache-2.0 y ejecutarse integramente en local con llama.cpp, encaja en casos con requisitos estrictos de confidencialidad.
+- Bancos de pruebas de inferencia en Volta: el repositorio y sus parches sirven para validar cuantizacion de cache KV y FlashAttention en sm70, por ejemplo en laboratorios de I+D que investigan el comportamiento de atencion dispersa.
 
 ## Benchmarks y rendimiento
 
-| Medicion (8x V100-SXM2-32GB, una peticion) | Resultado |
-|---|---|
-| Generacion | 12,9 tok/s |
-| Lectura de prompt de 8K tokens | 205 a 209 tok/s |
-| Escalado a 10 tarjetas | Aproximadamente igual |
-| Escalado a 14 tarjetas | Aproximadamente la mitad de velocidad (cruza entre placas por PCIe con mas frecuencia) |
-| Prueba funcional | Pantalla de redaccion legal 6 de 6; recuperacion literal de una frase en un prompt de unos 7.000 tokens |
-| Sobrecoste del parche de rotacion correcta | ~6,8 % mas lento en decodificacion |
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Las mediciones del autor, con llama-bench, 3 ejecuciones, reparto por capas, FlashAttention activo, cache KV en f16 y 245 W por tarjeta, son las siguientes:
 
-Condiciones: `llama-bench`, 3 ejecuciones, reparto por capas, FlashAttention activada, cache KV en f16, 245 W por tarjeta y `-b 2048 -ub 1024` para los 12,9 tok/s. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Prueba | Resultado |
+|---|---|
+| Generacion, un flujo, 8x V100 (prueba de 64 tokens) | 12,9 tok/s (con `-b 2048 -ub 1024`) |
+| Lectura de prompt de 8K tokens | 205-209 tok/s |
+| Generacion, prueba de 128 tokens, 8 tarjetas | 12,2 tok/s |
+| Generacion, prueba de 128 tokens, 10 tarjetas | 11,5 tok/s |
+| Generacion, prueba de 128 tokens, 14 tarjetas | 7,8 tok/s |
+| Pantalla de redaccion legal | 6 de 6 |
+| Recuperacion de frase exacta en prompt de ~7000 tokens | Superada |
+
+Un informe de terceros (issue #1 de Aion-Builders) con `UD-Q8_K_XL`, build 10216 de llama.cpp y 250 W por tarjeta reporta 24,2 tok/s en un flujo y hasta 441 tok/s en lectura; el autor no lo ha replicado.
 
 ## Requisitos de hardware
 
-- VRAM necesaria: pesos `UD-Q4_K_XL` de 144 GiB, que exigen el reparto entre varias tarjetas; con 8x V100-SXM2-32GB (256 GB) queda margen para cache KV.
-- GPUs recomendadas: 8x NVIDIA V100-SXM2-32GB, generacion Volta (sm70), compilando con `CMAKE_CUDA_ARCHITECTURES=70`.
-- Escalado: 10 tarjetas aportan poco o nada extra; 14 tarjetas rinden aproximadamente la mitad por el trafico PCIe entre placas.
-- Cabida en GPU consumer: no disponible con estos pesos; el modelo requiere 144 GiB solo en pesos, por lo que no entra en una GPU consumer individual.
-- Despliegue: llama.cpp (`llama-server`), con soporte de `-ngl 999`, `-sm layer`, `-fa 1`, `-b 2048`, `-ub 1024`, `-c 8192`. El tensor parallel en llama.cpp no esta operativo en este repositorio (falla en un assert).
-- Cache KV: f16 recomendada; q8_0 solo con llama.cpp posterior al 2026-07-07 o con los parches incluidos.
-- Latencia y throughput: 12,9 tok/s de generacion y 205-209 tok/s de lectura de prompt con 8K; no se publican percentiles de latencia ni prestaciones bajo concurrencia.
+- VRAM estimada: los pesos `UD-Q4_K_XL` ocupan 144 GiB, por lo que se necesitan al menos 8 tarjetas de 32 GB (8x V100-SXM2-32GB) para almacenar los pesos con resto para cache KV y buffers.
+- GPU recomendadas: el esqueleto de la receta es V100-SXM2-32GB; la documentacion no detalla otras GPU, aunque llama.cpp compilado con soporte CUDA puede ejecutarse en otras arquitecturas NVIDIA.
+- Compatibilidad consumer: no cabe en GPU de consumo con 24 GB (RTX 4090, por ejemplo) en la cuantizacion medida; no se han publicado pruebas en esas tarjetas.
+- Opciones de despliegue: llama.cpp con `llama-server`, compilado con `-DGGML_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=70`; se requiere la rama `ds4-volta-fix` o el build oficial con los parches equivalente del PR #25202.
+- Parametros recomendados: `-ngl 999 -sm layer -fa 1 -b 2048 -ub 1024 -c 8192 --cache-type-k f16 --cache-type-v f16`.
+- Throughput y latencia: 12,9 tok/s de generacion en un flujo y 205-209 tok/s de lectura de prompt en 8x V100; el parche de rotacion correcta anade un 6,8 % de coste en decodificacion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en V100 | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| DeepSeek-V4-Flash (este repo) | 284B totales, ~13B activos | 8192 en la receta | 12,9 tok/s generacion; 205-209 tok/s prompt | Apache-2.0 | GGUF en unsloth; parches y notas en este repo |
-| DeepSeek-V4.1-Flash-1017 (Volta 8X AmPLIfy) | no disponible | no disponible | Receta sucesora sobre 8x V100; sin cifras en la informacion disponible | no disponible | Repositorio GitHub enlazado |
-| DeepSeek-V4.1-Flash-1214 (Volta 12X AmPLIfy, NVFP4) | no disponible | no disponible | Receta sucesora sobre 12x V100; sin cifras en la informacion disponible | no disponible | Repositorio GitHub enlazado |
-| Modelos GGUF de llama.cpp sobre V100 en general | no disponible | no disponible | no disponible | Variable | Disponible |
+No se dispone de datos de rendimiento de modelos comparables en la informacion disponible. La tabla siguiente recoge unicamente los datos verificables del modelo base y su referencia de cuantizacion:
 
-La informacion proporcionada no incluye modelos comparables de otros fabricantes en la misma categoria y generacion de GPU.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Formato |
+|---|---|---|---|---|---|
+| DeepSeek-V4-Flash (base) | 284B totales / ~13B activos | no disponible | no disponible | Apache-2.0/MIT segun la model card | safetensors (base), GGUF (unsloth) |
+| DeepSeek-V4-Flash `UD-Q4_K_XL` (este repositorio) | 284B / ~13B | 8192 en mediciones | 12,9 tok/s en 8x V100 | Apache-2.0 | GGUF |
+| DeepSeek-V4.1-Flash-1214 (sucesor citado) | no disponible | no disponible | no disponible en esta ficha | no disponible | EXL3 / NVFP4 |
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos: sin descargar los GGUF de unsloth no es ejecutable.
-- Receta obsoleta: el propio autor la marca como superseded en favor de DeepSeek-V4.1-Flash con las recetas Volta 8X y 12X.
-- Los parches estan hechos para un branch de llama.cpp de julio de 2026 (commit `8e7f3c017`), no para versiones recientes.
-- Riesgo de salida incoherente con cache KV cuantizada en versiones antiguas de llama.cpp; se recomienda `--cache-type-k f16`.
-- El parche de rotacion correcta solo se valido con una ejecucion; el autor lo califica de no probado.
-- El tensor parallel esta sin terminar y aborta al generar.
-- Escalado no monotono: pasar de 10 a 14 tarjetas reduce el rendimiento a la mitad.
-- No hay datos de benchmarks estandar ni de sesgos del modelo base en la informacion disponible.
-- Requisitos de idioma y de contexto maximo del modelo base, no disponibles.
-- Nada de lo publicado constituye asesoramiento legal, segun el propio aviso del autor.
-- Licencia Apache-2.0 en el modelo base y en los parches; llama.cpp es MIT y los GGUF proceden de unsloth.
+- El repositorio no contiene pesos: hay que descargar los GGUF de `unsloth/DeepSeek-V4-Flash-GGUF` por separado y verificar los hashes LFS de los cinco shards antes de servir.
+- Sin el parche o con un llama.cpp antiguo, usar `--cache-type-k q8_0` produce texto incoherente con el endpoint sano; la alternativa es usar cache KV en `f16`.
+- El parche de rotacion correcta tiene una unica prueba de funcionamiento y el autor indica que no hay prueba concluyente; el parche de paralelismo tensorial no llega a generar texto.
+- La receta esta marcada como superseded: para DeepSeek-V4.1-Flash-1214 en V100 el autor remite a repositorios posteriores (V-8 y V-12).
+- El rendimiento de generacion empeora al anadir tarjetas en la configuracion medida: 12,2 tok/s con 8 frente a 7,8 tok/s con 14 en la prueba de 128 tokens.
+- Riesgo de alucinacion: no se han publicado evaluaciones de veracidad; las pruebas del autor son funcionales (redaccion legal y recuperacion literal), no de fiabilidad factual.
+- Sesgos: no disponibles en la informacion proporcionada.
+- Idiomas: no disponibles; las pruebas reportadas son en ingles.
+- Licencia: Apache-2.0 para los parches y textos, con llama.cpp bajo MIT; el modelo base figura como Apache-2.0/MIT en la model card, pero hay que verificar la licencia en el repositorio de DeepSeek antes de uso comercial.
+- No es asesoramiento legal.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/ProprietaryLegal/DeepSeek-V4-Flash-V100
-- Repositorio GitHub: https://github.com/ProprietaryLegal/deepseek-v4-flash-v100
+- Repositorio de la receta en Hugging Face: https://huggingface.co/ProprietaryLegal/DeepSeek-V4-Flash-V100
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash
-- Pesos GGUF (unsloth): https://huggingface.co/unsloth/DeepSeek-V4-Flash-GGUF
-- llama.cpp: https://github.com/ggml-org/llama.cpp
-- Issue #25382 (incidencia de cache K cuantizada): https://github.com/ggml-org/llama.cpp/issues/25382
-- PR #25202 (correccion upstream): https://github.com/ggml-org/llama.cpp/pull/25202
-- Confirmacion en build limpio (#26423): https://github.com/ggml-org/llama.cpp/issues/26423
-- Branch del parche: https://github.com/Mermiges/llama.cpp/tree/ds4-volta-fix
-- Branch de rotacion correcta: https://github.com/Mermiges/llama.cpp/tree/ds4-rotation-aware
-- Branch de tensor parallel: https://github.com/Mermiges/llama.cpp/tree/ds4-tensor-parallel
-- Receta sucesora Volta 8X: https://github.com/ProprietaryLegal/Volta-8X-AmPLIfy-DeepSeek-V4.1-Flash-1214-EXL3-8xV100-SXM2-PP2xTP4
-- Receta sucesora Volta 12X: https://github.com/ProprietaryLegal/Volta-12X-AmPLIfy-DeepSeek-V4.1-Flash-1214-NVFP4-12xV100-SXM2-PP3xTP4
-- Web de PLI Labs: https://proprietarylegal.ai
-- Labs: https://proprietarylegal.ai/labs.html
-- Investigacion: https://proprietarylegal.ai/research/index.html
-- GitHub del autor: https://github.com/ProprietaryLegal
-- Hugging Face del autor: https://huggingface.co/ProprietaryLegal
+- GGUF de unsloth: https://huggingface.co/unsloth/DeepSeek-V4-Flash-GGUF
+- Repositorio GitHub con benchmarks y herramientas: https://github.com/ProprietaryLegal/deepseek-v4-flash-v100
+- Informe de noviembre de 2026 sobre DeepSeek-V4.1-Flash-1017 en V100: https://github.com/ProprietaryLegal/deepseek-v4-flash-v100/blob/main/docs/v4.1-flash-1cat-vllm-2026-11-01.md
+- Sucesor V-8: https://github.com/ProprietaryLegal/V100-MegaSpeed-Honeypot-V-8-DeepSeek-V4.1-Flash-1214-EXL3-8x32GB-PP2xTP4
+- Sucesor V-12: https://github.com/ProprietaryLegal/V100-MegaSpeed-Honeypot-V-12-DeepSeek-V4.1-Flash-1214-NVFP4-12x32GB-PP3xTP4
+- Rama de parches: https://github.com/Mermiges/llama.cpp/tree/ds4-volta-fix
+- Rama de rotacion correcta: https://github.com/Mermiges/llama.cpp/tree/ds4-rotation-aware
+- Rama de paralelismo tensorial: https://github.com/Mermiges/llama.cpp/tree/ds4-tensor-parallel
+- Issue #1 con mediciones de terceros: https://github.com/ProprietaryLegal/deepseek-v4-flash-v100/issues/1
+- Issue de llama.cpp #25382: https://github.com/ggml-org/llama.cpp/issues/25382
+- PR de llama.cpp #25202: https://github.com/ggml-org/llama.cpp/pull/25202
+- Issue de llama.cpp #26423: https://github.com/ggml-org/llama.cpp/issues/26423
+- PR de llama.cpp #26490 (paralelismo tensorial): https://github.com/ggml-org/llama.cpp/pull/26490
+- Proyecto llama.cpp: https://github.com/ggml-org/llama.cpp
+- PLI Labs: https://proprietarylegal.ai/labs.html
+- Proprietary Legal: https://proprietarylegal.ai

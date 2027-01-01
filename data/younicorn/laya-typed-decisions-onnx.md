@@ -2,97 +2,95 @@
 
 ## Resumen
 
-`laya-typed-decisions-ONNX` es la distribucion en formato ONNX del modelo `convaiinnovations/laya-typed-decisions`, un clasificador de texto basado en ModernBERT orientado a "decisiones tipadas" (typed decisions) para observabilidad de agentes, procesamiento de facturas, incidentes de seguridad y atencion al cliente. El repositorio lo publica el usuario Younicorn y agrupa en un unico espacio todas las precisiones cuantizadas del modelo base, con grafo y pesos externos separados (`*.onnx` y `*.onnx_data`).
+`laya-typed-decisions-ONNX` es la distribucion en formato ONNX del modelo `convaiinnovations/laya-typed-decisions`, un clasificador de texto de la familia Laya (arquitectura ModernBERT) orientado a "typed decisions": la salida no es una etiqueta plana, sino una decision tipada y calibrada sobre entradas de sistemas (facturas, incidentes de seguridad, conversaciones de atencion al cliente, observabilidad de agentes). Lo publica el usuario Younicorn (variante "Youni Dynamic" de cuantizacion).
 
-El aporte principal no es un modelo nuevo, sino un empaquetado listo para produccion: cuatro variantes (fp16, q8f16 y dos cuantizaciones dinamicas propietarias "Youni Dynamic" de 5,3 y 4,5 bits en promedio) que reducen el peso desde 847 MB hasta 302 MB manteniendo una fidelidad de salida frente al grafo float32 de referencia entre 1,000 y 0,919 en similitud coseno. Esto permite ejecutar el clasificador tanto en GPU como en CPU, WebGPU y WASM, lo que lo hace util para despliegues en navegador y en entornos sin acelerador dedicado.
+El repositorio agrupa todos los grafos ONNX en un unico lugar, con pesos externos junto a cada fichero (`onnx/{componente}_{precision}.onnx` con sus `*.onnx_data`), de modo que cualquier programa de ONNX Runtime (Python, C++, C#, transformers.js) puede cargarlos sin conversion adicional. El interes inmediato es de despliegue: permite ejecutar el modelo en GPU, CPU, WebGPU y WASM con cuatro precisiones medidas y con fidelidad respecto al grafo de referencia en float32 documentada.
 
-El modelo base pertenece a la familia de "system-one" con calibracion RLCD (Reinforcement Learning from Calibrated Decisions), pensada para emitir decisiones clasificatorias calibradas y tipadas en lugar de texto libre. La licencia Apache 2.0 y la compatibilidad con Text Embeddings Inference y endpoints estandar facilitan su integracion en pipelines existentes.
+El modelo base es de tipo encoder (ModernBERT), por lo que el proceso es de clasificacion y no de generacion libre; el repo ocupa 3,3 GB e incluye las cuatro precisiones publicadas (de 847 MB a 302 MB por programa cargado).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (transformer encoder), exportado a ONNX |
+| Arquitectura | ModernBERT (encoder transformer), exportado a grafos ONNX |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | fp16, q8f16 (8 bits, computo fp16), yd-q4xf16 (5,3 bits promedio), yd-q4sf16 (4,5 bits promedio) |
-| Idiomas soportados | ingles (`en`) |
+| Longitud de contexto | no disponible (ModernBERT, sin cifra publicada en la informacion disponible) |
+| Tipos de cuantizacion | `fp16`, `q8f16` (8-bit), `yd-q4xf16` (Youni Dynamic, 5,3 bits de media), `yd-q4sf16` (Youni Dynamic, 4,5 bits de media) |
+| Idiomas soportados | ingles (`en` en la model card; los metadatos de la ficha indican "no disponibles") |
 | Licencia | Apache 2.0 |
 | Formato de pesos | ONNX con pesos externos (`*.onnx_data`) |
-| Tamano del repositorio | 3,3 GB |
-| Tarea (pipeline) | `text-classification` |
-| Modelo base | `convaiinnovations/laya-typed-decisions` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es ModernBERT, un encoder transformer con atencion de contexto largo y mejoras de eficiencia respecto a BERT clasico. El modelo se exporta a grafos ONNX por componente, de modo que cada programa de ONNX Runtime carga solo el grafo y los pesos que necesita (un decoder fusionado o su par separado, no ambos). Las variantes cuantizadas se generan a partir de un grafo float32 de referencia que no se publica; las que perdian calidad o no aportaban ganancia fueron descartadas segun la model card.
+El modelo base `convaiinnovations/laya-typed-decisions` es un encoder basado en ModernBERT etiquetado en la model card con los descriptores `system-one`, `calibrated-decisions`, `rlcd` y `typed-decisions`, lo que sugiere un entrenamiento orientado a decisiones calibradas (el componente "system one" frente a un posible componente deliberativo) y con RLCD (reinforcement learning from contrastive distillation) en la fase de ajuste. No se publican en la informacion disponible el numero de parametros, la longitud de contexto, el volumen de tokens de preentrenamiento ni la composicion del dataset.
 
-El modelo base se presenta como "system-one" con "calibrated decisions" y RLCD, lo que sugiere un ajuste orientado a producir decisiones de clasificacion calibradas y tipadas (typed decisions) en lugar de generacion libre. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases especificas de RLHF o DPO. Tampoco se documentan innovaciones de decodificacion especulativa ni atencion lineal propiamente dicha.
+La aportacion tecnica de este repositorio es la exportacion y cuantizacion: se conservan cuatro grafos ONNX con fidelidad coseno frente al grafo float32 de referencia medida sobre entradas reales, y las variantes que perdian calidad o no aportaban nada fueron eliminadas. Las cuantizaciones "Youni Dynamic" usan precision mixta por capa con 5,3 y 4,5 bits de media respectivamente, siempre con computo en float16.
 
 ## Capacidades
 
-- Clasificacion de texto con salidas tipadas y calibradas (typed decisions).
-- Observabilidad de agentes: categorizacion de trazas y eventos de agentes.
-- Procesamiento de facturas: clasificacion de documentos y campos de facturacion.
-- Gestion de incidentes de seguridad: triaje y clasificacion de alertas.
-- Atencion al cliente: clasificacion de intenciones y tickets.
-- Ejecucion en multiples entornos: GPU (CUDA), CPU, WebGPU y WASM mediante ONNX Runtime.
-- Compatibilidad con `onnxruntime-web` 1.30 o superior para WebGPU; WASM funciona desde cualquiera de las dos importaciones.
-- Compatibilidad con Text Embeddings Inference y endpoints estandar.
-- No se documentan capacidades de generacion de texto, codigo, matematicas, vision, audio ni tool calling: es un modelo exclusivamente de clasificacion.
+- Clasificacion de texto con salida tipada y calibrada (etiquetas y estructura, no texto libre).
+- Componentes especializados para dominios concretos: procesamiento de facturas, incidentes de seguridad, atencion al cliente y observabilidad de agentes.
+- Ejecucion en multiplos entornos mediante ONNX Runtime: Python, C++, C#, transformers.js, WebGPU y WASM.
+- Compatibilidad con Text Embeddings Inference y con endpoints compatibles (etiquetas `text-embeddings-inference`, `endpoints_compatible`).
+- Soporte multilingue: solo ingles.
+- Sin generacion de texto, tool calling ni razonamiento multi-paso en la informacion disponible.
 
 ## Casos de uso
 
-- Triaje de tickets de atencion al cliente: el modelo clasifica cada mensaje entrante en categorias tipadas y calibradas, lo que permite enrutar automaticamente a colas o agentes humanos segun la confianza de la decision.
-- Procesamiento de facturas: clasificacion de documentos y campos de facturacion dentro de un pipeline de extraccion, usando la variante `q8f16` (506 MB) para mantener fidelidad 1,000 frente a float32 en servidores con GPU modesta.
-- Observabilidad de agentes: categorizacion de trazas y eventos generados por agentes autonomos para detectar patrones de fallo o comportamientos anomalos en produccion.
-- Gestion de incidentes de seguridad: clasificacion de alertas y eventos de seguridad en tiempo real, aprovechando el rendimiento de ~49 ejecuciones por segundo en GPU (RTX 4070 Ti) para procesar volumenes altos.
-- Clasificacion en navegador: despliegue con WebGPU o WASM usando `onnxruntime-web` 1.30+, util para aplicaciones cliente que necesitan clasificar texto sin enviar datos a un servidor.
-- Clasificacion en entornos sin GPU: la variante `yd-q4sf16` (302 MB, 4,5 bits promedio) permite ejecutar el modelo en CPU con una fidelidad de 0,919 respecto a float32, adecuada para servidores ligeros o edge.
-- Filtrado y moderacion de contenido en pipelines de ingestion: uso de la variante `fp16` o `q8f16` como etapa de clasificacion previa a modelos generativos mayores.
+- Clasificacion de facturas en un pipeline de cuentas a pagar: cada documento extraido se envia al componente de facturas, que devuelve una decision tipada (por ejemplo, aceptar, revisar o rechazar) con calibracion explicita, lo que permite fijar umbrales de auto-aprobacion en funcion de la confianza.
+- Triage de incidentes de seguridad en un SOC: el componente de seguridad clasifica alertas entrantes en categorias tipadas, reduciendo el volumen que llega a analistas humanos y manteniendo trazabilidad de la decision.
+- Enrutado de conversaciones de atencion al cliente: el modelo asigna cada turno o conversacion a un tipo de caso y a una accion, y el caracter calibrado de la salida ayuda a derivar automaticamente a un agente humano los casos de baja confianza.
+- Observabilidad de agentes: clasificacion de trazas y decisiones de agentes LLM para etiquetar comportamientos (bucle, llamada correcta a herramienta, salida invalida) y alimentar paneles de calidad.
+- Clasificacion en el navegador con WebGPU o WASM: al no requerir backend, los grafos ONNX permiten filtrar y clasificar contenido en cliente con `onnxruntime-web` 1.30 o superior, evitando enviar datos sensibles a un servidor.
+- Clasificacion de bajo coste en CPU para lotes nocturnos: la precision `yd-q4sf16` (302 MB, 559 MB de memoria en carga ligera) cabe en un proceso de CPU y permite procesar volumen alto sin GPU dedicada.
+- Servicio de inferencia con Text Embeddings Inference: el repo es compatible con TEI y con endpoints compatibles, de modo que se puede desplegar como servicio de clasificacion detras de una API REST.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona metricas de fidelidad, velocidad y memoria medidas en una NVIDIA RTX 4070 Ti (12 GB) con un Intel i7-8700K y ONNX Runtime 1.29. La fidelidad es la similitud coseno de las salidas frente al grafo float32 en entradas reales (1 = identico). Una ejecucion ("run") es una llamada de todos los componentes sobre entradas grabadas.
+El autor publica mediciones de fidelidad, velocidad y memoria en una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29. La fidelidad es la similitud coseno frente al grafo float32 sobre entradas reales; una "run" es una llamada a todos los componentes con entradas grabadas.
 
-| Precision | Tamano | Ejecuta en | Fidelidad (vs float32) | Velocidad | Memoria |
+| Precision | Tamano | Ejecucion | Fidelidad vs float32 | Velocidad | Memoria |
 |---|---|---|---|---|---|
-| `fp16` | 847 MB | GPU, CPU, WebGPU, WASM | 1,000 | 50,4 runs/s (GPU) | 1.081 MB |
-| `q8f16` | 506 MB | GPU, CPU, WebGPU, WASM | 1,000 | 49,1 runs/s (GPU) | 791 MB |
+| `fp16` | 847 MB | GPU, CPU, WebGPU, WASM | 1.000 | 50,4 runs/s (GPU) | 1.081 MB |
+| `q8f16` | 506 MB | GPU, CPU, WebGPU, WASM | 1.000 | 49,1 runs/s (GPU) | 791 MB |
 | `yd-q4xf16` | 343 MB | GPU, CPU, WebGPU, WASM | 0,951 | 49,3 runs/s (GPU) | 629 MB |
 | `yd-q4sf16` | 302 MB | GPU, CPU, WebGPU, WASM | 0,919 | 48,5 runs/s (GPU) | 559 MB |
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+No se han publicado resultados de benchmarks academicos (MMLU, GLUE y similares) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: entre 559 MB y 1.081 MB de memoria de proceso en carga ligera, segun la precision (medido en RTX 4070 Ti). Un batch mayor o el pool de memoria por defecto de ONNX Runtime consume mas.
-- GPU recomendadas: el modelo cabe con holgura en cualquier GPU consumer moderna; las mediciones se hicieron en una RTX 4070 Ti (12 GB). Tambien es viable en GPUs de gama media y baja, e incluso en CPU.
-- Cabe en GPU consumer: si, en todas las variantes; la mas ligera (`yd-q4sf16`, 302 MB) es apta para GPUs con poca VRAM.
-- Opciones de despliegue: ONNX Runtime (Python, C++, C#), `onnxruntime-web` 1.30+ para WebGPU y WASM, Text Embeddings Inference y endpoints compatibles.
-- Latencia y throughput: ~48,5 a 50,4 ejecuciones por segundo en GPU (RTX 4070 Ti) segun la precision; no se reportan cifras de CPU ni de WebGPU/WASM.
-- Advertencia de compatibilidad: la importacion `onnxruntime-web/webgpu` (1.30+) es necesaria para las capas de 8 bits y para evitar salidas incorrectas en algunos grafos `fp16`; la importacion `onnxruntime-web` clasica mantiene el proveedor WebGPU antiguo y no carga `q8f16`, `yd-q4xf16` ni `yd-q4sf16`.
+- VRAM estimada: no se publica VRAM dedicada; la memoria del proceso en carga ligera va de 559 MB (`yd-q4sf16`) a 1.081 MB (`fp16`), y con el pool de memoria por defecto de ONNX Runtime o lotes mayores aumenta.
+- GPU utilizada en las mediciones: NVIDIA RTX 4070 Ti (12 GB). Funciona en cualquier GPU consumer actual mediante CUDA; las cifras de velocidad (48-50 runs/s) son de esa GPU.
+- CPU: las cuatro precisiones se anuncian como ejecutables en CPU; las mediciones de CPU no se detallan (el autor indica que solo midio cada precision en las condiciones para las que esta pensada).
+- Navegador: WebGPU y WASM requieren `onnxruntime-web` 1.30 o superior; con el import antiguo (`onnxruntime-web` plano) las capas de 8 bits no cargan y algunos grafos `fp16` dan salidas incorrectas.
+- Despliegue: ONNX Runtime (Python, C++, C#, transformers.js) y compatibilidad con Text Embeddings Inference y endpoints compatibles. vLLM, llama.cpp y Ollama no aplican a este formato y tipo de modelo.
+- Latencia y throughput: 48,5-50,4 runs/s en GPU segun precision (cada run ejecuta todos los componentes), segun las mediciones del autor.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento de tareas ni de especificaciones detalladas del modelo base (`convaiinnovations/laya-typed-decisions`) en la informacion proporcionada, por lo que no es posible comparar con alternativas de la misma categoria sin inventar cifras. Los unicos datos comparables son las cuatro precisiones del propio repositorio, resumidas en la tabla de benchmarks anterior. Comparativa con modelos externos: no disponible.
+| Modelo | Arquitectura | Contexto | Formatos | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `Younicorn/laya-typed-decisions-ONNX` | ModernBERT (encoder), clasificacion tipada | no disponible | ONNX (fp16, q8f16, 4-5 bits) | Apache 2.0 | Hugging Face, 90 descargas |
+| `convaiinnovations/laya-typed-decisions` | ModernBERT (encoder) | no disponible | pesos originales (no detallados) | Apache 2.0 | Hugging Face (modelo base) |
+| Clasificadores encoder tipo ModernBERT/BERT base | Transformer encoder | tipicamente 512-8192 tokens segun variante; no disponible para este modelo | safetensors, ONNX | variada | amplia |
+
+La comparacion cuantitativa frente a alternativas extremas no esta disponible en la informacion proporcionada; como ventaja verificada, este repo es el unico del modelo base que ofrece todos los grafos ONNX en un solo lugar con fidelidad medida.
 
 ## Limitaciones y advertencias
 
-- Idioma: el modelo solo soporta ingles (`en`); no se garantiza rendimiento en castellano ni en otros idiomas.
-- Tarea restringida: es un clasificador de texto, no un modelo generativo; no sirve para generacion, codigo, matematicas ni razonamiento abierto.
-- Alucinacion: como clasificador, el riesgo se manifiesta como etiquetas erroneas o mal calibradas, no como texto inventado; no se documentan tasas de error por tarea.
-- Fidelidad reducida en cuantizacion: `yd-q4xf16` (0,951) y `yd-q4sf16` (0,919) degradan la salida frente a float32; para aplicaciones sensibles a la calibracion conviene usar `fp16` o `q8f16` (fidelidad 1,000).
-- Grafo float32 no publicado: la referencia de maxima precision no esta disponible en el repositorio, lo que limita la reproducibilidad exacta de las mediciones de fidelidad.
-- Compatibilidad WebGPU: requiere `onnxruntime-web` 1.30 o superior; versiones anteriores pueden cargar mal las capas de 8 bits o producir salidas incorrectas en `fp16`.
-- Memoria: las cifras de memoria son en carga ligera; batches mayores o el pool por defecto de ONNX Runtime incrementan el consumo.
-- Licencia: Apache 2.0, permisiva para uso comercial, con las obligaciones habituales de atribucion y aviso de licencia.
-- No se documentan sesgos conocidos ni evaluaciones de robustez en la informacion disponible.
+- Solo soporta ingles; el uso con castellano u otros idiomas no esta garantizado.
+- Es un clasificador, no un generador: no sirve para generacion de texto, codigo ni dialogos, solo para decisiones etiquetadas y tipadas.
+- Riesgo de alucinacion no aplica en el sentido generativo, pero si el de clasificaciones incorrectas: las precisiones `yd-q4xf16` y `yd-q4sf16` bajan la fidelidad a 0,951 y 0,919, respectivamente, por lo que no son intercambiables con `fp16` en decisiones sensibles.
+- Los datos de memoria y velocidad son de una unica configuracion (RTX 4070 Ti, ONNX Runtime 1.29) y con carga ligera; no representan el comportamiento en produccion con lotes grandes.
+- Los grafos float32 de referencia no se publican, por lo que no es posible reproducir la fidelidad medida por el autor.
+- No se documentan numero de parametros, longitud de contexto ni datos de entrenamiento, lo que dificulta evaluar sesgos y robustez.
+- En navegador, los grafos de 8 bits exigen `onnxruntime-web` 1.30 o superior con el import `/webgpu`; versiones inferiores fallan o dan salidas incorrectas.
+- Licencia Apache 2.0: permite uso comercial sin regalias, pero conviene revisar los terminos del modelo base `convaiinnovations/laya-typed-decisions` por si anaden restricciones especificas; no se detallan en la informacion disponible.
+- El repositorio tiene 90 descargas y 0 likes: validacion externa minima.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Younicorn/laya-typed-decisions-ONNX
+- Repositorio ONNX: https://huggingface.co/Younicorn/laya-typed-decisions-ONNX
 - Modelo base: https://huggingface.co/convaiinnovations/laya-typed-decisions
-- ONNX Runtime Web (WebGPU/WASM): no disponible en la informacion proporcionada
-- Paper, blog o demo: no disponible en la informacion proporcionada

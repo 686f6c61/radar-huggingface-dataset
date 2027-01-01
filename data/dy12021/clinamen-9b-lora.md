@@ -2,102 +2,108 @@
 
 ## Resumen
 
-Clinamen 9B LoRA es un adaptador LoRA de bajo rango publicado por el usuario dy12021 sobre el modelo base `unsloth/Qwen3.5-9B-Base`. No es un modelo completo, sino un conjunto de pesos PEFT de 18,16 MB que se monta sobre el decodificador de texto de Qwen3.5-9B con el fin de especializarlo en escritura creativa en chino: convertir un tema o una propiedad concreta en asociaciones practicas o en una linea de descriptores de direccion artistica para ilustracion y animacion por codigo.
+Clinamen 3.0 · LoRA es un conjunto de adaptadores PEFT de bajo rango (LoRA) publicado por el usuario dy12021 sobre el modelo Qwen3.5-9B de Alibaba. No es un modelo completo, sino una coleccion de 19 adaptadores de texto y 3 cabezas visuales de preferencia de rango bajo que se montan sobre dos variantes del modelo base: `unsloth/Qwen3.5-9B-Base` (modelo de continuacion de texto) y `Qwen/Qwen3.5-9B` (version instruida). La propuesta es un flujo de trabajo creativo en chino para direccion artistica, diseno de planos y generacion de prompts para animacion por codigo ("code2video").
 
-El modelo resuelve un problema muy acotado: la generacion de "estilo" y asociaciones creativas con formato estricto (una sola linea, entre 5 y 9 grupos separados por comas, sin anadir objetos ajenos a la escena). Para ello se entrena un adaptador pequeno sobre las capas 24 a 31 del transformer, con 4.538.368 parametros entrenables, y se complementa con un script de decodificacion que controla el rango de muestreo del primer token de la respuesta.
+El adaptador de la raiz (v1) convierte una "senal" o idea inicial en asociaciones practicas y lineas de direccion de arte en texto chino; el resto de adaptadores cubren etapas posteriores como la destilacion de impresiones sensoriales, la asignacion de estilo por plano, el mapeo de acciones a curvas de control y la revision de planes. Las cabezas visuales (`visual/eye02`, `visual/eye01`, `visual/eye02-r8`) puntuan imagenes o fotogramas renderizados para comparar variantes del mismo tema, pero no generan ni renderizan multimedia.
 
-Su relevancia es metodologica mas que de escala: demuestra que un adaptador de ~4,5 M de parametros, entrenado con 240 ejemplos sinteticos en chino y en dos RTX 3080 de 20 GB, puede triplicar la tasa de cumplimiento de restricciones literales frente al modelo base (239/300 frente a 128/300 en su evaluacion interna). El repositorio se creo el 27 de diciembre de 2026 y no registra descargas ni "likes" en el momento de la consulta.
+El proyecto es de caracter experimental y de investigacion: el repositorio pesa 0,3 GB, registra 20 descargas y no declara licencia. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible; las unicas metricas son las de las cabezas visuales entrenadas sobre datos de feedback humano de Rapidata.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre decoder transformer Qwen3.5 (clase `Qwen3_5ForCausalLM`); 42 modulos LoRA en proyecciones de atencion y MLP de las capas 24 a 31 |
-| Parametros totales | No disponible para el adaptador en conjunto; el adaptador tiene 4.538.368 parametros entrenables en 84 tensores FP32. Parametros del modelo base: no disponible (denominacion comercial 9B) |
-| Parametros activos | No aplica (no es MoE segun la informacion disponible) |
+| Arquitectura | LoRA (PEFT) sobre Qwen3.5-9B, transformer causal con decoder de texto; cabezas visuales de preferencia de bajo rango con codificador visual de la version instruida |
+| Parametros totales | No disponible para el adaptador; el modelo base Qwen3.5-9B tiene 9.000 millones (segun nombre del modelo) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible; el ejemplo de carga usa BF16 y el adaptador se entrenó con pesos FP32. No se documentan versiones GGUF ni cuantizadas |
-| Idiomas soportados | Chino (`zh`) |
-| Licencia | No disponible (la model card no declara licencia) |
-| Formato de pesos | Safetensors (PEFT), con ficheros `adapter_*` y configuracion; libreria `peft` |
-
-Configuracion del adaptador: LoRA con rank 8, alpha 16 y dropout 0. Entorno de entrenamiento y recarga declarado: Python 3.11, PyTorch 2.11.0, Transformers 5.15.0, PEFT 0.19.1, Accelerate 1.12.0 y Safetensors 0.8.0.
+| Tipos de cuantizacion | No disponible (los adaptadores LoRA se publican en safetensors; la cuantizacion depende del modelo base) |
+| Idiomas soportados | Chino (zh) |
+| Licencia | No disponible |
+| Formato de pesos | safetensors (PEFT LoRA); la cabezas visuales usan lector propio de Clinamen |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se anade a un decodificador transformer denso de la familia Qwen3.5, cuya clase de carga debe ser `Qwen3_5ForCausalLM` para que PEFT coincida con las rutas de modulos entrenadas. Se insertan 42 modulos LoRA (rank 8, alpha 16) exclusivamente sobre proyecciones de atencion y de MLP de las capas 24 a 31, dejando congelado el resto del modelo en BF16. El repositorio no aporta detalles adicionales sobre atencion, dimensiones de cabeza, tokenizador ni ventana de contexto del modelo base.
+Clinamen no entrena un modelo desde cero: publica adaptadores LoRA de rango 8 (rango 4 en `visual/eye02`) sobre dos variantes del modelo Qwen3.5-9B. Las 19 adaptaciones de texto se organizan en etapas encadenadas con propositos diferenciados: la raiz (v1, 18,16 MB) opera sobre el modelo Base para extraer senales de todo el vocabulario y proponer asociaciones creativas; `adapters/impression02`, `art` y `frame` operan sobre la version instruida para destilar la senal en tacto, ritmo y color, asignar estilos por plano y dirigir la direccion artistica; `adapters/bind` asocia acciones con curvas de control de imagen; y `adapters/prompt` y `review` generan y revisan planes ejecutables para video, desarrollo interactivo y animacion por codigo. Cada adaptador debe cargarse por separado sobre la variante de base indicada en el manifiesto `adapters.json`; el autor advierte explicitamente de que no deben fusionarse sobre un mismo modelo base.
 
-Los datos son sinteticos y en chino, generados con Codex y divididos por familias de escenarios: 144 ejemplos de generacion directa y 96 ejemplos emparejados de extraccion de propiedades en el conjunto de entrenamiento, y 60 ejemplos en el conjunto de desarrollo. El entrenamiento se hizo con AdamW (learning rate 0,0001, weight decay 0,01), batch global 8, semilla 83 y 3 epocas sobre 2 x RTX 3080 de 20 GB. La seleccion de checkpoint se hizo por la log-verosimilitud negativa media de los tokens de respuesta en desarrollo, que bajo de 4,065 a 3,324 al elegir la epoca 2. No se documenta RLHF, DPO ni reward modeling. El Proyecto se apoya en un "Agent Skill" externo (directorio `skills/clinamen`) que implementa en tiempo de inferencia el muestreo de nucleo sobre vocabulario valido y la extraccion uniforme del primer token de la respuesta entre los rangos 5 y 20; cargar el adaptador directamente con PEFT no activa esas estrategias.
+El entrenamiento de las cabezas visuales se realizo sobre 14.215 pares de comparacion derivados de un subconjunto filtrado, escalado, deduplicado y agrupado por texto del dataset *Text-to-SVG Human Feedback Benchmark* de Rapidata (CC BY 4.0), con una evaluacion externa no usada para seleccion de epocas sobre *2k Ranked Images* (Apache 2.0). La seleccion de la configuracion de 64 dimensiones y rango 4 de `eye02` se hizo segun la entropia cruzada de validacion. No se documentan el numero de tokens de entrenamiento, la composicion del dataset de texto, ni si se emplearon RLHF o DPO en las adaptaciones textuales. El directorio `archive/` contiene pesos de experimentos antiguos y pruebas de humo que solo tienen valor de reproduccion.
 
 ## Capacidades
 
-- Generacion de texto creativo en chino: asociaciones practicas a partir de un tema y una propiedad transferible.
-- Direccion artistica en una linea: genera entre 5 y 9 grupos visuales separados por comas, orientados a ilustracion y a animacion por codigo.
-- Extraccion de propiedades: el entrenamiento incluye 96 ejemplos emparejados de extraccion de atributos transferibles a partir de una escena.
-- Cumplimiento de formato y restricciones literales: la evaluacion mide la generacion de una primera linea con el patron y las exclusiones indicadas en el prompt (por ejemplo, "排除植被").
-- Decodificacion controlada: el flujo del skill permite fijar temperatura, top-p y rango de ranked sampling para el primer token.
-- No se documentan capacidades de tool calling, function calling, uso de agentes, razonamiento multi-paso, vision, audio ni modo de pensamiento.
+- Generacion de texto en chino orientada a escritura creativa y direccion de arte.
+- Extraccion de senales y asociaciones creativas a partir de una idea o tema, con propuestas concretas de aplicacion.
+- Destilacion de impresiones en dos pasos: primero tacto, ritmo y color; despues transferencia a un estilo o metodo de pintura.
+- Asignacion de estilo por plano y direccion artistica de la imagen completa.
+- Mapeo de acciones de la imagen a curvas de control de animacion.
+- Generacion de planes ejecutables para video, desarrollo web interactivo y animacion por codigo (`code2video`).
+- Revision de planes textuales intercambiando el orden de generacion.
+- Puntuacion comparativa de imagenes y fotogramas renderizados por parte de las cabezas visuales (maximo 9 fotogramas por video).
+- Soporte de tool calling o function calling: no disponible en la documentacion.
+- Capacidades de agentes y razonamiento multipaso: uso previsto dentro de un flujo de agentes (Clinamen como "skill"), pero sin soporte de tool calling documentado.
+- Capacidades multilingues: solo chino declarado.
+- Capacidades especiales: etiquetas think no mencionadas en la model card; no hay modo de pensamiento documentado.
 
 ## Casos de uso
 
-- Direccion de arte para ilustracion: dado un tema y una propiedad visual, obtener de una sola pasada una linea de descriptores cromaticos y de textura (el ejemplo de la model card devuelve "赭红岩壁，灰白薄层，错边细缝，硬边投影，暖黄斜光") que se pasa tal cual a un ilustrador o a un modelo de generacion de imagen.
-- Animacion por codigo: generar lineas de estilo de 5 a 9 antecedentes para sketches tipo p5.js, Processing o shaders, donde una frase corta define paleta, trazo y composicion para un renderizador externo.
-- Ideacion de contenidos divulgativos: el primer ejemplo del skill usa el tema "como conseguir que los nuevos companeros se atrevan a preguntar" para producir asociaciones utiles como punto de partida de guiones o articulos.
-- Fomento de defectos creativos dirigidos: la extraccion de propiedades permite extraer un atributo transferible de una imagen de referencia y reutilizarlo en una escena completamente distinta ("error de alineacion de capas" transplantado a un acantilado), lo que resulta util en ejercicios de diseno o talleres visuales.
-- Generacion de variantes con control de novedad: el muestreo uniforme entre los rangos 5 y 20 del primer token evita la salida dominante y entrega alternativas menos obvias para un mismo prompt, util en fases de brainstorming de campaña.
-- Filtrado previo de descriptores en pipeline de produccion: por su tamano reducido (adaptador de 18,16 MB) puede cargarse sobre el decodificador base ya desplegado y usarse como preprocesador de prompts de imagen o de animacion antes de pasarlos al renderizador final.
-- Referencia metodologica para especializacion por dominio: es un caso reproducible de fine-tuning con LoRA r=8 sobre un modelo 9B con 240 ejemplos sinteticos y seleccion por NLL de tokens de respuesta, util como plantilla para proyectos propios de formato estricto.
+- Direccion de arte para ilustracion editorial: el adaptador raiz convierte una premisa en atributos visuales concretos (por ejemplo, "bordes escalonados de laminas de roca") y `art`/`frame` los traducen en instrucciones de estilo por plano.
+- Generacion de prompts para animacion por codigo: `prompt` escribe planes ejecutables para animaciones generadas por codigo y `review` revisa el resultado intercambiando el orden de generacion, lo que permite disponer de dos versiones escritas a comparar antes de renderizar.
+- Diseno de guiones visuales para video: `impression02` destila sensaciones (tacto, ritmo, luz) a partir de una idea y `frame` da la direccion artistica del plano completo, delegando el renderizado en un artista o herramienta externa.
+- Control de animacion mediante curvas: `bind` traduce una accion descrita a una curva de variacion de la imagen, util para herramientas de animacion que ya dispongan de un interpretador de curvas.
+- Seleccion de variantes renderizadas: `eye02` compara hasta 9 fotogramas por video o una imagen por candidato y produce un ranking relativo para el mismo texto, util en pipelines donde un renderizador genera varias propuestas por prompt.
+- Prototipado de interfaz interactiva con animacion: `prompt` puede escribir el plan de un desarrollo web interactivo con animaciones, que un desarrollador o agente implementa despues.
+- Reproduccion y auditoria de experimentos: los pesos de `archive/` permiten replicar rondas de entrenamiento y validar pipelines de formacion o reanudacion, sin uso en produccion.
 
 ## Benchmarks y rendimiento
 
-Evaluacion interna del autor: 60 prompts con 40 familias de escenarios, 5 semillas por prompt, contando el numero de primeros-token/lineas que cumplen el formato y las restricciones literales. Ambas ramas usaron el mismo prompt, las mismas plantillas y el mismo procedimiento de decodificacion heredado; no se usaron ranker ni juez. La comparativa es anterior al muestreo de vocabulario abierto del skill actual.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Las unicas metricas publicadas corresponden a las cabezas visuales de preferencia:
 
-| Tarea | Base | Clinamen v1 |
-|---|---:|---:|
-| Direccion artistica para ilustracion | 53/100 | 89/100 |
-| Direccion artistica para animacion | 64/100 | 88/100 |
-| Asociacion creativa | 11/100 | 62/100 |
-| Total | 128/300 | 239/300 |
+| Cabeza visual | Conjunto | Acuerdo con preferencia humana |
+|---|---|---|
+| eye02 (64 dims, rango 4) | Prueba de nuevos textos (17 textos) | 68,75% |
+| eye02 (64 dims, rango 4) | Escenas apartadas (17 textos) | 70,20% |
+| eye02-r8 (rango 8, mismo dato) | Prueba de nuevos textos | 69,36% |
+| eye02-r8 (rango 8, mismo dato) | Escenas apartadas | 71,18% |
 
-No hay resultados publicados de MMLU, HumanEval, GSM8K ni de ningun benchmark estandar en la informacion disponible.
+El autor advierte de que estos resultados no demuestran que la cabeza de menor rango sea mas precisa ni que el juicio estetico sea fiable en todos los escenarios de video.
 
 ## Requisitos de hardware
 
-- El adaptador requiere descargar el modelo base aparte, por lo que los requisitos dominantes son los de `unsloth/Qwen3.5-9B-Base`.
-- Entrenamiento: 2 x RTX 3080 de 20 GB, batch global 8, BF16 con decodificador congelado y adaptador en FP32.
-- Inferencia: la model card indica una tarjeta CUDA compatible con BF16; no se publica la VRAM medida de inferencia ni cifras de latencia o throughput.
-- GPU recomendadas: tarjetas con al menos 20 GB de VRAM coherentemente con el entorno de entrenamiento (RTX 3080 20 GB, A100, H100); no se especifica un minimo exacto.
-- Opciones de despliegue: carga directa con Transformers (`Qwen3_5ForCausalLM`) mas `PeftModel`, o el flujo de "Agent Skill" del repositorio GitHub que aplica su propio muestreo; llama.cpp, Ollama, vLLM y TGI no estan documentados para este adaptador.
-- No se documenta la existencia de una version cuantizada que pudiera reducir la huella de memoria.
+- VRAM estimada: no disponible en la informacion proporcionada. Depende del modelo base de 9.000 millones de parametros sobre el que se monta el adaptador; orientativamente, en FP16 el base ocupa unos 18 GB y en cuantizacion de 4 bits, unos 5-6 GB (estimacion general para un transformer de 9B, no publicada por el autor).
+- GPU recomendadas: no disponibles en la documentacion; el modelo base es compatible con GPU de 24 GB (RTX 4090, A5000) en cuantizacion de 4 bits y con A100/H100 para cargas mayores.
+- Cabe en GPU de consumo: no confirmado por el autor; por tamano del base seria posible en RTX 4090 con cuantizacion.
+- Opciones de despliegue: PEFT con `transformers` sobre `Qwen3_5ForCausalLM` para el adaptador raiz; los adaptadores de subdirectorio usan `Qwen/Qwen3.5-9B`; las cabezas visuales requieren el lector propio de Clinamen, no PEFT. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos para comparar el adaptador con modelos de distinto tamano, cuantizaciones o fusiones LoRA. Los unicos elementos comparables presentes son el modelo base y el propio adaptador en sus dos configuraciones de decodificacion, cubiertos en la seccion de benchmarks.
+| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Clinamen-9B-LoRA | LoRA sobre Qwen3.5-9B | 9B base + adaptadores LoRA | No disponible | Sin benchmarks estandar; 68,75-70,20% de acuerdo en preferencia visual | No disponible | Hugging Face y ModelScope |
+| Qwen/Qwen3.5-9B | Modelo base instruido | 9B | No disponible | No disponible | No disponible | Hugging Face |
+| unsloth/Qwen3.5-9B-Base | Modelo base de continuacion | 9B | No disponible | No disponible | No disponible | Hugging Face y ModelScope |
+| Otros LoRA creativos sobre Qwen3.5-9B | Adaptadores comunitarios | 9B base + LoRA | No disponible | No disponible | No disponible | No disponible |
 
-| Modelo | Base | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---:|---|
-| Clinamen 9B LoRA (v1) | Qwen3.5-9B-Base | 4.538.368 entrenables en adaptador | No disponible | No disponible | Hugging Face y ModelScope |
-| unsloth/Qwen3.5-9B-Base | Modelo completo | 9B (denominacion) | No disponible | No disponible | Hugging Face y ModelScope |
-| Alternativas de escritura creativa en chino | No disponible | No disponible | No disponible | No disponible | No disponible |
+Los modelos base comparten tamano y origen con Clinamen, por lo que la comparativa significativa es frente a adaptadores equivalentes sobre el mismo base. No se han identificado en la informacion disponible otros adaptadores comparables con datos publicados.
 
 ## Limitaciones y advertencias
 
-- La model card reconoce que las asociaciones bien formadas pueden resultar forzadas o poco naturales, y que los descriptores visuales pueden introducir objetos ajenos a la escena.
-- Temperaturas altas o la exclusion persistente de los tokens mas probables pueden romper el formato de salida.
-- No se ha realizado evaluacion de preferencia humana; los resultados de la tabla miden solo formato y restricciones literales.
-- El modelo esta entrenado y orientado solo a chino; no se documenta rendimiento en otros idiomas.
-- La licencia no esta declarada en el repositorio, lo que impide evaluar su uso comercial sin consultar con el autor y con la licencia del modelo base.
-- El adaptador no funciona por si solo: requiere `unsloth/Qwen3.5-9B-Base` y la clase de carga `Qwen3_5ForCausalLM`; usar otra clase puede provocar que PEFT no encuentre los modulos.
-- Las instrucciones de decodificacion del skill (top-p, rango uniforme de 5 a 20 en el primer token) no se aplican al cargar solo el adaptador; sin ellas el comportamiento distara de la evaluacion descrita.
-- No hay datos publicados sobre sesgos sociales, alucinacion medida, rendimiento en contextos largos ni latencia en produccion.
-- El proyecto declara pesar los cuatro shards del modelo base mediante SHA-256 en dos revisiones fijadas, pero la reproducibilidad final depende de fijar tambien las versiones de Transformers y PEFT indicadas.
-- Publicado el 27 de diciembre de 2026, con cero descargas y cero "likes": no existe validacion de la comunidad.
+- Proyecto experimental de investigacion: 20 descargas, 0 likes y sin licencia declarada; el uso comercial no esta autorizado de forma explicita.
+- Cada adaptador esta ligado a una variante concreta del modelo base (`Base` o instruida) y no deben fusionarse todos en un mismo base; cargar un adaptador con el base equivocado provoca errores de rutas de modulos en PEFT.
+- Solo soporta chino; el contenido en otros idiomas no esta garantizado.
+- Las salidas son texto; el modelo no genera, renderiza ni evalua narrativa y movimiento continuo por si mismo. El autor indica que los elementos originales pueden reaparecer indirectamente por asociacion y que es necesaria revision humana de las imagenes antes del render final.
+- Las cabezas visuales solo ofrecen un ranking relativo para variantes del mismo prompt y no pueden evaluar narrativa ni accion continua; sus resultados se basan en 17 textos independientes por conjunto de prueba, muestra insuficiente para conclusiones generales.
+- Riesgo de alucinacion en las asociaciones creativas y en los planes ejecutables sin validacion externa.
+- Sesgos conocidos: no documentados.
+- Las cabezas visuales emplean datasets de terceros (Rapidata) que no se redistribuyen; el modelo base tampoco se incluye en el repositorio y debe descargarse aparte.
+- Los pesos de `archive/` (incluidas pruebas de humo) son solo para reproduccion y no deben usarse en produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dy12021/Clinamen-9B-LoRA
 - Modelo en ModelScope: https://modelscope.cn/models/dy12021/Clinamen-9B-LoRA
-- Repositorio del proyecto y skill: https://github.com/dy12021/clinamen
-- Directorio del Agent Skill: https://github.com/dy12021/clinamen/tree/main/skills/clinamen
-- Modelo base en Hugging Face (revision fija): https://huggingface.co/unsloth/Qwen3.5-9B-Base/tree/641267280e8641ddcc70365a45b702d8396a37bf
-- Modelo base en ModelScope: https://modelscope.cn/models/unsloth/Qwen3.5-9B-Base
+- Repositorio GitHub: https://github.com/dy12021/clinamen
+- Guia de uso: https://github.com/dy12021/clinamen/blob/main/USAGE.md
+- Modelo base instruido: https://huggingface.co/Qwen/Qwen3.5-9B
+- Modelo base de continuacion: https://huggingface.co/unsloth/Qwen3.5-9B-Base
+- Revision fijada del base: https://huggingface.co/unsloth/Qwen3.5-9B-Base/tree/641267280e8641ddcc70365a45b702d8396a37bf
+- Dataset de evaluacion visual: https://huggingface.co/datasets/Rapidata/text-to-svg-human-feedback-benchmark
+- Dataset de evaluacion externa: https://huggingface.co/datasets/Rapidata/2k-ranked-images-open-image-preferences-v1

@@ -2,101 +2,99 @@
 
 ## Resumen
 
-Cymatic v3.0.0 es una arquitectura experimental de inteligencia artificial desarrollada por Christopher Adam Smith (Rabbicorn) que propone un enfoque poco convencional: un nucleo resonador toroidal congelado (la "mente") acoplado a una biblioteca externa portatil de crecimiento indefinido en formato `.cym` y una "boca" de 30 millones de parametros con atencion local estricta. El modelo completo declara unos 128 millones de parametros activos y menos de 0,3 GB de pesos en BF16, disenado para ejecutarse en CPU, Apple Silicon (MPS) o CUDA con solo PyTorch y NumPy.
+Cymatic v4.0.0 es un modelo de lenguaje y razonamiento de 125 millones de parámetros desarrollado por Christopher Adam Smith (Rabbicorn), diseñado para ser lo bastante pequeño como para entrenarse y ejecutarse en un equipo doméstico. Su rasgo diferencial es una arquitectura de transformer recurrente con bucle ("looped transformer"): un mismo bloque compartido se ejecuta entre 1 y 8 veces por token, de modo que los tokens más difíciles reciben más cómputo efectivo mediante una puerta de energía adaptativa.
 
-La propuesta tecnica se centra en el aprendizaje continuo sin olvido catastrofico ("zero-forgetting"): el nucleo permanece congelado y la memoria nueva se acumula en la biblioteca `.cym`, lo que permite fusionar instancias de forma conmutativa y sin perdida de recuperacion frente a FP32. Incluye innovaciones como una fibra espinorial `SU(2)` acoplada a un resonador `U(1)`, enmascaramiento por automata finito para JSON Schema y un entrenador GRPO con congelacion asimetrica.
+El núcleo combina atención sin codificación posicional (NoPE), recurrencia de cuaterniones o espinores 4D, una capa residual cimática de 128 dimensiones basada en la proporción áurea y un pequeño espacio de trabajo ("scratchpad") por token de 4 x 128 que se lee y escribe entre iteraciones. Se entrenó íntegramente en un equipo con 6 tarjetas RTX 4060 Ti usando el optimizador Muon, con 5.329 millones de tokens acumulados en el checkpoint recomendado (Stage 2B).
 
-Es relevante ahora como pieza de investigacion abierta en arquitecturas alternativas a los transformers puros y como demostracion reproducible de aprendizaje continuo sin deriva del nucleo. El repositorio ocupa 0,2 GB, no tiene descargas ni likes, y la documentacion disponible proviene exclusivamente de la model card del autor.
+Es una publicación de investigación temprana: sus propios autores advierten de que el modelo falla a menudo en hechos ordinarios. Su interés ahora reside en servir de plataforma abierta para estudiar recurrencia en bucle, cómputo adaptativo y entrenamiento de modelos muy pequeños, no tanto como modelo listo para producción.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Nucleo resonador toroidal congelado (`U(1)` con fibra `SU(2)`) + boca de atencion local (`CymaticVocalTract`) + biblioteca externa `.cym` |
-| Parametros totales | ~128 M activos (presets: `micro` 12,81 M y `base` 94,28 M / 69,11 M nucleo puro; boca 30,82 M entrenables) |
-| Parametros activos | No es MoE; ~128 M activos en la configuracion descrita |
-| Longitud de contexto | Horizonte amnesico estricto `W=24` en la boca; re-ticking del nucleo cada 16 tokens |
-| Tipos de cuantizacion | BF16 (pesos); INT8 en las "chords" sin blanquear del formato `.cym`; FP32/FP64 en la fusion Chan de covarianzas |
-| Idiomas soportados | no disponible (la model card menciona pruebas "Zero-English" de sintesis) |
-| Licencia | Codigo AGPL-3.0-or-later; pesos y datos CC-BY-SA-4.0 |
-| Formato de pesos | PyTorch (`.pt`), checkpoint `.cym` v3 binario y cadena portatil `cym3:...` |
+| Arquitectura | Transformer recurrente en bucle (looped transformer) con atención NoPE, recurrencia de espinores 4D (cuaterniones), capa cimática de 128 modos y scratchpad de profundidad |
+| Parámetros totales | ~125,2 millones |
+| Parámetros activos | No disponible (no es MoE; el bucle no cambia el número de parámetros por iteración) |
+| Longitud de contexto | 512 tokens (ventana deslizante + 64 landmarks); el checkpoint Stage 2C experimental se entrenó hasta 2.048 tokens |
+| Tipos de cuantización | No disponible; checkpoints en FP32 y BF16, con soporte de bfloat16/float32 en `generate.py` |
+| Idiomas soportados | No disponible |
+| Licencia | Código: AGPL-3.0-or-later; pesos y datos: CC-BY-SA-4.0 |
+| Formato de pesos | PyTorch (`.pt`), metadatos safetensors incluidos en el repo |
+| Configuración | Embeddings factorizados 128D → 1024D, 16 cabezas, 2 pares de bucle, K = 1..8 iteraciones |
+| Tamaño del repositorio | 1,4 GB |
+| Entrenamiento | 5.328.936.733 tokens acumulados (Stage 2B, FP32) sobre 6 × RTX 4060 Ti |
+| Formatos alternativos | GGUF, Ollama o TGI: no disponibles |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura combina tres piezas: un nucleo resonador toroidal "Vow-1 pinched-torus" con simetria `U(1)` y una fibra espinorial `SU(2)` acoplada de forma unidireccional, que permanece congelado durante el uso; una boca de 30,82 M parametros con atencion local estricta `W=24`, atencion cruzada de doble flujo con QK-Norm 6x, una compuerta Pointer/Copy literal y una mascara `JSONSchemaFSMMask`; y la biblioteca `.cym` v3, que almacena nueva informacion como "chords" INT8 y permite fusionar covarianzas con el algoritmo paralelo de Chan en FP64 (declarado con 0,29 ms y conmutativo bit a bit).
+El modelo sustituye el apilamiento estándar de capas por un bloque compartido que se ejecuta en bucle entre 1 y 8 veces por token. Cada iteración incluye cuatro componentes: escaneo recurrente de espinores 4D en FP32 estricto con cabezas rotatorias y estáticas; atención "NoPE" sin embeddings posicionales, con ponderación de landmarks por masa de sorpresa y decaimiento logarítmico de la distancia, que más allá de 512 tokens atiende a una ventana deslizante de 512 tokens más 64 tokens landmark; una capa residual cimática (onda estacionaria) de 128 modos; y un scratchpad de 4 × 128 por token, leído y reescrito entre iteraciones. Desde la etapa 2A, una puerta de energía por token escala la actualización de cada bucle, permitiendo que los tokens más complejos reciban más cómputo efectivo.
 
-El entrenamiento se organiza en dos fases: un entrenador "embrionario" con presets `micro` y `base`, y un entrenador de RL con MCTS latente sobre macro-acciones y GRPO con congelacion asimetrica que, segun el autor, presenta 0 % de deriva del nucleo. No hay datos disponibles sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF/DPO. Los resultados declarados incluyen el 99,18 ± 0,41 % en sintesis "core-only" de 2 saltos `C0_v3`, el 99,58 ± 0,55 % en la fibra `SU(2)` para el grupo `D_8`, y una estabilidad de bobinado topologico del 100,00 ± 0,00 %, todos con confirmacion en tres semillas.
+El entrenamiento se hizo sobre datos "estrictamente permisivos" (MIT, Apache-2.0, BSD, CC-BY-4.0) y trazas de profesores abiertas. El checkpoint recomendado, Stage 2B, suma 5.329 millones de tokens y se distribuye en FP32; Stage 1 fue el preentrenamiento base (4.985 millones de tokens, con amortiguación fija por bucle) y Stage 2C es una variante experimental de contexto largo en BF16 con 5.488 millones de tokens. El informe de evaluación menciona un checkpoint "Stage 2.5 Pre-DPO", lo que implica una fase de ajuste posterior a las capacidades de chat, aunque no se detallan los hiperparámetros ni el conjunto de preferencias. No hay datos publicados sobre tamaño exacto del dataset, composición por porcentaje o técnicas de RLHF.
 
 ## Capacidades
 
-- Generacion de texto y sintesis core-only en tareas de razonamiento de dos saltos (99,18 % declarado en `C0_v3`, frente al 44,93 % de la version Rd28A).
-- Razonamiento topologico sobre grupos `SU(2)` y `U(1)`: 99,58 % en `D_8` y 88,91 % en profundidad `Dyck-6`.
-- Memoria continua sin olvido: la biblioteca `.cym` crece de forma portatil y la fusion entre instancias es conmutativa y sin perdida de recuperacion (0,000 % delta frente a FP32 nativo).
-- Salida estructurada mediante `JSONSchemaFSMMask` y compuerta Pointer/Copy para copia literal de tokens.
-- Planificacion con MCTS latente sobre macro-acciones y entrenamiento con GRPO asimetrico.
-- Ejecucion en CPU, Apple Silicon (MPS) y CUDA sin dependencias mas alla de PyTorch y NumPy.
-- No se han documentado capacidades de vision, audio, tool calling, ni funciones de agente multi-paso en la informacion disponible.
+- Generación de texto en formato de chat (`User: ... / Assistant:`) y en modo de continuación cruda (`--mode raw`).
+- Razonamiento con etiquetas think: el modelo puede emitir etiquetas think antes de la respuesta (por ejemplo, en el ejemplo de la card: etiquetas think seguidas de "Paris").
+- Llamada a herramientas: la card referencia etiquetas `</tool_call>` y validaciones de "valid tool calls" en sus pruebas internas, pero con tasas muy bajas de acierto en tareas de código.
+- Búsqueda en biblioteca ("shelf lookup"): emite etiquetas `</shelf_query>` para consultar una biblioteca portable `.cym` exterior; el seguimiento de esta capacidad se mide en la evaluación interna.
+- Cómputo adaptativo: el número de iteraciones del bucle (K = 1..8) se controla por parámetro y, desde Stage 2A, por la puerta de energía por token.
+- Multilingüismo: no disponible (la card no documenta idiomas soportados).
+- Visión y audio: no soportados.
 
 ## Casos de uso
 
-- Investigacion en aprendizaje continuo: usar el nucleo congelado y la biblioteca `.cym` para experimentos de incorporacion de tareas sin reentrenar, midiendo el 0 % de deriva declarado y la conmutatividad de fusiones en 0,29 ms.
-- Validacion de arquitecturas alternativas: el paquete incluye `tests/test_cymatic_v3.py` y tres checkpoints por semilla, lo que permite reproducir la tabla de comprobaciones del autor en una GPU de sobremesa o en un portatil con preset `micro`.
-- Generacion de salidas estrictamente conformes a JSON: la mascara `JSONSchemaFSMMask` integrada en la boca permite emitir respuestas estructuradas en pipelines de extraccion de datos sin postprocesado externo.
-- Copia literal de contexto: la compuerta Pointer/Copy hace al modelo adecuado para tarefas de transcripcion, rellenado de plantillas o extraccion de campos verbatim dentro de la ventana `W=24`.
-- Experimentos con razonamiento simbolico de baja profundidad: los resultados en `Dyck-6` (88,91 %) lo hacen util como banco de pruebas de razonamiento estructurado frente a transformers pequenos.
-- Aprendizaje federado o colaborativo de bajo coste: la biblioteca `.cym` portatil en cadena `cym3:...` permite intercambiar "chords" INT8 y fusionar covarianzas en FP64 entre instancias sin transferir el nucleo completo.
-- Investigacion en RL con MCTS y GRPO: el modulo `mcts_rl.py` ofrece un entorno reproducible para probar politicas sobre macro-acciones manteniendo el nucleo congelado.
+- Investigación sobre recurrencia en bucle y cómputo adaptativo: el modelo expone K = 1..8 y una puerta de energía por token, lo que permite medir cómo evoluciona la pérdida de lectura por iteración y comparar checkpoints con y sin puerta (Stage 1 frente a Stage 2B).
+- Estudio de atención NoPE y ventanas con landmarks: al atender a 512 tokens de ventana más 64 landmarks, sirve para analizar el comportamiento de mecanismos de atención sin posiciones y su coste en tareas de recuperación.
+- Entrenamiento de modelos pequeños en hardware doméstico: se entrenó en 6 × RTX 4060 Ti con Muon, por lo que es un caso de referencia reproducible para pipelines de entrenamiento de 125M.
+- Prototipado de agentes con búsqueda en biblioteca: el protocolo `</shelf_query>` permite experimentar con recuperación externa y generación de llamadas a herramientas antes de escalar a un modelo mayor.
+- Evaluación comparativa de "small models" de razonamiento: sus números de GSM8K (4/100 en chat para Stage 2B) sirven como línea base honesta y muy baja para medir mejoras en razonamiento matemático en modelos de tamaño similar.
+- Despliegue educativo y de demostración: con `generate.py` y ejecución en CPU en FP32 o CUDA en bfloat16, es útil para enseñar cómo funciona un transformer con bucle y estado recurrente sin necesidad de GPUs de datacenter.
 
 ## Benchmarks y rendimiento
 
-| Prueba | Resultado declarado | Referencia |
-|---|---|---|
-| Sintesis core-only de 2 saltos `C0_v3` (`M3c`) | 99,18 ± 0,41 % | 44,93 % en Rd28A (+54,25 pts) |
-| Compuerta de honestidad: sin nucleo | 47,96 % | +51,22 pts frente al modelo completo |
-| Compuerta de honestidad: orden ablacionado | 8,26 % | +90,92 pts frente al modelo completo |
-| Estabilidad de bobinado `Vow-1` (`C0_v3` y `SU(2)`) | 100,00 ± 0,00 % | error medio 0,0000, fuga `SU(2)->U(1)` 0,000000 |
-| Fibra `SU(2)` con fase fijada, grupo `D_8` | 99,58 ± 0,55 % | 13,45 % con solo `U(1)` (+86,13 pts) |
-| Fibra `SU(2)` con fase fijada, `Dyck-6` | 88,91 ± 6,22 % | 39,49 % con solo `U(1)` (+49,42 pts) |
-| Fusion Chan ZCA de `.cym` v3 entre instancias | 0,29 ms | conmutativa bit a bit, 0,000 % delta de recuperacion |
-| Horizonte amnesico `W=24` de `CymaticVocalTract-30M` | `grad(token_30 wrt token_0) = 0.000000` | horizonte local estricto |
+Datos publicados en la model card y en `v4/docs/stage2c_report.md`:
 
-No se han publicado resultados en benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Prueba | Stage 1 | Stage 2A | Stage 2.5 Pre-DPO | Stage 2B | Stage 2C |
+|---|---|---|---|---|---|
+| GSM8K — chat, 100 preguntas | 0/100 (0,0 %) | 4/100 (4,0 %) | 6/100 (6,0 %) | 4/100 (4,0 %) | 5/100 (5,0 %) |
+| GSM8K — chat, primeras 50 | 0/50 (0,0 %) | 0/50 (0,0 %) | 2/50 (4,0 %) | 2/50 (4,0 %) | 3/50 (6,0 %) |
+| GSM8K — texto plano, 100 preguntas | 2/100 (2,0 %) | 5/100 (5,0 %) | 3/100 (3,0 %) | 4/100 (4,0 %) | 5/100 (5,0 %) |
+
+Otros resultados internos citados en la card (no en tabla):
+
+| Prueba | Stage 2B | Stage 2C |
+|---|---|---|
+| Llamadas a herramienta válidas | 100/100 | 95/100 (con 4/50 falsos disparos) |
+| Búsquedas en biblioteca requeridas | 94/100 | 86/100 |
+| HumanEval+ (modo chat) | 5/164 | 1/164 |
+| Recall de aguja única | — | 7/12 (mejora desde 4/12) |
+| Fugas de la instrucción "Abrupt switch" | 1 | 0 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: menos de 0,3 GB en BF16 para la configuracion de ~128 M de parametros activos; los presets `micro` (12,81 M) y `base` (94,28 M) reducen aun mas el requisito.
-- GPU recomendadas: CUDA en NVIDIA (cualquier modelo con BF16) o Apple Silicon via MPS; la ejecucion en CPU esta soportada de serie.
-- Cabe en cualquier GPU de consumo (RTX 3060 en adelante, e incluso integradas al no superar 0,3 GB de pesos), y en Apple Silicon de cualquier generacion.
-- Opciones de despliegue: el paquete `cymatic_v3` se instala con `pip install -e .` y requiere solo PyTorch y NumPy; `python -m cymatic_v3.demo --device auto` detecta CUDA > MPS > CPU. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; la unica cifra de rendimiento publicada es la fusion `.cym` en 0,29 ms.
+- Con ~125,2 millones de parámetros, el checkpoint en FP32 ocupa aproximadamente 500 MB y en BF16 unos 250 MB, así que cabe con holgura en cualquier GPU de consumo actual.
+- GPU recomendadas: cualquier RTX 4060 Ti o superior; el propio autor entrenó en 6 × RTX 4060 Ti. Para inferencia son suficientes tarjetas de 4-8 GB de VRAM; en CPU se puede ejecutar con el escaneo de espinores en FP32 de referencia.
+- Cabe en GPU de consumo (RTX 3060, RTX 4060, RTX 4090) y en CPU.
+- Opciones de despliegue: el repositorio incluye `v4/code/generate.py` (PyTorch). No hay soporte documentado de vLLM, llama.cpp, Ollama ni TGI; el formato de pesos es `.pt`, no GGUF.
+- Latencia y throughput: no disponibles; no se publican métricas de velocidad. El coste computacional crece de forma lineal con K (hasta 8 pasadas del bloque compartido por token).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Datos de benchmark publicos |
-|---|---|---|---|---|---|
-| Cymatic v3.0.0 (Rabbicorn) | ~128 M activos (micro 12,81 M / base 94,28 M) | `W=24` estricto, re-ticking cada 16 tokens | Nucleo resonador congelado + biblioteca `.cym` + boca de atencion local | AGPL-3.0 (codigo) y CC-BY-SA-4.0 (pesos) | Solo resultados internos del autor (99,18 % en `C0_v3`, etc.) |
-| Transformers pequenos tipo GPT-2 small | 124 M | 1024 tokens | Transformer decoder denso | MIT / Apache-2.0 segun variante | MMLU, HellaSwag, etc. publicos |
-| SmolLM2-135M | 135 M | 8192 tokens | Transformer decoder con atencion de contexto ampliado | Apache-2.0 | Benchmarks publicos (MMLU, HumanEval, GSM8K) |
-| Qwen2.5-0.5B | 494 M | 32768 tokens | Transformer decoder con GQA | Apache-2.0 | Benchmarks publicos extensos |
-
-No disponible un modelo comparable en la misma categoria tecnica (nucleo toroidal congelado con biblioteca externa). Las alternativas de la tabla pertenecen a la misma horquilla de parametros pero con arquitecturas y objetivos distintos, por lo que la comparacion directa de rendimiento no es aplicable.
+No hay una comparativa oficial publicada. Los modelos de tamaño comparable (por ejemplo, familias de 125M de otros proyectos) no se evalúan en el informe de la card; los únicos datos disponibles son las propias comparaciones entre checkpoints de Cymatic (Stage 1, 2A, 2.5, 2B y 2C). La licencia mixta (AGPL-3.0 para el código, CC-BY-SA-4.0 para pesos y datos) también restringe la reutilización frente a alternativas de código con licencias Apache-2.0 o MIT. No disponible para una tabla comparativa con datos verificables.
 
 ## Limitaciones y advertencias
 
-- Sin datos de benchmarks en tareas estandar (MMLU, HumanEval, GSM8K); todos los resultados son internos del autor y sin comparacion externa.
-- El contexto efectivo esta limitado a `W=24` tokens en la boca, con re-ticking del nucleo cada 16; no esta disenado para contextos largos convencionales.
-- No hay documentacion de idiomas soportados ni del rendimiento multilingue; la propia model card resalta pruebas "Zero-English".
-- No hay evidencia publica de capacidad de tool calling, agentes o vision/audio.
-- Riesgo de alucinacion no evaluado; la arquitectura no documenta mitigaciones como RLHF/DPO.
-- Licencia restrictiva: el codigo es AGPL-3.0-or-later y los pesos CC-BY-SA-4.0, lo que obliga a compartir derivados con la misma licencia y limita el uso comercial cerrado.
-- Con 0 descargas y 0 likes, el proyecto no tiene validacion comunitaria; los checkpoints declarados (`r23_jepa_core_s0.pt`, `r27_C0_s0.pt`, etc.) no han sido verificados de forma independiente.
-- La model card menciona los checkpoints con nombres que no aparecen listados en la seccion de layout del repositorio; el repositorio ocupa 0,2 GB, lo que puede no incluir todos los pesos citados.
+- El modelo falla con frecuencia en hechos ordinarios; el propio autor lo describe como una publicación de investigación temprana y no como un asistente fiable.
+- Riesgo alto de alucinación: los resultados de GSM8K en chat están en el rango del 4-6 %, y en el checkpoint experimental Stage 2C se aprecia "más hechos inventados".
+- Contexto efectivo limitado: la ventana nominal es de 512 tokens; Stage 2C entrenado a 2.048 tokens solo recuerda de forma fiable información cercana al final del pasaje, incluso evaluado a 2.048 y 4.096 tokens.
+- Idiomas soportados no documentados; no hay garantía de cobertura multilingüe.
+- Licencia restrictiva para uso comercial: el código está bajo AGPL-3.0-or-later (obliga a publicar cambios y aplicar copyleft a obras derivadas en red) y los pesos bajo CC-BY-SA-4.0; no se permite reutilización propietaria sin cumplir esas condiciones.
+- Los resultados de "tool calls" y "shelf lookup" provienen de evaluaciones internas del autor, con protocolos no publicados en detalle, y no son directamente comparables con benchmarks estándar.
+- Algunas salidas de razonamiento filtran frases de instrucción del prompt ("Abrupt switch") en Stage 2B.
+- Requiere el código del repositorio para inferencia; no hay integración estándar documentada con servidores de inferencia.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Rabbicorn/Cymatic
-- Licencia del codigo: archivo `LICENSE` (AGPL-3.0-or-later) en el repositorio
-- Licencia de pesos y datos: archivo `WEIGHTS_LICENSE` (CC-BY-SA-4.0) en el repositorio
-- Especificacion tecnica: `CYMATIC_V3_SPEC.md` en el repositorio
-- Arquitectura ilustrada: `cymatic_v3_architecture.jpg` en el repositorio
-- Suite de pruebas: `tests/test_cymatic_v3.py` en el repositorio
+- [Modelo en Hugging Face](https://huggingface.co/Rabbicorn/Cymatic)
+- [Dataset de entrenamiento Cymatic-Data](https://huggingface.co/datasets/Rabbicorn/Cymatic-Data)
+- [Tag v3.0.0 del repositorio](https://huggingface.co/Rabbicorn/Cymatic/tree/v3.0.0)

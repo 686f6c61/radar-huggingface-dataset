@@ -1,82 +1,83 @@
 # ggufvault/LightOnOCR-3-4B-GGUF
 
 ## Resumen
-LightOnOCR-3-4B-GGUF es la version cuantizada en formato GGUF del modelo LightOnOCR-3-4B de LightOn (lightonai), un modelo multimodal de vision-lenguaje especializado en OCR, comprension de documentos, grounding visual y analisis de tablas y formularios. Esta publicacion concreta la realiza el usuario ggufvault y generada con llama.cpp, con el objetivo de permitir despliegue local en Ollama, llama.cpp, LM Studio, Jan y Open WebUI.
+LightOnOCR-3-4B-GGUF es el paquete de cuantizaciones GGUF estáticas del modelo multimodal LightOnOCR-3-4B, publicado por el usuario ggufvault a partir del modelo original lightonai/LightOnOCR-3-4B. El modelo está orientado a OCR, comprensión de documentos, grounding visual, tablas y formularios, y se distribuye en formato GGUF con un proyector multimodal (mmproj) para su uso en entornos locales como llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
 
-El modelo parte de una arquitectura Qwen3_5ForConditionalGeneration con 4.205.751.296 parametros de peso (la model card del cuantizador indica 4,54B de parametros) y se distribuye bajo licencia Apache 2.0. Su pipeline es image-text-to-text y el repositorio ocupa 10,1 GB.
+La arquitectura es Qwen3_5ForConditionalGeneration, con 4,54 millones de parámetros declarados en la ficha del autor y 4.205.751.296 parámetros de pesos completos según los metadatos del Hub. La ficha no proporciona la longitud de contexto ni los idiomas soportados.
 
-Es relevante ahora porque Ofrece una alternativa autocontenida y ejecutable en hardware de consumo para tareas de extraccion de texto, analisis de layouts y comprension documental, que en modelos equivalentes suelen requerir despliegues en servidor o APIs propietarias.
+Es relevante ahora porque permite ejecutar un modelo VLM de 4B con capacidades OCR y de grounding visual fuera de la nube, con cuantizaciones Q6_K, Q5_K_M y Q4_K_M, bajo licencia Apache 2.0, lo que facilita pipelines de extracción documental en local con requisitos de hardware moderados.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Qwen3_5ForConditionalGeneration (transformer multimodal vision-lenguaje) |
-| Parametros totales | 4.205.751.296 segun metadatos del Hub; la model card indica 4,54B |
-| Parametros activos | No es MoE; no aplica |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q6_K, Q5_K_M, Q4_K_M (edicion estatica); IQ4_NL, IQ4_XS, IQ3_M disponibles en el repositorio i1-GGUF |
-| Idiomas soportados | No disponible |
+| Arquitectura | Qwen3_5ForConditionalGeneration |
+| Parámetros totales | 4,54B (la ficha del autor; 4.205.751.296 pesos completos según los metadatos del Hub) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | Q6_K, Q5_K_M, Q4_K_M (GGUF estáticas); variantes ponderadas IQ4_NL, IQ4_XS, IQ3_M en repositorio aparte |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF con archivo mmproj para la parte de vision; el modelo base usa safetensors en transformers |
+| Formato de pesos | GGUF (llama.cpp) + mmproj; el modelo base también está en safetensors |
 
 ## Arquitectura y entrenamiento
-El modelo base LightOnOCR-3-4B emplea la arquitectura Qwen3_5ForConditionalGeneration, un transformer multimodal que combina un codificador visual con un decodificador de lenguaje. En el repositorio GGUF los pesos se distribuyen mediante llama.cpp con un archivo mmproj separado que contiene el proyector multimodal y los pesos de vision. La plantilla de chat embebida es ChatML con un total de 7.759 caracteres y es compatible con `--jinja`, con tokens de parada `<|im_end|>` y `<|im_start|>`.
+Se trata de un modelo de visión-lenguaje de 4,54B parámetros basado en la arquitectura Qwen3_5ForConditionalGeneration con implementación multimodal a través de un proyector (mmproj). Llama la atención que los metadatos hablan de 4.205.751.296 parámetros en los pesos completos del Hub, mientras que el autor declara 4,54B, probablemente contando el proyector de visión y módulos auxiliares; no se detalla la composición exacta.
 
-El proceso de cuantizacion ha usado una mezcla de calibracion denominada vlm_multimodal (VLM Vision / OCR / GUI Calibration Mix) que combina VLM OCR/GUI/Chart Probes con Bartowski v5 y teknium/OpenHermes-2.5, orientada a prompts de layout de OCR, analisis de graficos, grounding de coordenadas y dialogo multimodal. No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplico RLHF o DPO en el modelo base.
+La cuantización se realizó con llama.cpp mediante GGUF estáticas. El corpus de calibración, según el autor, se denomina vlm_multimodal y combina VLM OCR/GUI/Chart Probes, Bartowski v5 y teknium/OpenHermes-2.5, con el fin de preservar prompts de layout OCR, análisis de gráficos, grounding por coordenadas y diálogo multimodal. No se informa del número de tokens de entrenamiento del modelo base ni de técnicas como RLHF, DPO o decodificación especulativa. La plantilla de chat es ChatML de Qwen, lista para el modo de razonamiento con etiquetas think y con soporte de llamadas a herramientas mediante el formato XML de tool_call.
 
 ## Capacidades
-- Generacion de texto y comprension multimodal imagen-texto.
-- OCR y extraccion de texto de imagenes y documentos.
-- Comprension de documentos y analisis de layouts.
-- Reconocimiento de tablas y formularios.
-- Grounding visual con coordenadas.
-- Analisis de graficos y diagramas.
-- Soporte de tool calling / function calling segun la plantilla de chat ChatML proporcionada.
-- Plantilla con "etiquetas think" para modo de razonamiento.
-- Soporte conversacional multi-turno.
+- Generación de texto multimodal a partir de texto e imagen (pipeline image-text-to-text).
+- OCR de documentos con comprensión de layout (bloques, orden de lectura) y prompts de layout OCR según la calibración.
+- Extracción de tablas y formularios, y análisis de gráficos.
+- Grounding visual por coordenadas (visual grounding) sobre imágenes.
+- Conversación multi-turno en formato ChatML (Qwen), compatible con system prompts y turnos asistente/usuario.
+- Llamadas a herramientas (tool/function calling) en el formato XML `<tool_call>` indicado por la plantilla.
+- Modo de razonamiento ("thinking-ready") mediante etiquetas think en la plantilla de chat.
+- Idiomas soportados: no disponible.
 
 ## Casos de uso
-- Digitalizacion masiva de documentos escaneados: el modelo puede procesar facturas, contratos y expedientes y devolver texto estructurado con visual grounding, lo que permite integraciones locales sin enviar datos a APIs externas.
-- Extraccion de datos de formularios: al reconocer la estructura del formulario y devolver pares campo-valor con coordenadas, se puede automatizar la entrada de datos en sistemas de gestion documental.
-- Lectura y extraccion de tablas: util para convertir tablas impresas o en PDF a estructuras tabulares reutilizables, gracias a su soporte especifico de tablas y grounding.
-- Analisis de graficos e informes: el modelo puede interpretar graficos e informes financieros o tecnicos para generar resumenes o responder preguntas sobre los datos representados.
-- Asistente de accesibilidad: el modelo puede describir imagenes, leer documentos en voz alta o interpretar contenido visual para personas con discapacidad visual en una aplicacion local.
-- Automatizacion de flujos con tool calling: integrar el modelo en agentes que, tras extraer informacion de una imagen, llamen a funciones para registrar resultados en un CRM o ERP.
-- Procesamiento en entornos con requisitos de privacidad: al ejecutarse en local con GGUF y llama.cpp, el modelo es adecuado para documentos sensibles que no deben salir de la organizacion.
+- Digitalización de archivos administrativos: extraer texto, fechas y partes formales de facturas y requerimientos escaneados, usando el VLM en local con Q4_K_M en una GPU de consumo; adecuado por su dimensión 4B y su especialización OCR.
+- Captura de tablas para análisis de datos: pasar páginas de informes con tablas complejas y obtener estructura fila-columna en Markdown/JSON, aprovechando la calibración en chart probes y layout.
+- Procesamiento de formularios: leer formularios cumplimentados y mapear campos a una estructura JSON validable, integrándolo en un pipeline OCR→LLM con llama.cpp vía servidor OpenAI-compatible.
+- Grounding visual en flujos de automatización de documentos: localizar el cuadro de firmas, el sello o un campo específico con coordinados devueltas por el modelo para tareas de recorte y verificación.
+- Asistencia a personas con baja visión: describir y responder preguntas sobre capturas o documentos delante del usuario en dispositivo local, preservando privacidad y sin conexión.
+- Moderación y revisión de capturas de pantalla: extraer texto y estructuras de interfaz de GUI para auditoría de contenido en entornos corporativos con requisitos de confidencialidad.
+- Prototipado de agentes de extracción documental: usar el modelo con tool calling para encadenar pasos (OCR→normalización→consulta a sistema de gestión) en prueba de concepto sin depender de APIs externas.
+- Clasificación y enrutado de correo escaneado: analizar la imagen de una carta o anexo y emitir una categoría y resumen para su enrutado interno.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: partiendo de los 4,2-4,5B parametros, el consumo aproximado es de 4-5 GB en Q4_K_M, 5-6 GB en Q5_K_M y 6-7 GB en Q6_K, ademas del archivo mmproj y del cache de contexto.
-- GPU recomendadas: A100 o H100 para despliegues de alta concurrencia; RTX 4090 o RTX 3090 para uso individual con buena latencia; RTX 3060 de 12 GB o RTX 4070 en configuraciones Q4_K_M.
-- Cabe en GPU de consumo: si, en tarjetas de 8 GB o superior con cuantizacion Q4_K_M; en 6 GB puede requerir cuidado con el contexto y el mmproj.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI; el repositorio no referencia vLLM ni TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible en la ficha; para un VLM de 4,54B en Q4_K_M se razone típicamente entre 3 y 5 GB (pesos + proyector + KV cache), en Q5_K_M entre 4 y 6 GB y en Q6_K entre 5 y 7 GB, dependiendo de la resolución y número de imágenes procesadas. Cifras orientativas, no publicadas por el autor.
+- GPU recomendadas: no indicadas por el autor; por tamaño, caben en GPUs de consumo con 8-12 GB de VRAM como RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070 o RTX 4080; en el alta gama, A10G, L4, A100 40/80 GB o H100 para servir múltiples peticiones.
+- Cabe en GPU de consumo: sí, previsiblemente, en GPUs con 8 GB o más a Q4_K_M o Q5_K_M, según la ficha técnica del modelo base (no confirmado por el autor de la cuantización).
+- Opciones de despliegue: llama.cpp (gguf + mmproj), Ollama, LM Studio, Jan, Open WebUI; endpoint compatible con la API de OpenAI según la etiqueta endpoints_compatible.
+- Latencia y throughput: no disponible. El tamaño del repositorio (10,1 GB) incluye todos los archivos de cuantizaciones y se debe descargar únicamente el GGUF + mmproj correspondiente.
 
 ## Comparativa con modelos similares
+No se dispone de datos concretos de rendimiento de este modelo ni de alternativas publicadas con suficiente detalle en la información proporcionada para una comparativa numérica fiable. Se indican alternativas de la misma categoría (VLM pequeño para OCR) sin cifras inventadas:
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ggufvault/LightOnOCR-3-4B-GGUF | 4,2-4,5B | No disponible | No disponible | Apache 2.0 | GGUF, repositorio con Q6_K/Q5_K_M/Q4_K_M |
-| lightonai/LightOnOCR-3-4B | 4,2-4,5B | No disponible | No disponible | Apache 2.0 | Modelo base en transformers y safetensors |
-| ggufvault/LightOnOCR-3-4B-i1-GGUF | 4,2-4,5B | No disponible | No disponible | Apache 2.0 | Variante iMatrix iQuants (IQ4_NL, IQ4_XS, IQ3_M) |
-
-No se dispone de informacion sobre otros modelos comparables de vision-OCR en la informacion proporcionada.
+| Modelo | Parámetros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| LightOnOCR-3-4B-GGUF (este) | 4,54B | no disponible | Apache 2.0 | GGUF Q4/Q5/Q6, mmproj, ChatML Qwen |
+| lightonai/LightOnOCR-3-4B (base) | 4,20B pesos (4,54B declarados) | no disponible | Apache 2.0 | Modelo original en safetensors/transformers |
+| Alternativas VLM pequeñas (p. ej., Qwen-VL, PaliGemma, GOT-OCR) | no disponible en la ficha | no disponible | variadas | No se han comparado en la información disponible |
 
 ## Limitaciones y advertencias
-- Al ser una cuantizacion, Q4_K_M y Q5_K_M pueden degradar la precision en grounding de coordenadas y OCR de imagenes de baja resolucion en comparacion con el modelo base.
-- La model card no detalla sesgos conocidos ni riesgos de alucinacion especificos; como modelo OCR multimodal, puede inventar texto o campos en imagenes borrosas o mal iluminadas.
-- No se dispone de informacion sobre los idiomas soportados; el rendimiento en castellano o idiomas distintos del ingles no esta documentado en la informacion disponible.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base y sus derivados deben cumplir las condiciones de atribucion y aviso de cambios.
-- No se han publicado benchmarks ni evaluaciones independientes para esta cuantizacion.
-- El archivo mmproj debe descargarse y configurarse correctamente en llama.cpp u Ollama; una configuracion incorrecta provoca fallos en el procesamiento de imagenes.
-- El repositorio es de reciente creacion (29 de diciembre de 2026) y no muestra descargas ni likes en el momento de la consulta.
+- Riesgo de alucinación: como VLM generativo, puede inventar texto, cifras o celdas cuando la imagen es de baja calidad, con oclusión o con escritura manuscrita; validar siempre la extracción en producción.
+- Idiomas no documentados: la ficha no especifica qué lenguas están soportadas; la calibración incluye mezclas mayoritariamente en inglés, por lo que el rendimiento en castellano no está garantizado.
+- Longitud de contexto no publicada: no se puede dimensionar un caso de uso multi-página sin medirla empíricamente.
+- Resolución de imagen: los VLM consumen tokens según el tamaño de la imagen; páginas muy grandes pueden superar el contexto o degradar el OCR; conviene trocear páginas y probar diferentes resoluciones.
+- Calibración específica: las cuantizaciones Q4/Q5/Q6 se calibraron con un mezcla centrada en OCR/GUI/chart y datos de texto genéricos; puede haber degradación en prompts no relacionados con visión o texto general.
+- Licencia Apache 2.0: permite uso comercial, pero debe cumplirse la atribución y las obligaciones del modelo base, cuyos términos exactos no se detallan en la ficha de la cuantización.
+- Repositorio con múltiples cuantizaciones: seleccionar el archivo GGUF y el mmproj correspondientes; no mezclar mmproj de distintas variantes.
+- Soporte de etiquetas think: la plantilla admite modo de razonamiento con etiquetas think, pero no se han documentado su disponibilidad ni los costes de latencia en esta cuantización.
+- Formato de tool calling: la plantilla usa XML `<tool_call>` con `<function=...>` y `<parameter=...>`; otros parsers de tool calling (por ejemplo, los de la API OpenAI) pueden requerir adaptación del servidor.
 
 ## Enlaces
-- Repositorio GGUF: https://huggingface.co/ggufvault/LightOnOCR-3-4B-GGUF
+- Modelo en Hugging Face (cuantización): https://huggingface.co/ggufvault/LightOnOCR-3-4B-GGUF
 - Modelo base: https://huggingface.co/lightonai/LightOnOCR-3-4B
-- Variante i1-GGUF: https://huggingface.co/ggufvault/LightOnOCR-3-4B-i1-GGUF
-- Perfil del cuantizador: https://huggingface.co/ggufvault
-- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Cuantizaciones ponderadas iQuants (repositorio citado): https://huggingface.co/ggufvault/LightOnOCR-3-4B-i1-GGUF
+- Perfil del autor de la cuantización: https://huggingface.co/ggufvault
+- Proyecto llama.cpp: https://github.com/ggml-org/llama.cpp

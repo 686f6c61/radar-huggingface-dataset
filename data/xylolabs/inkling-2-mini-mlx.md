@@ -1,100 +1,89 @@
 # Xylolabs/Inkling-2-Mini-MLX
 
 ## Resumen
+Inkling-2-Mini-MLX es una cuantizacion en formato MLX del modelo multimodal Inkling-2-Mini, desarrollado originalmente por Thinking Machines Lab y adaptada por Xylolabs para su ejecucion en silicio de Apple mediante la libreria MLX. El modelo es un Mixture-of-Experts (MoE) de arquitectura «inkling2-loop» que procesa entradas de imagen y texto (pipeline image-text-to-text) y esta disenado para tareas de razonamiento multimodal en dispositivos locales.
 
-Inkling-2-Mini MLX es una cuantizacion en formato MLX (Apple Silicon) del modelo multimodal Inkling-2-Mini, desarrollado por Thinking Machines Lab y empaquetado por Xylolabs. Resuelve el problema de ejecutar un modelo MoE vision-lenguaje de gran tamano en hardware Apple con memoria unificada, reduciendo los pesos a 18,09-19,57 GB mediante una mezcla de NVFP4, MXFP8 y cuantizacion afín de 8 bits, manteniendo los pesos de vision en BF16.
+La relevancia de esta publicacion radica en que ofrece pesos ya cuantizados y empaquetados en dos variantes (native y q8) que reducen el espacio de pesos a aproximadamente 18-20 GB, manteniendo la precision con divergencia KL media muy baja respecto a los pesos F32. Ademas, conserva los pesos de vision en BF16, lo que preserva la calidad de la rama visual mientras comprime el resto de la red.
 
-La arquitectura `inkling2_loop` se apoya en MLX y actualmente requiere una rama no fusionada de mlx-lm (PR 2086). Solo se declara soporte de ingles. Esta pensado para desarrolladores que quieran hacer inferencia local de un modelo image-text-to-text con calidad cercana al original: la variante `q8` conserva un 96,94-98,05% de acuerdo top-1 frente a los pesos F32.
-
-Su relevancia radica en combinar un esquema de cuantizacion mixto (NVFP4 en capas 0-19, MXFP8 en 20-23) con un modelo base de Thinking Machines Lab bajo licencia Apache 2.0, lo que abre la puerta a uso local en Mac con memoria unificada de 32 GB o superior sin salir del ecosistema MLX.
+Con licencia Apache 2.0 y soporte exclusivo del idioma ingles, esta variante esta orientada a investigadores y desarrolladores que quieren ejecutar un MoE multimodal de gran tamano en Macs con Apple Silicon, sin depender de infraestructura cloud ni de GPUs NVIDIA.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (`inkling2_loop`), con vision en BF16 |
+| Arquitectura | MoE transformer multimodal (variante «inkling2-loop») |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (es MoE, pero no se publica el recuento) |
+| Parametros activos | no disponible (es MoE, pero no se detalla el numero de expertos activos) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (capas 0-19), MXFP8 (capas 20-23); afín 8 bits grupo 64 en atencion, embeddings y LM head (variante `q8`); vision en BF16 |
-| Idiomas soportados | Ingles (`en`) |
+| Tipos de cuantizacion | NVFP4 (capas 0-19), MXFP8 (capas 20-23), BF16 (resto en variante native) y cuantizacion affine 8-bit con grupo 64 en variante q8; vision en BF16 en ambas |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 (sujeta ademas a la Model Acceptable Use Policy de Thinking Machines Lab) |
-| Formato de pesos | Safetensors (formato MLX, libreria `mlx`), repo de 37,7 GB; variantes `native/` (19,57 GB) y `q8/` (18,09 GB) |
-| Modelo base | thinkingmachines/Inkling-2-Mini |
-| Pipeline | image-text-to-text |
-| Libreria | mlx |
+| Formato de pesos | safetensors (libreria MLX) |
 
 ## Arquitectura y entrenamiento
+El modelo base es Inkling-2-Mini de Thinking Machines Lab, del que esta publicacion es una version cuantizada. La arquitectura es un Mixture-of-Experts multimodal denominada «inkling2-loop» en la documentacion del autor. No se han publicado en la informacion disponible el numero total de parametros del modelo original, el numero de expertos, la composicion del dataset ni si hubo fases de RLHF o DPO.
 
-La arquitectura `inkling2_loop` es un transformer MoE multimodal definido en MLX y presente en la pull request 2086 de ml-explore/mlx-lm, aun no fusionada. La cuantizacion emplea NVFP4 en las capas 0-19 y MXFP8 en las 20-23, mientras que los pesos de vision se mantienen en BF16 en ambas variantes. La variante `q8/` anade ademas cuantizacion afín de 8 bits (grupo 64) en atencion, embeddings y LM head.
-
-No se publican datos de entrenamiento (tokens, composicion del dataset, RLHF/DPO) en la informacion disponible; se trata de una cuantizacion derivada del modelo base `thinkingmachines/Inkling-2-Mini` (relacion `quantized`). Los cambios respecto al base se documentan en el fichero `NOTICE` del repositorio.
+El detalle tecnico relevante de esta variante es la estrategia de cuantizacion mixta: las capas de expertos de las capas 0 a 19 se almacenan en NVFP4, las capas 20 a 23 en MXFP8 y el resto de componentes (en la variante native) en BF16. En la variante q8, la atencion, los embeddings y la LM head se cuantizan a 8-bit affine con tamano de grupo 64, mientras que los pesos de vision se mantienen en BF16 en ambas variantes. La implementacion de la arquitectura inkling2_loop vive en un pull request de mlx-lm (PR 2086) que todavia no esta fusionado en la rama principal.
 
 ## Capacidades
-
-- Generacion de texto y razonamiento conversacional en ingles.
-- Capacidad multimodal image-text-to-text: entrada de imagenes junto con texto.
-- Inferencia local en Apple Silicon mediante MLX y mlx-lm.
-- Ejecucion con dos variantes de cuantizacion (`native/` y `q8/`) para ajustar precision y memoria.
-- Soporte de generacion por trozos a traves del CLI `mlx_lm.generate`.
-- No se documenta soporte explicito de tool calling, function calling, agentes, thinking mode ni otros idiomas distintos del ingles.
+- Generacion de texto condicionada por imagenes (image-text-to-text): el modelo acepta entradas combinadas de imagen y texto y produce respuestas en lenguaje natural.
+- Razonamiento multimodal: al ser un MoE, dispone de capacidad de computo por token focalizada en subredes especializadas (los parametros exactos no estan disponibles).
+- Adecuado para tareas de descripcion de imagenes, generacion de respuestas basadas en contenido visual y analisis de combinaciones de imagen y texto.
+- Multilingue: limitado al ingles segun los metadatos de la model card; no se anuncia soporte de otros idiomas.
+- No se documenta soporte de tool calling, function calling, agentes ni modo thinking en la informacion disponible.
+- Capacidad de ejecucion local en Apple Silicon gracias al formato MLX.
 
 ## Casos de uso
-
-- Asistente visual local en macOS: el modelo recibe una imagen y una pregunta en ingles y responde en local, aprovechando la memoria unificada del Mac y la cuantizacion NVFP4/MXFP8 para caber en 18-20 GB de pesos.
-- Automatizacion de vision documental: extraccion de texto y estructura de capturas, recibos o documentos en un flujo offline que no envia datos a terceros.
-- Chat conversacional en ingles en estaciones Apple: consultas de varios turnos integradas en scripts con `mlx_lm.generate`, sin depender de nube.
-- Prototipado de investigacion en multimodalidad: evaluacion rapida de un modelo MoE vision-lenguaje en Apple Silicon sin infraestructura de GPU dedicada.
-- Punto de partida para fine-tuning sobre el base: el fork de mlx-lm permite cargar el modelo y experimentar con adaptaciones en idioma o dominio.
-- Evaluacion comparativa frente al modelo original: las metricas de KL y acuerdo top-1 permiten decidir entre `native/` (mas precision) y `q8/` (menos memoria) para un uso concreto.
-- Pipelines educativos: reproduccion del flujo de instalacion de la rama `inkling2-mini` de mlx-lm y ejecucion de preguntas de ejemplo.
+- Descripcion y etiquetado automatico de imagenes: el modelo puede recibir una imagen y un prompt en ingles para generar descripciones detalladas, util para catalogacion de bases de datos visuales.
+- Asistencia de accesibilidad: generacion de descripciones alternativas y explicaciones en ingles para contenidos visuales, orientado a personas con discapacidad visual.
+- Analisis de capturas y documentos escaneados: extraccion de informacion textual a partir de imagenes mediante entradas image-text-to-text.
+- Asistencia de desarrollo local en Macs: al ejecutarse via MLX en Apple Silicon, permite prototipar tareas multimodales sin depender de servidores remotos.
+- Investigacion de cuantizacion multimodal: el par native/q8 con tablas de KL y top-1 agreement sirve como banco de pruebas para estudiar el intercambio precision-rendimiento en MoE multimodales.
+- Evaluacion comparativa de hardware: sirve para medir latencia y calidad de modelos MoE multimodales en entornos domesticos o de laboratorio con Apple Silicon.
+- Prototipado de asistentes de escritorio con contexto visual: integracion en aplicaciones macOS que necesiten interpretar imagenes y responder en ingles.
 
 ## Benchmarks y rendimiento
+La model card publica metricas de fidelidad de cuantizacion (coseno de KL media y top-1 agreement frente a los pesos F32 en MLX), evaluadas sobre chunks de 512 tokens de WikiText-2 (80 chunks), chat (40 chunks) y texto held-out (40 chunks). No se publican resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.).
 
-Metricas de cuantizacion publicadas por el autor (divergencia KL media y acuerdo top-1 frente a los pesos F32 de MLX, sobre bloques de 512 tokens de WikiText-2 (80 bloques), chat (40) y texto reservado (40)):
-
-| Build | Tamano de pesos | WikiText-2 KL | Top-1 | Chat KL | Top-1 | Reservado KL | Top-1 |
+| Variante | Tamano de pesos | WikiText-2 KL | WikiText-2 top-1 | Chat KL | Chat top-1 | Held-out KL | Held-out top-1 |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| `native/` | 19,57 GB | 0,0025 | 97,86% | 0,0190 | 97,34% | 0,0022 | 98,08% |
-| `q8/` | 18,09 GB | 0,0028 | 97,69% | 0,0208 | 96,94% | 0,0027 | 98,05% |
+| native | 19,57 GB | 0,0025 | 97,86 % | 0,0190 | 97,34 % | 0,0022 | 98,08 % |
+| q8 | 18,09 GB | 0,0028 | 97,69 % | 0,0208 | 96,94 % | 0,0027 | 98,05 % |
 
-No se publican resultados de benchmarks como MMLU, HumanEval o GSM8K en la informacion disponible; ver `accuracy-by-size.csv` en el repositorio para los valores en bruto.
+Estas cifras indican que la variante q8 reduce el tamano en aproximadamente 1,48 GB respecto a native con un incremento minimo de KL (0,0003-0,0018) y una caida de top-1 de entre 0,17 y 0,40 puntos porcentuales.
 
 ## Requisitos de hardware
-
-- VRAM/memoria necesaria: 19,57 GB de pesos en `native/` y 18,09 GB en `q8/`; hay que sumar margen para KV cache y activaciones, por lo que en la practica conviene un Mac con 32 GB o mas de memoria unificada.
-- Hardware objetivo: Apple Silicon (MLX). No se distribuyen pesos para GPU NVIDIA/AMD en este repositorio.
-- Cabe en consumer de Apple con memoria unificada alta; no aplica a GPU consumer NVIDIA/AMD con este formato.
-- Despliegue: `mlx-lm` instalado desde la rama `inkling2-mini` (PR 2086); CLI `mlx_lm.generate`; descarga via `hf download`. No se indica soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; no se publican numeros.
+- Memoria necesaria: los pesos ocupan 19,57 GB (native) o 18,09 GB (q8); en la practica se recomienda disponer de al menos 32 GB de memoria unificada en Apple Silicon para acomodar el modelo, el contexto y el estado de ejecucion.
+- GPU recomendadas: equipos Apple Silicon orientados (M-series con 32 GB o mas de memoria unificada). No esta disenado para GPUs NVIDIA; la cuantizacion NVFP4/MXFP8 en la descripcion corresponde a la representacion interna de los pesos, no a un backend CUDA de inferencia.
+- Cabida en GPU consumer: si, en Macs con Apple Silicon y memoria suficiente; no se ha validado en GPUs consumer NVIDIA con esta variante MLX.
+- Opciones de despliegue: mlx-lm desde la rama `inkling2-mini` del repositorio (PR 2086, no fusionado) y el Model Zoo de Xylolabs (`modelzoo.xylolabs.com/m/inkling-2-mini-mlx/`).
+- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Tiempo de descarga/almacenamiento: el repo completo ocupa 37,7 GB (incluye ambas variantes y activos de documentacion).
 
 ## Comparativa con modelos similares
+| Modelo | Tamano de pesos | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Xylolabs/Inkling-2-Mini-MLX (native) | 19,57 GB | no disponible | top-1 97,86 % (WT2) frente a F32 | Apache 2.0 + Use Policy | Hugging Face |
+| Xylolabs/Inkling-2-Mini-MLX (q8) | 18,09 GB | no disponible | top-1 97,69 % (WT2) frente a F32 | Apache 2.0 + Use Policy | Hugging Face |
+| thinkingmachines/Inkling-2-Mini (base) | no disponible | no disponible | no disponible | Apache 2.0 (base) | Hugging Face |
 
-No se proporcionan datos de modelos comparables en la informacion disponible. Se menciona como referencia el modelo base sin cuantizar:
-
-| Modelo | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|
-| Inkling-2-Mini MLX (`native/` y `q8/`) | no disponible | Apache 2.0 + AUP de Thinking Machines Lab | Hugging Face, formato MLX |
-| thinkingmachines/Inkling-2-Mini (base) | no disponible | Apache 2.0 + AUP de Thinking Machines Lab | Hugging Face |
+No se dispone de datos sobre otros modelos comparables de la misma categoria y tamano en la informacion proporcionada; las cifras comparan variantes del mismo modelo, no modelos distintos.
 
 ## Limitaciones y advertencias
-
-- Solo soporta ingles; no hay confirmacion de otros idiomas.
-- La arquitectura `inkling2_loop` depende de una bifurcacion de mlx-lm aun no fusionada (PR 2086); requiere instalar desde la rama `inkling2-mini` y no funciona con la version estable.
-- La licencia Apache 2.0 convive con la Model Acceptable Use Policy de Thinking Machines Lab para modelos derivados; revisar antes de uso comercial o redistribucion.
-- Cuantizacion NVFP4/MXFP8 implica perdida ligera de precision: la KL de chat sube a 0,0190 en `native/` y 0,0208 en `q8/`.
-- Riesgo de alucinacion no cuantificado; el modelo emite texto libre y no se documentan salvaguardas.
-- La ficha del repositorio lista 0 descargas y 0 likes, por lo que la validacion comunitaria es practicamente nula.
-- No se especifican longitud de contexto ni parametros totales/activos, lo que complica dimensionar despliegues.
+- Sesgos: no se documentan sesgos especificos; al ser un modelo entrenado solo para ingles, puede degradarse en prompts en otros idiomas.
+- Riesgo de alucinacion: al ser un modelo de lenguaje de gran tamano, no esta libre de generacion de contenido inventado; la model card no publica evaluaciones de factualidad.
+- Idioma: soporte limitado al ingles. No se garantiza calidad en castellano u otros idiomas.
+- Restricciones de licencia: Apache 2.0, pero el uso derivado de Inkling-2-Mini esta sujeto tambien a la Model Acceptable Use Policy de Thinking Machines Lab, que puede imponer condiciones adicionales al uso comercial.
+- Dependencia de una rama no fusionada: la arquitectura `inkling2_loop` solo existe en el pull request 2086 de mlx-lm; hasta que se fusione, la instalacion requiere compilar desde una rama personal (`jundot/mlx-lm@inkling2-mini`), lo que implica riesgo de cambios incompatibles.
+- Exclusividad de plataforma: los pesos en formato MLX estan pensados para Apple Silicon; su uso en otros entornos (CUDA, ROCm, CPU x86) no esta documentado.
+- No se documentan capacidades de tool calling, agentes ni modo thinking; asumir su disponibilidad en produccion seria incorrecto.
+- La identificacion de capas concretas (0-19 en NVFP4, 20-23 en MXFP8) es especifica de esta conversion y no se garantiza en otras variantes del modelo base.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/Xylolabs/Inkling-2-Mini-MLX
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Guia de ejecucion Model Zoo: https://modelzoo.xylolabs.com/m/inkling-2-mini-mlx/
+- Guia del Model Zoo de Xylolabs: https://modelzoo.xylolabs.com/m/inkling-2-mini-mlx/
 - Repositorio mlx-lm: https://github.com/ml-explore/mlx-lm
-- Pull request 2086 (rama de instalacion): https://github.com/ml-explore/mlx-lm/pull/2086
-- Rama de instalacion alternativa: https://github.com/jundot/mlx-lm@inkling2-mini
-- Model Acceptable Use Policy: https://thinkingmachines.ai/model-acceptable-use-policy/
-- Repositorio asociado Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq/main/
-- CSV de precision: https://huggingface.co/Xylolabs/Inkling-2-Mini-MLX/resolve/main/accuracy-by-size.csv
+- Pull request de mlx-lm con la arquitectura inkling2_loop: https://github.com/ml-explore/mlx-lm/pull/2086
+- Rama de instalacion: https://github.com/jundot/mlx-lm/tree/inkling2-mini
+- Politica de uso aceptable de Thinking Machines Lab: https://thinkingmachines.ai/model-acceptable-use-policy/

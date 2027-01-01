@@ -2,46 +2,54 @@
 
 ## Resumen
 
-SegResNet renal CECT MLX es un checkpoint de segmentación de imágenes médicas que identifica cinco estructuras renales a partir de tomografía computarizada (CT) trifásica con contraste. El modelo original fue desarrollado por el consorcio MONAI y se basa en la arquitectura SegResNet propuesta por Andriy Myronenko en 2018 (arXiv:1810.11654). Este repositorio, mantenido por MedMLX, no introduce cambios en los pesos: repaqueta el bundle `MONAI/renalStructures_CECT_segmentation` para ejecutarlo de forma nativa con MLX sobre Apple Silicon (Metal).
+SegResNet para segmentación de estructuras renales en TC con contraste (CECT) es un checkpoint de imagen médica empaquetado por MedMLX a partir del bundle `renalStructures_CECT_segmentation` del consorcio MONAI. El modelo original se basa en la arquitectura SegResNet propuesta por Andriy Myronenko, una red convolucional 3D con regularización por autoencoder.
 
-La relevancia actual del modelo radica en que permite ejecutar segmentación renal 3D en hardware de consumo Apple (Mac con chip M-series) sin depender de GPU NVIDIA ni de frameworks pesados, lo que facilita la investigación y la docencia en imagen médica. El repositorio ocupa 0,1 GB y se distribuye bajo licencia Apache-2.0, con la advertencia explícita de que no está validado para uso clínico.
+Este repositorio no aporta pesos nuevos: repaqueta los pesos originales de MONAI para ejecutarse de forma nativa con MLX sobre Apple Silicon (Metal). La tarea es la segmentación de cinco estructuras renales a partir de tres fases de TC (arterial, venosa y excretora), con entrada y salida en volumen 3D.
+
+Es relevante porque permite ejecutar inferencia de segmentación médica 3D localmente en ordenadores con chip de Apple, sin GPU dedicada, y porque el repo ocupa solo unos 0,1 GB, lo que facilita la experimentación en investigación y docencia.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | SegResNet (red convolucional 3D con regularización por autoencoder) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de segmentación de imagen, no de texto) |
-| Tipos de cuantización | no disponible (pesos en formato nativo MLX) |
-| Idiomas soportados | inglés (etiqueta `en`; el modelo no procesa texto) |
+| Arquitectura | SegResNet (CNN 3D con regularización por autoencoder) |
+| Parámetros totales | No disponible |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de segmentación por vóxel, no de texto) |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | Inglés (etiquetado del repo; la tarea es de imagen) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | nativo MLX (librería `mlx`; no se indica safetensors ni GGUF) |
+| Formato de pesos | Pesos nativos MLX (tamaño del repo: ~0,1 GB) |
+| Entrada | Tres volúmenes de TC (arterial, venosa, excretora) en NIfTI (.nii.gz) |
+| Salida | Máscara con cinco etiquetas de estructura renal |
+| Pipeline | image-segmentation |
+| Librería | medmlx |
+| Requisito de ejecución | Apple Silicon con Metal, Python 3.13 |
 
 ## Arquitectura y entrenamiento
 
-SegResNet es una red neuronal convolucional 3D diseñada originalmente para segmentación de tumores cerebrales en resonancia magnética. Su innovación principal es la regularización mediante un autoencoder auxiliar que reconstruye la imagen de entrada durante el entrenamiento, lo que mejora la generalización con datasets pequeños. La arquitectura emplea bloques residuales con normalización de grupo y conexiones de salto, y produce una máscara de segmentación voxel a voxel.
+SegResNet es una variante de U-Net 3D con bloques residuales en el encoder y el decoder, e incluye una rama auxiliar de autoencoder que actúa como regularización durante el entrenamiento. Fue propuesta originalmente por Andriy Myronenko para segmentación de tumores cerebrales en RM (arXiv:1810.11654).
 
-El checkpoint aquí distribuido corresponde al bundle `renalStructures_CECT_segmentation` de MONAI, entrenado para segmentar cinco estructuras renales a partir de tres fases de CT con contraste (arterial, venosa y excretora). No se proporcionan en la información disponible el número de tokens, la composición exacta del dataset de entrenamiento ni si se aplicaron técnicas de RLHF o DPO (no aplicables a un modelo de segmentación). Tampoco se detalla el esquema de aumento de datos ni el número de épocas.
+En este caso, el checkpoint de MONAI se ha entrenado (o adaptado) para segmentar estructuras renales en TC con contraste multifásico, produciendo cinco etiquetas. No se ha publicado en la información disponible el número de volúmenes de entrenamiento, la composición exacta del dataset ni si hubo fases de RLHF o DPO (no aplica a un modelo de segmentación). La innovación destacable de este repositorio es el port nativo a MLX para ejecución en Apple Silicon, no un cambio en la arquitectura del modelo.
 
 ## Capacidades
 
-- Segmentación 3D de cinco estructuras renales en CT trifásica con contraste (fases arterial, venosa y excretora).
-- Procesamiento de volúmenes NIfTI (`.nii.gz`) con las tres fases alineadas en la misma rejilla de vóxeles.
-- Ejecución nativa en Apple Silicon mediante MLX y Metal, sin dependencia de CUDA.
-- Integración con la CLI de MedMLX y con un servidor MCP para flujos automatizados.
-- Uso como librería Python (`segresnet_mlx.run`) para integrar la inferencia en pipelines propios.
-- No soporta generación de texto, razonamiento, código, tool calling ni capacidades multilingües: es exclusivamente un modelo de segmentación de imagen.
+- Segmentación 3D de cinco estructuras renales a partir de TC con contraste multifásico.
+- Fusión implícita de tres fases (arterial, venosa, excretora) siempre que compartan la misma rejilla de vóxeles.
+- Inferencia local en Apple Silicon mediante MLX/Metal.
+- Integración con el CLI de MedMLX (`medmlx run segresnet-renal-cect`) y con un servidor MCP.
+- Uso desde Python mediante el paquete `segresnet-mlx>=0.7.2`.
+- No es un modelo de lenguaje: no soporta generación de texto, tool calling, agentes ni capacidades multilingües en el sentido habitual.
 
 ## Casos de uso
 
-- Investigación en imagen médica renal: segmentar estructuras renales en cohortes de CT trifásica para estudios de volumetría y caracterización de lesiones, aprovechando la ejecución local en Mac sin necesidad de infraestructura GPU.
-- Docencia y formación: ejecutar el modelo en un portátil Apple Silicon para que estudiantes de radiología o ingeniería biomédica visualicen la segmentación renal en casos públicos (por ejemplo, CPTAC-CCRCC) sin montar un servidor.
-- Preprocesado en pipelines de investigación: generar máscaras renales automáticamente antes de análisis posteriores (radiómica, registro, cuantificación de contraste) mediante la API Python `segresnet_mlx.run`.
-- Prototipado de herramientas clínicas de apoyo: validar flujos de segmentación renal en fase de investigación antes de migrar a soluciones certificadas, usando la CLI de MedMLX o el servidor MCP.
-- Automatización de experimentos: integrar el modelo en scripts que procesen lotes de estudios NIfTI y almacenen las máscaras resultantes en un directorio de salida, facilitando la reproducibilidad.
-- Desarrollo de aplicaciones de escritorio para Apple Silicon: empaquetar la inferencia con MLX en herramientas locales que funcionen sin conexión y sin GPU dedicada.
+- Investigación en segmentación renal: permite reproducir el pipeline de MONAI localmente en un Mac para experimentos de comparación algorítmica sin acceso a GPU.
+- Docencia y formación: ejecutar segmentación 3D real sobre casos públicos (por ejemplo CPTAC-CCRCC) en portátiles Apple Silicon para ilustrar pipelines de imagen médica.
+- Prototipado rápido de análisis volumétrico: obtener máscaras renales para medir volúmenes y explorar métricas de segmentación antes de pasar a producción en servidor.
+- Desarrollo de aplicaciones on-device: integrar el modelo en herramientas locales con privacidad por diseño, donde los volúmenes de TC no salen del equipo del usuario.
+- Integración en agentes con MCP: exponer la segmentación como herramienta a un flujo automatizado (por ejemplo, un asistente que preprocesa estudios y extrae métricas).
+- Validación de datos: usar las máscaras como etiquetas de referencia aproximadas para control de calidad de estudios anotados manualmente en un dataset de investigación.
+- Benchmarking de rendimiento MLX: medir tiempos de inferencia en distintos chips Apple frente a implementaciones CUDA/PyTorch.
 
 ## Benchmarks y rendimiento
 
@@ -49,44 +57,42 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 0,1 GB, por lo que el modelo cabe holgadamente en la memoria unificada de cualquier Mac con chip M-series.
-- GPU recomendadas: Apple Silicon (M-series) con Metal; no se indica soporte para GPU NVIDIA, AMD ni CPU genérica.
-- Cabe en hardware de consumo: sí, en equipos Apple Silicon (MacBook, Mac mini, Mac Studio) con memoria unificada suficiente para el volumen CT de entrada y la máscara de salida.
-- Opciones de despliegue: MLX nativo, CLI de MedMLX (`medmlx run segresnet-renal-cect`), servidor MCP de MedMLX y paquete Python `segresnet-mlx>=0.7.1`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
-- Latencia y throughput estimados: no disponible.
+- Inferencia orientada a Apple Silicon con Metal; no está pensada para GPU NVIDIA ni CPU x86 (aunque el CLI depende además de Python 3.13).
+- Tamaño del repositorio: ~0,1 GB, lo que reduce mucho los requisitos de memoria de almacenamiento frente a otros modelos de imagen médica.
+- VRAM/unified memory estimada: no disponible en la información publicada; al ser una CNN 3D, el consumo depende sobre todo del tamaño del volumen de entrada y del parche procesado.
+- GPU recomendadas: no aplica en el sentido de NVIDIA/AMD; el público objetivo son equipos con chip Apple (M1 o posterior con soporte Metal).
+- Opciones de despliegue: CLI de MedMLX, paquete `segresnet-mlx`, y servidor MCP de MedMLX.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Tipo de tarea | Licencia | Disponibilidad | Notas |
+| Modelo | Tarea | Arquitectura | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MedMLX/segresnet-renal-cect-mlx | SegResNet 3D | Segmentación renal en CT trifásica | Apache-2.0 | Hugging Face, librería MLX | Repaquete de MONAI para Apple Silicon |
-| MONAI/renalStructures_CECT_segmentation | SegResNet 3D | Segmentación renal en CT trifásica | Apache-2.0 (según repositorio original) | Hugging Face, MONAI Model Zoo | Modelo original; pesos idénticos |
-| Otros modelos de segmentación renal | no disponible | Segmentación renal | no disponible | no disponible | No se dispone de datos comparativos en la información proporcionada |
+| MedMLX/segresnet-renal-cect-mlx | Segmentación renal TC | SegResNet 3D | No aplica | Apache-2.0 | Hugging Face, MLX |
+| MONAI/renalStructures_CECT_segmentation | Segmentación renal TC | SegResNet 3D | No aplica | No especificada en la info disponible | Hugging Face, PyTorch/MONAI |
+| Otros modelos de segmentación 3D (p. ej. nnU-Net) | Segmentación médica 3D | CNN U-Net adaptativa | No aplica | Variable según repositorio | Múltiple |
+
+La diferencia clave entre MedMLX y el bundle original de MONAI es el runtime (MLX frente a PyTorch/MONAI). Los pesos son los mismos, conforme indica la propia model card.
 
 ## Limitaciones y advertencias
 
-- No validado para uso clínico: la model card indica explícitamente "For research and education. Not validated for clinical use."
-- Requiere las tres fases de CT (arterial, venosa y excretora) alineadas en la misma rejilla de vóxeles; si la alineación no es correcta, la segmentación puede degradarse.
-- Dependencia de Apple Silicon y Metal: no funciona en GPU NVIDIA ni en entornos Linux/Windows sin adaptación.
-- Riesgo de alucinación en el sentido de falsos positivos o negativos en la segmentación cuando la calidad de imagen, el contraste o la anatomía se alejan de la distribución de entrenamiento.
-- Sesgos potenciales derivados del dataset de entrenamiento original (no se detalla su composición demográfica ni la diversidad de equipos de CT).
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero la advertencia de no validación clínica debe respetarse; cualquier uso en producción sanitaria requeriría validación regulatoria adicional.
-- El modelo solo procesa imagen; no admite texto ni instrucciones en lenguaje natural.
-- La información sobre cuantización y requisitos exactos de memoria no está disponible, lo que dificulta planificar despliegues con volúmenes CT grandes.
+- Uso previsto: investigación y educación; la model card indica explícitamente que no está validado para uso clínico.
+- Los tres volúmenes de TC deben compartir exactamente la misma rejilla de vóxeles; si no, el pipeline falla o produce resultados inválidos.
+- Requiere Apple Silicon con Metal y Python 3.13; no hay soporte documentado para CUDA ni para otras plataformas.
+- Es una red convolucional 3D: el consumo de memoria escala con el tamaño del volumen, aunque el repo sea pequeño.
+- Riesgo de resultados incorrectos en volúmenes con parámetros de adquisición distintos a los de entrenamiento; no se documentan rangos de intensidad ni protocolos de preprocesado en la información pública disponible.
+- Licencia Apache-2.0 para los pesos, pero debe citarse el trabajo original de SegResNet y el bundle de MONAI; el repo incluye un fichero NOTICE.
+- Al ser un repaquete, cualquier corrección o mejora técnica depende del repositorio upstream de MONAI.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/MedMLX/segresnet-renal-cect-mlx
+- Modelo base (MONAI): https://huggingface.co/MONAI/renalStructures_CECT_segmentation
+- Repositorio original (model-zoo): https://github.com/Project-MONAI/model-zoo/tree/dev/models/renalStructures_CECT_segmentation
+- Paper original (SegResNet): https://arxiv.org/abs/1810.11654
 - Página del modelo en MedMLX: https://medmlx.org/models/segresnet-mlx/
 - Guía de inicio de MedMLX: https://medmlx.org/get-started/
-- Repositorio GitHub de MedMLX SegResNet: https://github.com/MedMLX/segresnet-mlx
-- Repositorio GitHub de MedMLX: https://github.com/MedMLX/medmlx
-- Archivos del repositorio: https://huggingface.co/MedMLX/segresnet-renal-cect-mlx/tree/main
+- Repositorio MedMLX (GitHub): https://github.com/MedMLX/segresnet-mlx
+- Repositorio del CLI/MCP: https://github.com/MedMLX/medmlx
 - Paper de MedMLX: https://doi.org/10.64898/2026.10.28.26366762
-- Repositorio original MONAI Model Zoo: https://github.com/Project-MONAI/model-zoo/tree/dev/models/renalStructures_CECT_segmentation
-- Paper original SegResNet: https://arxiv.org/abs/1810.11654
-- Pesos originales: https://huggingface.co/MONAI/renalStructures_CECT_segmentation/tree/8ccbcd9573c004dc435d1913c0459ccd1a110ed1
-- Documentación de ejecución: https://github.com/MedMLX/segresnet-mlx/blob/main/README.md#run
-- Dataset CPTAC-CCRCC: https://doi.org/10.7937/k9/tcia.2018.oblamn27
-- Licencia: https://huggingface.co/MedMLX/segresnet-renal-cect-mlx/blob/main/LICENSE
-- Avisos legales: https://huggingface.co/MedMLX/segresnet-renal-cect-mlx/blob/main/NOTICE
+- Dataset de ejemplo (CPTAC-CCRCC): https://doi.org/10.7937/k9/tcia.2018.oblamn27

@@ -2,78 +2,98 @@
 
 ## Resumen
 
-Animagine-XL-4.0-INT8 es una versión compacta de un modelo de generación de imágenes derivado de cagliostrolab/animagine-xl-4.0, publicado por el usuario junpyungk. Se trata de un modelo de difusión del tipo Stable Diffusion XL, especializado en ilustración de estilo anime, cuyos pesos del UNet han sido cuantizados parcialmente a INT8 para reducir el espacio de almacenamiento.
+Animagine-XL-4.0-INT8 es una cuantizacion weight-only en INT8 del UNet de Animagine XL 4.0, un modelo de difusion text-to-image especializado en ilustracion anime desarrollado originalmente por Cagliostro Lab. La cuantizacion, publicada por el usuario junpyungk, reduce el peso del UNet de 5,135 GB en FP16 a 2,954 GB, un ahorro exacto de 2,181 GB (42,5 %) sin necesidad de reentrenamiento.
 
-La conversión afecta a 700 pesos Linear de los bloques transformer del UNet, que pasan de FP16 a INT8 con cuantización por canal de salida. El resto de los pesos del UNet permanece en FP16 y no hubo reentrenamiento. El resultado es un repositorio de 3,0 GB que requiere cargadores específicos del proyecto Kitshot para su uso.
+El resto de componentes del pipeline (los dos text encoders, tokenizadores, scheduler y VAE) se mantienen sin cambios respecto al modelo base, de modo que la unica diferencia numerica esta en las capas convolucionales y de atencion del UNet. El resultado es un checkpoint de aproximadamente 3,0 GB en el repositorio, distribuido en formato safetensors y compatible con el ecosistema Diffusers.
 
-La relevancia de esta ficha es limitada: se trata de una conversión técnica de terceros sobre un modelo ya existente, sin benchmarks publicados, con licencia OpenRAIL++ (con restricciones de uso en el anexo A) y con un formato propietario que solo funciona con versiones concretas de una herramienta en desarrollo.
+Su relevancia practica reside en el ahorro de memoria: en las pruebas del autor sobre una RTX 4080, el pico de memoria asignada en PyTorch durante carga y generacion pasa de 8,84 GiB con FP16 a 6,81 GiB con INT8 para imagenes de 1024 x 1024, lo que acerca la generacion de anime en alta resolucion a GPU de consumo con 8 GB de VRAM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Difusión latente, UNet de Stable Diffusion XL (con bloques transformer) |
+| Arquitectura | UNet de difusion (familia SDXL) con text encoders y VAE del modelo base |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica: modelo texto-a-imagen) |
-| Tipos de cuantizacion | INT8 por canal de salida en 700 pesos Linear del UNet; FP16 en el resto de pesos del UNet |
-| Idiomas soportados | no disponibles (modelo de imagen con prompts, idioma no especificado) |
-| Licencia | OpenRAIL++ (CreativeML Open RAIL++-M, con restricciones del Attachment A) |
-| Formato de pesos | safetensors (weights.safetensors por componente, con config.json y manifest.json) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no aplica; resolucion de generacion verificada de 1024 x 1024 |
+| Tipos de cuantizacion | INT8 weight-only (solo UNet); resto de componentes en el formato original del modelo base |
+| Idiomas soportados | no disponible (prompts de ejemplo en ingles, con etiquetas estilo Danbooru) |
+| Licencia | openrail++ |
+| Formato de pesos | safetensors con formato personalizado (requiere lector compatible; no es un checkpoint Diffusers estandar) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es cagliostrolab/animagine-xl-4.0, un SDXL fine-tuneado para ilustración de estilo anime. Esta derivada conserva la arquitectura de difusión latente de SDXL: UNet con bloques transformer, codificación textual (dos text encoders), VAE y scheduler; sin embargo, únicamente el UNet está incluido en este repositorio, mientras que los componentes restantes (scheduler, tokenizers, text encoders y VAE) deben obtenerse del snapshot fijado de cagliostrolab/animagine-xl-4.0 (revisión `2b7c1b397761bf5bd3cc42e5b39ec99314a75a96`).
+El modelo hereda la arquitectura del UNet de SDXL que emplea Animagine XL 4.0: un UNet convolucional con bloques de atencion cruzada y auto-atencion que opera en el espacio latente del VAE, condicionado por dos text encoders. La modificacion introducida es exclusivamente la cuantizacion a 8 bits de los pesos del UNet (weight-only), es decir, los pesos se almacenan en INT8 y se descomprimen a FP16 durante el calculo; el autor indica explicitamente que el proceso no conlleva reentrenamiento ni ajuste fino.
 
-No hay reentrenamiento ni ajuste fino posterior a la cuantización. La conversión convierte 700 pesos Linear de los bloques transformer del UNet a INT8 por canal de salida, conserva los sesgos y redondea las escalas por canal a FP16 antes de cuantizar. El formato resultante (format version 1) requiere un cargador compatible con Kitshot 1.2.0 (árbol de desarrollo basado en el commit 3a2c58c) con las features FEAT-037, sobre Windows con torch 2.15.0+cu132 y diffusers 0.42.1. Las comprobaciones de píxeles RGB con semilla fija y de calidad coincidieron con la conversión en tiempo de ejecución en una RTX 4080; otras GPUs y versiones de software no están verificadas.
+El modelo base Animagine XL 4.0 fue entrenado por Cagliostro Lab como modelo de generacion de ilustracion anime; los detalles de su corpus de entrenamiento, numero de tokens de imagenes, composicion del dataset y si hubo etapas de preferencia o ajuste no estan disponibles en la informacion proporcionada. El autor de la cuantizacion documenta las condiciones de evaluacion: sampler Euler ancestral, 28 pasos, CFG 5,5 y computo en FP16, con semillas reiniciadas en cada render y comparaciones mostradas sin reescalado ni retoque.
 
 ## Capacidades
 
-- Generación de imágenes a partir de prompts de texto (pipeline texto-a-imagen).
-- Estilo anime e ilustración, heredado del modelo base animagine-xl-4.0.
-- Uso con prompts negativos y parámetros de muestreo del pipeline SDXL.
-- Compatibilidad con redibujado de referencia mediante IP-Adapter, siempre que se usen las dependencias IP-Adapter sin cambios.
-- No ofrece tool calling, function calling, agentes ni razonamiento multi-paso (es un modelo de imagen, no de lenguaje).
-- No se documentan capacidades de visión, audio ni edición de imagen más allá del flujo estándar de difusión.
-- Requiere un cargador específico (Kitshot 1.2.0 dev tree) para interpretar el formato compacto de pesos.
+- Generacion de imagenes text-to-image de estilo anime e ilustracion a 1024 x 1024.
+- Seguimiento de prompts detallados con etiquetas estilo Danbooru (etiquetas de personaje, vestuario, entorno, iluminacion y calidad como "masterpiece", "high score", "absurdres").
+- Uso de prompts negativos para filtrar artefactos y contenido no deseado.
+- Generacion de escenas "scenery" y "no humans" (paisajes, interiores, bodegones), no solo retratos de personajes.
+- Composicion fiable con control por semilla: los ejemplos del autor muestran preservacion de atributos clave (color de ojos, ropa, encuadre) entre la version FP16 y la INT8.
+- No incluye capacidades de generacion de texto, razonamiento, tool calling, agentes ni multimodalidad de entrada; su unica funcion es text-to-image.
+- No se documenta soporte de img2img, inpainting ni controlnets en esta cuantizacion, aunque el modelo base podria usarse con esos flujos si el checkpoint se carga correctamente.
 
 ## Casos de uso
 
-- Generación de ilustraciones de personajes anime: el modelo acepta prompts de estilo anime y produce imágenes con la estética de animagine-xl-4.0, sirviendo como base para prototipos de arte conceptual.
-- Redibujado guiado por imagen de referencia: con las dependencias IP-Adapter intactas, puede usarse para variaciones o redibujados condicionados por una imagen, útil en flujos de dirección de arte.
-- Investigación sobre cuantización de modelos de difusión: el repositorio documenta el procedimiento de conversión (exporter y codec con SHA-256) y permite reproducir el experimento con el script `python -m scripts.export_quantized_models animagine SNAPSHOT NEW_DIRECTORY --device cuda`, lo que lo hace adecuado para estudiar el impacto de INT8 en el UNet de SDXL.
-- Despliegue en entornos con presupuesto de VRAM reducido: al comprimir 700 pesos Linear a INT8, el modelo puede caber en GPUs de gama media como la RTX 4080 usada en la verificación del autor, siempre que se disponga del cargador Kitshot.
-- Prototipado de pipelines de imagen en local: el repositorio de 3,0 GB es manejable para descarga y experimentación en una máquina de desarrollo, frente al tamaño del SDXL completo en FP16.
-- Evaluación de calidad frente al modelo base: al conservar el resto de componentes en FP16 y solo cuantizar una parte del UNet, permite medir diferencias perceptivas (píxeles RGB con semilla fija) frente a cagliostrolab/animagine-xl-4.0.
+- Ilustracion para produccion editorial y portadas: generacion a 1024 x 1024 con prompts estructurados por etiquetas, util para lluvias de ideas y cobertura de revistas, libros ligeros o material promocional de tematica anime.
+- Creacion de assets para videojuegos indie: personajes y fondos de estilo anime en resolucion nativa, batcheados por semilla para garantizar consistencia de encuadre entre iteraciones.
+- Generacion de fondos para streaming y avatares: escenas de paisaje o interiores con el ahorro de memoria del INT8, ideal en equipos con una sola GPU de 8 GB.
+- Prototipado de personajes y storyboards: comparacion rapida de variantes cambiando el prompt manteniendo semilla y ajustes de muestreo, con un coste de memoria inferior al checkpoint FP16.
+- Pipeline de generacion masiva en servidor modesto: el checkpoint de ~3 GB y un pico de 6,81 GiB permiten despliegue en GPU de gama media con generacion secuencial.
+- Demostraciones y aplicaciones web locales: integracion en interfaces tipo Gradio con Diffusers sobre hardware de consumo, gracias a la reduccion del 42,5 % en el peso del UNet.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor unicamente aporta una comparativa cualitativa de cinco pares de imagenes (FP16 frente a INT8) con la misma semilla y configuracion de muestreo, y datos de memoria: pico de GPU asignada de 8,84 GiB en FP16 frente a 6,81 GiB en INT8, medido en una RTX 4080 con PyTorch 2.15.0+cu132, Diffusers 0.42.1 y Transformers 5.22.2 sobre Windows, con una imagen generada cada vez.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita en la documentación; el repo ocupa 3,0 GB en disco y requiere además los componentes del snapshot upstream (text encoders, VAE, scheduler), lo que incrementa el consumo en memoria.
-- GPU recomendadas: RTX 4080 (única verificada por el autor para comprobaciones de píxeles y calidad). Otras GPUs no están verificadas.
-- Cabe en consumer GPU: sí, al menos en una RTX 4080 según la model card; no se confirma compatibilidad con GPUs de gama inferior.
-- Opciones de despliegue: Kitshot 1.2.0 (árbol de desarrollo basado en 3a2c58c, con FEAT-037), Windows, torch 2.15.0+cu132 y diffusers 0.42.1. No se indican soporte para vLLM, llama.cpp, Ollama ni TGI (no aplica a un modelo de difusión).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: pico de 6,81 GiB con INT8 frente a 8,84 GiB con FP16 en las pruebas del autor (memoria de tensores en PyTorch, sin margen para overhead del driver); se recomienda prever al menos 8 GB de VRAM para trabajar con holgura a 1024 x 1024.
+- GPU recomendadas: cualquier GPU con 8 GB o mas; el autor verifico el funcionamiento en una RTX 4080. GPU de datacenter como A100, H100 o L40S pueden usarse pero no son necesarias para este tamano.
+- Cabe en GPU de consumo: si, en tarjetas de 8 GB (RTX 3060 Ti, 3070, 4060, 4070, 4080) y superiores; en tarjetas de 6 GB el margen sera muy ajustado y puede requerir reducir resolucion o usar offload a CPU.
+- Opciones de despliegue: Diffusers con el lector adecuado para el formato personalizado de pesos; el modelo base puede servirse con Automatic1111, ComfyUI o Forge si se convierte al formato esperado. No se documenta compatibilidad directa con vLLM, llama.cpp, Ollama ni TGI, que no estan orientados a difusion SDXL.
+- Latencia y throughput: no disponibles de forma numerica; el autor indica 28 pasos con Euler ancestral y CFG 5,5 pero no publica tiempos por imagen.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Animagine-XL-4.0-INT8 (junpyungk) | SDXL cuantizado parcialmente INT8 | no disponible (700 pesos Linear a INT8) | no aplica | sin benchmarks publicados | OpenRAIL++ | Hugging Face, repo 3,0 GB |
-| cagliostrolab/animagine-xl-4.0 | SDXL completo FP16 | no disponible | no aplica | referencia del autor (sin cifras) | OpenRAIL++ | Hugging Face |
-| Otros SDXL fine-tune anime | SDXL completo | no disponible | no aplica | no disponible | variable | Hugging Face |
+| Modelo | Parametros | Contexto / resolucion | Rendimiento documentado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Animagine-XL-4.0-INT8 (este) | no disponible; UNet 2,954 GB | 1024 x 1024 | Cualitativo; 6,81 GiB pico | openrail++ | Hugging Face, 0 descargas, 1 like |
+| Animagine XL 4.0 (base, FP16) | no disponible; UNet 5,135 GB | 1024 x 1024 | Referencia de calidad; 8,84 GiB pico | openrail++ | Hugging Face (Cagliostro Lab) |
+| Otras cuantizaciones SDXL (FP8, GGUF) | no disponible | 1024 x 1024 | No disponible en esta informacion | variable segun autor | Hugging Face / ComfyUI |
 
-No se dispone de datos numéricos de benchmarks ni de parámetros exactos para establecer una comparativa cuantitativa con alternativas concretas.
+No se dispone de datos cuantitativos de modelos comparables en la informacion proporcionada, por lo que la comparacion se limita a tamano, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Licencia OpenRAIL++ (CreativeML Open RAIL++-M) con restricciones de uso del Attachment A: es obligatorio notificar las restricciones a usuarios posteriores e incluirlas como cláusulas exigibles en cualquier acuerdo de distribución o uso del modelo o sus derivados. Leer LICENSE y TERMS.md antes de usar o redistribuir.
-- El modelo solo contiene el UNet cuantizado; no es autocontenido: requiere el snapshot fijado de cagliostrolab/animagine-xl-4.0 para scheduler, tokenizers, text encoders y VAE, y las dependencias IP-Adapter sin cambios para redibujados de referencia.
-- Formato propietario (format version 1) dependiente de Kitshot 1.2.0 development tree; versiones anteriores no lo soportan. El procedimiento exige Windows, torch 2.15.0+cu132 y diffusers 0.42.1.
-- Verificación limitada a una RTX 4080; otras GPUs y versiones de software no están verificadas, por lo que puede haber diferencias de calidad o fallos de carga.
-- Sin reentrenamiento tras la cuantización: existe riesgo de degradación de calidad frente al modelo FP16 original, no medido públicamente.
-- Sin benchmarks publicados ni documentación de sesgos del modelo base en esta ficha.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validación comunitaria.
+- La cuantizacion INT8 introduce diferencias visuales respecto al FP16: el propio autor senala variaciones en detalles finos como mechones de pelo o la posicion de la cabeza del gato en una de las comparaciones.
+- Al ser una cuantizacion weight-only sin reentrenamiento, no hay garantia de que el degradado perceptual sea uniforme en todos los prompts; las cinco comparaciones publicadas no constituyen una evaluacion exhaustiva.
+- Los resultados pueden variar entre hardware y versiones de software, segun advierte el autor.
+- Los pesos usan un formato personalizado: no se pueden cargar directamente con `from_pretrained` de Diffusers sin un lector compatible, lo que anade friccion de integracion.
+- Licencia openrail++, con restricciones de uso comercial y de redistribucion; conviene revisar los terminos completos antes de desplegar en produccion.
+- El modelo esta especializado en estetica anime con etiquetas Danbooru; fuera de ese dominio la calidad puede degradarse notablemente.
+- Riesgo de sesgos y contenido no deseado propio de modelos de difusion entrenados con datos web; el prompt negativo de los ejemplos incluye filtros de calidad y "nsfw", lo que sugiere que el modelo base puede generar contenido sensible sin filtrado.
+- No se documentan idiomas soportados ni comportamiento con prompts en castellano.
+- El repositorio tiene 0 descargas y 1 like, por lo que no existe validacion de la comunidad sobre la calidad de la cuantizacion.
+
+## Enlaces
+
+- Hugging Face: https://huggingface.co/junpyungk/Animagine-XL-4.0-INT8
+- Modelo base: https://huggingface.co/cagliostrolab/animagine-xl-4.0
+- Archivos originales: https://huggingface.co/cagliostrolab/animagine-xl-4.0/tree/2b7c1b397761bf5bd3cc42e5b39ec99314a75a96
+- Archivos cuantizados: https://huggingface.co/junpyungk/Animagine-XL-4.0-INT8/tree/02dc9506184a300268bff52cbcfddcf131b6e1a2
+- Comparativa "Sea breeze" FP16: https://huggingface.co/junpyungk/Animagine-XL-4.0-INT8/resolve/main/comparisons/coast-fp16.png
+- Comparativa "Sea breeze" INT8: https://huggingface.co/junpyungk/Animagine-XL-4.0-INT8/resolve/main/comparisons/coast-int8.png
+- Comparativa "Last light at the station" FP16: https://huggingface.co/junpyungk/Animagine-XL-4.0-INT8/resolve/main/comparisons/station-fp16.png
+- Comparativa "Last light at the station" INT8: https://huggingface.co/junpyungk/Animagine-XL-4.0-INT8/resolve/main/comparisons/station-int8.png
+- Comparativa "Autumn in the mountains" FP16: https://huggingface.co/junpyungk/Animagine-XL-4.0-INT8/resolve/main/comparisons/traveler-fp16.png
+- Comparativa "Autumn in the mountains" INT8: https://huggingface.co/junpyungk/Animagine-XL-4.0-INT8/resolve/main/comparisons/traveler-int8.png
+- Comparativa "Cat by a rainy window" FP16: https://huggingface.co/junpyungk/Animagine-XL-4.0-INT8/resolve/main/comparisons/cat-fp16.png
+- Comparativa "Cat by a rainy window" INT8: https://huggingface.co/junpyungk/Animagine-XL-4.0-INT8/resolve/main/comparisons/cat-int8.png
+- Comparativa "Ramen at the counter" FP16: https://huggingface.co/junpyungk/Animagine-XL-4.0-INT8/resolve/main/comparisons/ramen-fp16.png
+- Comparativa "Ramen at the counter" INT8: https://huggingface.co/junpyungk/Animagine-XL-4.0-INT8/resolve/main/comparisons/ramen-int8.png
+- Licencia openrail++: https://huggingface.co/junpyungk/Animagine-XL-4.0-INT8 (referencia enlazada en la model card; el enlace completo a los terminos no esta disponible)

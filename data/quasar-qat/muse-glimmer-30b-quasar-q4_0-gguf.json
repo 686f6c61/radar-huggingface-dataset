@@ -5,7 +5,7 @@
   "author": "QUASAR-QAT",
   "url": "https://huggingface.co/QUASAR-QAT/Muse-Glimmer-30B-QUASAR-Q4_0-GGUF",
   "created_at": "2026-09-11T21:32:16.000Z",
-  "updated_at": "2026-12-11T22:19:02.000Z",
+  "updated_at": "2027-01-01T00:42:36.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -92,9 +92,9 @@
       "snippet": "Quasar redshifts are measured from the strong spectral lines that dominate their visible and ultraviolet emission spectra. These lines …"
     },
     {
-      "title": "QUASAR",
-      "url": "https://www.quasar-solutions.fr/",
-      "snippet": "Fort de plus de 30 ans d’expérience dans le milieu de l’édition et de l’intégration de logiciels industriels, QUASAR Solutions est votre …"
+      "title": "Définition | Quasar : qu'est-ce que c'est ? | sciences - Futura",
+      "url": "https://www.futura-sciences.com/sciences/definitions/astronomie-quasar-305/",
+      "snippet": "Aug 20, 2022 · Le quasar réside au cœur d’une galaxie elliptique géante de la constellation de la Vierge, à une distance d'environ …"
     }
   ]
 }

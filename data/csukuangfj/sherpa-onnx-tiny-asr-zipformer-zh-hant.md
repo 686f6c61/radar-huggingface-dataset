@@ -2,48 +2,48 @@
 
 ## Resumen
 
-csukuangfj/sherpa-onnx-tiny-asr-zipformer-zh-hant es un paquete de modelos ONNX para reconocimiento automatico del habla (ASR) en chino, derivado del checkpoint chino de TelegramMessenger/TinyASR. Lo publica csukuangfj, mantenedor del proyecto sherpa-onnx (k2-fsa), que exporta los grafos FP32 del encoder, decoder y joiner a ONNX y genera variantes cuantizadas en INT8 mediante cuantizacion dinamica de ONNX Runtime.
+`sherpa-onnx-tiny-asr-zipformer-zh-hant` es una exportación a ONNX del checkpoint chino de TinyASR (modelo base `TelegramMessenger/TinyASR`), preparada por el autor csukuangfj para su uso con el runtime sherpa-onnx en tareas de reconocimiento automático del habla (ASR). El paquete contiene el encoder, el decoder y el joiner en formato ONNX, con variantes cuantizadas a INT8 mediante cuantización dinámica de ONNX Runtime, y un fichero `tokens.txt` derivado del `tokens.json` original.
 
-El modelo resuelve la necesidad de inferencia ASR local y ligera en produccion: al distribuirse como ficheros ONNX con el decoder recurrente en FP32 y el encoder y el joiner en INT8, puede ejecutarse en CPU y en dispositivos con recursos limitados sin depender de frameworks de entrenamiento. Es relevante porque permite integrar reconocimiento de voz en chino en aplicaciones de escritorio, moviles o servidores sin GPU mediante las bindings nativas de sherpa-onnx.
+El modelo está orientado a la transcripción de voz en chino (etiqueta de idioma `zh`, con variante zh-Hant en la distribución), y su valor principal es la portabilidad: al estar exportado a ONNX con cuantización INT8, puede ejecutarse en CPU y en dispositivos con recursos limitados mediante sherpa-onnx, sin necesidad de frameworks de deep learning pesados. El tamaño del repositorio es de 0,5 GB.
 
-El paquete ocupa 0,3 GB, esta etiquetado para el idioma chino (`zh`) con variante hant (chino tradicional segun el nombre del repositorio), se publica bajo licencia GPL-3.0 y toma como base el modelo TelegramMessenger/TinyASR.
+Se publicó el 29 de diciembre de 2026 y la última actualización es del 31 de diciembre de 2026. La licencia es Apache 2.0 y el modelo base pertenece a TelegramMessenger. No se publican en la información disponible datos sobre número de parámetros, longitud de contexto de audio ni resultados de benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Zipformer (encoder-decoder con joiner tipo transducer) exportado a ONNX |
+| Arquitectura | Zipformer (encoder, decoder y joiner, topología Transducer de TinyASR) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo ASR, ventana de audio no especificada) |
-| Tipos de cuantizacion | FP32 (`decoder.onnx`) e INT8 dinamica de ONNX Runtime (`encoder.int8.onnx`, `joiner.int8.onnx`) |
-| Idiomas soportados | chino (`zh`); el nombre del repo indica variante hant |
-| Licencia | GPL-3.0 |
-| Formato de pesos | ONNX (`encoder.int8.onnx`, `decoder.onnx`, `joiner.int8.onnx`) y `tokens.txt` |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | FP32 (grafos ONNX sin cuantizar) e INT8 (cuantizacion dinamica de ONNX Runtime, ficheros `*.int8.onnx`); el decoder recurrente se mantiene en FP32 |
+| Idiomas soportados | chino (`zh`, variante zh-Hant) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | ONNX (`encoder.onnx`, `decoder.onnx`, `joiner.onnx` y variantes `int8.onnx`), más `tokens.txt` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es Zipformer, un encoder basado en atencion con estructura de transducer (encoder, decoder y joiner), caracteristica de los modelos ASR de la familia k2-fsa/sherpa-onnx. El repositorio no incluye el encoder y el joiner en FP32: el exportador `scripts/tiny_asr/export_onnx.py` genera los grafos ONNX y aplica cuantizacion dinamica de ONNX Runtime para producir los ficheros `*.int8.onnx`, mientras que el decoder recurrente se mantiene en FP32 (`decoder.onnx`). El paquete tambien convierte el `tokens.json` original en `tokens.txt`.
+El modelo sigue la arquitectura Zipformer aplicada a un sistema ASR de tipo transducer (encoder-decoder-joiner). El paquete exporta por separado el encoder, el decoder y el joiner a grafos ONNX mediante el script `scripts/tiny_asr/export_onnx.py` de sherpa-onnx. La cuantización a INT8 se realiza con cuantización dinámica de ONNX Runtime a partir de los grafos FP32; el decoder recurrente se deja en FP32 para preservar estabilidad numérica, por lo que la combinación recomendada es `encoder.int8.onnx` + `decoder.onnx` + `joiner.int8.onnx`.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. El checkpoint de origen es el `model.dequantized.safetensors` en FP32 de TelegramMessenger/TinyASR, con SHA-256 `f875fb6aae8cde09a5df1f503e88560db878f52d5c324ba59590c3938f0bdb15`. La model card indica que el audio de prueba se convirtio a PCM de 16 bits a partir de Google FLEURS (CC BY 4.0).
+El checkpoint de partida es el modelo chino dequantizado de `TelegramMessenger/TinyASR` (SHA-256 `f875fb6aae8cde09a5df1f503e88560db878f52d5c324ba59590c3938f0bdb15`). La model card no detalla datos de entrenamiento (número de tokens, composición del dataset, uso de RLHF/DPO ni otras innovaciones técnicas). El vocabulario se distribuye como `tokens.txt`, convertido desde el `tokens.json` del repositorio original.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla en chino (`zh`) a partir de audio codificado en PCM de 16 bits.
-- Inferencia nativa mediante sherpa-onnx, con soporte de TinyASR Zipformer incorporado en el PR 4641 del repositorio k2-fsa/sherpa-onnx.
-- Ejecucion en CPU con modelos ONNX cuantizados en INT8, lo que reduce el consumo de memoria y el coste de computo.
-- Salida de transcripciones como texto a partir de la secuencia de tokens definida en `tokens.txt`.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio bidireccional ni modo de pensamiento.
-- No se documentan capacidades multilingues: el modelo esta etiquetado unicamente para chino.
+- Reconocimiento automático del habla (ASR) en chino, con etiqueta de idioma `zh` y orientación a la variante zh-Hant.
+- Transcripción de audio de entrada convertido a PCM de 16 bits (los ejemplos de la model card usan audio WAV de FLEURS transformado a PCM de 16 bits).
+- Inferencia nativa mediante sherpa-onnx con soporte de TinyASR Zipformer (requiere una compilación de sherpa-onnx que incluya dicho soporte).
+- Ejecución en CPU y en dispositivos con recursos limitados gracias a la exportación ONNX e INT8.
+- No se documentan en la model card capacidades de traducción, diarización, puntuación, marcas de tiempo, tool calling ni agentes; considerarlas no disponibles.
+- No se documenta modo de razonamiento ni etiquetas think.
 
 ## Casos de uso
 
-- Transcripcion local en aplicaciones de escritorio: el paquete ONNX con encoder y joiner INT8 permite transcribir audio en chino en equipos sin GPU usando las bindings de sherpa-onnx, reduciendo la huella de memoria frente a los pesos FP32.
-- Subtitulado offline de contenido en chino: al ser un modelo ligero y ejecutable en CPU, puede integrarse en pipelines de procesamiento de video para generar subtitulos sin depender de servicios en la nube.
-- Asistentes de voz embebidos: el formato ONNX y la cuantizacion INT8 facilitan el despliegue en dispositivos con recursos limitados, como placas embebidas o moviles, siempre que el entorno disponga de una build de sherpa-onnx con soporte TinyASR Zipformer.
-- Dictado y notas por voz: la inferencia local evita enviar audio a servidores externos, lo que resulta adecuado para aplicaciones que priorizan la privacidad del usuario.
-- Procesamiento por lotes de grabaciones: el modelo puede ejecutarse en CPU para transcribir archivos de audio de forma asincrona en servidores sin GPU, con la cuantizacion INT8 reduciendo el coste por hora de procesamiento.
-- Investigacion en ASR y experimentos de reconocimiento en chino: al estar los grafos exportados a ONNX y documentarse el SHA-256 del checkpoint de origen, el paquete sirve como referencia reproducible para comparar variantes cuantizadas frente a FP32.
+- Transcripción embebida en aplicaciones de escritorio y móviles: el modelo se integra como librería sherpa-onnx y permite dictado por voz en chino sin depender de servicios en la nube, con un paquete de 0,5 GB y ejecución en CPU.
+- Subtitulado de contenido en chino: se procesa audio por segmentos y se generan transcripciones locales en un pipeline offline, útil en entornos sin conectividad.
+- Procesado por lotes de grabaciones: al ser ONNX con cuantización INT8, se puede desplegar en servidores sin GPU para transcribir grandes volúmenes de audio en chino.
+- Sistemas de atención al cliente con reconocimiento de voz local: la transcripción se alimenta a un motor de respuestas o a un chatbot, manteniendo el audio dentro de la infraestructura propia.
+- Investigación en ASR de bajo consumo: sirve como base reproducible para experimentos de cuantización y comparativas de rendimiento entre FP32 e INT8 en Zipformer.
+- Pruebas de integración continua de software de voz: los grafos ONNX permiten validar pipelines de audio a texto de forma determinista en entornos de CI sin GPU ni descargas de modelos grandes.
 
 ## Benchmarks y rendimiento
 
@@ -51,36 +51,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el paquete esta orientado a inferencia en CPU con ONNX Runtime.
-- GPU recomendadas: no disponibles; no se documenta ejecucion en GPU para este paquete.
-- Compatibilidad con GPU de consumo: no documentada. El uso previsto es sherpa-onnx en CPU.
-- Tamanos de memoria: el repositorio ocupa 0,3 GB; los ficheros INT8 de encoder y joiner reducen el peso frente a los grafos FP32, mientras que el decoder se mantiene en FP32.
-- Opciones de despliegue: sherpa-onnx (nativo, con soporte TinyASR Zipformer a partir del PR 4641); no se mencionan vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje generativo.
+- VRAM estimada: no disponible de forma explícita; el paquete completo ocupa 0,5 GB en disco y la variante INT8 reduce el peso de encoder y joiner, por lo que la inferencia en CPU es el escenario previsto.
+- GPU recomendadas: no disponible; la model card no menciona requisitos de GPU.
+- Cabe en GPU de consumo: previsiblemente sí, dado el tamaño reducido del paquete, aunque no hay confirmación en la documentación.
+- Opciones de despliegue: sherpa-onnx (con build que incluya soporte TinyASR Zipformer, PR 4641), runtime de ONNX Runtime; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI al no ser un modelo de lenguaje.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| csukuangfj/sherpa-onnx-tiny-asr-zipformer-zh-hant | ASR Zipformer ONNX (INT8/FP32) | no disponible | no disponible | no disponible | GPL-3.0 | Hugging Face, paquete de 0,3 GB |
-| TelegramMessenger/TinyASR | ASR Zipformer (checkpoint base) | no disponible | no disponible | no disponible | no disponible en la informacion | Hugging Face (checkpoints FP32 y dequantized) |
-| Otros modelos ASR de sherpa-onnx | ASR (varias arquitecturas) | no disponible | no disponible | no disponible | no disponible en la informacion | GitHub k2-fsa/sherpa-onnx |
+| Modelo | Arquitectura | Idiomas | Formato | Licencia | Notas |
+|---|---|---|---|---|---|
+| csukuangfj/sherpa-onnx-tiny-asr-zipformer-zh-hant | Zipformer Transducer, exportación ONNX (FP32/INT8) | zh (zh-Hant) | ONNX | Apache 2.0 | Derivado de TelegramMessenger/TinyASR; orientado a sherpa-onnx |
+| TelegramMessenger/TinyASR | Zipformer (checkpoint original en safetensors) | zh y otros según el repositorio | safetensors | no disponible en la información proporcionada | Modelo base sin exportar a ONNX |
+| Otros modelos Zipformer/Transducer de sherpa-onnx para chino | Zipformer | zh | ONNX | Apache 2.0 en la mayoría de exportaciones | Misma categoría de ASR compacto, pero sin datos comparativos disponibles |
+
+No se dispone de datos de parámetros ni de resultados de benchmarks para establecer una comparación cuantitativa fiable con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible.
-- Riesgo de alucinacion: no se documenta; en ASR, la calidad depende de las condiciones acusticas del audio de entrada.
-- Limitaciones de idioma: el modelo esta etiquetado solo para chino (`zh`), con variante hant segun el nombre del repositorio, aunque el audio de prueba citado proviene del conjunto `cmn_hans_cn` de FLEURS.
-- Licencia: GPL-3.0, con implicaciones copyleft para su distribucion e integracion en productos; conviene revisar el fichero LICENSE del repositorio y la licencia del modelo base.
-- Requisito de runtime: la inferencia nativa exige una build de sherpa-onnx con soporte TinyASR Zipformer (PR 4641), por lo que versiones anteriores no cargaran estos ficheros.
-- Configuracion de ficheros: el paquete INT8 mantiene el decoder en FP32; debe usarse `decoder.onnx` junto con `encoder.int8.onnx` y `joiner.int8.onnx`.
-- Despliegue en GPU: no se documenta soporte de ejecucion en GPU para este paquete ONNX.
+- Cobertura lingüística restringida: la etiqueta de idioma es `zh`, y no se aportan evidencias sobre calidad en variantes regionales del chino más allá de la indicación zh-Hant.
+- Sesgos: no se documentan; al proceder de datos de FLEURS y de un modelo base de terceros, pueden heredarse sesgos léxicos y acústicos del dataset de entrenamiento.
+- Riesgo de errores de transcripción: el modelo es pequeño y cuantizado a INT8, por lo que pueden aparecer sustituciones en nombres propios, números y terminología técnica.
+- Restricción de licencia: Apache 2.0 permite uso comercial, pero la model card remite a la licencia del modelo base para el modelo original; conviene verificar las condiciones de `TelegramMessenger/TinyASR`.
+- Dependencia de soporte del runtime: la inferencia nativa requiere una build de sherpa-onnx con soporte de TinyASR Zipformer (PR 4641).
+- Combinación de ficheros: usar `decoder.onnx` en FP32 junto con `encoder.int8.onnx` y `joiner.int8.onnx`; mezclar otras combinaciones no está garantizado.
+- No se documentan latencias ni compatibilidad con GPUs, lo que impide dar garantías de rendimiento en producción sin medir en el entorno objetivo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/csukuangfj/sherpa-onnx-tiny-asr-zipformer-zh-hant
-- Modelo base: https://huggingface.co/TelegramMessenger/TinyASR
-- Checkpoint FP32 de origen: https://huggingface.co/TelegramMessenger/TinyASR/blob/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/checkpoints/float32/zh/model.dequantized.safetensors
-- Repositorio sherpa-onnx: https://github.com/k2-fsa/sherpa-onnx
-- PR de soporte TinyASR Zipformer: https://github.com/k2-fsa/sherpa-onnx/pull/4641
-- Dataset Google FLEURS: https://huggingface.co/datasets/google/fleurs
+- Repositorio en Hugging Face: https://huggingface.co/csukuangfj/sherpa-onnx-tiny-asr-zipformer-zh-hant
+- Repositorio del modelo base: https://huggingface.co/TelegramMessenger/TinyASR
+- Checkpoint dequantizado del modelo base: https://huggingface.co/TelegramMessenger/TinyASR/blob/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/checkpoints/float32/zh/model.dequantized.safetensors
+- Árbol de checkpoints del modelo base: https://huggingface.co/TelegramMessenger/TinyASR/tree/7a22af6ecb5b28aab96afb92be6b528b079a4d7d
+- sherpa-onnx: https://github.com/k2-fsa/sherpa-onnx
+- Soporte de TinyASR Zipformer en sherpa-onnx (PR 4641): https://github.com/k2-fsa/sherpa-onnx/pull/4641
+- Audio de ejemplo (Google FLEURS, CC BY 4.0): https://huggingface.co/datasets/google/fleurs/resolve/70bb2e84b976b7e960aa89f1c648e09c59f894dd/data/cmn_hans_cn/audio/test.tar.gz
+- Licencia CC BY 4.0: https://creativecommons.org/licenses/by/4.0/

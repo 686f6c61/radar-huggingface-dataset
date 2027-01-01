@@ -5,7 +5,7 @@
   "author": "TernaryNet",
   "url": "https://huggingface.co/TernaryNet/T-Qwen4-35B-A3B-GGUF",
   "created_at": "2026-12-08T01:33:25.000Z",
-  "updated_at": "2026-12-25T09:17:44.000Z",
+  "updated_at": "2027-01-01T04:27:14.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -24,7 +24,7 @@
     "region:us"
   ],
   "likes": 23,
-  "downloads_30d": 52175,
+  "downloads_30d": 64367,
   "trending_score": 13,
   "parameters": 20480458752,
   "parameters_human": "20.48B",

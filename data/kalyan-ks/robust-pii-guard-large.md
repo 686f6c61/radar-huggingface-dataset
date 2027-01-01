@@ -2,119 +2,112 @@
 
 ## Resumen
 
-Robust-PII-Guard-Large es un modelo de clasificacion de tokens (token classification, tarea NER) especializado en deteccion y redaccion de informacion personal identificable (PII) en texto en ingles. Lo desarrolla el autor de Hugging Face kalyan-ks y se presenta como un guardrail de privacidad de alto rendimiento, afinado sobre el corpus propio `kalyan-ks/Robust-PII-Dataset` (48.000 instancias de entrenamiento, 65 dominios y 33 tipos de documento, con reparto 50% formato estadounidense y 50% internacional).
+Robust-PII-Guard-Large es un modelo de clasificación de tokens (NER) especializado en detectar y redactar información personal identificable (PII) en textos en inglés. Lo desarrolla el usuario de Hugging Face kalyan-ks y está afinado a partir de dmis-lab/UltraBERT-380M, un backbone de 377,6 millones de parámetros con una ventana de contexto de 32.000 tokens. Su pipeline es `token-classification` y su propósito es actuar como guardrail de privacidad en entornos de producción donde el texto no puede salir hacia servicios externos sin depuración previa.
 
-El modelo parte del backbone `dmis-lab/UltraBERT-380M`, un encoder de 380 millones de parametros con ventana de contexto de 32.000 tokens, y se distribuye en formato safetensors con licencia MIT. Su propuesta diferencial es reducir el sobremasking: no solo detecta PII, sino que distingue señuelos (decoy) como numeros de atencion al cliente, direcciones de empresa, correos `noreply@` o identificadores invalidos, de modo que el redactado no destruye informacion de negocio legitima.
+El punto diferencial que declara el autor es su resistencia a la sobrerredacción: está entrenado con "decoys" contextuales y estructurales (números de teléfono de ayuda, direcciones de oficina, correos `noreply@`, importes, identificadores de pedido, versiones de software) para no enmascarar falsos positivos. Cubre 39 categorías unificadas de PII mapeadas a 79 etiquetas BIO, abarcando identificadores personales, de contacto, financieros, gubernamentales, clínicos y credenciales, en formatos estadounidenses e internacionales.
 
-Es relevante ahora porque cubre 39 categorias unificadas de PII (79 etiquetas BIO) en ambitos personales, de contacto, financieros, gubernamentales, clinicos y de credenciales, y porque el autor declara el primer puesto en su propio benchmark Robust PII Detect Bench con una puntuacion global de 97,40, por delante de detectores open-weights de OpenAI, Cisco, Perplexity, Protegrity y NVIDIA. Es un modelo pensado para ejecucion local como filtro previo y posterior en pipelines de LLM y RAG, y para anonimizacion de documentos y logs.
+Es relevante ahora porque el autor declara el primer puesto en su propio banco de pruebas (Robust PII Detect Bench, 5.000 instancias de test) con una puntuación PII-Detect de 97,40, frente a detectores open-weights como openai/privacy-filter (65,91) o cisco-ai/pii-scanner (57,59). Licencia MIT, 119 descargas y 0 likes en el momento de redactar esta ficha.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (UltraBERT, backbone `dmis-lab/UltraBERT-380M`) para token classification / NER |
-| Parametros totales | 377.618.511 (segun metadatos del Hub; ~380M) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 32.000 tokens (segun la model card) |
-| Tipos de cuantizacion | No disponible (repo en safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | Ingles (`en`); corpus 50% EE. UU. / 50% internacional |
+| Arquitectura | UltraBERT (transformer encoder, backbone dmis-lab/UltraBERT-380M), cabeza de token-classification BIO con `custom_code` |
+| Parametros totales | 377.618.511 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 32.000 tokens (según el autor, heredada del backbone) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | inglés (`en`) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (libreria transformers, requiere `custom_code`) |
-| Pipeline | token-classification |
-| Etiquetas de salida | 39 categorias de PII unificadas, 79 etiquetas BIO |
-| Tamano del repositorio | 3,0 GB |
-| Modelo base | `dmis-lab/UltraBERT-380M` (fine-tune) |
+| Formato de pesos | safetensors (repo de 3,0 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder transformer de tipo UltraBERT con 380 millones de parametros, adaptado a token classification (NER) mediante un cabezal de clasificacion de secuencias de etiquetas en formato BIO. Al ser un encoder bidireccional, no genera texto: produce etiquetas por token sobre la entrada, lo que lo hace adecuado para tareas de extraccion y redaccion determinista y barata en computo. El checkpoint requiere `custom_code` en transformers, lo que implica confiar en codigo remoto del repositorio al cargarlo.
+El modelo es un encoder transformer de tipo BERT con backbone UltraBERT-380M de dmis-lab, sobre el que se añade una cabeza de clasificación de tokens que predice 79 etiquetas BIO correspondientes a 39 categorías unificadas de PII. Requiere código personalizado (`custom_code`) para cargarse con `transformers`, y se publica con `endpoints_compatible` en el Hub.
 
-El entrenamiento parte de `dmis-lab/UltraBERT-380M` y se realiza sobre `kalyan-ks/Robust-PII-Dataset`, un corpus curado en ingles de 48.000 instancias de entrenamiento que abarca 65 dominios especializados y 33 tipos de documento, con mezcla equilibrada de formatos estadounidenses e internacionales. La innovacion tecnica destacada es el entrenamiento "decoy-aware": los spans de PII se acompanan de senuelos contextuales (numeros `1-800` de atencion, direcciones de oficina, correos `noreply@`, precios) y estructurales (numeros de identificacion o tarjeta invalidos, codigos medicos, IDs de pedido, versiones de software) para que el modelo aprenda a no sobremascarar texto no sensible. No se documenta en la informacion disponible el uso de RLHF, DPO ni el numero total de tokens de entrenamiento.
+El entrenamiento se realiza por fine-tuning sobre el dataset kalyan-ks/Robust-PII-Dataset: 48.000 instancias de entrenamiento en inglés, con una composición declarada del 50 % estadounidense y 50 % internacional, que abarca 65 dominios especializados y 33 tipos de documento. La innovación técnica destacada es el entrenamiento "decoy-aware": los spans de PII se presentan junto a señuelos contextuales (líneas de ayuda 1-800, direcciones de oficina, correos `noreply@`, precios) y estructurales (números de identificación o tarjeta inválidos, códigos médicos, IDs de pedido, versiones de software) para reducir falsos positivos. No se indica en la información disponible si hubo etapas de RLHF, DPO o preentrenamiento adicional.
 
 ## Capacidades
 
-- Deteccion de PII a nivel de token en 39 categorias unificadas (79 etiquetas BIO), incluyendo datos personales (`PERSON`, `AGE`, `GENDER`, `DATE_OF_BIRTH`, `NATIONALITY`, `MARITAL_STATUS`, `ETHNICITY_RELIGION`, `DISABILITY_STATUS`), contacto (`EMAIL`, `ADDRESS`, `IP_ADDRESS`, `MAC_ADDRESS`, `DEVICE_ID`, `GEO_COORDINATES`), financieros (`PAYMENT_CARD`, `BANK_ACCOUNT`, `BANK_ROUTING`, `AMOUNT`, `DIGITAL_WALLET`), gubernamentales (`NATIONAL_ID`, `PASSPORT`, `DRIVERS_LICENSE`, `LICENSE_PLATE`), clinicos (`PATIENT_ID`, `HEALTH_PLAN_ID`, `BLOOD_TYPE`, `MEDICAL_INFORMATION`) y credenciales o identificadores institucionales (`CUSTOMER_ID`, `INSTITUTIONAL_ID`, `OCCUPATION`).
-- Redaccion y enmascarado (masking/redaction) de las entidades detectadas, orientado a guardrails de privacidad.
-- Resistencia al sobremasking: entrenado con senuelos para no marcar numeros de atencion, precios, correos `noreply@` ni identificadores con formato invalido.
-- Robustez multiformato: texto plano, conversaciones multi-turno, notas clinicas, formularios, tablas y logs tecnicos (JSON, SQL, logs de servidor).
-- Cobertura de formatos estadounidenses e internacionales (SSN de EE. UU., NINO del Reino Unido, SIN de Canada, IBAN, SWIFT/BIC, sort code, BSB, Medicare/NHS, etc.).
-- Capacidad multilingue: limitada al ingles; no se declaran otros idiomas.
-- No dispone de generacion de texto, razonamiento generativo, codigo, matematicas, vision, audio, tool calling ni modo de pensamiento: es exclusivamente un clasificador de tokens.
-- Etiquetas think: no aplica (el modelo no emplea etiquetas de razonamiento).
+- Detección de 39 categorías de PII en 79 etiquetas BIO, incluyendo `NATIONAL_ID`, `PASSPORT`, `DRIVERS_LICENSE`, `BANK_ACCOUNT`, `BANK_ROUTING`, `PATIENT_ID`, `HEALTH_PLAN_ID`, `MEDICAL_INFORMATION`, `IP_ADDRESS`, `MAC_ADDRESS`, `DEVICE_ID`, `GEO_COORDINATES`, `DIGITAL_WALLET`, `LICENSE_PLATE`, `EMAIL`, `ADDRESS` y atributos sensibles como `ETHNICITY_RELIGION`, `DISABILITY_STATUS`, `MARITAL_STATUS`, `NATIONALITY`, `GENDER`, `AGE`, `OCCUPATION` y `EDUCATIONAL_QUALIFICATION`.
+- Soporte de formatos variados: texto plano, chats multi-turno, notas clínicas, formularios, tablas y logs técnicos (JSON, SQL, logs de servidor).
+- Resistencia a sobrerredacción declarada: 0,20 % de FPR sobre entidades señuelo y 0,00 % de FPR sobre los 500 documentos limpios sin PII del conjunto de test.
+- No es un modelo generativo: no genera texto ni mantiene conversación; es un componente de extracción de spans que se inserta en pipelines.
+- No se declara soporte de tool calling, agentes, razonamiento multietapa, visión ni audio. No dispone de modo "thinking".
+- Capacidad multilingüe: no disponible (entrenado y etiquetado para inglés).
 
 ## Casos de uso
 
-- Guardrail de privacidad antes de llamadas a APIs externas: el modelo se coloca como filtro previo sobre los prompts del usuario y enmascara entidades sensibles antes de que salgan hacia un proveedor de LLM; su ventana de 32.000 tokens permite procesar documentos completos sin trocear y su entrenamiento con senuelos evita destruir IDs de ticket o codigos de sistema.
-- Redaccion en el postprocesado de salidas de LLM: se ejecuta sobre la respuesta del modelo para eliminar PII que se haya filtrado por recuperacion o generacion antes de registrar o mostrar la salida, con 0,00% de falsos positivos declarados sobre los 500 documentos limpios del conjunto de test.
-- Anonimizacion de notas clinicas: detecta `PATIENT_ID`, `HEALTH_PLAN_ID`, `BLOOD_TYPE`, `MEDICAL_INFORMATION` y datos de contacto en historiales, lo que permite compartir casos para investigacion o auditoria manteniendo el contenido clinico y los codigos de procedimiento intactos.
-- Saneado de logs y payloads tecnicos: al operar sobre JSON, SQL y logs de servidor, detecta `IP_ADDRESS`, `MAC_ADDRESS`, `DEVICE_ID` y correos embebidos en trazas antes de enviarlas a un SIEM o a un almacen de observabilidad.
-- Cumplimiento GDPR/HIPAA en pipelines de datos: ejecucion local sin coste de API para anonimizar grandes conjuntos de entrenamiento y tablas analiticas, clasificando cada entidad con una de las 39 etiquetas para aplicar politicas de tratamiento diferenciadas.
-- Proteccion de conversaciones de soporte al cliente: los chats multi-turno se procesan para redactar tarjetas (`PAYMENT_CARD`), cuentas bancarias, direcciones y correos, conservando referencias de pedido y codigos de cliente no sensibles.
-- Filtrado de formularios y tablas escaneados o extraidos: aplica sobre texto tabular (reclamaciones, altas, encuestas) deteccion de `ADDRESS`, `DRIVERS_LICENSE`, `NATIONAL_ID` y `PASSPORT` para su posterior redaccion o archivado seguro.
+- Guardrail de privacidad en pipelines LLM y RAG: el modelo se ejecuta antes de enviar prompts o fragmentos recuperados a una API externa y sustituye por marcadores los spans detectados, evitando filtraciones de datos personales a proveedores terceros.
+- Redacción de notas clínicas: en entornos sanitarios, se usa para eliminar nombres, identificadores de paciente (MRN), planes de salud y diagnósticos antes de almacenar o compartir registros, apoyándose en las categorías `PATIENT_ID`, `HEALTH_PLAN_ID` y `MEDICAL_INFORMATION`.
+- Anonimización de logs de soporte y chats: el modelo funciona sobre chats multi-turno, formularios y logs JSON/SQL con contexto de hasta 32.000 tokens, lo que permite procesar conversaciones completas y registros estructurados en una pasada.
+- Cumplimiento GDPR/HIPAA en local: al ser un modelo abierto de 380M con licencia MIT, puede desplegarse en infraestructura propia para depurar datasets de entrenamiento o pipelines analíticos sin coste de API y sin enviar datos fuera de la organización.
+- Filtrado de datos antes de entrenar modelos: se puede aplicar sobre corpus masivos para retirar PII de entrenamiento y reducir el riesgo de que un modelo downstream la memorice.
+- Detección en registros de red y sistemas: las categorías `IP_ADDRESS`, `MAC_ADDRESS`, `DEVICE_ID` y `GEO_COORDINATES` permiten limpiar logs de servidor, ficheros de configuración y trazas antes de compartirlos con terceros.
+- Redacción de formularios y documentos con tablas: el modelo se ha entrenado también en tablas y documentos formales, lo que permite integrarlo en procesos de digitalización documental con automatización de compliance.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor del modelo en el model-index de la model card (no verificados de forma independiente), sobre el conjunto de test de `kalyan-ks/Robust-PII-Dataset` con 5.000 instancias:
+Resultados declarados por el autor en el conjunto de test "Robust PII Detect Bench Test Set" (5.000 instancias, `kalyan-ks/Robust-PII-Dataset`, `verified: false`):
 
-| Metrica | Valor |
+| Métrica | Valor |
 |---|---|
-| PII-Detect Score (overall) | 97,40 |
+| PII-Detect Score (Overall) | 97,40 |
 | Char-F2 | 98,84 |
 | Strict F1 | 93,57 |
 | Macro F1 | 91,73 |
-| Decoy FPR (entidad) | 0,20% |
-| Clean Doc FPR | 0,00% |
+| Decoy FPR (Entity) | 0,20 |
+| Clean Doc FPR | 0,00 |
 
-Comparativa de PII-Detect Score declarada por el autor frente a otros detectores open-weights (misma fuente, no verificada):
+Comparativa declarada por el autor con otros detectores open-weights en el mismo banco de pruebas:
 
 | Modelo | PII-Detect Score |
 |---|---|
-| Robust-PII-Guard-Large (kalyan-ks) | 97,40 |
-| `openai/privacy-filter` | 65,91 |
-| `cisco-ai/pii-scanner` | 57,59 |
-| `antoniogr7/pii-identifier-v0.1` | 55,32 |
-| `perplexity-ai/PII-Tracer` | 52,40 |
-| `Protegrity/protegrity-pii` | 51,79 |
-| `NVIDIA/GLiNER-PII` | 43,60 |
+| Robust-PII-Guard-Large | 97,40 |
+| openai/privacy-filter | 65,91 |
+| cisco-ai/pii-scanner | 57,59 |
+| antoniogr7/pii-identifier-v0.1 | 55,32 |
+| Horizon-Labs/pii-redactor-small | 53,61 |
+| perplexity-ai/PII-Tracer | 52,40 |
+| Protegrity/protegrity-pii | 51,79 |
+| NVIDIA/GLiNER-PII | 43,60 |
 
-No se han publicado resultados de benchmarks externos independientes (MMLU, HumanEval, GSM8K u otros) en la informacion disponible; al ser un modelo de clasificacion de tokens, esos benchmarks no aplican.
+Estos números provienen del propio autor y no están verificados por un tercero; el banco de pruebas también es suyo, por lo que la comparativa debe interpretarse como indicativa.
 
 ## Requisitos de hardware
 
-- VRAM estimada en precision completa (fp32): unos 1,5 GB solo de pesos, mas activaciones y memoria del tokenizador para secuencias largas; el repositorio ocupa 3,0 GB.
-- VRAM estimada en fp16/bf16: del orden de 0,8 GB de pesos, con holgura para lotes medianos.
-- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM es suficiente para inferencia en fp16; para lotes grandes o secuencias cercanas a 32.000 tokens conviene una A100, H100 o L40S. Una RTX 4090 procesa lotes amplios con comodidad.
-- Cabe en GPU de consumo: si, en RTX 3060 12 GB, RTX 4070, RTX 4080, RTX 4090 y similares; tambien es viable en CPU para volumenes moderados.
-- Opciones de despliegue: transformers con `custom_code` (requiere `trust_remote_code=True`), servidores de inferencia compatibles con pipelines de token-classification y endpoints compatibles. No se documentan recetas para vLLM, llama.cpp, Ollama ni TGI, y no hay pesos GGUF publicados en la informacion disponible.
-- Latencia y throughput: no disponibles; el autor solo indica inferencia local rapida atribuida al backbone UltraBERT de 380M.
+- Inferencia en fp32: aproximadamente 1,5 GB de pesos (377,6 M × 4 bytes) más activaciones; en bf16/fp16, alrededor de 750 MB.
+- El repo ocupa 3,0 GB, probablemente incluyendo pesos y otros artefactos; conviene revisar los ficheros concretos antes de descargar.
+- GPU recomendadas: encaja sin problemas en GPUs de consumo como RTX 4090, RTX 3090 o incluso tarjetas de 8 GB en fp16 con batch moderado. Para alto throughput se usan A100/H100 con batches grandes aprovechando la ventana de 32.000 tokens.
+- Cabe en consumer GPU: sí, con cuantización fp16/bf16 en cualquier tarjeta de 8 GB o superior; en CPU también es viable con llama.cpp o similar, aunque no se especifican exportaciones GGUF oficiales (no disponible).
+- Opciones de despliegue: `transformers` con `custom_code`, endpoints compatibles del Hub, y servido mediante TGI o vLLM suele ser posible al ser un transformer estándar, aunque no se declara soporte explícito; llama.cpp/Ollama no tienen confirmación (no disponible).
+- Latencia y throughput: no disponibles; dependen del hardware y del tamaño del batch.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | PII-Detect Score declarado | Notas |
-|---|---|---|---|---|---|
-| Robust-PII-Guard-Large | ~380M (377,6M) | 32.000 tokens | MIT | 97,40 | 39 categorias, 79 etiquetas BIO, entrenamiento con senuelos |
-| `openai/privacy-filter` | No disponible | No disponible | No disponible | 65,91 | Referencia de OpenAI citada por el autor |
-| `cisco-ai/pii-scanner` | No disponible | No disponible | No disponible | 57,59 | Detector de Cisco AI |
-| `perplexity-ai/PII-Tracer` | No disponible | No disponible | No disponible | 52,40 | Detector de Perplexity AI |
-| `Protegrity/protegrity-pii` | No disponible | No disponible | No disponible | 51,79 | Detector de Protegrity |
-| `NVIDIA/GLiNER-PII` | No disponible | No disponible | No disponible | 43,60 | Enfoque GLiNER de NVIDIA |
+| Modelo | Parámetros | Contexto | Licencia | PII-Detect Score declarado |
+|---|---|---|---|---|
+| Robust-PII-Guard-Large | 377,6 M | 32.000 | MIT | 97,40 |
+| openai/privacy-filter | no disponible | no disponible | no disponible | 65,91 |
+| cisco-ai/pii-scanner | no disponible | no disponible | no disponible | 57,59 |
+| NVIDIA/GLiNER-PII | no disponible | no disponible | no disponible | 43,60 |
 
-Los datos de los modelos comparados proceden unicamente de la model card del autor; no se dispone de detalles de parametros, contexto, licencia ni disponibilidad de esas alternativas en la informacion proporcionada.
+Los datos de parámetros, contexto y licencia de los modelos comparables no aparecen en la información proporcionada. Las comparativas de score provienen únicamente del autor.
 
 ## Limitaciones y advertencias
 
-- Idioma: el modelo solo cubre ingles. Aunque el corpus incluye formatos internacionales (NINO, SIN, IBAN, BSB), el texto en otros idiomas no esta soportado.
-- Metricas autodeclaradas: los resultados del benchmark y la comparativa de primer puesto los publica el propio autor sobre su conjunto de test y su propia metrica (PII-Detect Score, definida por el autor), sin verificacion independiente. No hay evaluacion en datos de terceros.
-- Dominio y distribucion: el entrenamiento se apoya en un dataset propio de 48.000 instancias y 65 dominios; el comportamiento fuera de esa distribucion (idiomas distintos, estructuras documentales atipicas, PII ofuscada) no esta medido.
-- Riesgo de alucinacion de entidades: al ser un NER, el error tipico no es inventar texto sino marcar como PII tokens que no lo son (falsos positivos) o dejar pasar entidades no detectadas (falsos negativos). El autor declara un Decoy FPR del 0,20% y un Clean Doc FPR del 0,00%, pero no publica tasas de falsos negativos por categoria.
-- Restricciones de licencia: MIT permite uso comercial, modificacion y redistribucion con atribucion; sin embargo, el checkpoint exige `custom_code` (confiar en codigo remoto del repositorio), lo que debe auditarse antes de desplegarlo en entornos regulados.
-- Dependencia del backbone: hereda los sesgos y limitaciones de `dmis-lab/UltraBERT-380M`.
-- Caveat de produccion: la redaccion automatica nunca debe ser el unico control en escenarios de cumplimiento normativo; conviene combinarla con auditoria humana y validacion de falsos negativos sobre datos propios.
-- Adopcion temprana: el modelo tiene 50 descargas y 0 likes en el Hub y se creo el 25 de diciembre de 2026, por lo que su ecosistema, soporte y validacion comunitaria son practicamente inexistentes.
+- Los benchmarks son autoinformados y no verificados; el banco de pruebas es obra del mismo autor, por lo que el margen de +31 a +45 puntos frente a alternativas debe tomarse con cautela hasta que se replique externamente.
+- Idioma único inglés: no se declara soporte multilingüe, por lo que su uso en textos en castellano u otras lenguas puede degradar la detección.
+- Riesgo de falsos negativos en formatos o jurisdicciones no cubiertas: aunque hay 65 dominios y 33 tipos de documento, no se detalla el reparto de ejemplos por categoría.
+- La evaluación Clean Doc FPR de 0,00 % se basa en 500 documentos del propio conjunto de test; en producción el espacio de documentos puede ser más heterogéneo.
+- La licencia MIT permite uso comercial, modificación y redistribución, pero conviene revisar las condiciones del backbone UltraBERT-380M (no se detallan en la información disponible).
+- Requiere `custom_code` y confianza remota en `transformers`, lo que introduce una dependencia de código del autor en producción.
+- No se han publicado datos de sesgos ni de evaluación demográfica; los atributos sensibles (`ETHNICITY_RELIGION`, `DISABILITY_STATUS`, etc.) pueden presentar disparidades de rendimiento no documentadas.
+- No es un modelo generativo y no gestiona coherencia semántica ni reescritura de texto: cualquier redacción debe implementarse como sustitución de spans sobre las etiquetas predictivas.
+- Aunque el repo indica `endpoints_compatible`, el uso en endpoints gestionados depende de que la plataforma admita modelos con `custom_code`.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/kalyan-ks/Robust-PII-Guard-Large
-- Dataset de entrenamiento y evaluacion: https://huggingface.co/datasets/kalyan-ks/Robust-PII-Dataset
-- Modelo base: https://huggingface.co/dmis-lab/UltraBERT-380M
-- No se han encontrado en la informacion disponible enlaces a papers, blogs, repositorios, demos ni paginas de los modelos comparados.
+- Dataset de entrenamiento y test: https://huggingface.co/datasets/kalyan-ks/Robust-PII-Dataset
+- Backbone base: https://huggingface.co/dmis-lab/UltraBERT-380M

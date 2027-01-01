@@ -1,59 +1,51 @@
 # NateqApp/Nateq-7B-v1-Preview
 
 ## Resumen
+Nateq-7B-v1-Preview es un checkpoint estatico en formato MLX bf16 publicado por NateqApp, derivado por destilacion de un profesor ELR (depth-recurrent looped) construido sobre el modelo base humain-ai/ALLaM-7B-Instruct-preview. El resultado es un transformer Llama estandar de 32 capas y dimension oculta 4096, listo para ejecutarse directamente en LM Studio (motor MLX) y en mlx_lm sin necesidad de soporte especial para arquitecturas recurrentes en profundidad.
 
-Nateq-7B-v1-Preview es un checkpoint estático en formato MLX bf16 derivado de `humain-ai/ALLaM-7B-Instruct-preview`, un modelo de 7B parámetros orientado al árabe. Lo publica el usuario NateqApp como destilación del profesor ELR (un modelo con bucle recurrente en profundidad: capas 8–23 compartidas y repetidas k=2 veces) hacia un estudiante Llama estándar de 32 capas, de modo que el resultado pueda ejecutarse en motores convencionales como LM Studio o `mlx_lm` sin necesidad de soporte para bucles recurrentes.
+El modelo incorpora una ventana de contexto extensa de 65 536 tokens mediante escalado YaRN (factor 16 sobre una longitud original de 4096), lo que lo hace adecuado para tareas de contexto largo en arabe e ingles. La destilacion desde el profesor ELR busca recuperar parte de la capacidad de razonamiento del modelo looped en una arquitectura plana que sea compatible con herramientas de inferencia estandar.
 
-El modelo hereda una ventana de contexto de 65.536 tokens mediante extensión YaRN (factor 16 sobre los 4.096 originales) e incorpora LoRA (r=16, α=32 sobre las proyecciones q/k/v/o/gate/up/down) fusionada en los pesos. Su interés radica en que combina tres elementos poco habituales en un 7B abierto: destilación desde un profesor recurrentemente profundo, contexto largo por YaRN y un objetivo de entrenamiento mixto (KL por chunks más entropía cruzada) que mejora el estudiante frente al modelo base en 7 de los 12 benchmarks evaluados.
+Su relevancia actual radica en que demuestra una via practica para exportar modelos con recurrencia en profundidad a checkpoints Llama convencionales, manteniendo mejoras medibles frente al modelo base en 7 de 12 benchmarks evaluados (MATH-500, GSM8K, HumanEval+, MBPP+, LiveCodeBench, IFEval e IFBench). Esta publicado bajo licencia Apache 2.0 y incluye una conversion GGUF en un repositorio separado.
 
-Está orientado a generación de texto conversacional en árabe e inglés, con un tamaño de ~14 GB en bf16 y vocabulario de 64.000 tokens. El repositorio se creó el 29 de diciembre de 2026 y, en el momento de la consulta, no registra descargas ni «likes».
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo Llama estándar, 32 capas, dimensión oculta 4096 |
-| Parámetros totales | ~7B (tamaño de referencia de la familia 7B; recuento no disponible) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | 65.536 tokens (YaRN factor 16; original 4.096; beta_fast=32, beta_slow=1, mscale=1, mscale_all_dim=0) |
-| Tipos de cuantización | bf16 en este repositorio; conversión GGUF disponible en `NateqApp/Nateq-7B-v1-Preview-GGUF` |
-| Idiomas soportados | Árabe (ar), inglés (en) |
+| Arquitectura | Transformer Llama estandar (32 capas, dimension oculta 4096), destilado de profesor ELR con capas 8-23 compartidas y repetidas k=2 |
+| Parametros totales | No disponible (el recuento de parametros no esta verificado; el tamano del repo es de 14,0 GB en bf16) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 65 536 tokens (YaRN factor 16, original 4096, beta_fast 32, beta_slow 1, mscale 1, mscale_all_dim 0) |
+| Tipos de cuantizacion | bf16 en MLX; conversion GGUF disponible en NateqApp/Nateq-7B-v1-Preview-GGUF (otros formatos no disponibles) |
+| Idiomas soportados | Arabe (ar) e ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | MLX safetensors (bf16); GGUF en repositorio separado |
-
-Otros datos: plantilla de chat estilo Llama-3 (`<s> [INST] ... [/INST]`) embebida en `tokenizer_config.json`; vocabulario de 64.000 tokens; tamaño del repositorio 14,0 GB; librería declarada `mlx`; pipeline `text-generation`.
+| Formato de pesos | safetensors (MLX bf16), GGUF en repositorio separado |
 
 ## Arquitectura y entrenamiento
+El modelo es un transformer Llama estandar de 32 capas con dimension oculta 4096 y vocabulario de 64 000 tokens. Se obtiene por destilacion desde un profesor ELR (depth-recurrent looped) construido sobre humain-ai/ALLaM-7B-Instruct-preview, en el que las capas 8-23 se comparten y se repiten k=2 veces (entrada 0-7, bloque repetido 8-23, salida 24-31), en el punto de entrenamiento stage3distill. El alumno se inicializa desde el modelo base con LoRA (r=16, alfa=32 sobre q/k/v/o/gate/up/down) que posteriormente se fusiona en los pesos.
 
-El modelo es un estudiante Llama estándar de 32 capas (dimensión oculta 4096) destilado a partir de un profesor ELR con profundidad recurrente: capas de entrada 0–7, un bloque compartido 8–23 que se aplica k=2 veces y capas de salida 24–31. El profesor se construyó sobre `humain-ai/ALLaM-7B-Instruct-preview`. El estudiante parte de ese mismo modelo base, al que se le añade un adaptador LoRA (r=16, α=32 sobre q/k/v/o/gate/up/down) que después se fusiona en los pesos, y se exporta como un checkpoint plano para que sea compatible con LM Studio y `mlx_lm`.
-
-El objetivo de entrenamiento combinó KL(profesor‖estudiante) con temperatura T=1 aplicada por chunks, más un término de entropía cruzada con peso 0,3 sobre las etiquetas. Se entrenó durante 550 pasos, con la CE de validación SFT bajando de 1,75 a 1,10. Los ficheros `elr_meta.json` y `fuse_info.json` documentan la procedencia (`static: true`, `lmstudio_ready: true`). Los detalles sobre la composición exacta del dataset de destilación, el número de tokens vistos y si hubo fases de RLHF o DPO no están disponibles en la información proporcionada. La extensión de contexto se aplica mediante YaRN con factor 16 sobre una ventana original de 4.096 tokens.
+El objetivo de entrenamiento combina una perdida KL(profesor‖alumno, T=1) fragmentada con 0,3 veces la entropia cruzada, durante 550 pasos; la CE de validacion SFT descendio de 1,75 a 1,10. Los ficheros elr_meta.json y fuse_info.json registran los metadatos de exportacion (static: true, lmstudio_ready: true). La extension de contexto a 65 536 tokens se logra mediante YaRN con factor 16 y los parametros indicados en la tabla.
 
 ## Capacidades
-
-- Generación de texto conversacional multi-turno en árabe e inglés, con plantilla estilo Llama-3.
-- Razonamiento matemático y resolución de problemas aritméticos a nivel moderado (GSM8K 52,2 % en el checkpoint estático).
-- Generación de código en Python y resolución de problemas de programación (HumanEval+ 25,0 %, MBPP+ 37,3 %).
-- Seguimiento de instrucciones evaluado con IFEval (56,0 strict / 59,0 loose) e IFBench (18,0 strict / 20,7 loose).
-- Ventana de contexto larga de hasta 65.536 tokens mediante YaRN, útil para documentos extensos y conversaciones largas.
-- Soporte de modo conversacional integrado por la plantilla de chat; no se documenta soporte explícito de tool calling ni de function calling.
-- No se documentan capacidades de visión, audio, ni un modo «thinking» explícito.
+- Generacion de texto conversacional en arabe e ingles con plantilla de chat estilo Llama-3 (<s> [INST] ... [/INST]) incluida en tokenizer_config.json.
+- Razonamiento matematico y resolucion de problemas aritmeticos (GSM8K 52,2 %, MATH-500 15,6 %).
+- Generacion de codigo en Python y otros lenguajes (HumanEval+ 25,0 %, MBPP+ 37,3 %, LiveCodeBench 3,4 %).
+- Seguimiento de instrucciones (IFEval strict/loose 56,0/59,0; IFBench 18,0/20,7).
+- Contexto largo de hasta 65 536 tokens mediante YaRN, apto para documentos extensos y conversaciones multi-turno.
+- Capacidades multilingues limitadas a arabe e ingles.
+- No se documentan capacidades de vision, audio, tool calling ni uso de agentes.
 
 ## Casos de uso
-
-- Asistencia en árabe para atención al cliente: el modelo mantiene conversaciones multi-turno y, con 65.536 tokens de contexto, puede conservar el historial completo de una sesión larga o adjuntar documentación de referencia sin truncar.
-- Resumen y análisis de documentos legales o administrativos en árabe: la ventana YaRN de 64K permite procesar contratos completos o expedientes extensos en una sola pasada.
-- Generación de código auxiliar en pipelines internos: con HumanEval+ y MBPP+ superiores al modelo base, es viable como autocompletado y generación de funciones para scripts de automatización, aunque no se recomienda en tareas de ingeniería de software complejas.
-- Tutoring educativo de matemáticas en árabe: el rendimiento en GSM8K (52,2 %) lo hace apto para problemas de primaria y secundaria, con supervisión humana en producción.
-- Prototipado local en Apple Silicon: al ser un checkpoint MLX ejecutable en LM Studio, sirve para demos y pruebas sin depender de la nube, con la ventaja de que los datos no salen del dispositivo.
-- Evaluación y benchmarking de técnicas de destilación: el par (profesor ELR recurrente, estudiante estático) y sus 12 benchmarks publicados lo convierten en punto de partida para experimentos de investigación en destilación con profundidad recurrente.
-- Traducción asistida árabe-inglés en documentos técnicos: aunque no se ha evaluado específicamente en tareas de traducción, la exposición bilingüe y el contexto largo lo hacen útil como primera pasada en procesamiento de documentación bilingüe.
+- Atencion al cliente en arabe: conversaciones multi-turno con historial extenso aprovechando la ventana de 65 536 tokens para mantener el contexto de la sesion sin truncar.
+- Resumen y analisis de documentos largos en arabe: el modelo puede procesar informes o contratos de decenas de miles de tokens gracias al escalado YaRN-16.
+- Asistencia en generacion de codigo en Python: con un 25,0 % en HumanEval+ y 37,3 % en MBPP+, es util como asistente de autocompletado o borrador en entornos de desarrollo con revisión humana.
+- Resolucion de problemas matematicos de nivel escolar: con un 52,2 % en GSM8K, sirve para tutoria educativa en arabe e ingles en problemas aritmeticos de varios pasos.
+- Generacion de respuestas con instrucciones estructuradas: su rendimiento en IFEval (56,0 % strict) permite usarlo en plantillas de respuesta controlada o tareas de extraccion de informacion.
+- Despliegue local en Apple Silicon: al estar en formato MLX bf16, se puede ejecutar en LM Studio y mlx_lm en equipos Mac con memoria unificada, sin GPU dedicada.
+- Investigacion sobre destilacion de modelos recurrentes en profundidad: el checkpoint sirve como referencia reproducible para estudiar la transferencia de capacidad de profesores ELR a arquitecturas planas.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (decodificación greedy, temperatura 0, mismos prompts y presupuestos de tokens, ejecutados en MLX sobre M1 Ultra de 128 GB):
-
-| Benchmark | Base (ALLaM-7B-Instruct + YaRN-16) | Static (Nateq-7B v1 Preview) | ELR looped (k=2) |
+| Benchmark | Base (ALLaM-7B-Instruct + YaRN-16) | Static (Nateq-7B-v1-Preview) | ELR looped (k=2) |
 |---|---|---|---|
 | MATH-500 | 11,6 % (58/500) | 15,6 % (78/500) | 9,6 % (48/500) |
 | GSM8K | 47,1 % (621/1319) | 52,2 % (688/1319) | 42,3 % (558/1319) |
@@ -68,40 +60,40 @@ Resultados publicados en la model card (decodificación greedy, temperatura 0, m
 | SWE-bench Verified (12-subset) | 0/12 | 0/12 | 0/12 |
 | Terminal-Bench 2 (10-subset) | 0/10 | 0/10 | 0/10 |
 
-Notas de los autores: AIME 2025 da 0/30 en los tres modelos. Los resultados de SWE-bench Verified (12 tareas) y Terminal-Bench 2 (10 tareas) provienen de subconjuntos locales de diagnóstico con agente bash de 10 turnos y sin Docker; en SWE-bench los modelos generaron parches en 12/12 tareas pero no pasaron los tests F2P, y no resolvieron ninguna tarea de Terminal-Bench. No son resultados oficiales de los benchmarks. El checkpoint estático supera al base en 7 de 12 benchmarks, empata en 4 y queda ligeramente por debajo solo en GPQA Diamond.
+Notas sobre la evaluacion: los resultados de SWE-bench Verified y Terminal-Bench 2 son diagnosticos locales sin Docker y con un agente bash de 10 turnos, afectados por problemas de entorno (sed GNU falla en BSD sed de macOS y rg no esta disponible), por lo que no reflejan la capacidad real en esas tareas y requieren repeticion en Linux/GNU. Los limites de tokens fueron bajos (512/1024) y truncaron respuestas, especialmente en el modelo base (MATH-500 31 %, HumanEval+ 97,6 %, MBPP+ 86,5 %, BigCodeBench-Hard 85,8 %); sobre respuestas no truncadas la precision es mayor (MATH-500: base 15,7 %, static 19,0 %; HumanEval+: static 35,6 %; MBPP+: static 48,1 %), por lo que la comparacion esta parcialmente sesgada en contra del modelo base. La version estatica supera al base en 7 de 12 tareas, empata en 4 y queda ligeramente por debajo solo en GPQA Diamond.
 
 ## Requisitos de hardware
-
-- VRAM estimada: ~14 GB en bf16, que es el tamaño del repositorio y de los pesos en ese formato. En cuantizaciones de menor precisión (GGUF Q4/Q8) la huella sería menor, pero el tamaño exacto no está disponible.
-- GPU recomendadas: el checkpoint está pensado para Apple Silicon vía MLX; el benchmark se ejecutó en un M1 Ultra de 128 GB. Para GPUs NVIDIA o AMD habría que usar la conversión GGUF de `NateqApp/Nateq-7B-v1-Preview-GGUF` con llama.cpp, Ollama o vLLM.
-- Cabida en GPU de consumo: en bf16 (≈14 GB) no cabe cómodamente en tarjetas de 8–12 GB; requiere al menos 16 GB (e.g. RTX 4080/4090) o una versión GGUF cuantizada. El tamaño de las cuantizaciones GGUF no está disponible.
-- Opciones de despliegue: LM Studio (motor MLX en Apple Silicon), `mlx_lm` (con `python -m mlx_lm.generate`), y la versión GGUF para llama.cpp, Ollama y LM Studio con motor estándar.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: aproximadamente 14 GB en bf16 segun el tamano del repositorio; en cuantizaciones GGUF de menor precision el requisito se reduce, pero no se proporcionan cifras concretas.
+- GPU recomendadas: el checkpoint esta orientado a Apple Silicon con memoria unificada (motor MLX); para GPUs NVIDIA u otras arquitecturas se debe usar la conversion GGUF del repositorio NateqApp/Nateq-7B-v1-Preview-GGUF.
+- Cabe en GPU de consumo: en bf16 completo requiere al menos 16 GB de memoria unificada en Mac; en GGUF cuantizado cabria en GPUs consumer de 8-12 GB, aunque no se detallan configuraciones exactas.
+- Opciones de despliegue: LM Studio (motor MLX) en Apple Silicon, mlx_lm, y llama.cpp u Ollama mediante la version GGUF; vLLM y TGI no estan documentados para este checkpoint.
+- Latencia y throughput estimados: no disponibles.
+- Ajuste de contexto: aunque el modelo soporta 65 536 tokens, la model card recomienda cargar con 8 192 tokens por defecto en LM Studio.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | MATH-500 | GSM8K | HumanEval+ | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|---|
-| Nateq-7B-v1-Preview (Static) | ~7B | 65.536 | 15,6 % | 52,2 % | 25,0 % | Apache 2.0 | MLX bf16 + GGUF |
-| ALLaM-7B-Instruct-preview + YaRN-16 (base) | ~7B | 65.536 | 11,6 % | 47,1 % | 12,2 % | Apache 2.0 | HF (modelo base) |
-| Nateq ELR looped k=2 | ~7B | 65.536 | 9,6 % | 42,3 % | 18,3 % | Apache 2.0 | HF (`Nateq-7B-v1-Preview-looped`) |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Rendimiento destacado |
+|---|---|---|---|---|---|
+| Nateq-7B-v1-Preview (este) | No disponible (repo 14 GB bf16) | 65 536 | Apache 2.0 | Hugging Face (MLX + GGUF) | GSM8K 52,2 %, HumanEval+ 25,0 % |
+| humain-ai/ALLaM-7B-Instruct-preview (base) | No disponible | 4096 (ampliable con YaRN) | No disponible en esta ficha | Hugging Face | GSM8K 47,1 %, HumanEval+ 12,2 % |
+| ELR looped k=2 | No disponible | 65 536 | No disponible | Repositorio separado NateqApp/Nateq-7B-v1-Preview-looped con ask_looped.py | GPQA 19,2 %, HumanEval+ 18,3 % |
 
-El checkpoint estático mejora al modelo base y al profesor recursivo en matemáticas, código y seguimiento de instrucciones, a costa de perder algo de rendimiento en GPQA Diamond frente al profesor looped. Comparativas frente a modelos de la misma categoría fuera de esta familia (p. ej. otros 7B para árabe) no están disponibles en la información proporcionada.
+La comparativa se limita a los tres modelos evaluados en la model card; no se dispone de datos de otros modelos de 7B con soporte de arabe en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- Es un modelo de 7B: en matemáticas y programación en inglés queda por detrás del rendimiento en árabe, según los propios autores.
-- Las tareas de contexto largo multi-paso fuera de la ventana de entrenamiento de 4K–8K son limitadas, a pesar del contexto nominal de 65.536 tokens vía YaRN.
-- Riesgo de alucinación inherente a un modelo de 7B destilado; no se han publicado evaluaciones de factibilidad o tasas de alucinación.
-- Los resultados de SWE-bench Verified y Terminal-Bench 2 provienen de subconjuntos locales de diagnóstico sin Docker y no son resultados oficiales; no deben citarse como rendimiento de nivel agente.
-- Licencia Apache 2.0: permite uso comercial y modificación, pero requiere conservar el aviso de licencia y el de atribución de la distribución original; conviene revisar también las condiciones del modelo base `humain-ai/ALLaM-7B-Instruct-preview`.
-- El modelo ELR genuino (looped) no funciona en LM Studio estándar; para reproducir el profesor hay que usar `NateqApp/Nateq-7B-v1-Preview-looped` con `ask_looped.py`.
-- En el momento de la consulta el repositorio tiene 0 descargas y 0 «likes»: el modelo está en fase de preview, sin validación comunitaria amplia.
-- Sesgos conocidos: no están documentados en la información proporcionada.
+- Modelo de 7B: su rendimiento en matematicas y programacion en ingles es debil en terminos absolutos (MATH-500 15,6 %, HumanEval+ 25,0 %) y esta por debajo de su calidad en arabe segun la model card.
+- Tareas de contexto largo que requieren multiples pasos fuera de la ventana de entrenamiento (4K-8K) muestran limitaciones, aunque la ventana nominal sea de 65 536 tokens.
+- Riesgo de alucinacion no cuantificado; no se publican evaluaciones de factualidad.
+- Sesgos conocidos no documentados en la informacion disponible.
+- Los resultados de SWE-bench Verified y Terminal-Bench 2 son diagnosticos locales con fallos de entorno y no deben interpretarse como capacidad real en tareas de ingenieria de software.
+- Las comparativas frente al modelo base estan sesgadas por limites de tokens bajos y truncamiento de respuestas.
+- El modelo ELR looped real no funciona en LM Studio estandar; para reproducir el profesor se debe usar NateqApp/Nateq-7B-v1-Preview-looped junto con ask_looped.py.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base subyacente es humain-ai/ALLaM-7B-Instruct-preview, cuya licencia no se detalla en la informacion disponible; conviene verificarla antes de produccion.
+- El recuento de parametros no esta verificado; no se deben inferir tamanos de pesos o VRAM a partir de el.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/NateqApp/Nateq-7B-v1-Preview
-- Repositorio GGUF: https://huggingface.co/NateqApp/Nateq-7B-v1-Preview-GGUF
-- Equivalente ELR looped: https://huggingface.co/NateqApp/Nateq-7B-v1-Preview-looped
+- Hugging Face: https://huggingface.co/NateqApp/Nateq-7B-v1-Preview
+- Repositorio GGUF (mencionado en la model card): https://huggingface.co/NateqApp/Nateq-7B-v1-Preview-GGUF
+- Repositorio ELR looped (mencionado en la model card): https://huggingface.co/NateqApp/Nateq-7B-v1-Preview-looped
 - Modelo base: https://huggingface.co/humain-ai/ALLaM-7B-Instruct-preview
+- No se han encontrado papers, blogs, demos ni repositorios adicionales en la informacion disponible.

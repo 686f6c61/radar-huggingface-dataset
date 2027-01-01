@@ -2,97 +2,98 @@
 
 ## Resumen
 
-`Younicorn/distilbert-multilingual-toxicity-classifier-ONNX` es un paquete de grafos ONNX cuantizados del clasificador de toxicidad multilingüe `onnx-community/distilbert-multilingual-toxicity-classifier-ONNX`, publicado por el usuario Younicorn. Su propósito es ofrecer el mismo modelo de clasificación de texto en múltiples precisiones (fp16, fp8, int16, q8, mxfp4 y dos variantes dinámicas propias) dentro de un único repositorio, de modo que cualquier runtime de ONNX Runtime (Python, C++, C#, transformers.js, WebGPU o WASM) pueda cargar directamente la variante adecuada.
+`Younicorn/distilbert-multilingual-toxicity-classifier-ONNX` es una redistribución en formato ONNX de un clasificador de toxicidad multilingüe basado en DistilBERT, originalmente publicado por la comunidad `onnx-community`. El modelo resuelve la tarea de clasificación de texto (`text-classification`) para detectar contenido tóxico en 14 idiomas (en, ru, uk, de, es, am, zh, ar, hi, it, fr, he, ja, tt) y se distribuye con múltiples precisiones en un único repositorio.
 
-El modelo subyacente es un DistilBERT multilingüe ajustado para clasificación de toxicidad, con pipeline `text-classification` y salida de puntuación por texto. La aportación principal de este repositorio no es el modelo base sino el empaquetado de precisiones: reduce el tamaño desde 271 MB en fp16 hasta 86 MB en `yd-q4sf16`, manteniendo una fidelidad alta respecto al grafo float32 de referencia (cosine similarity superior al 93 % en las métricas de calidad reportadas para toxicidad en inglés y francés).
+Su relevancia práctica reside en que reúne en un solo lugar todas las precisiones (fp16, fp8, int16, q8, mxfp4 y dos variantes dinámicas `yd-q4mf16` y `yd-q4sf16`) con pesos y gráficos ONNX listos para cargar con ONNX Runtime en Python, C++, C#, `transformers.js` o en navegador vía WebGPU/WASM. El repositorio ocupa 1,5 GB y el autor publica tablas comparativas de tamaño, fidelidad frente al grafo float32, velocidad y memoria medidas en una RTX 4070 Ti de 12 GB y un Intel i7-8700K.
 
-Es relevante ahora porque facilita el despliegue de filtros de moderación en entornos con recursos limitados, incluidos navegadores (WebGPU/WASM) y pasarelas de IA como gravitee-io ai-gateway, sin necesidad de infraestructura GPU dedicada. El repositorio ocupa 1,5 GB en total y acumula 81 descargas y 0 likes en el momento de la consulta.
+La licencia es OpenRAIL++ (heredada del modelo base `onnx-community/distilbert-multilingual-toxicity-classifier-ONNX`), lo que permite uso comercial con restricciones de uso responsable. El modelo está etiquetado con `gravitee-io` y `ai-gateway`, indicando su encaje en gateways de IA y despliegues de moderación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DistilBERT (transformer encoder destilado), exportado a grafos ONNX |
+| Arquitectura | DistilBERT (transformer encoder destilado) en formato ONNX |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | fp16, fp8 (E4M3, W8A8), int16 (A16W8), q8 (int8 dinamico), yd-q4mf16 (4,85 bits de media), yd-q4sf16 (4,5 bits de media), mxfp4 (4-bit float en bloques de 32) |
-| Idiomas soportados | en, ru, uk, de, es, am, zh, ar, hi, it, fr, he, ja, tt (14 idiomas) |
-| Licencia | openrail++ |
-| Formato de pesos | ONNX con pesos externos (`*.onnx_data`) |
-| Tamano del repositorio | 1,5 GB |
-| Libreria | onnx |
-| Pipeline | text-classification |
-| Modelo base | onnx-community/distilbert-multilingual-toxicity-classifier-ONNX |
-| Etiquetas adicionales | quantized, 4-bit precision, 8-bit precision, dynamic, toxicity, gravitee-io, ai-gateway, text-embeddings-inference, endpoints_compatible |
+| Tipos de cuantizacion | fp16, fp8 (W8A8 E4M3), int16 (A16W8), q8 (int8 dinámico), mxfp4 (4-bit float, bloques de 32), yd-q4mf16 (4,85 bits de media, cómputo fp16), yd-q4sf16 (4,5 bits de media, cómputo fp16) |
+| Idiomas soportados | en, ru, uk, de, es, am, zh, ar, hi, it, fr, he, ja, tt |
+| Licencia | OpenRAIL++ |
+| Formato de pesos | ONNX con pesos externos (`*.onnx_data`); gráficos `onnx/{component}_{precision}.onnx` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde a DistilBERT, un transformer encoder destilado de BERT que reduce el número de capas respecto al modelo original manteniendo la representación contextual. El modelo está ajustado para clasificación de toxicidad multilingüe, con etiquetas de salida orientadas a detectar contenido tóxico en texto. No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
+El modelo es una destilación de tipo DistilBERT, es decir, un encoder transformer compacto entrenado para clasificación de texto. No se especifica en la documentación disponible el número de capas, dimensiones ocultas ni parámetros totales. La tarea es de clasificación binaria o multiclase de toxicidad (`toxicity`), sobre la que el autor reporta métricas de acierto en inglés y francés tras la conversión y cuantización.
 
-La innovación técnica destacable de este repositorio es el empaquetado multi-precisión con nombres de fichero `onnx/{component}_{precision}.onnx` y pesos externos adyacentes. Las variantes "Youni Dynamic" (`yd-q4mf16` y `yd-q4sf16`) son cuantizaciones dinámicas propias con 4,85 y 4,5 bits de media respectivamente y cómputo en float16. La variante `mxfp4` usa el formato OCP Microscaling (4-bit float en bloques de 32 con una escala compartida). El grafo float32 de referencia no se publica; las demás precisiones se construyen a partir de él y se midió su fidelidad como similitud coseno de las salidas frente a ese grafo de referencia.
+El autor no documenta detalles del dataset de entrenamiento, número de tokens, composición ni si hubo RLHF/DPO. La contribución técnica destacable de este repositorio es la ingeniería de cuantización y empaquetado ONNX: se publican siete precisiones con métricas de fidelidad de coseno frente al grafo float32 de referencia (no publicado), y se descartaron las variantes que perdían calidad o no aportaban ganancia. Las variantes `yd-q4mf16` y `yd-q4sf16` son cuantizaciones dinámicas propias del autor ("Youni Dynamic") con pesos de ~4,5-4,85 bits y cómputo en float16.
 
 ## Capacidades
 
-- Clasificación de texto para detección de toxicidad, con puntuación por texto de entrada.
-- Soporte multilingüe en 14 idiomas: inglés, ruso, ucraniano, alemán, español, amárico, chino, árabe, hindi, italiano, francés, hebreo, japonés y tártaro.
-- Ejecución en múltiples backends de ONNX Runtime: Python, C++, C#, transformers.js, WebGPU y WASM.
-- Compatibilidad con TensorRT y CUDA en las variantes fp8 y mxfp4.
-- Compatibilidad con NPU, CPU, WebNN y WASM en la variante int16.
-- Compatibilidad con text-embeddings-inference y endpoints compatibles según las etiquetas del repositorio.
-- No se documentan capacidades de generación de texto, tool calling, agentes, visión, audio ni modo de razonamiento; el modelo es exclusivamente de clasificación.
+- Clasificación de texto para detectar toxicidad en 14 idiomas (en, ru, uk, de, es, am, zh, ar, hi, it, fr, he, ja, tt).
+- Salida de etiqueta de clasificación (`pipeline_tag: text-classification`), compatible con la interfaz estándar de Hugging Face `text-classification`.
+- Ejecución multiplataforma vía ONNX Runtime: Python, C++, C#, `transformers.js`, WebGPU y WASM en navegador (requiere `onnxruntime-web` 1.30 o superior para WebGPU).
+- Compatible con `text-embeddings-inference` y `endpoints_compatible` según los metadatos del repositorio.
+- No se documentan capacidades de generación de texto, tool calling, agentes, visión, audio ni modo razonamiento.
 
 ## Casos de uso
 
-- Moderación de comentarios en plataformas web: el modelo clasifica cada mensaje entrante y devuelve una puntuación de toxicidad; la variante `q8` (136 MB, 116,3 textos/s en CPU) permite filtrar en servidor sin GPU.
-- Filtrado en el navegador: la variante `yd-q4sf16` (86 MB) o `fp16` (271 MB) se ejecuta con onnxruntime-web 1.30 o superior mediante WebGPU o WASM, de modo que la moderación ocurre en cliente antes de enviar el contenido.
-- Pasarela de IA (ai-gateway): integración en gravitee-io ai-gateway para inspeccionar prompts y respuestas de otros modelos y bloquear contenido tóxico antes de que llegue al modelo generativo.
-- Moderación multilingüe en comunidades internacionales: al cubrir 14 idiomas, un único modelo sirve para foros con usuarios en ruso, ucraniano, árabe, hindi, chino o japonés sin desplegar clasificadores por idioma.
-- Clasificación por lotes en pipelines de datos: la variante `fp16` alcanza 3147,7 textos/s en GPU (RTX 4070 Ti), adecuada para etiquetar grandes volúmenes de texto en procesos offline.
-- Despliegue en dispositivos sin GPU: la variante `int16` (413 MB) está pensada para NPU, CPU, WebNN y WASM, útil en portátiles o entornos edge.
-- Inferencia acelerada con TensorRT: la variante `fp8` (136 MB, 2926,3 textos/s) reduce el consumo de memoria a 416 MB frente a los 513 MB de `fp16`, adecuada para servicios de baja latencia en GPU.
+- Moderación de comentarios en plataformas multilingües: el modelo clasifica texto en 14 idiomas, lo que permite aplicar una única política de moderación en comunidades con usuarios en inglés, ruso, ucraniano, alemán, español, amárico, chino, árabe, hindi, italiano, francés, hebreo, japonés y tártaro.
+- Filtrado previo en gateways de IA: las etiquetas `gravitee-io` y `ai-gateway` indican que el modelo está pensado para integrarse como filtro de entrada/salida en un gateway de LLM, bloqueando prompts o respuestas tóxicas antes de llegar al modelo generativo.
+- Moderación en el navegador sin backend: las variantes q8 (136 MB) y `yd-q4sf16` (86 MB) pueden ejecutarse en WebGPU o WASM, permitiendo clasificar texto en cliente sin enviar datos a un servidor.
+- Moderación en tiempo real en chats y foros: con `fp16` en GPU se reportan 3.147,7 textos/s y con `yd-q4sf16` 2.890,6 textos/s en una RTX 4070 Ti, suficiente para moderar flujos de mensajes en directo.
+- Filtrado de datasets de entrenamiento: aplicar el clasificador en pipelines de curación de datos para eliminar ejemplos tóxicos antes de entrenar modelos generativos.
+- Despliegue en CPU y dispositivos de borde: la variante q8 con 181 MB de memoria de proceso y 116,3 textos/s en un i7-8700K permite ejecutar moderación en servidores sin GPU o en entornos con NPU (int16, 413 MB).
+- Clasificación por lotes en pipelines de datos con ONNX Runtime: las variantes `mxfp4` (208 MB) y `int16` (413 MB) están orientadas a TensorRT, CPU o NPU para tareas batch de moderación offline.
 
 ## Benchmarks y rendimiento
 
-Los datos de calidad y rendimiento publicados en la model card se midieron en una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29. La métrica de calidad es la similitud coseno de las salidas frente al grafo float32 en entradas reales (1 = idéntico), expresada como porcentaje de acierto en toxicidad en inglés y francés.
+El autor publica métricas de calidad de clasificación (score en los conjuntos `toxicity-en` y `toxicity-fr`) y fidelidad de coseno frente al grafo float32, además de velocidad y memoria. No se reportan benchmarks estándar tipo MMLU, GLUE o HumanEval.
 
-| Precision | Tamano | Ejecuta en | Calidad (toxicity-en / toxicity-fr) | Velocidad | Memoria |
+| Variante | Tamano | Calidad (toxicity-en / toxicity-fr) | Fidelidad vs float32 | Velocidad | Memoria |
 |---|---|---|---|---|---|
-| fp16 | 271 MB | GPU, CPU, WebGPU, WASM | 94,00 % / 94,00 % | 3147,7 textos/s (GPU) | 513 MB |
-| fp8 | 136 MB | TensorRT, CUDA | 94,00 % / 94,00 % | 2926,3 textos/s | 416 MB |
-| int16 | 413 MB | NPU, CPU, WebNN, WASM | 94,00 % / 94,00 % | no disponible | no disponible |
-| q8 | 136 MB | CPU, WASM | 94,67 % / 93,33 % | 116,3 textos/s | 181 MB |
-| yd-q4mf16 | 92 MB | GPU, CPU, WebGPU, WASM | 94,33 % / 94,67 % | 2825,3 textos/s (GPU) | 331 MB |
-| yd-q4sf16 | 86 MB | GPU, CPU, WebGPU, WASM | 93,33 % / 94,67 % | 2890,6 textos/s (GPU) | 317 MB |
-| mxfp4 | 208 MB | TensorRT, CPU | 93,33 % / 93,67 % | no disponible | no disponible |
+| fp16 | 271 MB | 94,00 % / 94,00 % | 1,000 | 3.147,7 textos/s (GPU) | 513 MB |
+| fp8 | 136 MB | 94,00 % / 94,00 % | 1,000 | 2.926,3 textos/s | 416 MB |
+| int16 | 413 MB | 94,00 % / 94,00 % | 1,000 | no disponible | no disponible |
+| q8 | 136 MB | 94,67 % / 93,33 % | 0,987 | 116,3 textos/s | 181 MB |
+| yd-q4mf16 | 92 MB | 94,33 % / 94,67 % | 1,000 | 2.825,3 textos/s (GPU) | 331 MB |
+| yd-q4sf16 | 86 MB | 93,33 % / 94,67 % | 1,000 | 2.890,6 textos/s (GPU) | 317 MB |
+| mxfp4 | 208 MB | 93,33 % / 93,67 % | 0,998 | no disponible | no disponible |
 
-Notas de la model card: la velocidad y memoria de `fp8` son su ganancia sobre `fp16` en TensorRT aplicada a la fila de `fp16`; los valores vacíos no se midieron en las condiciones propias de esa precisión. La calidad de `mxfp4` se midió decodificando los mismos pesos a float16, porque ONNX Runtime 1.29 no tiene kernel para cómputo de 4-bit float en la máquina de pruebas. No se publican resultados de benchmarks estándar (MMLU, GLUE, etc.) en la información disponible.
+Medidas realizadas en una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29. La velocidad y memoria de `fp8` representan la ganancia sobre `fp16` en TensorRT. La calidad de `mxfp4` se midió decodificando los pesos a float16 porque ONNX Runtime 1.29 no dispone de kernel FP4 en la máquina de pruebas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: entre 317 MB y 513 MB en las variantes GPU (fp16, yd-q4sf16, yd-q4mf16); 416 MB en fp8; 181 MB en q8 en CPU.
-- GPU recomendadas: RTX 4070 Ti (12 GB) es la referencia de las mediciones; variantes fp8 y mxfp4 orientadas a TensorRT y CUDA; mxfp4 pensada para GPU con cómputo FP4.
-- Cabe en GPU consumer: sí, todas las variantes GPU caben en cualquier GPU con al menos 1 GB de VRAM libre.
-- Opciones de despliegue: ONNX Runtime (Python, C++, C#, transformers.js), ONNX Runtime Web 1.30 o superior con WebGPU o WASM, TensorRT, text-embeddings-inference.
-- Latencia y throughput: 3147,7 textos/s en fp16 (GPU), 2926,3 textos/s en fp8, 2825,3 textos/s en yd-q4mf16, 2890,6 textos/s en yd-q4sf16, 116,3 textos/s en q8 (CPU).
-- Requisito de versión: onnxruntime-web 1.30 o superior para WebGPU; la importación simple de onnxruntime-web mantiene el proveedor WebGPU antiguo, en el que las capas de 8 bits (yd-q4mf16, yd-q4sf16) no cargan y algunos grafos fp16 dan salidas incorrectas.
+- VRAM/memoria estimada según la tabla del autor: `yd-q4sf16` 317 MB, `yd-q4mf16` 331 MB, `q8` 181 MB (CPU/WASM), `fp8` 416 MB, `fp16` 513 MB. Son cifras de proceso en carga ligera; lotes mayores o el pool de memoria por defecto de ONNX Runtime incrementan el consumo.
+- GPU recomendadas: el autor valida en una RTX 4070 Ti de 12 GB; por tamaño (86-271 MB) el modelo cabe holgadamente en cualquier GPU consumer (GTX 1660, RTX 3060, RTX 4090) y en GPUs de datacenter (A100, H100, L40S).
+- Cabe en consumer GPU y también en CPU (i7-8700K reportado), NPU y navegador (WebGPU/WASM).
+- Opciones de despliegue: ONNX Runtime (Python, C++, C#, `transformers.js`, `onnxruntime-web` 1.30+ para WebGPU); TensorRT para `fp8` y `mxfp4`; `text-embeddings-inference`; compatible con endpoints estándar de Hugging Face.
+- Latencia y throughput: 3.147,7 textos/s (`fp16` GPU, RTX 4070 Ti), 2.926,3 textos/s (`fp8`), 2.890,6 textos/s (`yd-q4sf16`), 2.825,3 textos/s (`yd-q4mf16`), 116,3 textos/s (`q8` en CPU i7-8700K).
+- `mxfp4` está pensado para GPUs que computan FP4; no hay velocidad ni memoria reportadas.
 
 ## Comparativa con modelos similares
 
-No se dispone en la información proporcionada de datos de modelos comparables de la misma categoría (clasificadores de toxicidad multilingües) con parámetros, contexto, rendimiento, licencia y disponibilidad que permitan una comparativa rigurosa. La comparativa natural sería con el modelo base `onnx-community/distilbert-multilingual-toxicity-classifier-ONNX`, del que este repositorio es un repackaging multi-precisión, pero no se aportan sus cifras de rendimiento en la información disponible.
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Younicorn/distilbert-multilingual-toxicity-classifier-ONNX | no disponible (DistilBERT) | no disponible | 14 | OpenRAIL++ | Hugging Face, ONNX multi-precisión |
+| onnx-community/distilbert-multilingual-toxicity-classifier-ONNX | no disponible | no disponible | no disponible en la información | OpenRAIL++ | Hugging Face (modelo base) |
+| Otros clasificadores de toxicidad multilingües | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+La comparativa se limita al modelo base declarado en los metadatos; no se dispone de datos de benchmarks ni especificaciones de alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan en la información disponible; al ser un clasificador de toxicidad entrenado sobre datos multilingües, es esperable que herede sesgos del dataset de entrenamiento, pero no se detallan.
-- Riesgo de alucinación: no aplica en sentido generativo (es un clasificador), pero pueden existir falsos positivos y falsos negativos en la puntuación de toxicidad.
-- Limitaciones de contexto o idioma: la longitud de contexto no está disponible; el modelo cubre 14 idiomas y no se garantiza el comportamiento en idiomas fuera de esa lista.
-- Restricciones de licencia: OpenRAIL++ impone restricciones de uso (uso responsable y prohibiciones de usos dañinos), por lo que no es una licencia permisiva sin condiciones para uso comercial.
-- Caveat de producción: la variante `mxfp4` no tiene kernel de cómputo 4-bit float en ONNX Runtime 1.29, por lo que su velocidad y memoria no están medidas; su calidad se midió con pesos decodificados a float16.
-- Caveat de WebGPU: con la importación simple de onnxruntime-web (proveedor antiguo), las capas de 8 bits no cargan y algunos grafos fp16 producen salidas incorrectas; es necesario onnxruntime-web 1.30 o superior.
-- Caveat de memoria: los valores de memoria son los del proceso en carga ligera; lotes mayores o el pool de memoria por defecto de ONNX Runtime consumen más.
-- El grafo float32 de referencia no se publica, por lo que no es posible reproducir la métrica de fidelidad directamente desde el repositorio.
+- Es un clasificador de toxicidad: no genera texto ni razona; su salida se limita a etiquetas de clasificación.
+- Riesgo de falsos positivos y negativos inherente a los clasificadores de toxicidad; la puntuación reportada (~93-95 % en `toxicity-en` y `toxicity-fr`) se midió solo en esos dos idiomas, no en los otros 12.
+- La calidad en idiomas distintos de inglés y francés no está medida en la documentación disponible.
+- Las variantes cuantizadas pueden degradar ligeramente la calidad (`q8` con fidelidad 0,987; `yd-q4sf16` baja a 93,33 % en `toxicity-en`).
+- `mxfp4` requiere hardware con soporte de cómputo FP4; sin él se decodifica a float16 y no se garantiza aceleración.
+- En navegador, la precisión `fp16` puede dar salidas incorrectas con el proveedor WebGPU antiguo de `onnxruntime-web`; se requiere la importación `onnxruntime-web/webgpu` 1.30+.
+- La licencia OpenRAIL++ impone restricciones de uso responsable; conviene revisar sus cláusulas antes de uso comercial en producción.
+- El repositorio pesa 1,5 GB por incluir todas las precisiones; en despliegues solo debe cargarse la variante necesaria.
+- La longitud de contexto y el número de parámetros no están documentados, lo que dificulta dimensionar entradas largas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Younicorn/distilbert-multilingual-toxicity-classifier-ONNX
 - Modelo base: https://huggingface.co/onnx-community/distilbert-multilingual-toxicity-classifier-ONNX
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.

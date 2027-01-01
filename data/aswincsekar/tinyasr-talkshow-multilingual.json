@@ -5,11 +5,11 @@
   "author": "aswincsekar",
   "url": "https://huggingface.co/aswincsekar/tinyasr-talkshow-multilingual",
   "created_at": "2026-12-31T06:10:44.000Z",
-  "updated_at": "2026-12-31T06:11:06.000Z",
+  "updated_at": "2026-12-31T08:44:26.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
-  "library": null,
+  "library": "tinyasr",
   "languages": [
     "ta",
     "te",
@@ -24,9 +24,9 @@
     "pt"
   ],
   "tags": [
+    "tinyasr",
     "automatic-speech-recognition",
     "speech-to-text",
-    "tinyasr",
     "zipformer",
     "zapformer",
     "rnnt",
@@ -53,7 +53,7 @@
     "license:apache-2.0",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": null,
@@ -69,8 +69,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "aswincsekar/tinyasr-multilingual",
+  "renamed_at": "2027-01-01T08:09:40.153Z",
   "benchmarks": [],
   "sources": []
 }

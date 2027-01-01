@@ -2,98 +2,103 @@
 
 ## Resumen
 
-Trelis/gemma-4-E4B-it-conversational es un ajuste fino conversacional del modelo multimodal google/gemma-4-E4B-it, publicado por el estudio Trelis. El modelo está empaquetado como pesos fusionados independientes en BF16 (safetensors) junto con cuantizaciones GGUF solo de texto (Q8_0, Q6_K y Q4_K_M) para inferencia local con llama.cpp, Ollama o LM Studio. Su propósito declarado es doble: actuar como la persona que llama en una conversación de práctica (un comprador ficticio, un paciente simulado) o funcionar como un asistente de voz conversacional compacto con soporte de tool calling.
+Trelis/gemma-4-E4B-it-conversational es un ajuste fino (fine-tune) orientado a conversaciones telefónicas y voz del modelo google/gemma-4-E4B-it, publicado por Trelis el 29 de noviembre de 2026. El modelo está diseñado para dos roles concretos: interpretar al interlocutor que llama (caller) en simulaciones de práctica, o actuar como asistente conversacional compacto con invocación de herramientas (tool calling) en despliegues de voz.
 
-El modelo base, Gemma 4 E4B Instruct, pertenece a la familia Gemma 4 de Google. El ajuste de Trelis se centra en naturalidad del habla telefónica: reduce la perplejidad en un conjunto de validación de conversaciones telefónicas habladas de 57,95 (modelo base) a 13,96, y mantiene una tasa de llamadas completas correctas del 96,9 % en la suite de evaluación del autor.
+El repositorio empaqueta los pesos fusionados en BF16 (15,91 GB) junto con cuantizaciones GGUF solo de texto en formatos Q8_0 (7,97 GB), Q6_K (6,17 GB) y Q4_K_M (5,30 GB) para inferencia local con llama.cpp, Ollama o LM Studio. El modelo base pertenece a la familia Gemma 4 de Google, con arquitectura multimodal de imagen-texto, aunque las cuantizaciones GGUF incluidas son específicas para texto.
 
-La relevancia práctica reside en que ofrece un comportamiento conversacional con herramientas en un tamaño que cabe en una sola GPU de 48 GB (L40S) con cuantización FP8 en vLLM (10,84 GiB de VRAM) o incluso en GPUs de consumo con las cuantizaciones GGUF de 5,30 a 7,97 GB. La licencia es Apache 2.0, lo que facilita el uso comercial.
+Es relevante porque demuestra que un modelo de tamaño E4B puede competir en precisión de tool calling y cumplimiento de conversación con un Gemma 4 31B de referencia: en la suite de evaluaciones propia del autor, la versión BF16 obtiene 63/64 llamadas completas correctas y un 91,63 % de precisión en tool calling, frente al 63/64 y 95,18 % del 31B estándar. Además, el modelo está disponible como API hospedada compatible con OpenAI por 0,15 USD de entrada y 0,45 USD de salida por millón de tokens.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (base Gemma 4 E4B Instruct); detalles internos de la arquitectura no disponibles |
-| Parametros totales | 7.941.100.874 (aproximadamente 7,94 mil millones) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | no disponible (modelo base de la familia Gemma 4 de Google) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 (pesos completos), FP8 en linea (vLLM), GGUF Q8_0, Q6_K, Q4_K_M |
+| Tipos de cuantización | BF16 (safetensors), Q8_0, Q6_K, Q4_K_M (GGUF solo texto) y FP8 online en vLLM |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (BF16), GGUF (Q8_0, Q6_K, Q4_K_M) |
+| Formato de pesos | safetensors (BF16, 15,91 GB) y GGUF (7,97 GB Q8_0, 6,17 GB Q6_K, 5,30 GB Q4_K_M) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino del modelo instruct multimodal google/gemma-4-E4B-it, cuyos detalles internos de arquitectura (número de capas, atención, mecanismo multimodal) no se detallan en la información disponible. El repositorio empaqueta los pesos fusionados en BF16 junto con conversiones GGUF solo de texto. La model card menciona que el modelo base tiene capacidades de imagen, texto y audio (se recomienda desactivar imagen y audio en vLLM con `--limit-mm-per-prompt`), aunque las cuantizaciones GGUF publicadas son solo de texto.
+La arquitectura subyacente es la de google/gemma-4-E4B-it, un modelo multimodal que el repositorio etiqueta como *image-text-to-text* y cuya pipeline principal es generación de texto. No se dispone de detalles del número de parámetros, de la composición del dataset de entrenamiento ni de las técnicas de ajuste (RLHF, DPO) en la información proporcionada.
 
-El ajuste se orienta a la naturalidad del diálogo telefónico y al uso fiable de herramientas. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon RLHF o DPO. La evaluación del autor incluye una suite de llamadas simuladas con 32 escenarios telefónicos retenidos y dos semillas (64 llamadas completas, hasta 20 turnos cada una) frente a un agente de soporte Gemma 4 31B con cuatro personas (servicial, grosero, equivocado, interrumpiendo), además de una suite de repetición de tool calling con 789 intentos no forzados.
+La innovación principal documentada es el proceso de fine-tune orientado a conversación hablada: el autor reporta que la perplejidad sobre un conjunto de validación telefónica hablado de 600 turnos baja de 57,95 en el Gemma 4 E4B-it original a 13,96 en este release. También se evalúa el rol de caller (32 aperturas de dos turnos) y el uso de la herramienta `end_call` con argumento `farewell` para finalizar la llamada.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con fraseo natural propio del habla telefónica.
-- Tool calling y function calling, con un esquema de herramientas separado y validado en la suite de repetición (tasas de acierto de decisión del 90,87 % al 92,14 % según cuantización).
-- Invocación de la herramienta `end_call` con un argumento `farewell` que actúa como despedida hablada.
-- Role-play de persona que llama (comprador, paciente, cliente) a partir de una tarjeta de hechos y estilo.
-- Role-play de agente de soporte que responde y hace preguntas según un guion.
-- Capacidades multimodales heredadas del modelo base (imagen, texto y audio), desactivables en el despliegue; las GGUF publicadas son solo de texto.
-- Comportamiento estable sin fugas ni bucles de repetición en las pruebas del autor (0 fugas y 0 bucles en BF16, Q8_0 y Q4_K_M).
+- Generación de texto conversacional con turnos multi-ronda en contexto telefónico.
+- Invocación de herramientas (tool calling) con esquema definido, incluida la función `end_call`.
+- Interpretación del rol de caller: el modelo responde como el interlocutor que llama, siguiendo una ficha de hechos y estilo de habla definidos por el desarrollador.
+- Interpretación del rol de asistente: responde como agente de soporte que pregunta y usa herramientas.
+- Capacidades multimodales (imagen-texto) inherentes al modelo base, aunque con `--limit-mm-per-prompt '{"image":0,"audio":0}'` en vLLM se puede desactivar para servir solo texto.
+- Formato de conversación compatible con la plantilla de chat de Gemma 4 y endpoints estilo OpenAI.
+- Capacidad de generar aperturas naturales de conversación (32/32 en la suite de openings en BF16, FP8 y Q8_0).
+- Control de repetitividad: 0 runaway (bucle) y 0 bucles de repetición en BF16, FP8, Q8_0 y Q4_K_M.
+- No hay datos sobre capacidades de razonamiento matemático, código o visión tras el fine-tune.
 
 ## Casos de uso
 
-- Formación de comerciales: el modelo interpreta a un comprador ficticio con necesidades definidas en una tarjeta y responde turno a turno, de modo que el alumno practica la entrevista de descubrimiento de necesidades.
-- Simulación clínica: un profesional sanitario practica la toma de historial con un paciente simulado descrito en un caso revisado por un clínico, con respuestas en lenguaje hablado natural.
-- Asistente de voz compacto con herramientas: el modelo actúa como agente de atención que consulta herramientas (por ejemplo, estado de un ticket) y cierra la llamada con `end_call`, desplegable en una L40S con FP8 en vLLM.
-- Agente de soporte en taller o comercio: responde llamadas de reparación, pide el número de ticket y gestiona el flujo con tool calling, tal como se documenta en el ejemplo de la model card.
-- Evaluación de sistemas conversacionales: sirve como contraparte controlada (llamante simulado) para probar agentes de voz de terceros en pipelines de evaluación automatizados con hasta 20 turnos por llamada.
-- Despliegue local en estación de trabajo: con Q4_K_M (5,30 GB) o Q6_K (6,17 GB) se puede ejecutar en Ollama o LM Studio para prototipos de voz sin GPU de datacenter.
-- Prácticas de entrevista y role-play genérico: cualquier escenario de simulación por turnos donde se necesite un interlocutor con hechos fijos y estilo configurable.
+- Simulación de ventas: el modelo actúa como comprador ficticio con una ficha de necesidades y el comercial practica preguntas. Es adecuado porque las 32 aperturas de dos turnos son correctas en BF16 y el habla es natural (17 palabras por turno de mediana).
+- Simulación clínica: el modelo interpreta a un paciente ficticio con un caso revisado por un clínico, respondiendo un turno cada vez con frases habladas. La perplejidad de 13,96 sobre validación telefónica hablada indica un habla ajustada al dominio.
+- Asistente de voz de soporte en local: con el GGUF Q4_K_M de 5,30 GB cabe en GPU de consumo y mantiene 62/64 llamadas completas y un 92,14 % de precisión de herramientas, lo que permite desplegarlo con llama.cpp, Ollama o LM Studio en una máquina sin GPU dedicada de centro de datos.
+- Integración en contact center con vLLM: el modelo BF16 en vLLM ofrece 63/64 llamadas correctas y 0 llamadas erráticas, sirviendo la API con endpoints compatibles con OpenAI y plugins para LiveKit y Pipecat.
+- Evaluación automática de agentes: utilizar el modelo como caller simulado para probar agentes de soporte en pipelines de CI, porque suaviza costes (0,013 USD por llamada aproximados en API hospedada) y ofrece 64 escenarios con semillas controladas.
+- Despliegue en pipeline multimodal: con el safetensors BF16 se puede servir en GPU de 48 GB (L40S) con cuantización FP8 online, usando 10,84 GiB de VRAM y dejando espacio para caché KV.
+- Atención al cliente bilingüe o multi-idioma: no disponible, ya que no se listan idiomas soportados.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor. La suite de llamadas simuladas emplea 32 escenarios retenidos y dos semillas (64 llamadas, hasta 20 turnos); la de tool calling, 789 intentos no forzados (263 casos multi-turno por 3 semillas). La perplejidad de validación se mide sobre un conjunto retenido de 600 turnos de conversación telefónica hablada.
+Los resultados publicados en la model card se evaluaron sobre tres suites: una suite de 32 escenarios telefónicos con dos semillas (64 llamadas completas de hasta 20 turnos), una suite de replay de tool calling con 789 intentos (263 casos multi-turno x 3 semillas) y un conjunto de validación telefónica hablado de 600 turnos (`val.jsonl`).
 
-| Modelo / precisión | Tool acc /789 (malformados) | Aperturas /32 | Rol /64 | Hechos /64 | Objetivo /64 | Entrega /64 | Llamada completa /64 | Fugas / bucles | Palabras medias por turno |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Modelo / precisión | Tool acc /789 (malformados) | Openings /32 | Role /64 | Facts /64 | Goal /64 | Delivery /64 | Whole-call pass /64 | Runaways / rep loops | Palabras/turno mediana |
+|---|---|---|---|---|---|---|---|---|---|
 | google/gemma-4-31B-it (referencia 31B) | 95,18 % (1) | 32/32 | 64 | 63 | 64 | 64 | 63/64 | 0 / 0 | 21,0 |
-| Trelis/gemma-4-31B-it-conversational (ref. 31B) | 93,16 % (2) | 27/32 | 64 | 64 | 61 | 63 | 61/64 | 0 / 3 | 14,0 |
-| Esta versión (BF16, vLLM) | 91,63 % (0) | 32/32 | 64 | 64 | 63 | 64 | 63/64 | 0 / 0 | 17,0 |
-| Esta versión (FP8, vLLM en línea) | 91,13 % (1) | 31/32 | 64 | 63 | 64 | 63 | 62/64 | 0 / 1 | 17,0 |
-| Esta versión (Q8_0 GGUF, -fa off) | 90,87 % (0) | 32/32 | 64 | 62 | 63 | 64 | 61/64 | 0 / 0 | 19,0 |
-| Esta versión (Q4_K_M GGUF, -fa off) | 92,14 % (4) | 30/32 | 64 | 62 | 64 | 64 | 62/64 | 0 / 0 | 19,0 |
+| Trelis/gemma-4-31B-it-conversational | 93,16 % (2) | 27/32 | 64 | 64 | 61 | 63 | 61/64 | 0 / 3 | 14,0 |
+| Este release BF16 (vLLM) | 91,63 % (0) | 32/32 | 64 | 64 | 63 | 64 | 63/64 | 0 / 0 | 17,0 |
+| Este release FP8 (vLLM online) | 91,13 % (1) | 31/32 | 64 | 63 | 64 | 63 | 62/64 | 0 / 1 | 17,0 |
+| Este release Q8_0 (GGUF, `-fa off`) | 90,87 % (0) | 32/32 | 64 | 62 | 63 | 64 | 61/64 | 0 / 0 | 19,0 |
+| Este release Q4_K_M (GGUF, `-fa off`) | 92,14 % (4) | 30/32 | 64 | 62 | 64 | 64 | 62/64 | 0 / 0 | 19,0 |
 
-Perplejidad de validación en el conjunto telefónico hablado (600 turnos): 57,95 para google/gemma-4-E4B-it y 13,96 para esta versión.
+Además, la perplejidad sobre el conjunto de validación telefónica hablado es 13,96 para este release frente a 57,95 para google/gemma-4-E4B-it estándar.
 
 ## Requisitos de hardware
 
-- Pesos BF16 completos: 15,91 GB en disco; inferencia en GPU con vLLM en BF16 o FP8 en línea.
-- FP8 en vLLM: carga en 10,84 GiB de VRAM, con margen amplio de caché KV en una única L40S de 48 GB (desactivando imagen y audio con `--limit-mm-per-prompt '{"image":0,"audio":0}'`).
-- GGUF Q8_0: 7,97 GB de archivo; Q6_K: 6,17 GB; Q4_K_M: 5,30 GB. Las tres caben en GPUs de consumo con suficiente VRAM (por ejemplo, tarjetas de 8-12 GB para Q8_0 y de 6-8 GB para Q4_K_M, según longitud de contexto).
-- Opciones de despliegue: vLLM (BF16 o FP8 en línea), transformers, conversión a MLX, llama.cpp, Ollama y LM Studio para las GGUF.
-- Latencia y throughput: no disponibles en la información proporcionada. Se documenta el uso de `-fa off` (sin flash attention) en las pruebas GGUF.
+- VRAM estimada: BF16 requiere 15,91 GB de pesos; FP8 online en vLLM carga en 10,84 GiB de VRAM. Q8_0 ocupa 7,97 GB, Q6_K 6,17 GB y Q4_K_M 5,30 GB.
+- GPU recomendadas: el autor reporta que la versión FP8 online en vLLM cabe en una única L40S de 48 GB con margen para caché KV. No se han publicado recomendaciones para A100, H100 ni RTX 4090.
+- GPU de consumo: las cuantizaciones Q4_K_M (5,30 GB) y Q6_K (6,17 GB) caben en GPUs de consumo con 8 GB o más de VRAM, aunque no se documenta una lista de modelos concretos.
+- Opciones de despliegue: vLLM con BF16 o FP8 online (con `--limit-mm-per-prompt '{"image":0,"audio":0}'`), llama.cpp con `-fa off` en las variantes GGUF, Ollama y LM Studio, además de una API hospedada compatible con OpenAI con plugins para LiveKit y Pipecat.
+- Latencia y throughput: no disponible. Solo se reporta la mediana de palabras por turno en las evaluaciones (17 en BF16/FP8, 19 en Q8_0 y Q4_K_M).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento conversacional | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento en la suite propia | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Trelis/gemma-4-E4B-it-conversational | 7,94 mil millones | no disponible | 63/64 llamadas completas (BF16), 91,63 % tool acc | Apache 2.0 | Hugging Face, API de Trelis |
-| google/gemma-4-E4B-it (base) | 7,94 mil millones | no disponible | PPL telefónica 57,95 frente a 13,96 del ajuste | no disponible en la información | Hugging Face |
-| Trelis/gemma-4-31B-it-conversational | 31B (aproximado) | no disponible | 61/64 llamadas completas, 93,16 % tool acc | no disponible en la información | Hugging Face |
-| google/gemma-4-31B-it (referencia) | 31B (aproximado) | no disponible | 63/64 llamadas completas, 95,18 % tool acc | no disponible en la información | Hugging Face |
+| google/gemma-4-31B-it (stock) | no disponible (modelo de 31B) | no disponible | 95,18 % tool acc, 63/64 whole-call, PPL 57,95* | Apache 2.0 | Hugging Face |
+| Trelis/gemma-4-31B-it-conversational | no disponible (modelo de 31B) | no disponible | 93,16 % tool acc, 61/64 whole-call | Apache 2.0 | Hugging Face |
+| Este modelo (BF16) | no disponible | no disponible | 91,63 % tool acc, 63/64 whole-call, PPL 13,96 | Apache 2.0 | Hugging Face, API hospedada |
+| Este modelo (Q4_K_M) | no disponible | no disponible | 92,14 % tool acc (4 malformados), 62/64 whole-call | Apache 2.0 | Hugging Face |
+
+\* La PPL 57,95 corresponde en la model card al Gemma 4 E4B-it original, no al 31B; los resultados de PPL del 31B no se publican.
 
 ## Limitaciones y advertencias
 
-- El ajuste está especializado en diálogo telefónico y role-play; su comportamiento fuera de ese dominio no está evaluado en la información disponible.
-- Las cuantizaciones GGUF publicadas son solo de texto: pierden las capacidades de imagen y audio del modelo base.
-- El modelo base puede presentar sesgos heredados de sus datos de entrenamiento; no se documentan análisis de sesgo específicos para este ajuste.
-- Riesgo de alucinación en hechos del role-play: el modelo genera respuestas a partir de la tarjeta de persona, pero no hay garantía de que respete todos los hechos en conversaciones largas (en las pruebas, 62-64 de 64 en la métrica de hechos).
-- La evaluación se apoya en un juez automático (gemini-3.8-flash) y en suites propias del autor; los resultados no son directamente comparables con benchmarks académicos estándar como MMLU o HumanEval, que no se publican.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base google/gemma-4-E4B-it, cuyos términos no se detallan en la información disponible.
-- No se especifican la longitud de contexto ni los idiomas soportados; el ajuste está orientado al inglés conversacional según los ejemplos de la model card.
-- En producción conviene desactivar las modalidades no usadas (imagen y audio) para reducir VRAM, y validar el comportamiento de tool calling con el esquema propio antes del despliegue.
+- El fine-tune está muy orientado a conversación hablada por teléfono; el rendimiento puede degradarse en tareas generales de razonamiento, código o matemáticas frente al modelo base.
+- Riesgo de alucinación: no se documenta ninguna evaluación de fidelidad factual fuera de las suites telefónicas. En rol de caller el modelo improvisa detalles de la ficha, aunque el `Facts /64` mide 64/64 en BF16.
+- Solo se distribuyen cuantizaciones GGUF de texto. Para uso multimodal (imagen o audio) hay que partir del safetensors BF16 con la librería transformers u otras herramientas.
+- La evaluación de calidad de las llamadas se hizo con un juez externo (gemini-3.8-flash, `thinking_level="low"`), por lo que los resultados dependen del criterio del juez.
+- Los benchmarks proceden del propio autor y no de una evaluación independiente.
+- No se listan idiomas soportados; no hay garantía de comportamiento fuera del inglés.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones de la API hospedada (0,15/0,45 USD por millón de tokens, retención cero de datos) si se despliega en producción.
+- La longitud de contexto y el tamaño de parámetros no se detallan en la información disponible; no debe inferirse del tamaño del repositorio (70,7 GB), que incluye todos los formatos.
+- En el roster de GGUF Q4_K_M se registraron 4 llamadas a herramientas con sintaxis malformada frente a 0 en Q8_0 y BF16, por lo que para tool calling crítico conviene usar FP8 o cuantización superior.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Trelis/gemma-4-E4B-it-conversational
+- Repositorio en Hugging Face: https://huggingface.co/Trelis/gemma-4-E4B-it-conversational
 - Modelo base: https://huggingface.co/google/gemma-4-E4B-it
-- API conversacional de Trelis: https://trelis.com/api/conversational-gemma/
+- API hospedada de Trelis: https://trelis.com/api/conversational-gemma/
 - Consola de Trelis: https://console.trelis.com
-- Esquema de llamante de referencia (caller.json): https://huggingface.co/Trelis/gemma-4-E4B-it-conversational/blob/main/caller.json
+- Archivo de configuración del caller: https://huggingface.co/Trelis/gemma-4-E4B-it-conversational/blob/main/caller.json

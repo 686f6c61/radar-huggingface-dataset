@@ -2,55 +2,57 @@
 
 ## Resumen
 
-SixanAI-Fast-1.1-CODE es un modelo especializado en generación de código y tareas de ingeniería de software, desarrollado por SixanAI. Se construye como un merge lineal (alpha = 0.675) entre la versión anterior SixanAI-Fast-1-CODE, afinada con DoRA en BFloat16, y el modelo base google/gemma-4-E2B-it. El objetivo es recuperar capacidades de seguimiento de instrucciones y razonamiento matemático que se degradaron en la versión 1, manteniendo la identidad SixanAI y corrigiendo la compatibilidad del tokenizer y del processor con vLLM.
+SixanAI Fast 1.1 CODE (modelo `sixanai-fast1.1-code`) es un modelo especializado en generacion de codigo e ingenieria de software de baja latencia, desarrollado por SixanAI. Se obtiene mediante un merge lineal (alpha = 0.675) del fine-tune DoRA en BFloat16 `SixanAI-Fast-1-CODE` con el modelo base `google/gemma-4-E2B-it`, ambos de la familia Gemma 4.
 
-El modelo está orientado a baja latencia y alto throughput en entornos de codificación, con soporte para clasificación multilenguaje y pipeline de text-generation. La ficha se publica el 25 de diciembre de 2026 y el repositorio ocupa 14,7 GB, con pesos en safetensors y una cuantización GGUF de 4 bits (Q4_K_M, 3,43 GB) lista para inferencia local en CPU o GPU. La licencia es Apache 2.0, con un aviso de atribución a Google LLC por la arquitectura y pesos iniciales de Gemma 4.
+El objetivo de este merge es recuperar capacidades de seguimiento de instrucciones y razonamiento matematico que el fine-tune original degradaba, manteniendo la especializacion en codigo y la identidad SixanAI. Segun la model card, el modelo mejora +11.09% en IFEval prompt strict y +7.50% en GSM8K flexible respecto a la version 1, y corrige la compatibilidad del tokenizer/processor con vLLM.
+
+El repositorio esta marcado como archivado y superseded por `SixanAI/SixanAI-Fast-1.2-CODE`, que segun el autor mejora adicionalmente GSM8K (+10.16% strict, +4.17% flexible), IFEval (+4.25% prompt strict, +3.24% inst strict) y TruthfulQA (+3.01%). El modelo sigue disponible por compatibilidad hacia atras. El repositorio pesa 14.7 GB e incluye pesos completos en safetensors, GGUF cuantizado Q4_K_M, proyector multimodal y un Modelfile para Ollama.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer derivado de Gemma 4 E2B (fine-tune DoRA + merge lineal) |
-| Parametros totales | no disponible (el recuento de parametros del repo no esta verificado) |
+| Arquitectura | Transformer derivado de `google/gemma-4-E2B-it` (merge lineal de DoRA fine-tune) |
+| Parametros totales | no disponible (no verificado; no se infiere a partir del alcance del recuento) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible en la model card; evaluado con max_model_len=4096 en lm-evaluation-harness |
-| Tipos de cuantizacion | BFloat16 (pesos completos), GGUF Q4_K_M (4 bits), proyector multimodal F16 |
-| Idiomas soportados | Multilingue (sin listado detallado en la model card) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (BFloat16), GGUF (Q4_K_M y mmproj F16) |
+| Longitud de contexto | no disponible (evaluado con `max_model_len=4096` en benchmarks) |
+| Tipos de cuantizacion | BFloat16 (pesos completos) y GGUF Q4_K_M; proyector multimodal F16 |
+| Idiomas soportados | multilingual (sin lista detallada) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors y GGUF (con `mmproj` F16 para vision) |
 
 ## Arquitectura y entrenamiento
 
-SixanAI-Fast-1.1-CODE parte de google/gemma-4-E2B-it y aplica un fine-tune con DoRA (variante de LoRA que descompone la magnitud y la dirección de las actualizaciones de pesos) entrenado con la librería TRL sobre BFloat16. La versión 1.1 se obtiene mediante un merge lineal de esos pesos con el modelo base a un coeficiente alpha = 0.675, una técnica de interpolación de modelos que busca combinar las capacidades específicas del fine-tune con las capacidades generales del base.
+El modelo parte de la arquitectura Gemma 4 E2B en su variante instruct (`google/gemma-4-E2B-it`). Sobre ese base se realizo un fine-tune con DoRA (variante de LoRA) en BFloat16 orientado a codigo, dando lugar a `SixanAI-Fast-1-CODE`. Posteriormente se aplico un merge lineal de los pesos con el modelo base original con un factor alpha = 0.675, una tecnica habitual para mitigar el olvido catastrofico y recuperar capacidades generales perdidas durante el fine-tune especializado.
 
-El resultado es un modelo especializado en generación de código cuya evaluación se realiza con lm-evaluation-harness usando el backend de vLLM, dtype BFloat16 y max_model_len = 4096, aplicando la plantilla de chat. No se detallan en la model card el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO adicionales. La versión 1.1 introduce mejoras sobre la v1 en seguimiento de instrucciones y matemáticas, además de corregir la compatibilidad de tokenizer y processor con vLLM.
+Segun la model card, el resultado mantiene la identidad SixanAI, recupera seguimiento de instrucciones y razonamiento matematico y corrige problemas de compatibilidad del tokenizer/processor con vLLM. No se publican en la informacion disponible detalles sobre el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron etapas de RLHF o DPO. Los tags del repositorio indican uso de `peft` y `trl`, coherente con un ajuste mediante LoRA/DoRA supervisado.
 
 ## Capacidades
 
-- Generación de código en múltiples lenguajes (el ejemplo de la model card usa Rust para una búsqueda binaria).
-- Razonamiento matemático, evaluado en GSM8K con métrica flexible al 68,99%.
-- Seguimiento de instrucciones formateadas, evaluado en IFEval.
-- Generación de texto conversacional con plantilla de chat (apply_chat_template).
-- Capacidad multimodal: el repositorio incluye un proyector multimodal F16 (imgtext-to-text en el pipeline), aunque la model card se centra en código.
-- Soporte multilenguaje declarado en los metadatos (etiqueta "multilingual"), sin listado de idiomas.
-- Compatibilidad con vLLM y con text-generation-inference, según los tags del repositorio.
-- No se menciona soporte explícito de tool calling, function calling, agentes o modo thinking en la información disponible.
+- Generacion de codigo en multiples lenguajes (el ejemplo de la model card usa Rust) y explicaciones tecnicas.
+- Razonamiento matematico basico y de varios pasos (evaluado en GSM8K).
+- Seguimiento de instrucciones verificable (evaluado en IFEval).
+- Generacion de texto y conversacion multi-turno mediante `pipeline_tag: text-generation` y chat template.
+- Capacidades multimodales (image-text-to-text) heredadas de Gemma 4 E2B, con proyector F16 disponible en GGUF para configuraciones de vision.
+- Soporte multilingue segun el tag `multilingual` del repositorio (sin lista de idiomas).
+- Integracion con `text-generation-inference`, transformers y Ollama mediante Modelfile incluido.
+- No se documenta soporte explicito de tool calling ni de modo de razonamiento con etiquetas think en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente de programación en editor o IDE: el modelo genera funciones completas a partir de una descripción en lenguaje natural; el ejemplo oficial (búsqueda binaria en Rust) ilustra el flujo con plantilla de chat y temperatura baja (0,2).
-- Generación de código en pipelines de CI/CD: la compatibilidad con vLLM y text-generation-inference permite desplegarlo como endpoint que responda a peticiones de generación revisiones o parches en pull requests.
-- Razonamiento matemático en tutorías automatizadas: el 68,99% en GSM8K flexible lo hace viable para problemas aritméticos de nivel escolar-competitivo explicados paso a paso.
-- Inferencia local en portátiles o equipos sin GPU dedicada: la cuantización Q4_K_M (3,43 GB) y el Modelfile de Ollama permiten ejecutarlo en portátiles modestos.
-- Evaluación automatizada de instrucciones: el 73,94% en IFEval prompt strict permite usarlo como modelo de referencia en pipelines internos de validación de prompts.
-- Prototipado de aplicaciones multimodales ligeras: el proyector F16 (986 MB) habilita entradas imagen-texto con el mismo checkpoint cuantizado.
-- Educación o generación de ejemplos de código en múltiples lenguajes: el soporte multilingüe declarado facilita asistencia en idiomas distintos del inglés.
+- Asistencia a la programacion en IDE: completar funciones y explicar complejidad algorítmica, como en el ejemplo Rust de la model card, aprovechando el ajuste especifico a codigo y la baja latencia.
+- Generacion de codigo en local con Ollama: el GGUF Q4_K_M (3.43 GB) permite ejecutar el modelo en portatiles o estaciones sin GPU dedicada mediante el Modelfile incluido.
+- Revision y explicacion de fragmentos de codigo en pipelines de documentacion tecnica, generando descripciones y notas de complejidad.
+- Prototipado rapido de utilidades matematicas o scripts, aprovechando la mejora en GSM8K (68.99% flexible) respecto a la version 1.
+- Evaluacion comparativa de fine-tunes: util como referencia historica por su publicacion de metricas detalladas con `lm-evaluation-harness` y backend vLLM.
+- Inferencia con vLLM/TGI: el modelo indica compatibilidad corregida con vLLM, adecuado para servicios de generacion de codigo de baja latencia en backend.
+- Casos multimodales basicos (captura de pantalla a codigo o explicacion de diagramas) usando el proyector F16 con llama.cpp, aunque esta capacidad no se evalua en la model card.
 
 ## Benchmarks y rendimiento
 
-Evaluados con lm-evaluation-harness sobre backend vLLM, dtype bfloat16, max_model_len = 4096 y aplicando la plantilla de chat:
+Evaluados con `lm-evaluation-harness`, backend `vllm`, `dtype=bfloat16`, `max_model_len=4096` y `--apply_chat_template`:
 
-| Benchmark | Metrica | Muestras | Fast-1-CODE (v1) | Fast-1.1-CODE (0.675) |
+| Benchmark | Metrica | Muestras | `Fast-1-CODE` (v1) | `Fast-1.1-CODE` (0.675) |
 |---|---|---|---|---|
 | GSM8K | strict / flexible | 1.319 | 54,51% / 61,49% | 60,42% / 68,99% |
 | IFEval | prompt strict / inst strict | 541 | 62,85% / 72,18% | 73,94% / 81,41% |
@@ -60,46 +62,43 @@ Evaluados con lm-evaluation-harness sobre backend vLLM, dtype bfloat16, max_mode
 | ARC-Challenge | acc / acc_norm | 1.172 | 45,56% / 47,35% | 44,71% / 46,76% |
 | TruthfulQA (MC2) | acc | 817 | 46,77% | 47,32% |
 
-La v1.1 mejora claramente en GSM8K e IFEval, cae ligeramente en MMLU/WinoGrande/HellaSwag/ARC y mejora mínimamente en TruthfulQA. No se publican comparativas con modelos externos de Gemma 4 en la información disponible.
+La model card tambien describe mejoras de la version 1.2 sobre 1.1: GSM8K (+10,16% strict, +4,17% flexible), IFEval (+4,25% prompt strict, +3,24% inst strict) y TruthfulQA (+3,01%), pero no se publican los valores absolutos de 1.2. No se han publicado benchmarks de generacion de codigo (HumanEval, MBPP, SWE-bench) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Pesos completos en BFloat16 (10,25 GB): requiere al menos 16-24 GB de VRAM para inferencia con overhead razonable; GPU como RTX 4090, A5000, L40S, A100 o H100.
-- Cuantización GGUF Q4_K_M (3,43 GB): cabe en GPUs de consumo como RTX 3060 12 GB, RTX 4060 Ti 16 GB o incluso en inferencia CPU con llama.cpp.
-- Modelfile incluido para Ollama, que facilita despliegue local con un solo comando (ollama create / ollama run).
-- Opciones de despliegue soportadas: transformers, vLLM (compatibilidad corregida en v1.1), llama.cpp, Ollama y text-generation-inference (por tags).
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
-- El proyector multimodal F16 (986 MB) añade requisito adicional de memoria solo si se usa la capacidad imagen-texto.
+- Pesos completos BFloat16: el fichero `model.safetensors` ocupa 10,25 GB, por lo que la inferencia en precision completa requiere aproximadamente 10-12 GB de VRAM segun overhead; cabe en una RTX 4090 (24 GB), A100 40/80 GB o H100.
+- GGUF Q4_K_M: 3,43 GB, ejecutable en CPU o en GPUs consumer con 4-6 GB de VRAM (RTX 3060 6 GB, RTX 4060, Apple Silicon con 8 GB unificados).
+- Proyector multimodal F16 (`mmproj`): 986 MB adicionales si se usa vision en GGUF.
+- Opciones de despliegue documentadas: `transformers`, vLLM (con correccion de tokenizer en esta version), TGI y Ollama mediante el Modelfile incluido. El proyector GGUF sugiere compatibilidad con llama.cpp.
+- Latencia y throughput: no disponibles. La model card lo describe como modelo de baja latencia pero no aporta cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Base | Contexto | Benchmarks destacados | Licencia | Estado |
 |---|---|---|---|---|---|
-| SixanAI-Fast-1.1-CODE | no disponible | no disponible (evaluado a 4096) | Apache 2.0 | Hugging Face (SixanAI/SixanAI-Fast-1.1-CODE) | Derivado de Gemma 4 E2B-it; 53,33% MMLU, 60,42% GSM8K strict |
-| SixanAI-Fast-1-CODE (v1) | no disponible | no disponible | Apache 2.0 | Hugging Face (archivado) | Versión previa; 54,83% MMLU, 54,51% GSM8K strict |
-| SixanAI-Fast-1 (general) | no disponible | no disponible | Apache 2.0 | Hugging Face | Variante no especializada en código |
-| google/gemma-4-E2B-it | no disponible en esta ficha | no disponible | Apache 2.0 (según tags) | Hugging Face | Modelo base no disponible como cifras comparativas en la model card |
+| SixanAI Fast 1.1 CODE | Gemma 4 E2B | no disponible (eval. 4096) | GSM8K 68,99% flex.; IFEval 73,94% | Apache-2.0 | Archivado (superseded) |
+| SixanAI Fast 1.2 CODE | Gemma 4 E2B | no disponible | Mejora +10,16% GSM8K strict sobre 1.1 | Apache-2.0 | Activo, recomendado por autor |
+| SixanAI Fast 1-CODE | Gemma 4 E2B | no disponible | GSM8K 61,49% flex.; IFEval 62,85% | Apache-2.0 | Archivado |
+| google/gemma-4-E2B-it | — | no disponible | no disponible en esta ficha | Apache-2.0 (segun NOTICE del repo) | Activo |
 
-No se han incluido otros modelos de código de tamaño comparable en la información proporcionada, por lo que la comparativa con alternativas externas queda como no disponible.
+La alternativa mas directa es SixanAI Fast 1.2 CODE, que el propio autor recomienda por encima de 1.1. El modelo base `google/gemma-4-E2B-it` es la referencia de capacidades generales sin ajuste a codigo.
 
 ## Limitaciones y advertencias
 
-- Sesgos: no se documentan sesgos específicos en la model card; al derivar de un modelo base general multilingüe, cabe esperar los sesgos heredados del mismo (no cuantificados aquí).
-- Alucinación: como modelo de generación de código, puede producir APIs, librerías o firmas inexistentes; el ejemplo concreto no incluye mitigaciones documentadas.
-- Contexto: no se especifica la ventana máxima oficial; las evaluaciones usan 4096 tokens y no se garantiza comportamiento estable más allá.
-- Idioma: la etiqueta es "multilingual" pero no se ha publicado listado de idiomas ni calidad por idioma; el foco declarado es inglés/código.
-- Licencia: Apache 2.0 con aviso de atribución a Google LLC por la arquitectura y pesos base de Gemma; revisar LICENSE, TERMS.md y NOTICE antes de uso comercial.
-- Caveat de producción: la versión 1.1 corrige la compatibilidad de tokenizer y processor con vLLM; quienes migren desde la v1 deben verificar su pipeline. La v1 está archivada.
-- El tamaño de parámetros no está verificado en el repositorio; no asumir VRAM a partir de los 10,25 GB de safetensors sin probar en la infraestructura destino.
-- El modelo es un merge lineal de un fine-tune DoRA; no hay evidencia en la información disponible de evaluación específica en benchmarks de código (HumanEval, MBPP), pese a su etiqueta "coding".
+- Deprecado y archivado: el autor recomienda migrar a `SixanAI/SixanAI-Fast-1.2-CODE`; este repositorio solo se mantiene por compatibilidad.
+- Los benchmarks publicados son moderados (MMLU 53,33%, HellaSwag 60,80%), lo que indica un modelo pequeno con capacidad de razonamiento general limitada.
+- No se publican evaluaciones especificas de generacion de codigo (HumanEval, MBPP) pese a ser un modelo de codigo, por lo que el rendimiento real en tareas de programacion no esta verificado.
+- Riesgo de alucinacion en APIs, librerias y funciones de codigo no documentados en la informacion disponible; sin datos de TruthfulQA elevados (47,32%).
+- No hay lista de idiomas; el tag multilingual no detalla cobertura ni calidad por idioma.
+- No se documenta soporte de tool calling ni de agentes; no debe asumirse en produccion sin evaluacion propia.
+- La licencia Apache-2.0 se aplica al repositorio segun su LICENSE; la model card indica padron de atribucion a Google para la arquitectura base, conviene revisar NOTICE y TERMS.md antes de uso comercial.
+- El alcance del recuento de parametros no esta verificado y no debe usarse para dimensionar pesos o VRAM.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/SixanAI/SixanAI-Fast-1.1-CODE
-- Versión anterior (archivada): https://huggingface.co/SixanAI/SixanAI-Fast-1-CODE
-- Modelo general de la misma familia: https://huggingface.co/SixanAI/SixanAI-Fast-1
+- Repositorio Hugging Face: https://huggingface.co/SixanAI/SixanAI-Fast-1.1-CODE
+- Version 1.2 CODE (recomendada): https://huggingface.co/SixanAI/SixanAI-Fast-1.2-CODE
+- Version 1 CODE (archivada): https://huggingface.co/SixanAI/SixanAI-Fast-1-CODE
+- Version general Fast 1: https://huggingface.co/SixanAI/SixanAI-Fast-1
 - Modelo base: https://huggingface.co/google/gemma-4-E2B-it
-- Repositorio TRL (mencionado en la model card): https://github.com/huggingface/trl
-- Repositorio lm-evaluation-harness (mencionado): https://github.com/EleutherAI/lm-evaluation-harness
-- Repositorio vLLM (mencionado): https://github.com/vllm-project/vllm
-- Ollama (mencionado): https://ollama.com
+- Ficheros LICENSE, TERMS.md y NOTICE referenciados en la model card (dentro del repositorio)

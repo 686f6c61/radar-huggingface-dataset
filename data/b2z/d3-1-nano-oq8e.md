@@ -1,86 +1,92 @@
 # b2z/d3.1-nano-oQ8e
 
 ## Resumen
+d3.1-nano-oQ8e es una cuantizacion del modelo de decision vllm-sr/d3.1-nano-FP8, realizada por el usuario b2z mediante la herramienta oQ (oMLX v0.8.9) con cuantizacion de precision mixta. El modelo base es un "decision model" multimodal de tipo system-one: recibe texto o JSON junto con imagenes y videos, y responde preguntas estructuradas de clasificacion (choice, yes/no y score) emitiendo una probabilidad para cada opcion.
 
-d3.1-nano-oQ8e es una cuantizacion mixta del modelo vllm-sr/d3.1-nano-FP8, publicada por el usuario b2z en Hugging Face. El checkpoint se ha generado con la herramienta oQ (oMLX v0.8.9) y se distribuye en formato MLX, pensado para ejecucion en Apple Silicon. El modelo combina un componente de lenguaje y un componente de vision, con un total de 2.214B pesos logicos y un almacenamiento de 2.482 GiB, lo que da una media efectiva de 9.630 bits por peso.
+El checkpoint tiene 2,214B de parametros logicos, de los cuales 0,331B corresponden a un codificador de vision. La cuantizacion mixta deja un promedio efectivo de 9,630 bits por peso, con el grueso de los pesos en 8 bits afines con grupo de 64 (84,981% del total), un 14,996% en BF16 y un 0,024% en FP32. El repositorio ocupa 2,7 GB y se distribuye en formato safetensors para la libreria MLX.
 
-La relevancia de esta ficha radica en que se trata de una cuantizacion de precision mixta: la mayor parte de los pesos (84.981%) esta en affine 8-bit con grupo de 64, mientras que un 14.996% se mantiene en BF16 y un 0.024% en FP32. Esa mezcla permite conservar capas sensibles en mayor precision sin disparar el tamano del checkpoint, que se queda en 2.7 GB de repositorio.
-
-No hay informacion publicada sobre licencia, idiomas, pipeline ni resultados de benchmarks, y el repositorio registra 0 descargas y 0 likes en el momento de la consulta.
+Su relevancia radica en que combina decision multimodal de un solo pase (imagenes y video a 2 fps) con una huella de memoria reducida y una licencia permisiva Apache-2.0. Segun la model card, en el Jev Decision Index 0.3 obtiene 62,88 frente a 62,96 del modelo sin cuantizar, y en el tablero de vision 59,96 frente a 60,07.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (tag qwen3_5, con componente de lenguaje y componente de vision) |
-| Parametros totales | 2.214B pesos logicos (1.882B en el modelo de lenguaje, 0.331B en vision, 0.001B en decision readout) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Precision mixta: affine 8-bit con grupo de 64 (84.981% de los pesos), BF16 (14.996%), FP32 (0.024%); media efectiva de 9.630 bits/peso |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors en formato MLX (libreria mlx), con custom_code |
+| Arquitectura | No disponible en detalle (modelo de decision "system-one"; el modelo base usa proyecciones Gated DeltaNet y un vision tower) |
+| Parametros totales | 2,214B (1,882B lenguaje, 0,331B vision, 0,001B readout de decision) |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Precision mixta oQ: affine 8-bit con grupo 64, BF16 y FP32 (promedio efectivo 9,630 bits/peso) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (compressed-tensors, libreria mlx) |
 
 ## Arquitectura y entrenamiento
+El modelo hereda la arquitectura de vllm-sr/d3.1-nano, cuya model card describe un sistema con proyecciones Gated DeltaNet en el modelo de lenguaje, un codificador de vision propio y un "decision readout" de 0,001B de parametros que produce respuestas de tipo choice, yes/no y score. El modelo base FP8 se genero con compressed-tensors en modo float-quantized FP8_DYNAMIC: pesos E4M3 con una escala BF16 por canal de salida y activaciones cuantizadas a FP8 por token en tiempo de ejecucion, aplicado a 114 proyecciones, dejando sin cuantizar las proyecciones de entrada de Gated DeltaNet, el vision tower, los embeddings y el readout.
 
-La informacion disponible no detalla la arquitectura interna del modelo base vllm-sr/d3.1-nano-FP8. El tag qwen3_5 sugiere una base de la familia Qwen 3.5, y el desglose de almacenamiento confirma una estructura multimodal con un modulo de lenguaje (1.882B pesos logicos) y un modulo de vision (0.331B), mas un pequeno modulo de decision readout (0.001B). El checkpoint original esta en FP8; la version aqui descrita es una recuantizacion realizada con oQ (oMLX v0.8.9).
-
-La innovacion tecnica principal de esta publicacion es precisamente el esquema de cuantizacion mixta: en lugar de aplicar 8 bits a todos los tensores, oQ selecciona que capas permanecen en BF16 o FP32 y cuales pasan a affine 8-bit con grupo de 64. El resultado son 1.862 GiB en 8-bit, 0.618 GiB en BF16 y 0.002 GiB en FP32, para un total de 2.482 GiB. No hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+La cuantizacion oQ de este repositorio no parte del FP8 sino de los pesos del modelo base y aplica precision mixta: 1,881B de pesos logicos en affine 8-bit con grupo de 64 (1,862 GiB), 0,332B en BF16 (0,618 GiB) y 0,001B en FP32 (0,002 GiB), para un total de 2,482 GiB. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni sobre si se emplearon RLHF o DPO.
 
 ## Capacidades
-
-- Generacion de texto y razonamiento, segun el componente de lenguaje del modelo base.
-- Procesamiento de vision, dado que el checkpoint incluye un modulo de vision de 0.331B pesos.
-- Capacidades multimodales de entrada imagen-texto, inferidas de la presencia del modulo de vision.
-- Soporte de tool calling y function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Modo de razonamiento extendido (etiquetas think): no disponible.
-- Capacidades de audio: no disponible.
+- Clasificacion zero-shot y toma de decisiones estructurada con tres tipos de pregunta: choice, yes/no y score, con probabilidad para cada opcion.
+- Respuesta conjunta de multiples preguntas sobre una misma entrada, cada una con su propio pase hacia delante.
+- Entrada multimodal: texto o JSON, mas varias imagenes por peticion (PNG, JPEG, WebP) y varios videos por peticion (MP4, WebM, MOV, MKV) leidos a 2 fotogramas por segundo.
+- Imagenes suministradas como rutas locales, URL, objetos PIL o data URLs base64; videos como rutas, URL, base64 o arrays de fotogramas.
+- Razonamiento de un solo paso ("system-one"): prioriza latencia baja frente a cadenas de razonamiento extensas.
+- Capacidad multilingue: no disponible.
 
 ## Casos de uso
-
-- Inferencia local en Apple Silicon: el formato MLX y el tamano de 2.482 GiB permiten ejecutar el modelo en Macs con memoria unificada de 8 GB o superior, algo inviable con el checkpoint FP8 original en muchos equipos de escritorio.
-- Prototipado de asistentes multimodales en local: la presencia de un modulo de vision de 0.331B permite experimentar con tareas de descripcion de imagenes y preguntas visuales sin depender de APIs externas.
-- Evaluacion de tecnicas de cuantizacion mixta: el desglose detallado de bits por componente lo convierte en un caso de estudio util para comparar la degradacion de calidad frente al modelo FP8 base.
-- Desarrollo de aplicaciones de escritorio para macOS: la libreria mlx esta integrada en el ecosistema Apple, lo que facilita empaquetar el modelo en apps nativas con inferencia en el dispositivo.
-- Pruebas de pipelines de vision-lenguaje en entornos con restricciones de memoria: con 2.7 GB de repositorio, cabe en portatiles y mini-PC con GPU integrada, permitiendo validar flujos antes de escalar a modelos mayores.
-- Investigacion sobre cuantizacion post-entrenamiento: el checkpoint documenta de forma transparente la distribucion de precision (84.981% en 8-bit, 14.996% en BF16), lo que sirve para reproducir y auditar el metodo oQ.
+- Enrutado de peticiones en atencion al cliente: el modelo recibe el estado de la conversacion y pregunta de tipo choice con criterios (devoluciones, facturacion, tecnico) para asignar el ticket al equipo adecuado, con latencia de decenas de milisegundos por peticion.
+- Revision de documentacion con imagenes: comprobar si un recibo, albaran o etiqueta adjunta cumple criterios definidos mediante preguntas yes/no y score sobre varias imagenes en la misma llamada.
+- Moderacion y triaje de contenido audiovisual: analizar videos a 2 fps con preguntas de score o choice para priorizar revision humana de clips marcados.
+- Enrutador semantico en infraestructura de inferencia: el modelo base se integra en el runtime de vLLM Semantic Router; esta variante cuantizada reduce memoria (3,50 GB frente a 4,57 GB en GPU) para clasificar consultas y dirigirlas al modelo adecuado.
+- Clasificacion de tickets y correos con multiples criterios: una unica llamada devuelve categoria, urgencia y si falta informacion adjunta, todo con probabilidades calibradas por opcion.
+- Evaluacion automatica de calidad en pipelines de datos: puntuar pares entrada/salida con preguntas de score para filtrar muestras antes de entrenar o publicar.
+- Verificacion de requisitos en entornos tecnicos: dado un estado y una imagen de un equipo o pantalla, responder yes/no sobre si se cumplen condiciones (por ejemplo, si aparece un codigo de error).
 
 ## Benchmarks y rendimiento
+Los datos publicados corresponden a la comparacion entre la variante cuantizada y el modelo base d3.1-nano-FP8/scaled. No se han publicado resultados de benchmarks en la informacion disponible para el resto de tareas.
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Benchmark | d3.1-nano-oQ8e | d3.1-nano | Notas |
+|---|---|---|---|
+| Jev Decision Index 0.3 (suite publica) | 62,88 | 62,96 | Coincidencia con la respuesta top del base en el 99,02% de 283.159 preguntas; todas las areas dentro de 0,4 puntos |
+| Jev Decision Index vision board 0.3 | 59,96 | 60,07 | Coincidencia con la respuesta top del base en el 96,82% de 12.210 preguntas |
+| Perception Test (video) | 65,21% | 65,18% | 19.140 preguntas de validacion, misma maquina; coincidencia con la respuesta top del base en el 97,64% |
+| Latencia (64 preguntas, NVIDIA H200) | 35,3 ms/peticion (mediana) | 60,3 ms/peticion (mediana) | 0,59x la latencia del base en el runtime de vLLM Semantic Router con el forward reejecutado como grafo |
+| Memoria en GPU tras la carga | 3,50 GB | 4,57 GB | Mismo runtime y misma GPU |
 
 ## Requisitos de hardware
-
-- VRAM o memoria unificada estimada para inferencia: aproximadamente 2.5-3.0 GB para los pesos en 8-bit/BF16, mas el overhead de activaciones y del contexto; se recomienda al menos 4-6 GB de memoria unificada.
-- GPU recomendadas: no hay datos especificos; al estar en formato MLX, el objetivo principal son chips Apple Silicon (series M1, M2, M3 y M4).
-- Compatibilidad con GPU consumer: el tamano del checkpoint (2.482 GiB) permite en principio ejecutarlo en GPUs con 4-6 GB de VRAM, aunque el formato MLX no es directamente compatible con CUDA.
-- Opciones de despliegue: MLX (libreria nativa del checkpoint); no se documentan soportes para vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput estimados: no disponible.
+- Almacenamiento: el repositorio ocupa 2,7 GB y el checkpoint pesa 2,482 GiB en disco.
+- Memoria en GPU: 3,50 GB tras la carga segun la model card, medido en el runtime de vLLM Semantic Router.
+- GPU recomendadas: la medicion de velocidad y memoria se realizo en una NVIDIA H200; las imagenes y videos se evaluaron en una AMD Instinct MI300X. El modelo base FP8 requiere unidades matriciales FP8 (AMD Instinct MI300/MI350 o NVIDIA con compute capability 8.9 o superior). Para esta variante cuantizada en MLX no se especifican GPU concretas.
+- GPU de consumo: no se indica compatibilidad con GPU de consumo. La libreria MLX esta orientada a Apple Silicon, pero no se proporcionan datos de ejecucion en esos equipos.
+- Opciones de despliegue: libreria MLX; el modelo base se ejecuta en el runtime de vLLM Semantic Router (pip install de transformers 5.17.0, compressed-tensors >=0.17, torch, torchvision, triton, pillow, opencv-python-headless, safetensors y accelerate; flash-linear-attention es opcional para kernels de atencion lineal). No se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 35,3 ms por peticion con mediana sobre 64 preguntas en una NVIDIA H200, con el forward reejecutado como grafo en el runtime de vLLM Semantic Router. El throughput no se reporta.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Cuantizacion | Peso en disco | Jev Decision Index 0.3 | Licencia |
 |---|---|---|---|---|---|
-| d3.1-nano-oQ8e (este) | 2.214B logicos (9.630 bits/peso) | no disponible | no disponible | no disponible | Hugging Face, formato MLX |
-| vllm-sr/d3.1-nano-FP8 (base) | no disponible | no disponible | no disponible | no disponible | Hugging Face, formato FP8 |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+| d3.1-nano-oQ8e (este) | 2,214B | oQ mixta, 9,630 bits/peso efectivos | 2,482 GiB | 62,88 | Apache-2.0 |
+| vllm-sr/d3.1-nano-FP8 | 2,214B | FP8 W8A8 dinamica | 3,36 GB | 62,96 | Apache-2.0 |
+| vllm-sr/d3.1-nano | 2,214B | BF16 | 4,43 GB | 62,96 | Apache-2.0 |
+| vllm-sr/d3.1-nano-INT4 | 2,214B | INT4 | 2,48 GB | No disponible | Apache-2.0 |
 
-No se dispone de datos suficientes para establecer comparativas con otros modelos de la misma categoria.
+El modelo cuantizado conserva practicamente todas las metricas del base (dentro de 0,08 puntos en el Jev Decision Index y 0,11 en vision) con un 27% menos de almacenamiento que la version BF16 y un menor consumo de memoria en GPU (3,50 GB frente a 4,57 GB). La version INT4 ocupa un tamano similar en disco pero no se han publicado sus numeros de benchmark en la informacion disponible.
 
 ## Limitaciones y advertencias
-
-- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; conviene consultar la licencia del modelo base vllm-sr/d3.1-nano-FP8 antes de desplegarlo en produccion.
-- La cuantizacion mixta a 8-bit puede introducir degradacion de calidad respecto al checkpoint FP8 original, especialmente en tareas sensibles a la precision numerica.
-- El modelo esta empaquetado en formato MLX, lo que limita su uso a entornos Apple Silicon o a herramientas con soporte MLX; no es directamente portable a CUDA sin conversion.
-- No hay informacion sobre sesgos, idiomas soportados ni riesgos de alucinacion del modelo base.
-- El repositorio registra 0 descargas y 0 likes, y fue creado y actualizado el mismo dia (23 de diciembre de 2026), por lo que no existe validacion comunitaria del checkpoint.
-- El recuento de parametros no esta verificado por la plataforma y no debe usarse para inferir el tamano de los pesos ni la VRAM necesaria.
-- El tag custom_code implica que la carga del modelo requiere codigo personalizado, lo que anade un riesgo de seguridad y de compatibilidad con versiones futuras de la libreria.
+- El recuento de parametros no esta verificado por la plataforma; los datos de tamano provienen de la model card y no deben tomarse como confirmados por el modelo.
+- Modelo de decision de un solo paso: no genera texto libre ni cadenas de razonamiento; solo responde preguntas estructuradas de choice, yes/no o score.
+- Idiomas soportados no confirmados: la informacion disponible no indica el conjunto de lenguas cubiertas.
+- Longitud de contexto no disponible, lo que impide garantizar el tratamiento de documentos muy largos.
+- Riesgo de alucinacion: las probabilidades de salida pueden no estar calibradas en dominios fuera de los evaluados; conviene validar umbrales con datos propios.
+- La vision y el video proceden del vision tower del modelo base, sin recuantizar; puede haber diferencias de rendimiento respecto a las cifras publicadas si se ejecuta fuera del entorno de evaluacion (MI300X para vision, H200 para latencia).
+- Sesgos conocidos: no disponibles; no hay detalles sobre la composicion del dataset de entrenamiento del modelo base.
+- Licencia Apache-2.0 permite uso comercial, pero pueden aplicar avisos de terceros recogidos en el fichero NOTICE del modelo base.
+- La cuantizacion mixta oQ proviene de una herramienta externa (oQ/oMLX) y no de un proceso oficial del autor del modelo base; el soporte y las actualizaciones dependen del autor de la cuantizacion.
+- Requiere la libreria MLX y la dependencia de codigo personalizado (custom_code); la compatibilidad con otros runtimes no esta documentada.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/b2z/d3.1-nano-oQ8e
-- Modelo base: https://huggingface.co/vllm-sr/d3.1-nano-FP8
-- Herramienta de cuantizacion oQ (oMLX): https://github.com/jundot/omlx
+- [Hugging Face: b2z/d3.1-nano-oQ8e](https://huggingface.co/b2z/d3.1-nano-oQ8e)
+- [Modelo base: vllm-sr/d3.1-nano](https://huggingface.co/vllm-sr/d3.1-nano)
+- [Modelo base cuantizado: vllm-sr/d3.1-nano-FP8](https://huggingface.co/vllm-sr/d3.1-nano-FP8)
+- [Variante INT4: vllm-sr/d3.1-nano-INT4](https://huggingface.co/vllm-sr/d3.1-nano-INT4)
+- [Herramienta de cuantizacion oQ (oMLX)](https://github.com/jundot/omlx)

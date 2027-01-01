@@ -2,121 +2,102 @@
 
 ## Resumen
 
-ThaiVoice-Lite es la variante ligera de la suite ThaiVoice v4.1, un sistema de síntesis de voz (text-to-speech) bilingüe tailandés-inglés desarrollado por Tatsuyato. El modelo está diseñado para ejecutarse íntegramente en CPU mediante ONNX Runtime, sin dependencias de PyTorch, eSpeak ni WSOLA, lo que lo hace apto para dispositivos móviles y entornos con recursos limitados.
+ThaiVoice-Lite es un motor de síntesis de voz (text-to-speech) bilingüe tailandés-inglés desarrollado por Tatsuyato, distribuido en formato ONNX Runtime y diseñado para ejecutarse sin PyTorch ni dependencias de aprendizaje profundo pesadas. El objetivo es ofrecer TTS de baja latencia con clonación de voz zero-shot, emoción automática y streaming en CPU de móviles, escritorios y aceleradores GPU/NPU.
 
-La versión lite sustituye el vocoder CompactHiFiGAN anterior (MOS 2.03) por un Studio HiFi-GAN entrenado durante 1 millón de pasos, con flujo en INT8 y decodificador en FP16 empaquetado con cómputo en FP32, reduciendo el tamaño total bilingüe a 69,52 MB. Según la model card, el MOS de naturalidad asciende a 3,636 en tailandés y 4,108 en inglés, con un CER tailandés del 12,75 % y un WER inglés del 7,22 %.
+La versión 5.0 del modelo incluye una variante opcional `ultra` basada en un Diffusion Transformer en contexto con vocoder BigVGAN-v2 a 22 kHz, que el autor reporta con una similitud de voz clonada del 97-101 % normalizada frente a hablantes humanos según tres verificadores independientes (WavLM-SV, CAM++ y GE2E). La suite principal, de 110,74 MB, mantiene variantes ligeras (`base`, `lite`, `hq`, `expressive`) con cuantización int8, y el repositorio completo ocupa 2,0 GB.
 
-La relevancia actual reside en su enfoque de despliegue: clonación de voz zero-shot, streaming de baja latencia y síntesis emocional (en la variante expressive) sobre CPU, con un RTF de 0,8143 en 2 núcleos y aproximadamente 0,20 en móviles de 8 núcleos.
+Su relevancia actual radica en la combinación de clonación de voz de alta fidelidad, soporte de los cinco tonos léxicos del tailandés, cambio de código tailandés-inglés y despliegue puramente ONNX, lo que facilita la integración en aplicaciones móviles y entornos de producción sin infraestructura de GPU dedicada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | TTS modular ONNX con vocoder Studio HiFi-GAN (flujo INT8 + decodificador FP16 empaquetado con cómputo FP32) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | INT8 (flujo), FP16 empaquetado con cómputo FP32 (decodificador) |
-| Idiomas soportados | Tailandés (th) e inglés (en) |
+| Arquitectura | Híbrida: Paradee 24 kHz (TH) + Kokoro (EN) para variantes base/lite/hq/expressive; Diffusion Transformer en contexto + BigVGAN-v2 22 kHz en variante `ultra` |
+| Parametros totales | No disponible (los ficheros ONNX se distribuyen por componentes; el modelo `ultra_whisper_enc_int8.onnx` ocupa 92,2 MB, `ultra_cfm_step_fp16.onnx` 190,9 MB y `ultra_vocoder_fp16.onnx` 228,0 MB) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo TTS; no se especifica ventana de tokens) |
+| Tipos de cuantizacion | int8 (variantes base/lite), FP16 (vocoder compartido y componentes `ultra`), weight-only FP16 en `ultra_cfm_step_fp16.onnx` |
+| Idiomas soportados | Tailandés (th) e inglés (en), con soporte de code-switching |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX |
-| Tamano del repositorio | 0,4 GB |
-| Tamano de la variante lite | 69,52 MB (bilingüe) |
-| Pipeline | text-to-speech |
-| Descargas / likes | 0 descargas, 1 like |
+| Formato de pesos | ONNX (`.onnx`) + perfiles acústicos `.npz` y `.npy` |
 
 ## Arquitectura y entrenamiento
 
-ThaiVoice-Lite v4.1 es un sistema TTS modular que combina un modelo acústico con un vocoder neuronal. La variante lite emplea un Studio HiFi-GAN entrenado durante 1 millón de pasos, con el flujo cuantizado a INT8 y el decodificador en FP16 empaquetado con cómputo en FP32, lo que permite inferencia pura en ONNX Runtime CPU sin PyTorch, eSpeak ni WSOLA.
+La suite principal (`base`, `lite`, `hq`, `expressive`) emplea una arquitectura modular compuesta por un codificador G2P tailandés (`FastThaiG2P`), un motor de flujo compartido (`flow_lite_int8.onnx`, 18,03 MB) y un vocoder compartido (`vocoder_studio_fp16.onnx`, 29,03 MB). Las variantes `lite` y `expressive` comparten una única instancia del vocoder en RAM, mientras que `lite` y `hq` comparten el mismo flujo, con paridad bit-exacta reportada de 0,00000000. La variante `ultra` añade un Diffusion Transformer en contexto que integra un codificador Whisper int8 (92,2 MB), un codificador de hablante CAM++ FP16 (14,8 MB), un regulador FP16 (7,6 MB), un paso CFM FP16 (190,9 MB) y un vocoder BigVGAN-v2 a 22 kHz (228,0 MB).
 
-La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. Sí indica que la versión anterior empleaba un CompactHiFiGAN con MOS 2,03 y que el nuevo vocoder eleva la naturalidad a 3,636 en tailandés y 4,108 en inglés, con métricas de 5 tonos F0 de 0,8712. La suite incluye además variantes hq (HiFi-GAN completo de 40,81 MB, 63,14 MB totales) y expressive (HiFi-GAN congelado más adaptador emocional ThaiSER de 47,38 MB y enrutador automático de emoción, 69,96 MB totales) con seis emociones: neutral, happy, sad, angry, surprised y warm.
+El sistema emplea extracción de características puramente en NumPy/SciPy, sin `transformers`, `torchaudio` ni `librosa`, y no requiere transcripción de referencia para la clonación. Incluye técnicas de VAD automático multiventana para perfiles de hablante, alineamiento de tracto vocal con preservación de tono (`align_pitch=True` mediante `praat-parselmouth` opcional) y coincidencia de timbre LTAS con suavizado EMA. No se han publicado datos sobre el volumen o composición del dataset de entrenamiento, ni sobre el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Síntesis de voz bilingüe tailandés-inglés con voz natural (MOS 3,636 en tailandés, 4,108 en inglés según la model card).
-- Clonación de voz zero-shot mediante perfiles de voz en formato `.npy`.
-- Streaming de síntesis con `synthesize_stream` y TTFA de 2,024 s en lite clonado (MOS 3,71, max_click 0,00000).
-- Modo de emoción automática y selección explícita de seis emociones en la variante expressive.
-- Cadencia expresiva con pausas de respiración y grupos de fraseo emocional (`split_emotional_phrases`) en la variante expressive.
-- Ejecución en CPU pura con ONNX Runtime, sin dependencias de PyTorch, eSpeak ni WSOLA.
-- Soporte de cuantización INT8 y decodificación en FP16/FP32 para despliegue en móvil.
-- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso; se trata de un modelo TTS.
+- Síntesis de voz bilingüe tailandés e inglés con cambio de código fluido (code-switching).
+- Clonación de voz zero-shot con perfiles acústicos persistidos en `.npz` (~3 KB) y retrocompatibilidad con `.npy`.
+- Preservación de los cinco tonos léxicos del tailandés (reportado 100 % en pruebas con `มา ม่า ม้า หมา เสือ เสื่อ เสื้อ`).
+- Detección y aplicación automática de emoción con suavizado temporal y control de intensidad monótono (0,0 a 1,0).
+- Streaming de baja latencia con planificador unificado `synthesize()` / `synthesize_stream()`.
+- Soporte de voces predefinidas (`thai_male`, `thai_female`, `porjai_1–4`).
+- Ejecución con ONNX Runtime en CPU con enhebrado automático (`num_threads="auto"`) y aceleración opcional en CUDA, CoreML, DirectML y NNAPI (`device="auto"`).
+- Normalización de nivel RMS a -20,5 dBFS con 0,00 % de clipping reportado.
+- No se menciona soporte de tool calling, agentes ni visión.
 
 ## Casos de uso
 
-- Asistentes de voz en aplicaciones móviles: el modelo ejecuta ONNX Runtime CPU con 69,52 MB y RTF de aproximadamente 0,20 en 8 núcleos móviles, lo que permite integrar TTS bilingüe tailandés-inglés sin GPU ni servicios en la nube.
-- Clonación de voz para locuciones personalizadas: la API `synthesize` acepta un `target_voice` en `.npy` y genera audio con la voz clonada zero-shot, útil para doblaje y contenido personalizado.
-- Atención al cliente automatizada en tailandés e inglés: la síntesis bilingüe con streaming y TTFA de 2,024 s en lite permite respuestas habladas de baja latencia en centros de contacto.
-- Audiolibros y narración con emoción: la variante expressive aplica pausas de respiración y arcos de tempo y volumen por emoción (MOS 4,271 en sad, 4,366 en warm), adecuada para narración dramática.
-- Sistemas de accesibilidad en dispositivos de bajo consumo: al no requerir PyTorch ni GPU, puede desplegarse en hardware embebido para lectura de texto en voz alta.
-- Generación de avisos y locuciones dinámicas: la API streaming emite fragmentos con metadatos de emoción, rol, duración y TTFA, útil para avisos de transporte o sistemas de megafonía.
-- Prototipado de voz en investigación: la licencia Apache 2.0 y la arquitectura ONNX facilitan la integración en pipelines de evaluación de TTS sin dependencias pesadas.
+- Asistentes de voz embebidos en móviles: la suite de 110,74 MB con cuantización int8 y backend NNAPI permite ejecutar TTS en dispositivos Android sin GPU dedicada, con latencia adecuada para respuestas conversacionales.
+- Atención al cliente en tailandés: la preservación de los cinco tonos léxicos y el control de emoción automática permiten generar respuestas naturales en centros de contacto, con perfiles de voz consistentes por agente.
+- Audiolibros y narración de contenidos: el streaming con suavizado de emoción y nivel RMS constante (-20,5 dBFS sin clipping) facilita la producción de narraciones largas sin saltos de volumen ni cambios abruptos de tono.
+- Clonación de voz para accesibilidad: la variante `ultra` con perfiles `.npz` de ~3 KB permite replicar la voz de un usuario con una referencia de 11 segundos, útil en aplicaciones de comunicación aumentativa.
+- Doblaje y localización de vídeo con code-switching: el soporte bilingüe TH-EN con empalme RMS-matched permite narrar contenido técnico que mezcla términos en inglés dentro de frases en tailandés.
+- Integración en pipelines de contenido educativo: la generación de voz para cursos en línea con voces predefinidas (`porjai_1–4`, `thai_male`, `thai_female`) y control de velocidad permite producir material didáctico de forma automatizada.
+- Prototipado de interfaces de voz en GPU/NPU: el modo `device="auto"` con CUDA, CoreML o DirectML acelera el vocoder FP16 (que concentra ~85 % del cómputo) para entornos de desarrollo y pruebas de baja latencia.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card para la variante lite v4.1:
+Los datos disponibles provienen de métricas internas de similitud de voz reportadas por el autor, no de benchmarks estándar de TTS:
 
-| Metrica | Valor |
-|---|---|
-| Naturalness MOS (TH) | 3,636 / 5,0 |
-| Naturalness MOS (EN) | 4,108 / 5,0 |
-| Thai CER | 12,75 % / 12,66 % |
-| EN WER | 7,22 % |
-| 5-Tone F0 | 0,8712 |
-| RTF en 2 núcleos CPU | 0,8143 |
-| RTF estimado en móvil de 8 núcleos | ~0,20 |
-| Streaming lite clonado MOS | 3,71 |
-| TTFA streaming lite clonado | 2,024 s |
-| max_click streaming lite | 0,00000 |
+| Prueba | Verificador | Resultado reportado |
+|---|---|---|
+| Clonación de voz en tailandés (referencia Gendo de 11 s, `steps=10`) | WavLM-SV | 97,5 % |
+| Clonación de voz en tailandés (referencia Gendo de 11 s, `steps=10`) | CAM++ | 106,3 % |
+| Clonación de voz en tailandés (referencia Gendo de 11 s, `steps=10`) | GE2E | 101,7 % |
+| Promedio normalizado frente a humano | Tres verificadores | 101,8 % |
+| Tonos léxicos tailandeses (`มา ม่า ม้า หมา เสือ เสื่อ เสื้อ`) | WavLM / GE2E | 98,2 % / 96,8 % |
+| Code-switching tailandés-inglés | CAM++ / GE2E | 100,6 % / 98,7 % |
+| Clonación de voz frente a PyTorch OpenVoiceV2 (v4.3) | GE2E | 0,804–0,815 frente a 0,790 |
+| Error LTAS tras coincidencia de timbre | LTAS | 7,05 dB → 2,2 dB |
 
-Datos de la variante expressive v4.1:
-
-| Emocion | Duracion v4.1 | Pausa de respiracion | MOS por defecto | MOS clonado masculino | Thai CER |
-|---|---|---|---|---|---|
-| neutral | 5,005 s (+7 %) | 16,0 % | 3,998 | 3,53 | 15,2 % |
-| happy | 5,662 s (+20 %) | 24,0 % | 4,078 | 3,626 | 12,5 % |
-| sad | 8,134 s (+53 %) | 31,2 % | 4,271 | 3,823 | 0,0 % |
-| angry | 6,533 s (+49 %) | 29,0 % | 3,523 | 3,941 | 20,7 % |
-| surprised | 5,826 s (+33 %) | 24,7 % | 3,992 | 3,522 | 9,1 % |
-| warm | 7,504 s (+75 %) | 30,6 % | 4,366 | 3,678 | 6,8 % |
-
-Streaming expressive clonado: MOS 3,747, TTFA 3,6733 s, max_click 0,00000.
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) por tratarse de un modelo TTS.
+No se han publicado resultados de benchmarks estándar como MMLU, HumanEval o GSM8K en la información disponible.
 
 ## Requisitos de hardware
 
-- Inferencia exclusivamente en CPU mediante ONNX Runtime; no requiere GPU.
-- VRAM estimada: no aplica (ejecución en CPU); el paquete lite ocupa 69,52 MB.
-- Rendimiento: RTF de 0,8143 en 2 núcleos CPU y aproximadamente 0,20 en móviles de 8 núcleos.
-- Cabe en cualquier dispositivo con CPU moderna, incluidos móviles y hardware embebido.
-- Opciones de despliegue: ONNX Runtime en Python (`thaivoice_mobile`), integrable en Android/iOS mediante runtime ONNX.
-- Latencia de streaming: TTFA de 2,024 s en lite clonado y 3,6733 s en expressive clonado.
-- No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
+- VRAM estimada: no se especifica una cifra de VRAM; el tamaño del repositorio es de 2,0 GB y la suite principal ocupa 110,74 MB, con la variante `ultra` añadiendo 533,76 MB opcionales.
+- GPU recomendadas: no se indica una GPU concreta; el modelo está orientado a CPU móvil, escritorio y aceleradores GPU/NPU mediante CUDA, CoreML, DirectML y NNAPI.
+- Compatibilidad con GPU de consumo: la variante `lite` (110,74 MB) se ejecuta en CPU sin GPU dedicada; no se detalla el rendimiento en RTX 4090 u otras GPU de consumo.
+- Opciones de despliegue: ONNX Runtime (backend principal), con ejecución pura en Python mediante NumPy/SciPy. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo TTS ONNX.
+- Latencia y throughput: no se proporcionan cifras concretas de latencia ni de throughput; el autor destaca streaming de baja latencia y aceleración de ~85 % del cómputo en el vocoder FP16, pero sin valores numéricos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros / tamaño | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ThaiVoice-Lite v4.1 | no disponible (69,52 MB) | no disponible | MOS 3,636 TH / 4,108 EN; CER 12,75 % | Apache 2.0 | ONNX CPU, móvil |
-| ThaiVoice-HQ v4.1 | no disponible (63,14 MB) | no disponible | no disponible | Apache 2.0 | ONNX CPU |
-| ThaiVoice-Expressive v4.1 | no disponible (69,96 MB) | no disponible | MOS hasta 4,366 (warm) | Apache 2.0 | ONNX CPU, streaming |
-| Otros modelos TTS tailandeses | no disponible | no disponible | no disponible | no disponible | no disponible |
+| ThaiVoice-Lite | Suite principal 110,74 MB (int8/FP16); `ultra` añade 533,76 MB | No disponible | Tailandés, inglés | Apache 2.0 | Hugging Face, GitHub, Space de demo |
+| OpenVoiceV2 (referencia citada por el autor) | No disponible | No disponible | Multilingüe (no detallado) | No disponible en la información | PyTorch; el autor compara con él en GE2E (0,790 frente a 0,804–0,815) |
+| Kokoro (componente base EN citado por el autor) | No disponible | No disponible | Inglés | No disponible en la información | No detallado en la información |
 
-No se dispone de datos de modelos TTS externos comparables en la información proporcionada.
+No se dispone de datos de parametraje, contexto ni licencia de los modelos de referencia más allá de lo citado en la model card.
 
 ## Limitaciones y advertencias
 
-- Solo soporta tailandés e inglés; el campo de idiomas de Hugging Face lista únicamente `th`, aunque la model card declara bilingüismo TH/EN.
-- El CER tailandés del 12,75 % y el WER inglés del 7,22 % implican errores de pronunciación o transcripción en producción, especialmente en texto complejo.
-- La variante lite no incluye el adaptador emocional; las emociones y la cadencia dramática solo están disponibles en la variante expressive.
-- La clonación de voz zero-shot plantea riesgos de uso indebido (suplantación, deepfakes); la licencia Apache 2.0 no impone restricciones éticas adicionales, por lo que el cumplimiento normativo recae en el integrador.
-- No se documentan sesgos lingüísticos ni demográficos del dataset de entrenamiento.
-- El repositorio no tiene descargas registradas y solo 1 like, por lo que la validación externa es escasa.
-- La licencia Apache 2.0 permite uso comercial, pero no se especifican obligaciones adicionales sobre atribución en la model card.
-- No se documenta la longitud máxima de texto de entrada ni límites de contexto.
+- Los datos de rendimiento proceden de evaluaciones del propio autor; no se han publicado benchmarks independientes de MMLU, WER ni MOS.
+- La clonación de voz plantea riesgos de suplantación de identidad y de uso indebido en personas reales; aunque la licencia es Apache 2.0, la responsabilidad de consentimiento del hablante recae en el integrador.
+- La extracción de perfiles de hablante a partir de audio ruidoso depende del VAD automático multiventana; el autor reporta mejoras de +0,20 en similitud GE2E en audio con más del 50 % de silencio, pero el rendimiento en condiciones muy degradadas no está documentado.
+- La alineación de tono (`align_pitch=True`) requiere `praat-parselmouth`; sin él, el sistema hace un fallback sin alineación de pitch, lo que puede reducir la similitud en voces graves o de barítono.
+- Los datos de entrenamiento, composición del dataset y sesgos del modelo no están documentados.
+- No se especifica el soporte de idiomas distinto del tailandés y el inglés; el campo `language` de la model card solo declara `th`, pese al soporte bilingüe descrito.
+- La variante `ultra` es un directorio opcional de 533,76 MB que solo se carga con `variant="ultra"`; su coste de memoria y latencia no se detalla.
+- La cobertura de los benchmarks de similitud se limita a un puñado de referencias; no hay evaluación de inteligibilidad (WER) ni de naturalidad perceptual (MOS) publicada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Tatsuyato/ThaiVoice-Lite
-- No se han encontrado otros enlaces (paper, blog, repositorio o demo) en la información proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/Tatsuyato/ThaiVoice-Lite
+- Repositorio GitHub: https://github.com/Tatsuyato/ThaiVoice-Lite
+- Demo interactiva (Space): https://huggingface.co/spaces/Tatsuyato/ThaiVoice-Lite-Demo
+- Estudio web autoalojado: https://github.com/Tatsuyato/thaivoice-studio

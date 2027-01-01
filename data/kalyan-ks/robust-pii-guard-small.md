@@ -2,66 +2,72 @@
 
 ## Resumen
 
-Robust-PII-Guard-Small es un modelo de clasificación de tokens (token classification) especializado en detección y redacción de PII (Personally Identifiable Information), desarrollado por el usuario de Hugging Face kalyan-ks. Se basa en el backbone Ettin (arquitectura ModernBERT) de jhu-clsp/ettin-encoder-68m, con 68,4 millones de parámetros totales y una ventana de contexto de 8k tokens, lo que lo convierte en una opción ligera para inferencia local rápida.
+Robust-PII-Guard-Small es un modelo de clasificación de tokens (token-classification) especializado en la detección y redacción de información personal identificable (PII), desarrollado por el usuario de Hugging Face kalyan-ks. Se trata de un fine-tuning de jhu-clsp/ettin-encoder-68m, un encoder de arquitectura ModernBERT con 68 millones de parámetros y una ventana de contexto de 8.000 tokens, orientado a su uso como guardrail de privacidad en pipelines de LLM y RAG.
 
-El modelo surge para cubrir una necesidad habitual en pipelines de LLM y RAG: identificar datos personales, financieros, clínicos y credenciales en prompts, chunks recuperados y salidas antes de que lleguen a APIs externas o logs. Su principal rasgo diferencial frente a otros detectores es la resistencia a la sobre-redacción: además de PII, el entrenamiento incluye señuelos (decoy spans) contextuales y estructurales para evitar enmascarar texto benigno con apariencia de PII.
+El modelo resuelve un problema concreto: detectar PII en texto en inglés sin sobrerredactar falsos positivos (números que parecen identificadores pero no lo son, direcciones de empresa, correos `noreply@`, precios, códigos de pedido, versiones de software). Cubre 39 categorías unificadas de PII (79 etiquetas BIO) en formatos estadounidenses e internacionales, y está entrenado sobre el dataset kalyan-ks/Robust-PII-Dataset con 48.000 instancias de entrenamiento repartidas en 65 dominios y 33 tipos de documento.
 
-Con una licencia MIT y un tamaño de repositorio de 0,3 GB, el modelo es inmediatamente desplegable en entornos con pocos recursos. El autor reporta un PII-Detect Score de 91,55 y un Char-F2 de 95,05 en su propio conjunto de test, aunque estos datos no están verificados de forma independiente.
+Es relevante ahora porque los modelos abiertos de detección de PII de mayor tamaño suelen tener tasas de falsos positivos altas sobre texto limpio, y este modelo ofrece una alternativa compacta (68M parámetros, 0,3 GB de repo) que declara un PII-Detect Score de 91,55 sobre el conjunto de test de 5.000 instancias, con una tasa de falsos positivos del 1,40 % en documentos sin PII. La licencia MIT facilita su integración comercial y su despliegue local sin coste por API.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder, Ettin (ModernBERT), fine-tune de jhu-clsp/ettin-encoder-68m |
-| Parámetros totales | 68.447.823 |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | 8k tokens |
-| Tipos de cuantización | No disponible |
-| Idiomas soportados | Inglés (entrenado con 50% US / 50% internacional) |
+| Arquitectura | ModernBERT (encoder transformer), backbone jhu-clsp/ettin-encoder-68m |
+| Parametros totales | 68.447.823 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 8.000 tokens (según la model card) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | inglés (en) |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
+| Tarea | token-classification (NER de PII) |
+| Etiquetas | 39 categorías de PII, 79 etiquetas BIO |
+| Modelo base | jhu-clsp/ettin-encoder-68m |
+| Dataset de entrenamiento | kalyan-ks/Robust-PII-Dataset |
+| Tamaño del repositorio | 0,3 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder tipo ModernBERT afinado para clasificación de tokens con etiquetado BIO. El backbone jhu-clsp/ettin-encoder-68m aporta una ventana de contexto de 8k tokens, muy superior a la de encoders clásicos como BERT, lo que permite procesar documentos largos, registros técnicos o conversaciones multi-turno sin truncar.
+El modelo es un fine-tuning de jhu-clsp/ettin-encoder-68m, un encoder de la familia ModernBERT con 68 millones de parámetros y ventana de contexto de 8.000 tokens. La cabeza de clasificación emite etiquetas BIO sobre 39 categorías de PII (dirección, edad, importe, cuenta bancaria, routing bancario, grupo sanguíneo, identificador de cliente, fecha, fecha de nacimiento, identificador de dispositivo, cartera digital, discapacidad, carné de conducir, titulación académica, correo electrónico, etnia o religión, género, coordenadas geográficas, identificador de plan de salud, identificador institucional, dirección IP, matrícula, dirección MAC, estado civil, información médica, nacionalidad, documento nacional de identidad, etc.).
 
-El entrenamiento se realizó sobre kalyan-ks/Robust-PII-Dataset, un corpus en inglés de 48.000 instancias de entrenamiento con una distribución equilibrada entre formatos de EE. UU. e internacionales, que cubre 65 dominios especializados y 33 tipos de documento. La innovación más destacable es el entrenamiento con señuelos (decoy-aware training): el modelo aprende a distinguir PII real de elementos de apariencia similar sin ser datos personales, como líneas 1-800, direcciones de oficina, correos noreply@, precios, números de tarjeta inválidos, códigos médicos, IDs de pedido o versiones de software. No se reporta en la información disponible el uso de RLHF, DPO ni técnicas de decodificación especulativa, que no aplican a un modelo encoder de clasificación.
-
-El modelo cubre 39 categorías unificadas de PII y 79 etiquetas BIO, que abarcan identificadores personales, de contacto, financieros, gubernamentales, clínicos y credenciales.
+El entrenamiento se realizó sobre kalyan-ks/Robust-PII-Dataset, un corpus en inglés con reparto 50 % Estados Unidos y 50 % internacional, compuesto por 48.000 instancias de entrenamiento en 65 dominios especializados y 33 tipos de documento. La model card destaca el entrenamiento "decoy-aware": junto a los spans de PII se incluyen señuelos contextuales (líneas de ayuda 1-800, direcciones de oficina, correos `noreply@`, precios) y estructurales (números de tarjeta o identificador inválidos, códigos médicos, identificadores de pedido, versiones de software), con el objetivo de reducir el sobremascarado. No se indica en la información disponible si hubo etapas de RLHF, DPO ni qué esquema exacto de optimización se empleó.
 
 ## Capacidades
 
-- Clasificación de tokens con etiquetado BIO sobre 39 categorías de PII (79 etiquetas BIO): ADDRESS, AGE, AMOUNT, BANK_ACCOUNT, BANK_ROUTING, BLOOD_TYPE, CUSTOMER_ID, DATE, DATE_OF_BIRTH, DEVICE_ID, DIGITAL_WALLET, DISABILITY_STATUS, DRIVERS_LICENSE, EDUCATIONAL_QUALIFICATION, EMAIL, ETHNICITY_RELIGION, GENDER, GEO_COORDINATES, HEALTH_PLAN_ID, INSTITUTIONAL_ID, IP_ADDRESS, LICENSE_PLATE, MAC_ADDRESS, MARITAL_STATUS, MEDICAL_INFORMATION, NATIONALITY, NATIONAL_ID, PASSPORT, OCCUPATION, entre otras.
-- Detección de PII en formatos US e internacionales (SSN, NINO, SIN, IBAN, etc.).
-- Resistencia a la sobre-redacción mediante entrenamiento con señuelos contextuales y estructurales.
-- Funcionamiento sobre texto plano, chats multi-turno, notas clínicas, formularios, tablas y logs técnicos (JSON, SQL, logs de servidor).
-- Compatible con el pipeline token-classification de transformers y con endpoints compatibles de Hugging Face.
-- No dispone de generación de texto, razonamiento, tool calling, capacidades de agente ni modalidades de visión o audio, al ser un encoder puro de clasificación.
+- Detección y etiquetado de 39 categorías de PII con esquema BIO (79 etiquetas).
+- Cobertura de identificadores personales, de contacto, financieros, gubernamentales, clínicos y de credenciales, en formatos de EE. UU. e internacionales.
+- Redacción y enmascarado de entidades detectadas, con baja tasa de falsos positivos sobre texto limpio.
+- Robustez declarada en texto plano, chats multi-turno, notas clínicas, formularios, tablas y logs técnicos (JSON, SQL, logs de servidor).
+- Entrada de hasta 8.000 tokens gracias al backbone ModernBERT.
+- Compatibilidad con el pipeline `token-classification` de transformers y con endpoints.
+- No es un modelo generativo: no produce texto, razonamiento, código ni respuestas conversacionales.
+- No dispone de tool calling, capacidades de agente, visión ni audio.
+- Multilingüe: no disponible; la model card declara únicamente inglés.
 
 ## Casos de uso
 
-- Guardrail de privacidad en pipelines de LLM y RAG: el modelo se inserta antes de enviar prompts o chunks recuperados a APIs externas, enmascarando entidades PII con sus etiquetas BIO; la ventana de 8k tokens permite procesar chunks largos sin fragmentar en exceso.
-- Redacción de documentos y logs empresariales: elimina datos personales en notas clínicas, chats de soporte, formularios y logs JSON/SQL manteniendo intactos IDs de tickets, códigos de sistema y otra información de negocio, gracias al entrenamiento con señuelos.
-- Anonimización de datasets para cumplimiento GDPR y HIPAA: se ejecuta en local sin coste de API, procesando lotes de registros para entrenamiento o analítica con una tasa de falsos positivos baja en documentos limpios (1,40% de FPR en 500 documentos sin PII).
-- Enmascarado previo a envío de datos a terceros: integrado en flujos ETL, sustituye valores detectados (correos, IBAN, números de identidad) antes de exportar a almacenes analíticos o herramientas SaaS.
-- Moderación de contenido en aplicaciones conversacionales: detecta datos personales o clínicos que los usuarios comparten en chats y avisa o redacta antes de almacenar la conversación.
-- Procesamiento de documentación sanitaria: identifica MEDICAL_INFORMATION, HEALTH_PLAN_ID, BLOOD_TYPE y otros identificadores en notas clínicas para mantener historiales anonimizados.
-- Redacción de información en logs de infraestructura: reconoce IP_ADDRESS, MAC_ADDRESS y DEVICE_ID en logs de servidor antes de agregarlos a sistemas de monitorización.
+- Guardrail de privacidad en pipelines de LLM: el modelo se sitúa antes de la llamada a un API externo para enmascarar correos, teléfonos, identificadores o datos clínicos en el prompt del usuario, con 8.000 tokens de contexto para prompts y chunks largos.
+- Protección de chunks en RAG: antes de enviar fragmentos recuperados al modelo generativo o a un proveedor externo, se ejecuta la inferencia sobre cada chunk para sustituir entidades PII manteniendo intactos identificadores de ticket y códigos de sistema.
+- Redacción de notas clínicas y documentación sanitaria: clasificación de información médica, identificadores de plan de salud y datos demográficos con la baja tasa de falsos positivos declarada (1,40 % en documentos limpios), útil para cumplimiento HIPAA.
+- Saneado de logs técnicos y JSON/SQL: detección de IP, direcciones MAC, correos y coordenadas en logs de servidor y consultas, preservando versiones de software, códigos de pedido y precios mediante el entrenamiento decoy-aware.
+- Anonimización de datasets de entrenamiento: ejecución local y sin coste de API sobre grandes corpus para eliminar PII antes de publicar o compartir datos, como paso previo a auditorías GDPR.
+- Enmascarado en atención al cliente automatizada: procesado de conversaciones multi-turno y formularios de soporte para retirar datos personales antes del archivado o del envío a terceros.
+- Filtro de salida en herramientas de análisis: revisión de respuestas generadas por modelos antes de registrarlas en sistemas de trazabilidad o de mostrarlas en paneles internos.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el conjunto de test "Robust PII Detect Bench Test Set" (kalyan-ks/Robust-PII-Dataset, split test, 5.000 instancias). No verificados de forma independiente.
+Resultados declarados por el autor en el model-index de la model card (no verificados por terceros) sobre el test set de Robust PII Detect Bench, 5.000 instancias de kalyan-ks/Robust-PII-Dataset:
 
-| Métrica | Valor |
+| Metrica | Valor |
 |---|---|
-| PII-Detect Score (overall) | 91,55 |
+| PII-Detect Score (Overall) | 91,55 |
 | Char-F2 | 95,05 |
 | Strict F1 | 81,74 |
 | Macro F1 | 77,32 |
-| Decoy FPR (entity) | 1,24 |
-| Clean Doc FPR | 1,40 |
+| Decoy FPR (Entity) | 1,24 % |
+| Clean Doc FPR | 1,40 % |
 
-El autor compara además su PII-Detect Score con otros detectores en el mismo benchmark:
+Comparación declarada por el autor con otros detectores de PII de pesos abiertos sobre el mismo banco (PII-Detect Score):
 
 | Modelo | PII-Detect Score |
 |---|---|
@@ -69,45 +75,48 @@ El autor compara además su PII-Detect Score con otros detectores en el mismo be
 | openai/privacy-filter | 65,91 |
 | cisco-ai/pii-scanner | 57,59 |
 | antoniogr7/pii-identifier-v0.1 | 55,32 |
+| Horizon-Labs/pii-redactor-small | 53,61 |
 | perplexity-ai/PII-Tracer | 52,40 |
 | Protegrity/protegrity-pii | 51,79 |
 | ettin-68m-nemotron-pii | 51,19 |
-| NVIDIA GLiNER-PII | 43,60 |
+| NVIDIA/GLiNER-PII | 43,60 |
 
-Estas comparativas proceden de la model card del autor y deben interpretarse con cautela hasta disponer de replicación independiente.
+La model card declara la posición #5 del ranking del banco; no se han publicado en la información disponible datos de benchmarks estándar como MMLU, HumanEval o GSM8K, que no aplican a un modelo de clasificación de tokens.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 0,27 GB de pesos (68,4M × 4 bytes), más overhead de activaciones y tokenizador; en práctica, menos de 1 GB para lotes pequeños.
-- En fp16/bf16: aproximadamente 0,14 GB de pesos.
-- Cabe sin problema en cualquier GPU consumer (GTX 1060 6GB, RTX 3060, RTX 4090) e incluso en CPU para inferencia offline con latencias aceptables.
-- Opciones de despliegue: transformers (pipeline token-classification), endpoints compatibles de Hugging Face y servidores de inferencia basados en transformers; no se mencionan integraciones específicas con vLLM, Ollama o llama.cpp en la información disponible.
-- Latencia y throughput: no disponibles en la información proporcionada; el tamaño de 68M parámetros y la ventana de 8k tokens sugiere inferencia muy rápida en GPU consumer.
+- VRAM estimada: al tratarse de un encoder de 68M parámetros (unos 0,27 GB en fp32 y aproximadamente 0,14 GB en fp16), la inferencia cabe con holgura en cualquier GPU con 2 GB o más de VRAM.
+- GPU recomendadas: no es necesario acelerador dedicado; funciona en CPU y en cualquier GPU consumer. Una RTX 4090, A100 o H100 solo aportan ventaja en procesamiento por lotes de alto volumen.
+- Cabe en GPU consumer: sí, en cualquier tarjeta con 2 GB de VRAM o más, incluidas integradas modernas.
+- Opciones de despliegue: `transformers` (pipeline `token-classification`), endpoints de Hugging Face, exportación a ONNX y despliegue con servidores de inferencia estándar (TGI, vLLM como encoder). No se indica disponibilidad de GGUF en la información proporcionada.
+- Latencia y throughput estimados: no disponibles. El contexto de 8.000 tokens y el tamaño de 68M parámetros apuntan a latencias de milisegundos por documento en CPU y de decenas de miles de tokens por segundo en GPU, pero son estimaciones orientativas, no datos publicados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Backbone / parámetros | Contexto | PII-Detect Score (autor) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | PII-Detect Score (declarado) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Robust-PII-Guard-Small | Ettin, 68M | 8k | 91,55 | MIT | Hugging Face |
+| Robust-PII-Guard-Small | 68M (Ettin/ModernBERT) | 8.000 tokens | 91,55 | MIT | Hugging Face, transformers |
+| ettin-68m-nemotron-pii | 68M (mismo backbone) | no disponible | 51,19 | no disponible | Hugging Face |
 | openai/privacy-filter | no disponible | no disponible | 65,91 | no disponible | no disponible |
-| cisco-ai/pii-scanner | no disponible | no disponible | 57,59 | no disponible | no disponible |
-| ettin-68m-nemotron-pii | Ettin, 68M | 8k | 51,19 | no disponible | no disponible |
-| NVIDIA GLiNER-PII | no disponible | no disponible | 43,60 | no disponible | no disponible |
+| cisco-ai/pii-scanner | no disponible | no disponible | 57,59 | no disponible | Hugging Face |
+| NVIDIA/GLiNER-PII | no disponible | no disponible | 43,60 | no disponible | Hugging Face |
+| Horizon-Labs/pii-redactor-small | no disponible | no disponible | 53,61 | no disponible | Hugging Face |
 
-La comparativa de puntuaciones procede exclusivamente de la model card del autor; la de parámetros, contexto y licencia de los modelos alternativos no está disponible en la información proporcionada.
+Todas las puntuaciones proceden de la model card del autor y no están verificadas por terceros; los datos de parámetros, contexto, licencia y disponibilidad de los modelos comparados no se detallan en la información proporcionada, por lo que solo se rellenan cuando la model card los menciona.
 
 ## Limitaciones y advertencias
 
-- Todos los benchmarks son auto-declarados por el autor y no están verificados; el benchmark utilizado es de su propio dataset, lo que puede introducir sesgo de dominio.
-- El modelo solo está entrenado en inglés; su rendimiento en otros idiomas, incluido el castellano, no está documentado.
-- Al ser un modelo de clasificación de secuencias, puede producir falsos positivos (1,24% en señuelos y 1,40% en documentos limpios según el autor) y falsos negativos en entidades PII fuera de las 39 categorías cubiertas.
-- No genera texto ni mantiene razonamiento; es un componente de guardrail y no un modelo conversacional.
-- La licencia MIT permite uso comercial sin restricciones conocidas, pero el usuario debe verificar el cumplimiento normativo (GDPR, HIPAA) de su propio flujo.
-- No hay información sobre sesgos demográficos ni sobre el rendimiento fuera del dominio del dataset de entrenamiento.
-- El número de descargas (33) y likes (0) es muy bajo; el ecosistema y el soporte de la comunidad son limitados en el momento de esta ficha.
+- Sesgos: no se documentan sesgos específicos en la información disponible; al entrenarse con un corpus repartido 50/50 entre EE. UU. e internacional, el rendimiento puede variar en documentos con convenciones nacionales poco representadas.
+- Riesgo de alucinación: bajo, por ser un modelo discriminativo de etiquetado; sin embargo, puede emitir etiquetas de PII incorrectas sobre falsos positivos residuales (Decoy FPR del 1,24 % y Clean Doc FPR del 1,40 % declarados).
+- Idioma: solo inglés; no apto para otros idiomas ni para código mixto fuera de los dominios cubiertos.
+- Contexto: 8.000 tokens; documentos más largos deben fragmentarse por ventanas y recomponer las etiquetas BIO resultantes.
+- Licencia MIT: permite uso comercial, modificación y redistribución con atribución y aviso de copyright.
+- Caveats de producción: las métricas proceden del propio autor y no han sido verificadas por terceros; el modelo es una pieza de un sistema de privacidad, no una garantía de cumplimiento normativo por sí solo, y conviene combinarlo con reglas deterministas para identificadores con formato fijo (tarjetas, IBAN, SSN) y con revisión humana en dominios regulados.
+- El modelo tiene 62 descargas y 0 likes en la información disponible, lo que implica poca validación comunitaria.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/kalyan-ks/Robust-PII-Guard-Small
-- Dataset de entrenamiento: https://huggingface.co/datasets/kalyan-ks/Robust-PII-Dataset
+- Model card en Hugging Face: https://huggingface.co/kalyan-ks/Robust-PII-Guard-Small
 - Modelo base: https://huggingface.co/jhu-clsp/ettin-encoder-68m
+- Dataset de entrenamiento: https://huggingface.co/datasets/kalyan-ks/Robust-PII-Dataset
+- Repositorio de documentación, paper o blog del autor: no disponible en la información proporcionada

@@ -2,93 +2,97 @@
 
 ## Resumen
 
-Qwen3-14B-QC es una distribución cuantizada de Qwen/Qwen3-14B preparada por Xylolabs para su ejecución sobre la NPU Hexagon de Qualcomm mediante ONNX Runtime con el proveedor QNN. El modelo base es un decoder GQA de 40 capas y 14.800 millones de parámetros; esta versión lo empaqueta como binarios de contexto QNN con cuantización W4A16 y caché KV en UINT8, con una longitud de contexto configurada de 1024 tokens y soporte para 6-PD (Multi-PD).
+Xylolabs/Qwen3-14B-QC es una distribucion cuantizada de Qwen3-14B preparada por Xylolabs para ejecutarse sobre la NPU Hexagon de Qualcomm mediante ONNX Runtime con el proveedor de ejecucion QNN. El modelo esta pensado para despliegue en el borde (edge), no en GPU de servidor: se distribuyen binarios de contexto QNN junto con scripts de inferencia para ejecutar el modelo en hardware con Hexagon HTP, como la placa QCS6490 DragonWing.
 
-El interés de esta ficha es que traslada un modelo de 14B a hardware de borde con NPU (plataforma QCS6490 DragonWing, Hexagon HTP v68), con artefactos de 7,73 GB en decodificación autorregresiva token a token y 6,97 GB con AR=64. El repositorio ocupa 16,3 GB e incluye scripts de ejecución (`run_qnn_llm.py`, `qnn_multipd.py`) y un documento de benchmarks.
+El modelo base es Qwen3-14B, un decoder transformer de 40 capas con atencion de consultas agrupadas (GQA) y 14.8 mil millones de parametros. La version QC aplica cuantizacion de pesos W4A16 (pesos en 4 bits, activaciones en 16 bits) y KV cache en UINT8, con una longitud de contexto fija de 1024 tokens y un esquema de 6-PD Multi-PD. El repo ocupa 16.3 GB e incluye pesos y binarios de ejecucion, no solo los pesos.
 
-Se publica bajo licencia Apache-2.0 heredada del modelo base y está pensado para desarrolladores que despliegan inferencia de texto en inglés, chino y coreano sobre dispositivos con NPU Qualcomm, no para servidores GPU convencionales.
+Su relevancia actual es practica: permite probar un modelo de 14B en NPU integrada de Qualcomm con un flujo de instalacion corto, algo poco comun en el ecosistema, aunque las tasas de generacion medidas son bajas (1.55 tokens/s en tg32 sobre QCS6490) y el contexto de 1024 tokens es muy limitado frente al Qwen3-14B original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only con GQA, 40 capas (según model card); base Qwen3-14B |
-| Parametros totales | 14,8B (según model card) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 1024 tokens (`ctx_len=1024`, cache KV UINT8) |
-| Tipos de cuantizacion | W4A16 con cache KV en UINT8; binarios de contexto QNN |
+| Arquitectura | Transformer decoder con GQA (40 capas) |
+| Parametros totales | 14.8B |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 1024 tokens (ctx_len fijo) |
+| Tipos de cuantizacion | W4A16 (pesos 4 bits, activaciones 16 bits), KV cache UINT8 |
 | Idiomas soportados | en, zh, ko |
-| Licencia | Apache-2.0 |
-| Formato de pesos | Binarios de contexto QNN para onnxruntime-qnn (repositorio de 16,3 GB; no se indica safetensors ni GGUF) |
+| Licencia | Apache-2.0 (heredada de Qwen/Qwen3-14B) |
+| Formato de pesos | ONNX / binarios de contexto QNN (onnxruntime-qnn); tamano de repo 16.3 GB |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es una cuantización post-entrenamiento del Qwen3-14B original (commit `40c069824f42`), no un entrenamiento nuevo. La model card describe el modelo como un decoder GQA de 40 capas y 14,8B parámetros, cuantizado a W4A16 (pesos en 4 bits, activaciones en 16 bits) con la caché KV almacenada en UINT8 y una ventana de contexto de 1024 tokens. La compilación se realiza para el Hexagon Tensor Processor (HTP v68) mediante el backend QNN de ONNX Runtime.
+Modelo base: Qwen3-14B de Qwen, un transformer decoder de 40 capas con atencion de consultas agrupadas (GQA) y 14.8B de parametros. Esta ficha corresponde a una cuantizacion y empaquetado hechos por Xylolabs sobre el checkpoint `40c069824f42` de Qwen/Qwen3-14B: no hay reentrenamiento ni fine-tuning propio documentado, sino compilacion a binarios de contexto QNN para Hexagon NPU con precision W4A16 y KV cache en UINT8.
 
-No se proporciona información sobre el dataset de entrenamiento original, el número de tokens de preentrenamiento, ni si hubo fases de RLHF, DPO o SFT. Tampoco se detallan técnicas de cuantización concretas más allá de la firma W4A16/UINT8 KV y la referencia a un repositorio `tensix-bfp-gptq` de Xylolabs. La ejecución soporta el modo Multi-PD (6-PD) de ONNX Runtime QNN, orientado a paralelizar el prefill y la decodificación sobre la NPU.
+La innovacion aqui es de despliegue, no de entrenamiento: el paquete usa el proveedor QNN de ONNX Runtime y un esquema Multi-PD de 6 particiones (6-PD) para repartir el trabajo de prefill y decodificacion en la NPU. Los scripts `run_qnn_llm.py` y `qnn_multipd.py` gestionan la carga de contexto y los archivos de peso, y en la version del 29 de diciembre de 2026 se anadio diagnostico explicito cuando falta un archivo. No se documentan en la model card datos de pretraining (tokens, composicion del dataset) ni metodos de alineacion del modelo base en este repo.
 
 ## Capacidades
 
-- Generación de texto autorregresiva en inglés, chino y coreano.
-- Razonamiento y generación de código heredados del modelo base Qwen3-14B, sujetos a la degradación propia de la cuantización W4A16 y a la ventana de 1024 tokens.
-- Ejecución íntegra en NPU Qualcomm Hexagon (HTP v68) mediante ONNX Runtime QNN.
-- Modo Multi-PD (6-PD) para particionar el procesamiento en la NPU.
-- No consta en la información disponible soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito en esta ficha; estas capacidades dependerían del modelo base y de que la cuantización las preserve, extremo no verificado en la documentación proporcionada.
+- Generacion de texto autoregresiva con el checkpoint Qwen3-14B bajo cuantizacion W4A16.
+- Idiomas: ingles, chino y coreano (etiquetas en, zh, ko del repo). El castellano no esta listado como idioma soportado.
+- Inferencia en NPU Qualcomm Hexagon via ONNX Runtime QNN, con scripts de ejemplo incluidos (`run_qnn_llm.py`).
+- Ejecucion en modo Multi-PD (6 particiones) para repartir carga de prefill y decode.
+- Los tags del repo son de tipo text-generation con onnxruntime; no se documentan capacidades de vision, audio ni tool calling especificas en esta model card.
+- El modelo base Qwen3-14B soporta razonamiento y etiquetas think, pero esta ficha no documenta que esas capacidades se hayan validado en la version QNN.
 
 ## Casos de uso
 
-- Asistente conversacional en dispositivo de borde: ejecutar Qwen3-14B-QC sobre un SoC con NPU Hexagon (QCS6490) para diálogos de hasta 1024 tokens sin depender de la nube, usando el runner `run_qnn_llm.py` como punto de partida.
-- Clasificación y extracción de entidades en texto corto: tareas de prompt corto en inglés, chino o coreano donde el límite de 1024 tokens es suficiente y el throughput de generación de 1,41 tokens/s es aceptable para uso interactivo puntual.
-- Generación de completados breves en aplicaciones embebidas: resúmenes de una frase, respuestas sugeridas o etiquetas a partir de contextos reducidos, aprovechando que todo el pipeline permanece en la NPU y el pico de memoria RSS medido es de 256 MB.
-- Evaluación de prestaciones de NPU: usar los binarios y scripts como referencia para medir `pp128` (33,51 tokens/s) y `tg32` (1,41 tokens/s) y comparar implementaciones con el repositorio `npu-benchmarks`.
-- Prototipado de pipelines ONNX Runtime QNN: tomar la receta de ejecución (`onnxruntime`, `onnxruntime-qnn`, `tokenizers<1`) para integrar modelos de lenguaje de 14B en aplicaciones de inferencia local.
-- Pruebas de cuantización en hardware real: comparar la calidad de las salidas W4A16/UINT8 KV frente al modelo base Qwen3-14B en tareas de lenguaje en inglés o chino para calibrar si la pérdida es admisible.
+- Prototipado en NPU integrada: ejecutar un modelo de 14B en placas con Hexagon HTP (por ejemplo QCS6490 DragonWing) para validar pipelines de IA en el borde, usando el script `run_qnn_llm.py` y el flujo de descarga con `hf download`.
+- Asistentes de texto corto en dispositivos con NPU: generacion de respuestas de una a pocas frases con contexto de hasta 1024 tokens, adecuado para conserjes de voz o resumen corto local sin GPU.
+- Evaluacion de cuantizacion W4A16: comparar la calidad del modelo frente a Qwen3-14B en FP16 o GGUF para medir el impacto de la cuantizacion en aplicaciones concretas antes de pasar a produccion.
+- Demos offline con baja fineza: experimentos academicos o pruebas de concepto donde el objetivo es demostrar inferencia local en NPU y no la calidad maxima del modelo.
+- Validacion de toolchain ONNX Runtime QNN: usar este repo como caso de referencia para verificar compatibilidad de `onnxruntime-qnn`, `fastrpc` y el firmware de HTP en una placa concreta.
+- Batch de inferencia corta con AR=64: con la variante `AR=64` y 6.97 GB de binario, procesar prompts cortos y medir throughput en un banco de pruebas de NPU.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card para QCS6490 DragonWing (Hexagon HTP v68, modo `burst`, `ctx_len=1024`):
+Datos publicados en la model card, medidos en QCS6490 DragonWing con Hexagon HTP v68 en modo `burst` y `ctx_len=1024`:
 
-| Hardware | Precision | Tamano binario (AR=1 / AR=64) | pp128 (tok/s) | tg32 (tok/s) | RSS / Temp |
-|---|---|---:|---:|---:|---|
-| QCS6490 DragonWing | W4A16 + UINT8 KV | 7,73 GB / 6,97 GB | 33,51 | 1,41 | 256 MB / 52,0 °C |
+| Hardware | Precision | Binario (AR=1 / AR=64) | pp128 (tokens/s) | tg32 (tokens/s) | RSS / Temp |
+|---|---|---|---|---|---|
+| QCS6490 DragonWing | W4A16 + UINT8 KV | 7.73 GB / 6.97 GB | 43.46 | 1.55 | 686 MB / 50.8 °C |
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible. Los únicos datos son de prestaciones de inferencia sobre la NPU citada.
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Los numeros de la tabla anterior corresponden a rendimiento de ejecucion en NPU, no a calidad de modelo.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: NPU Qualcomm Hexagon HTP v68 (referencia medida: QCS6490 DragonWing). No se documenta soporte para GPU NVIDIA, AMD ni CPU genérica.
-- Tamaño de artefactos: 7,73 GB con AR=1 y 6,97 GB con AR=64 por binario de contexto; el repositorio completo ocupa 16,3 GB.
-- Memoria medida en ejecución: RSS de 256 MB y temperatura de 52,0 °C en la placa de referencia.
-- Estados de reposo: no disponible.
-- Cabe en GPU de consumo: no aplica; requiere backend QNN con NPU Hexagon.
-- Despliegue: ONNX Runtime con `onnxruntime-qnn`, `numpy`, `tokenizers<1` y `huggingface-hub`; scripts `run_qnn_llm.py` y `qnn_multipd.py` incluidos en el repositorio.
-- Latencia y throughput: 33,51 tokens/s en `pp128` y 1,41 tokens/s en `tg32` con `ctx_len=1024` en la placa de referencia.
+- Requiere una NPU Qualcomm Hexagon (HTP v68 en el caso medido) con ONNX Runtime QNN; no es un paquete para GPU convencional.
+- Binarios de contexto QNN: 7.73 GB (AR=1) y 6.97 GB (AR=64). El repo completo ocupa 16.3 GB.
+- Memoria RSS medida en produccion: 686 MB en QCS6490 durante la inferencia.
+- Entorno de ejecucion: `onnxruntime`, `onnxruntime-qnn`, `numpy`, `tokenizers<1`, `huggingface-hub`; en placa con `fastrpc` 1.0.7, hace falta ademas `fastrpc-dev`.
+- No se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI; el unico runtime documentado es ONNX Runtime QNN.
+- Latencia y throughput: pp128 a 43.46 tokens/s y tg32 a 1.55 tokens/s en QCS6490 DragonWing; temperatura del componente a 50.8 °C.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Hardware objetivo |
+| Modelo | Parametros | Contexto | Formato y target | Licencia | Rendimiento |
 |---|---|---|---|---|---|
-| Qwen3-14B-QC (Xylolabs) | 14,8B | 1024 | W4A16 + KV UINT8 | Apache-2.0 | NPU Hexagon (QNN) |
-| Qwen/Qwen3-14B (original) | 14,8B | no disponible en esta ficha | BF16/FP16 (según distribución) | Apache-2.0 | GPU/CPU |
-| Alternativas cuantizadas para NPU | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Xylolabs/Qwen3-14B-QC | 14.8B | 1024 | ONNX/QNN para Hexagon NPU, W4A16 + UINT8 KV | Apache-2.0 | 43.46 tok/s prefetch (pp128), 1.55 tok/s decode (tg32) en QCS6490 |
+| Qwen/Qwen3-14B (original) | 14.8B | No disponible en esta ficha | Pesos safetensors para GPU | Apache-2.0 | No disponible en esta ficha |
+| Otros despliegues Qwen3-14B en cuantizacion (GGUF, AWQ) | 14.8B | Depende del paquete | GGUF / AWQ, target GPU o CPU | Apache-2.0 | No disponible en esta ficha |
 
-La comparativa con otras distribuciones para NPU no está disponible en la información proporcionada; el único punto de referencia documentado es el modelo base Qwen3-14B, del cual esta ficha hereda arquitectura, tamaño y licencia.
+No se dispone de datos comparativos medidos en esta ficha para modelos alternativos de 14B en NPU. La diferencia principal frente al Qwen3-14B original es el objetivo de hardware (Hexagon NPU) y el contexto reducido a 1024 tokens, a cambio de un despliegue en placa con under 700 MB de RSS.
 
 ## Limitaciones y advertencias
 
-- La ventana de contexto está fijada en 1024 tokens, muy por debajo de los contextos habituales del modelo base; los prompts largos no son viables sin recompilar el contexto.
-- La cuantización W4A16 y la caché KV en UINT8 pueden degradar la calidad de las respuestas respecto a Qwen3-14B en precisión completa; no hay evaluación de calidad publicada.
-- Idiomas soportados limitados a inglés, chino y coreano; no consta español.
-- El rendimiento de generación medido es de 1,41 tokens/s en `tg32` sobre la placa de referencia, insuficiente para aplicaciones de chat en tiempo real con respuestas extensas.
-- El proyecto es una comunidad independiente y no está afiliado ni respaldado por Qualcomm Incorporated, según la propia model card; marcas citadas pertenecen a Qualcomm.
-- La licencia Apache-2.0 permite uso comercial, pero conviene revisar el fichero `NOTICE` del repositorio.
-- El changelog del 29 de diciembre de 2026 indica que los scripts anteriores podían colgar la placa si la NPU rechazaba un fichero de pesos; usar la versión actual de `run_qnn_llm.py` y `qnn_multipd.py`.
-- No hay garantías de soporte de tool calling, agentes ni modo de razonamiento explícito en esta distribución; deben verificarse empíricamente si la aplicación los requiere.
+- Contexto muy corto: `ctx_len=1024` frente a longitudes de contexto mayores del modelo base; no sirve para documentos largos, conversaciones multi-turno extensas ni pipelines con historial largo.
+- Rendimiento de decode bajo: 1.55 tokens/s en tg32 sobre QCS6490, insuficiente para aplicaciones interactivas de texto en tiempo real.
+- Idiomas limitados a en, zh y ko segun las etiquetas del repo; el castellano no esta declarado como idioma soportado y no se aportan metricas de calidad fuera de esos idiomas.
+- Cuantizacion W4A16: el impacto en calidad frente a FP16 no se documenta con benchmarks en esta ficha; hay que medirlo en tareas concretas antes de usar en produccion.
+- Sin fine-tuning documentado: el paquete hereda el comportamiento del checkpoint base Qwen/Qwen3-14B (`40c069824f42`), con el riesgo habitual de alucinacion de los modelos generativos.
+- Requiere hardware Qualcomm con Hexagon HTP y el runtime `onnxruntime-qnn`; no funciona en GPU de servidor ni en CPU de escritorio sin adaptaciones, que no se documentan.
+- Licencia Apache-2.0 heredada de Qwen/Qwen3-14B; conviene revisar el archivo NOTICE y las condiciones de uso comercial del modelo base.
+- Proyecto comunitario independiente: la model card desmiente afiliacion o respaldo de Qualcomm.
+- Correspondencia de la etiqueta `base_model_relation: quantized` y del enlace al repositorio `tensix-bfp-gptq` de Xylolabs; el repo no detalla el procedimiento exacto de cuantizacion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Xylolabs/Qwen3-14B-QC
+- Hugging Face: https://huggingface.co/Xylolabs/Qwen3-14B-QC
 - Modelo base: https://huggingface.co/Qwen/Qwen3-14B
-- Guía de ejecución Model Zoo: https://modelzoo.xylolabs.com/m/qwen3-14b-qc/
-- Repositorio de benchmarks NPU: https://github.com/XylolabsInc/npu-benchmarks
-- Repositorio de referencia de cuantización: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Checkpoint base usado: https://huggingface.co/Qwen/Qwen3-14B/tree/40c069824f4251a91eefaf281ebe4c544efd3e18
+- Guia de ejecucion (Model Zoo): https://modelzoo.xylolabs.com/m/qwen3-14b-qc/
+- Repositorio de benchmarks de NPU: https://github.com/XylolabsInc/npu-benchmarks
+- Repositorio del proyecto: https://github.com/XylolabsInc/tensix-bfp-gptq
+- BENCHMARKS.md (referenciado en la model card): https://huggingface.co/Xylolabs/Qwen3-14B-QC/blob/main/BENCHMARKS.md
+- NOTICE de licencia: https://huggingface.co/Xylolabs/Qwen3-14B-QC/blob/main/NOTICE

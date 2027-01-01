@@ -1,0 +1,62 @@
+{
+  "schema": 2,
+  "id": "andreoosthuizen/whisper-large-v3-afrikaans",
+  "slug": "andreoosthuizen-whisper-large-v3-afrikaans",
+  "author": "andreoosthuizen",
+  "url": "https://huggingface.co/andreoosthuizen/whisper-large-v3-afrikaans",
+  "created_at": "2027-01-01T11:57:01.000Z",
+  "updated_at": "2027-01-01T12:22:23.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "peft",
+  "languages": [
+    "af"
+  ],
+  "tags": [
+    "peft",
+    "tensorboard",
+    "safetensors",
+    "base_model:adapter:openai/whisper-large-v3",
+    "lora",
+    "transformers",
+    "whisper",
+    "afrikaans",
+    "automatic-speech-recognition",
+    "af",
+    "dataset:andreoosthuizen/afrikaans-30s",
+    "base_model:openai/whisper-large-v3",
+    "license:cc-by-4.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 230861181,
+  "storage_human": "231 MB",
+  "context_length": null,
+  "base_model": "openai/whisper-large-v3",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "afrikaans-30s",
+      "metric": "WER on 30-second clips",
+      "value": 4.4
+    }
+  ],
+  "sources": []
+}

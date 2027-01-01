@@ -2,52 +2,54 @@
 
 ## Resumen
 
-Freya STT Nano (miskal-en) es un modelo de reconocimiento automático del habla (ASR) en inglés desarrollado por freyavoice, diseñado para funcionar en entornos con recursos muy limitados. Con 22,0 millones de parámetros y un peso en disco de tan solo 5,9 MB, el modelo combina un codificador recurrentemente aplicado (looped encoder) con pesos ternarios y de baja precisión codificados mediante entropía, junto con un decodificador RNN-T sin estado. Existe una variante opcional, miskal-en-lm, que añade un modelo de lenguaje externo ternario de 1,9 MB para mejorar la precisión.
+miskal-en (también comercializado como Freya STT Nano) es un modelo de reconocimiento automático del habla (ASR) en inglés de tipo tiny, desarrollado por freyavoice. Con 22,0 millones de parámetros y un peso en disco de 5,9 MB (7,7 MB en la variante con modelo de lenguaje externo), el modelo está disenado para transcripción de voz en entornos con recursos muy limitados, como CPUs de escritorio, dispositivos embebidos o servicios de alto volumen.
 
-El modelo resuelve el problema de la transcripción de voz en dispositivos y entornos donde el consumo de memoria y el tamaño del binario son críticos: el pico de memoria residente oscila entre 14 MB y 37 MB según la duración del clip y el modo de decodificación. Su relevancia actual radica en que ofrece un WER medio del 11,34 % (10,67 % con el modelo de lenguaje) sobre siete conjuntos de prueba abiertos, con un rendimiento de 40x tiempo real en un solo hilo de CPU de escritorio, lo que lo sitúa como una alternativa ultraligera frente a modelos ASR convencionales de mayor tamaño.
+Emplea una arquitectura de encoder con bucles (un bloque compartido aplicado 8 veces con un camino de retroalimentación CTC entre pasadas), pesos ternarios y de baja precisión codificados con entropía en un fichero `.fry`, y un decodificador RNN-T sin estado. La variante `miskal-en-lm` anade un modelo de lenguaje externo ternario de Transformer de 1,9 MB que reduce el WER medio de 11,34 % a 10,67 % sobre siete conjuntos de test abiertos.
+
+El modelo se distribuye bajo licencia Apache 2.0 con un runtime propio en Rust (`lct`), cuya única dependencia en Python es NumPy. Es relevante ahora porque demuestra que un ASR con calidad competitiva en inglés cabe en menos de 10 MB de pesos y funciona a 40x tiempo real en un solo hilo de CPU de escritorio, lo que abre casos de uso en dispositivos sin GPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Codificador en bucle (looped encoder) con pila de bloques compartida aplicada 8 veces y retroalimentación CTC entre pasadas; decodificador RNN-T sin estado |
-| Parametros totales | 22,0 M (miskal-en); el modelo de lenguaje externo de miskal-en-lm añade un Transformer ternario de 1,9 MB |
+| Arquitectura | Encoder con bucles (bloque compartido aplicado 8 veces, con retroalimentación CTC entre pasadas) + decodificador RNN-T sin estado |
+| Parametros totales | 22,0 M (miskal-en); el modelo de lenguaje externo de miskal-en-lm anade 1,9 MB de pesos ternarios |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Pesos ternarios y de baja precisión codificados con entropía en el archivo `.fry`; kernels int8 y f32 en el motor Rust |
-| Idiomas soportados | Inglés (en) |
+| Longitud de contexto | No disponible (ventana de audio por clip no especificada en la model card; los benchmarks se evaluan sobre clips de hasta 38 s) |
+| Tipos de cuantizacion | Pesos ternarios y de baja precision codificados con entropia en el fichero `.fry`; kernel int8 y f32 en el motor Rust |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.fry` (contenedor LCT3 para los pesos; TLM2 para el modelo de lenguaje opcional) |
+| Formato de pesos | `.fry` (contenedor LCT3; la variante LM usa `.tlm`, contenedor TLM2); tokenizer SentencePiece `spm-en-1024-v1.model` (1024 piezas). Los pesos son byte a byte identicos al antiguo `miskal-en.lct2` de la v1 |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea un codificador en bucle en el que una pila de bloques compartida se aplica 8 veces, con una ruta de retroalimentación CTC entre pasadas. Los pesos son ternarios y de baja precisión, codificados mediante entropía dentro del archivo `.fry`, lo que explica el reducido tamaño de 5,9 MB para 22,0 M de parámetros. El decodificador es un RNN-T sin estado. La variante miskal-en-lm incorpora un modelo de lenguaje externo basado en un Transformer ternario de 1,9 MB que se aplica durante la decodificación con un peso de 0,3 y un bonus de inserción de 1,0.
+El modelo combina un encoder recurrente con bucles, en el que una unica pila de bloques se aplica 8 veces con un camino de retroalimentacion CTC entre pasadas, y un decodificador RNN-T sin estado. La cuantizacion ternaria y de baja precision, junto con la codificacion por entropia de los parametros, permite comprimir el modelo a 5,9 MB en disco manteniendo 22,0 millones de parametros efectivos. La variante `miskal-en-lm` anade un modelo de lenguaje Transformer ternario de 1,9 MB que se usa como rescoring opcional durante la decodificacion.
 
-El tokenizador es SentencePiece con 1024 piezas (`spm-en-1024-v1.model`). La decodificación utilizada para obtener las puntuaciones publicadas emplea 8 bucles, haz RNN-T de 8 con fusión de prefijos ("sum"), sesgo de blank de −0,5, peso CTC de 0,5, tres desplazamientos de trama (0 / 27 / 53 ms) re-puntuados conjuntamente y normalización RMS de la entrada a −20 dB. La salida es en minúsculas, con los números escritos como palabras y sin puntuación. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
+La configuracion de decodificacion usada para los resultados publicados es: 8 bucles, haz RNN-T de 8 con fusion de prefijos (`sum`), sesgo de blank de −0,5, peso CTC de 0,5, tres desplazamientos de trama (0 / 27 / 53 ms) reescorados conjuntamente y normalizacion RMS de la entrada a −20 dB. Con `miskal-en-lm` se anade el modelo de lenguaje con peso 0,3 y una bonificacion de insercion de 1,0. La salida es en minusculas, con numeros escritos en palabras y sin puntuacion. No se detalla en la informacion disponible el numero de horas de audio, la composicion del dataset de entrenamiento ni si se emplearon tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en inglés con salida en minúsculas, números como palabras y sin puntuación.
-- Decodificación greedy o con haz RNN-T (beam 8 con fusión de prefijos) y re-puntuación CTC.
-- Integración de un modelo de lenguaje externo opcional (miskal-en-lm) para reducir el WER.
-- Ejecución en CPU con kernels int8 y f32 mediante el motor Rust `lct`, con un rendimiento de 40x tiempo real en un hilo y 63x en tres hilos sobre clips de 38 s.
-- Uso mediante CLI (`miskal run`) y API de Python (`miskal.transcribe`).
-- No se mencionan capacidades de tool calling, agentes, razonamiento multi-paso, visión, audio generativo ni modo de pensamiento.
+- Reconocimiento automatico del habla en ingles, con transcripcion en minusculas, numeros en palabras y sin puntuacion.
+- Decodificacion RNN-T con haz y rescoring opcional mediante modelo de lenguaje externo (`miskal-en-lm`).
+- Funcionamiento en CPU sin GPU: el motor Rust `lct` ejecuta la inferencia con kernels int8 (y f32 para los tokens identicos al decodificador PyTorch).
+- Ejecucion en Linux, macOS y Windows; la unica dependencia de Python es NumPy.
+- No se menciona soporte de tool calling, agentes, vision, audio bidireccional, modo de razonamiento ni capacidades multilingues: el modelo solo soporta ingles.
 
 ## Casos de uso
 
-- Transcripción en dispositivos embebidos: el modelo cabe en 14-37 MB de RAM residente según la duración del clip, lo que permite integrarlo en dispositivos con memoria muy limitada donde otros modelos ASR no caben.
-- Subtitulado y transcripción de reuniones en tiempo real: con 40x tiempo real en un solo hilo de CPU, puede transcribir clips de 38 s en menos de un segundo, adecuado para aplicaciones de dictado o actas automáticas.
-- Procesamiento por lotes en servidores sin GPU: al ejecutarse en CPU con NumPy como única dependencia, permite transcribir grandes volúmenes de audio en infraestructura estándar sin aceleradores.
-- Aplicaciones de línea de comandos y scripts: la CLI `miskal run` y la API de Python facilitan la integración en pipelines de procesamiento de audio.
-- Transcripción de audio de baja latencia en aplicaciones de accesibilidad: el reducido tamaño y el bajo consumo de memoria permiten ejecutarlo en portátiles y equipos de escritorio modestos.
-- Evaluación y prototipado de sistemas ASR: al ser un modelo pequeño con licencia Apache 2.0 y puntuaciones publicadas en siete conjuntos de prueba, sirve como línea base ligera para comparar sistemas de reconocimiento de voz.
+- Transcripcion de reuniones y actas internas: con 22,0 M de parametros y un WER de 11,88 % en AMI, el modelo es adecuado para transcribir reuniones en lotes sobre CPU de servidor sin GPU dedicada, usando la variante con LM para reducir errores en dominios conversacionales.
+- Subtitulado de bajo coste en herramientas de escritorio: las extensiones o utilidades locales en Linux, macOS y Windows pueden integrar `miskal` via PyPI (solo NumPy como dependencia) y transcribir clips de audio de hasta decenas de segundos con un pico de 34-37 MB de RAM.
+- Procesamiento de llamadas en centros de contacto: con 5,18 % de WER en VoxPopuli y 5,80 % en SPGISpeech, el modelo sirve para transcribir audio telefonico y de locucion limpia en servicios de alto volumen, donde el coste por hora de CPU es el criterio dominante.
+- Asistentes de voz embebidos y dispositivos IoT: el peso de 5,9 MB y el pico de 14-16 MB de RAM en clips de 5-10 s permiten desplegar transcripcion local en hardware con microcontrolador o SBC sin conexion a la nube.
+- Preprocesado de datasets ASR en pipelines de investigacion: el runtime Rust y el decodificador PyTorch producen tokens identicos con los kernels f32, lo que permite generar transcripciones de referencia o etiquetado a gran escala con un coste computacional minimo.
+- Busqueda y anotacion de archivos de audio en archivos digitales: el modelo puede indexar grabaciones historicas en ingles en busca de palabras clave, usando `miskal-en-lm` para mejorar la precision en audio ruidoso (URGENT-2024, 20,41 % de WER con LM).
+- Prototipado de aplicaciones de voz sin infraestructura GPU: con 40x tiempo real en un solo hilo de CPU (63x en tres hilos) sobre clips de 38 s, los equipos de desarrollo pueden integrar ASR en un portatil sin provisionar aceleradores.
 
 ## Benchmarks y rendimiento
 
-Puntuaciones WER / CER (%) sobre conjuntos de prueba abiertos:
+Los resultados publicados son de WER / CER (%) sobre siete conjuntos de test abiertos, con la configuracion de decodificacion descrita en la model card:
 
-| Test set | miskal-en | miskal-en-lm |
+| Conjunto de test | miskal-en | miskal-en-lm |
 |---|---|---|
 | AMI | 11,88 / 7,00 | 11,48 / 6,90 |
 | Earnings-22 | 14,26 / 7,05 | 12,59 / 6,55 |
@@ -58,41 +60,44 @@ Puntuaciones WER / CER (%) sobre conjuntos de prueba abiertos:
 | VoxPopuli | 5,18 / 2,53 | 4,82 / 2,57 |
 | **Media** | **11,34 / 6,30** | **10,67 / 6,15** |
 
-El motor Rust con kernels int8 por defecto obtiene 4,79 / 2,57 en VoxPopuli con miskal-en-lm. Las puntuaciones de miskal-en provienen del motor Rust (kernels int8); las de miskal-en-lm, del decodificador de PyTorch. La model card incluye una gráfica comparativa de WER frente a tamaño de modelo que sitúa a miskal-en y miskal-en-lm frente a asr4all y Moonshine (evaluados por los autores en los mismos siete conjuntos) y frente a otros modelos con sus puntuaciones publicadas.
+El motor Rust con kernels int8 por defecto obtiene 4,79 / 2,57 en VoxPopuli con `miskal-en-lm`. La model card también menciona una comparacion grafica de WER frente a tamano del modelo (log escala) en la que aparecen asr4all, Moonshine y VoxNexus como builds int8 evaluados por los autores, pero no se publican en la informacion disponible cifras numericas para esos modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica para inferencia en CPU; el modelo no requiere GPU. El pico de memoria residente en CPU es de 14 MB (5 s, greedy) a 37 MB (38 s, con modelo de lenguaje).
-- GPU recomendadas: no disponibles; el motor de referencia es CPU (x86 con AVX-512 VNNI para los kernels int8).
-- Cabe en cualquier equipo consumer: el consumo de memoria es inferior a 40 MB en todos los escenarios medidos.
-- Opciones de despliegue: motor Rust `lct` (Linux, macOS y Windows), paquete `miskal` de PyPI con NumPy como única dependencia, y decodificador de PyTorch para miskal-en-lm.
-- Latencia y throughput: 40x tiempo real en un hilo de CPU de escritorio y 63x en tres hilos sobre clips de 38 s con miskal-en-lm.
+- VRAM estimada para inferencia: 0 MB; el modelo esta disenado para ejecutarse en CPU. El pico de memoria residente en `lct transcribe` con kernels int8 y un hilo (x86 con AVX-512 VNNI) es de 14-16 MB para clips de 5 s, 15-18 MB para 10 s, 18-24 MB para 20 s y 21-34 MB para 38 s (miskal-en, greedy/decodificacion completa); con `miskal-en-lm`, 18-37 MB segun la duracion.
+- GPU recomendadas: no aplica; no se documenta soporte GPU ni requisitos de VRAM. Cualquier CPU x86 con AVX-512 VNNI o ARM es suficiente para el motor Rust.
+- Cabe en consumer GPU: no aplica; no requiere GPU.
+- Opciones de despliegue: motor Rust `lct` (repositorio github.com/freyavoiceai/miskal), libreria Python `miskal` via PyPI (Linux, macOS y Windows; NumPy como unica dependencia) y decodificador PyTorch documentado para la variante `miskal-en-lm`. No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: `miskal-en-lm` funciona a 40x tiempo real en un solo hilo de CPU de escritorio y 63x en tres hilos sobre clips de 38 s. No se publican cifras de latencia por segmento ni throughput para `miskal-en`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | WER medio (7 sets) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| miskal-en | 22,0 M | No disponible | 11,34 % | Apache 2.0 | Hugging Face, PyPI |
-| miskal-en-lm | 22,0 M + LM de 1,9 MB | No disponible | 10,67 % | Apache 2.0 | Hugging Face, PyPI |
-| asr4all | No disponible | No disponible | No disponible (evaluado por los autores en la gráfica) | No disponible | No disponible |
-| Moonshine | No disponible | No disponible | No disponible (evaluado por los autores en la gráfica) | No disponible | No disponible |
+La model card incluye una comparacion grafica de WER medio frente al tamano del modelo en la que se muestran asr4all, Moonshine y VoxNexus (builds int8 evaluados por los autores) junto a otros modelos con puntuaciones y tamanos publicados. No obstante, en la informacion disponible no se detallan los resultados numericos individuales de cada modelo alternativo ni sus especificaciones completas (licencia, contexto, parametros), por lo que no se puede construir una tabla comparativa rigurosa con cifras verificadas.
 
-La model card menciona comparaciones gráficas con asr4all y Moonshine, pero no se proporcionan sus cifras concretas ni sus especificaciones en la información disponible.
+| Modelo | Parametros | Tamano en disco | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| miskal-en | 22,0 M | 5,9 MB | no disponible | Apache 2.0 | Hugging Face + PyPI (`miskal`) |
+| miskal-en-lm | 22,0 M + LM de 1,9 MB | 7,7 MB | no disponible | Apache 2.0 | Hugging Face + PyPI (`miskal`) |
+| asr4all | no disponible | build int8 presentado en la grafica | no disponible | no disponible | no disponible |
+| Moonshine | no disponible | build int8 presentado en la grafica | no disponible | no disponible | no disponible |
+| VoxNexus | no disponible | build int8 presentado en la grafica | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; no hay capacidades multilingües.
-- La salida es en minúsculas, sin puntuación y con los números escritos como palabras, lo que puede requerir post-procesado para muchos casos de uso.
-- El WER en URGENT-2024 es notablemente alto (20,92 % / 20,41 %), lo que indica un rendimiento inferior en audio con condiciones más difíciles.
-- No se dispone de información sobre sesgos, datos de entrenamiento ni riesgo de alucinación específico del modelo.
-- La licencia Apache 2.0 permite uso comercial, pero no se detallan restricciones adicionales.
-- El formato de pesos `.fry` (contenedor LCT3) es específico de Freya y requiere el motor `lct` o la librería `miskal`; no es compatible directamente con ecosistemas como llama.cpp, vLLM u Ollama.
-- Los pesos son byte a byte idénticos a `miskal-en.lct2` de la versión v1; si ya se dispone de ese archivo, puede renombrarse a `miskal-en.fry`.
+- Solo soporta ingles; no esta entrenado ni documentado para otros idiomas, y sus puntuaciones en conjuntos multilingues o no nativos (Monsoon, 20,92 % de WER en URGENT-2024) muestran el nivel de degradacion en audio ruidoso.
+- La decodificacion por defecto produce salida en minusculas, con numeros escritos en palabras y sin puntuacion ni mayusculas; cualquier formato editorial debe anadirse en una etapa posterior.
+- El modelo esta optimizado para clips de hasta decenas de segundos; no se documenta el comportamiento en audios largos ni la gestion de segmentacion, lo que puede afectar a transcripciones de reuniones o podcasts extensos.
+- Riesgo de alucinacion en grabaciones estruendosas o con mucho ruido, especialmente en dominios poco representados; los resultados de URGENT-2024 (20,41 % de WER con LM) indican degradaciones notables en condiciones no limpias.
+- La variante con modelo de lenguaje usa un proceso de decodificacion distinto (PyTorch para las puntuaciones publicadas) y el resultado del motor Rust int8 no coincide exactamente con el del decodificador PyTorch en todos los casos (4,79 frente a los valores de la tabla en VoxPopuli); conviene validar el modo de ejecucion elegido antes de fijar metricas de produccion.
+- Los pesos `.fry` se cargan solo con el runtime `lct`; no hay versiones GGUF ni safetensors, de modo que la portabilidad depende del repositorio github.com/freyavoiceai/miskal y de sus kernels int8/f32.
+- La licensia Apache 2.0 permite uso comercial sin restricciones adicionales, pero no se documentan los datos de entrenamiento ni posibles sesgos derivados de ellos, por lo que no puede auditarse la composicion del dataset a partir de la informacion proporcionada.
+- Los codigos LCT3 y TLM2 son propietarios de freyavoice y pueden cambiar entre versiones; los pesos son identicos a los de `miskal-en.lct2` de la v1, pero las herramientas de terceros deben leer la version de la cabecera del fichero.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/freyavoice/miskal-en
-- Sitio del proyecto: https://www.freyavoice.ai/miskal
+- Página del producto: https://www.freyavoice.ai/miskal
 - Repositorio del motor Rust: https://github.com/freyavoiceai/miskal
-- Paquete en PyPI: https://pypi.org/project/miskal/
-- Versión v1 de los pesos: https://huggingface.co/freyavoice/miskal-en/resolve/v1/miskal-en.lct2
+- Paquete Python en PyPI: https://pypi.org/project/miskal/
+- Pesos de la version anterior (v1): https://huggingface.co/freyavoice/miskal-en/resolve/v1/miskal-en.lct2
+- Grafica WER vs tamano del modelo: https://huggingface.co/freyavoice/miskal-en/resolve/main/assets/wer-vs-size.png

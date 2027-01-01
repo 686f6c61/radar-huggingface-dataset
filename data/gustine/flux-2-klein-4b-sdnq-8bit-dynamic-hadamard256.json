@@ -1,0 +1,75 @@
+{
+  "schema": 2,
+  "id": "gustine/FLUX.2-klein-4B-SDNQ-8bit-dynamic-hadamard256",
+  "slug": "gustine-flux-2-klein-4b-sdnq-8bit-dynamic-hadamard256",
+  "author": "gustine",
+  "url": "https://huggingface.co/gustine/FLUX.2-klein-4B-SDNQ-8bit-dynamic-hadamard256",
+  "created_at": "2027-01-01T06:27:13.000Z",
+  "updated_at": "2027-01-01T06:27:14.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-to-image",
+  "library": "diffusers",
+  "languages": [],
+  "tags": [
+    "diffusers",
+    "safetensors",
+    "klein",
+    "sdnq",
+    "8-bit",
+    "image-to-image",
+    "base_model:black-forest-labs/FLUX.2-klein-4B",
+    "base_model:quantized:black-forest-labs/FLUX.2-klein-4B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 3879138816,
+  "parameters_human": "3.88B",
+  "storage_bytes": 8674463622,
+  "storage_human": "8.7 GB",
+  "context_length": null,
+  "base_model": "black-forest-labs/FLUX.2-klein-4B",
+  "formats": [
+    "diffusers",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Gustine Harpiste Chanteuse Musicienne The Voice | Gustine",
+      "url": "https://www.gustine-gustine.com/",
+      "snippet": "Gustine est une artiste qui aime faire dialoguer les contraires. Chanteuse, harpiste, pianiste, compositrice et productrice, elle …"
+    },
+    {
+      "title": "Gustine - The Voice 9 : biographie, actus, photos et vidéos sur Voici.fr",
+      "url": "https://www.voici.fr/bios-people/gustine-the-voice-9",
+      "snippet": "Originaire de Reims, Gustine, de son vrai Marie Bailleul, se fait connaître lors des auditions à l’aveugle de la saison 9 de The Voice."
+    },
+    {
+      "title": "Gustine, California - Wikipedia",
+      "url": "https://en.m.wikipedia.org/wiki/Gustine,_California",
+      "snippet": "Gustine was established in the early 1900s as a station on the Southern Pacific Railroad and named after Sara Miller, nicknamed …"
+    },
+    {
+      "title": "Gustine — Wikipédia",
+      "url": "https://fr.m.wikipedia.org/wiki/Gustine",
+      "snippet": "Gustine est une municipalité américaine du comté de Merced, en Californie. Sa population était de 6 110 habitants au recensement …"
+    },
+    {
+      "title": "Gustine - Wikipedia",
+      "url": "https://en.m.wikipedia.org/wiki/Gustine",
+      "snippet": "This disambiguation page lists articles associated with the title Gustine. If an internal link incorrectly led you here, you may wish to …"
+    }
+  ]
+}

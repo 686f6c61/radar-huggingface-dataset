@@ -1,98 +1,100 @@
 # FastFlowLM/Bonsai-2.5-27B-NPU2
 
 ## Resumen
-Bonsai-2.5-27B-NPU2 es un paquete de pesos preconvertido del modelo Ternary Bonsai 2.5 27B para su ejecución en las NPU AMD Ryzen AI XDNA2 (familia de arquitectura aie2p) mediante el runtime FastFlowLM (FLM). Lo publica FastFlowLM, que parte del GGUF de PrismML y de la arquitectura base Qwen3.8-27B de Alibaba, ambos bajo licencia Apache-2.0.
 
-El modelo resuelve un problema muy concreto: llevar un transformer de 27.000 millones de parámetros a inferencia local en el motor neural integrado de los procesadores Ryzen AI (por ejemplo, Strix Halo) sin depender de una GPU discreta. La clave son sus pesos ternarios nativos de 2 bits en formato PQ2_0, que reducen el tamaño en disco a unos 7,27 GB y el consumo de memoria en ejecución a unos 9,4 GB RSS con 32.000 tokens de contexto.
+Bonsai-2.5-27B-NPU2 es un paquete de pesos precompilados para la NPU AMD XDNA2 de Ryzen AI, publicado por FastFlowLM el 29 de diciembre de 2026. Se deriva de forma sin perdida del modelo Ternary-Bonsai-2.5-27B-GGUF de prism-ml (archivo Ternary-Bonsai-2.5-27B-PQ2_0.gguf, licencia Apache-2.0) y esta pensado para ejecutarse exclusivamente en el runtime FastFlowLM (FLM) version 1.0.18 o superior sobre hardware AMD Ryzen AI con NPU XDNA2.
 
-Su relevancia radica en que combina una ventana de contexto de 32k (64k máximo), razonamiento con etiquetas think conmutable y tool calling en formato XML de Qwen, todo ejecutándose íntegramente en NPU y con una API compatible con OpenAI a través de `flm serve`.
+El modelo base pertenece a la familia Qwen3.5-27B y emplea una arquitectura hibrida DeltaNet + GQA de 64 capas, con cuantizacion ternaria nativa de 2 bits (`PQ2_0`) y rotaciones de Walsh-Hadamard, sometida a verificacion de ida y vuelta en las 918 tensores. Su interes inmediato es que permite ejecutar un modelo de 27B parametros completamente en local sobre la NPU de un portatil o mini-PC con Ryzen AI Max+ PRO 395, con un consumo de memoria de aproximadamente 9,4 GB de RSS a 32K de contexto y sin GPU dedicada.
+
+El objetivo de esta publicacion es ofrecer una ruta de despliegue out-of-the-box en NPU: un solo comando (`flm run bonsai2.5:27b` o `flm serve bonsai2.5:27b`) expone un servidor compatible con la API de OpenAI, con razonamiento conmutable, tool calling y cache de prefijos hibrida.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de atención híbrida (DeltaNet, atención lineal, más GQA de atención completa); base Qwen3.8-27B |
-| Parametros totales | 27B (27.000 millones) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | 32k por defecto, 64k máximo |
-| Tipos de cuantizacion | Ternaria nativa de 2 bits PQ2_0, convertida sin pérdida mediante `FLM_Q4NX_Converter` con rotaciones de Walsh-Hadamard en la NPU |
-| Idiomas soportados | No disponible |
+| Arquitectura | Hibrida DeltaNet + GQA, 64 capas (familia Qwen3.5-27B) |
+| Parametros totales | 27B |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 32K por defecto; hasta 64K soportados |
+| Tipos de cuantizacion | PQ2_0 (pesos ternarios nativos de 2 bits con rotaciones de Walsh-Hadamard) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Paquete preconvertido para NPU XDNA2 (aie2p); GGUF de origen en el repositorio upstream `Ternary-Bonsai-2.5-27B-PQ2_0.gguf` |
-
-Datos adicionales: tamaño del repositorio 7,3 GB; huella en memoria declarada de aproximadamente 9,4 GB RSS con 32k de contexto (7,27 GB en disco); requiere FLM >= v1.0.18 y NPU XDNA2.
+| Formato de pesos | Pesos empaquetados para NPU XDNA2 (`npu2`); el modelo base se distribuye en GGUF |
 
 ## Arquitectura y entrenamiento
-La arquitectura deriva de Qwen3.8-27B y emplea un diseño de atención híbrida: capas de atención lineal DeltaNet combinadas con capas de atención completa con GQA (Grouped Query Attention). Este planteamiento reduce el coste computacional y de memoria del mecanismo de atención, lo que resulta crítico para la ventana de 64k y para la ejecución en NPU, donde el ancho de banda y la memoria compartida son limitados.
 
-El proceso de cuantización documentado es una conversión de los pesos GGUF ternarios de PrismML a un formato ejecutable en XDNA2 mediante `FLM_Q4NX_Converter`, aplicando rotaciones de Walsh-Hadamard en la NPU. Según la model card, los 918 tensores del modelo se han verificado en ida y vuelta, es decir, la conversión se presenta como sin pérdida. No se especifican en la información disponible los datos de entrenamiento del modelo original (número de tokens, composición del dataset) ni si hubo etapas de RLHF o DPO.
+El modelo sigue la arquitectura de la familia Qwen3.5-27B, con 64 capas que combinan DeltaNet (mecanismo de atencion lineal) y atencion GQA. La innovacion central de esta variante es la cuantizacion ternaria nativa de 2 bits PQ2_0, aplicada con rotaciones de Walsh-Hadamard para reducir el error de cuantizacion; el autor indica que la conversion se ha verificado sin perdida en los 918 tensores del modelo base. FastFlowLM ha reempaquetado esos pesos para el formato `npu2` de la NPU XDNA2, de modo que la inferencia se ejecuta directamente sobre la unidad de procesamiento neuronal.
+
+La model card no proporciona datos sobre el corpus de entrenamiento (numero de tokens, composicion del dataset) ni detalla si hubo fases de RLHF, DPO u otro ajuste por preferencias, ni el procedimiento de destilacion o cuantizacion ternaria empleado originalmente. Tampoco describe innovaciones adicionales de entrenamiento; las caracteristicas destacadas en la publicacion son de inferencia: razonamiento conmutable mediante etiquetas think con niveles `low`, `medium`, `high` y `xhigh`, tool calling compatible con OpenAI y cache de prefijos hibrida.
 
 ## Capacidades
-- Generación de texto y conversación multi-turno.
-- Razonamiento con etiquetas think, activable y desactivable.
-- Tool calling y function calling en formato XML de Qwen.
-- Caché de prefijos híbrida, que reutiliza el estado de la atención lineal y completa entre peticiones.
-- Servidor compatible con la API de OpenAI mediante `flm serve`.
-- Ejecución íntegra en NPU XDNA2 con el runtime FastFlowLM.
-- Capacidad multimodal, visión o audio: no disponible en la información.
-- Idiomas específicos soportados: no disponible en la información.
+
+- Generacion de texto conversacional de proposito general con el modelo base Qwen3.5-27B.
+- Modo de razonamiento conmutable mediante etiquetas think, con niveles `low`, `medium`, `high` y `xhigh`, que permite ajustar el coste de tokens de pensamiento.
+- Tool calling y function calling con interfaz compatible con OpenAI.
+- Razonamiento en varios pasos mediante el modo de pensamiento y la conversacion multi-turno.
+- Contexto largo: 32K tokens por defecto y hasta 64K.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- No se documentan capacidades de vision ni audio en esta publicacion; las etiquetas del repositorio se limitan a `text-generation` y `qwen3_5_text`.
 
 ## Casos de uso
-- Asistente de código en local: con tool calling XML y 32k de contexto por defecto, puede integrarse en editores y pipelines para generar, revisar y completar código sin salir del portátil, aprovechando que los pesos caben en aproximadamente 9,4 GB de memoria en la NPU.
-- Servidor OpenAI-compatible embebido: `flm serve bonsai2.5:27b` expone un endpoint local que cualquier cliente que hable la API de OpenAI puede consumir, útil para prototipos y aplicaciones de escritorio que necesiten un LLM de 27B sin red.
-- Automatización de agentes multi-paso: la combinación de tool calling, caché de prefijos híbrida y contexto ampliable a 64k permite mantener planes de tareas largos con llamadas a funciones locales.
-- Análisis de documentos extensos: la ventana de 32k a 64k hace viable resumir contratos, informes técnicos o registros de logs de varios miles de líneas en equipos con NPU Ryzen AI.
-- Procesamiento de datos sensibles con privacidad estricta: al ejecutarse completamente en la NPU local, no requiere subir información a servicios en la nube, lo que encaja en entornos sanitarios, legales o financieros.
-- Razonamiento con modo think conmutable: para tareas matemáticas o de planificación se activa el razonamiento extendido; para chat de baja latencia se desactiva, ajustando la carga computacional.
-- Atención al cliente on-device: conversaciones multi-turno con contexto de hasta 32k en aplicaciones de escritorio o terminales de punto de venta con Ryzen AI.
+
+- Asistente local en portatiles Ryzen AI: ejecutar un modelo de 27B en la NPU con unos 9,4 GB de RSS y 32K de contexto mediante `flm run bonsai2.5:27b`, sin GPU dedicada ni conexion a la nube.
+- Chatbot interno o de atencion al cliente en entornos de oficina: levantar un servidor con `flm serve bonsai2.5:27b` que expone una API compatible con OpenAI y encaja con clientes existentes sin reescribir integraciones.
+- Generacion de codigo asistida en local: usar el endpoint OpenAI-compatible desde editores o extensiones de IDE, con tool calling para ejecutar pruebas o consultar repositorios en contexto largo.
+- Agentes multi-paso en el borde: el tool calling y el modo de razonamiento con etiquetas think permiten encadenar llamadas a herramientas locales (ficheros, shell, APIs internas) sin salir del equipo.
+- Procesamiento de documentos largos en privacidad: analisis de contratos, informes o expedientes de decenas de miles de tokens gracias a la ventana de 32K-64K y a la cache de prefijos hibrida para conversaciones repetidas sobre el mismo documento.
+- Laboratorio de investigacion sobre cuantizacion ternaria: el paquete permite evaluar PQ2_0 frente a otros esquemas de cuantizacion en un entorno controlado, con metricas de prefill y decode reproducibles.
+- Inferencia de baja latencia en dispositivos: portatiles o mini-PC con NPU XDNA2 para prototipos de asistentes de voz o formularios, aunque el throughput de decode (4,39-6,44 tok/s) limita su uso a tareas no interactivas en tiempo real.
 
 ## Benchmarks y rendimiento
-La model card no publica resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de calidad. Sí se ofrecen mediciones de rendimiento de inferencia en AMD Ryzen AI Max+ PRO 395 (Strix Halo, 128 GB DRAM, Ubuntu 24.04, XRT, modo de energía por defecto `performance`) con `flm bench bonsai2.5:27b -c 32768` (2 iteraciones):
 
-| Longitud de contexto | Velocidad de prefill (tok/s) | Velocidad de decodificación (tok/s) |
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor solo publica metricas de rendimiento de inferencia medidas con `flm bench bonsai2.5:27b -c 32768` en una plataforma AMD Ryzen AI Max+ PRO 395 (XDNA2, FLM v1.0.18, Ubuntu 24.04 XRT, 2 iteraciones, modo de energia Performance):
+
+| Longitud de contexto | Prefill (tok/s) | Decode (tok/s) |
 |---|---:|---:|
-| 1k | 124,5 | 6,52 |
-| 2k | 102,4 | 6,42 |
-| 4k | 109,9 | 6,24 |
-| 8k | 120,7 | 5,90 |
-| 16k | 115,7 | 5,31 |
-| 32k | 104,9 | 4,44 |
-
-La decodificación cae de 6,52 tok/s a 4,44 tok/s entre 1k y 32k de contexto, lo cual es coherente con el coste creciente del mecanismo de atención y de la gestión de la caché.
+| 1k | 89,6 | 6,44 |
+| 2k | 85,5 | 6,35 |
+| 4k | 84,6 | 6,17 |
+| 8k | 85,2 | 5,83 |
+| 16k | 83,8 | 5,26 |
+| 32k | 74,2 | 4,39 |
 
 ## Requisitos de hardware
-- Requisito obligatorio: NPU AMD Ryzen AI XDNA2 (arquitectura aie2p). No es ejecutable en GPU estándar con este paquete preconvertido.
-- Runtime: FastFlowLM (FLM) v1.0.18 o superior; en Linux con XRT activo.
-- Memoria: aproximadamente 9,4 GB RSS con 32k de contexto; 7,27 GB en disco.
-- Tamano de DRAM del sistema: no se especifica un mínimo en la información, aunque las mediciones corresponden a un Strix Halo con 128 GB.
-- Decodificación medida: 4,44-6,52 tok/s según longitud de contexto; prefill entre 102,4 y 124,5 tok/s.
-- Opciones de despliegue: `flm run bonsai2.5:27b` (CLI) y `flm serve bonsai2.5:27b` (servidor compatible con OpenAI). No se documenta despliegue con vLLM, llama.cpp u Ollama para este paquete.
-- Compatibilidad con GPU de consumidor: no aplica a este formato; el modelo está empaquetado exclusivamente para NPU.
+
+- Hardware imprescindible: NPU AMD XDNA2 (Ryzen AI), con FLM 1.0.18 o superior. El repositorio almacena 7,3 GB de pesos, pero la carga en memoria citada es de ~9,4 GB RSS a 32K de contexto.
+- Plataforma de referencia: AMD Ryzen AI Max+ PRO 395 con los datos de throughput anteriores.
+- No cabe en GPU convencionales (NVIDIA, AMD Radeon) ni en CPU con vLLM, llama.cpp, Ollama o TGI: el formato `npu2` esta pensado solo para la NPU XDNA2 y el runtime FLM.
+- Opciones de despliegue documentadas: `flm run bonsai2.5:27b` para CLI interactivo y `flm serve bonsai2.5:27b` para servidor compatible con OpenAI.
+- Latencia y throughput: 4,39-6,44 tok/s en decode y 74,2-89,6 tok/s en prefill segun la longitud de contexto (tabla anterior).
 
 ## Comparativa con modelos similares
-No se dispone de datos de otros modelos en la información proporcionada para comparar parámetros de rendimiento o calidad. La siguiente comparación se limita a los artefactos relacionados que aparecen en la propia model card:
 
-| Modelo | Formato | Destino de ejecución | Cuantizacion | Licencia |
-|---|---|---|---|---|
-| Bonsai-2.5-27B-NPU2 | Paquete preconvertido XDNA2 | NPU AMD Ryzen AI XDNA2 | Ternaria PQ2_0 | Apache-2.0 |
-| Ternary-Bonsai-2.5-27B-GGUF | GGUF | CPU/GPU con runtime GGUF (no disponible) | Ternaria PQ2_0 | Apache-2.0 |
-| Qwen3.8-27B | No disponible | GPU/CPU (no disponible) | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Cuantizacion | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Bonsai-2.5-27B-NPU2 (FastFlowLM) | 27B | 32K (hasta 64K) | PQ2_0 ternaria 2 bits, formato `npu2` | 4,39-6,44 tok/s decode; 74,2-89,6 tok/s prefill en Ryzen AI Max+ PRO 395 | Apache-2.0 | NPU XDNA2 + FLM >= 1.0.18 |
+| Ternary-Bonsai-2.5-27B-GGUF (prism-ml) | 27B | no disponible | PQ2_0 en GGUF | no disponible | Apache-2.0 | GGUF generico (runtime no detallado) |
+| Otros modelos de ~27B para NPU XDNA2 | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-Cualquier comparativa de calidad frente a modelos similares está "no disponible" por falta de benchmarks publicados.
+Solo se dispone de informacion sobre el propio modelo y su origen; no se han encontrado datos verificables de alternativas equivalentes en NPU XDNA2 en la busqueda realizada.
 
 ## Limitaciones y advertencias
-- Dependencia exclusiva de NPU AMD Ryzen AI XDNA2 (aie2p) y FLM >= v1.0.18; no se puede cargar en GPU NVIDIA, Apple Silicon u otras NPU sin reconvertir.
-- Rendimiento de decodificación bajo (4,44-6,52 tok/s), adecuado para chat interactivo y tareas offline, pero poco recomendable para cargas de alto throughput en tiempo real.
-- La model card no aporta idiomas soportados, por lo que el comportamiento multilingüe, especialmente en castellano, requiere validación empírica.
-- La cuantización ternaria de 2 bits puede degradar la precisión en razonamiento matemático y generación de código; no hay benchmarks que cuantifiquen esa pérdida.
-- Riesgo de alucinación inherente a los modelos de lenguaje de 27B y a la compresión agresiva de pesos; en producción conviene verificar con tool calling y fuentes externas.
-- La model card declara la conversión como "sin pérdida" (918/918 tensores verificados en ida y vuelta), pero esa verificación mide fidelidad de conversión, no calidad de output del modelo ternario original.
-- Licencia Apache-2.0 en el paquete y en el GGUF upstream; el uso comercial está permitido siempre que se respeten las condiciones de atribución y los avisos (`LICENSE` y `NOTICE.txt` del upstream PrismML).
-- No se documentan sesgos, pero tampoco se documentan evaluaciones de seguridad o alineación.
-- El tamaño del repositorio (7,3 GB) y el estado de recién publicado (0 descargas en el momento de la consulta, 15 likes) hacen recomendable probar antes de integrarlo en producción.
+
+- Dependencia total de plataforma: requiere NPU AMD XDNA2 y FastFlowLM >= 1.0.18; no es portable a otras arquitecturas ni runtimes de inferencia.
+- Throughput bajo: 4,39-6,44 tok/s en decode limita la interactividad en respuestas largas y el uso en produccion de tiempo real.
+- Rendimiento en calidad no verificado: no hay benchmarks publicados de MMLU, HumanEval ni similares, ni comparaciones frente a modelos equivalentes.
+- Cuantizacion ternaria agresiva: aunque la conversion se verifica sin perdida en todos los tensores, los pesos de 2 bits implican perdida de precision frente al modelo original de 27B; el impacto real en tareas exigentes no esta cuantificado.
+- Idiomas no indicados: la model card no lista idiomas soportados; se desconoce el rendimiento en castellano.
+- Riesgo de alucinacion y sesgos: no se documentan evaluaciones de sesgo ni de fidelidad; como modelo generativo presenta riesgo de alucinacion, mas acusado en el modo de razonamiento de bajo nivel.
+- Licencia Apache-2.0: permite uso comercial con atribucion y cumplimiento de la licencia; hay que revisar `LICENSE` y `NOTICE.txt` en el repositorio.
+- Contexto de 64K: soportado, pero las metricas publicadas solo llegan a 32K y el rendimiento cae a 4,39 tok/s en decode a esa longitud.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/FastFlowLM/Bonsai-2.5-27B-NPU2
+
+- Repositorio Hugging Face: https://huggingface.co/FastFlowLM/Bonsai-2.5-27B-NPU2
 - Modelo base GGUF: https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-GGUF
-- Modelo base arquitectónico: https://huggingface.co/Qwen/Qwen3.8-27B
-- Repositorio FastFlowLM: https://github.com/ROCm/FastFlowLM
+- Web oficial de FastFlowLM: https://fastflowlm.com/
+- Documentacion de FastFlowLM: https://fastflowlm.com/docs/
+- Repositorio GitHub de FastFlowLM: https://github.com/ROCm/FastFlowLM
+- Releases de FastFlowLM: https://github.com/ROCm/FastFlowLM/releases
+- Articulo externo sobre FastFlowLM y NPU Ryzen AI: https://lecompute.fr/edge-ai/fastflowlm-amd-npu-ryzen-ai/

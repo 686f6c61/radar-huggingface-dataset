@@ -2,79 +2,115 @@
 
 ## Resumen
 
-Hast-v2.1-2B-SFT-GRPO es un ajuste fino (SFT) seguido de entrenamiento con refuerzo (GRPO) publicado por el usuario shashwatai en Hugging Face. El nombre del repositorio indica una variante de aproximadamente 2.000 millones de parámetros basada en la arquitectura qwen3_5, según el tag declarado, y distribuida en formato safetensors con licencia MIT. El repositorio ocupa 4,6 GB, lo que resulta coherente con pesos en precisión de 16 bits para un modelo de ese tamaño, aunque el recuento exacto de parámetros no está verificado.
+Hast v2.1-2B-SFT-GRPO es un modelo de lenguaje y visión de 2.214B parámetros (1.882B en el backbone lingüístico y 331.4M en un codificador ViT de 24 capas) desarrollado por el usuario shashwatai, ajustado a partir de Qwen/Qwen3.5-2B. Su propósito es actuar como agente de automatización de escritorio para Windows 11, traduciendo instrucciones en lenguaje natural a acciones concretas sobre el sistema operativo: atajos tipados, comandos de PowerShell 5.1, automatización de interfaz mediante UIA, llamadas a herramientas MCP y acciones de visión sobre pantalla.
 
-La relevancia de este tipo de publicación reside en que muestra el flujo habitual de posentrenamiento en modelos compactos de la familia Qwen: ajuste supervisado sobre datos propios y posterior optimización con GRPO (Group Relative Policy Optimization), una técnica de RL usada habitualmente para mejorar razonamiento y matemáticas. La etiqueta qwen3_5 sugiere una arquitectura más reciente dentro de la serie Qwen de Alibaba, pero no hay documentación en el repositorio que confirme detalles de diseño, idiomas o capacidades.
+La particularidad principal del modelo es su modo "zero-think": no genera etiquetas think, lo que reduce la longitud de salida (30.5 tokens de media frente a 60.8 en la versión v2.0) y la latencia en CPU. Se entrenó en dos fases: SFT con LoRA y posteriormente GRPO con 800 rollouts. El checkpoint publicado es un merge FP16 de 4.43 GB, con una variante GGUF de 1.35 GB y 15 matrices para ejecución local en CPU o portátiles de 8 GB.
 
-El modelo se publicó el 29 de diciembre de 2026 y, en el momento de redactar esta ficha, no registra descargas ni valoraciones, no tiene model card desarrollada y carece de resultados de benchmarks. Para un uso en producción sería necesario validarlo de forma independiente.
+Su relevancia radica en que propone un espacio de acciones estructurado y auditable para agentes de escritorio, con verificaciones de sintaxis PowerShell (AST) y métricas de retención de visión, todo bajo licencia MIT.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | qwen3_5 (según tag del repositorio); detalles no disponibles |
-| Parametros totales | no disponible (el nombre indica ~2B; recuento sin verificar) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; cuantizaciones adicionales no documentadas) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Híbrida: 18 capas Gated DeltaNet + 6 capas Full Attention (ratio 3:1), más ViT de 24 capas |
+| Parámetros totales | 2.214B (1.882B lenguaje + 331.4M ViT) |
+| Parámetros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | FP16 (checkpoint principal), GGUF (release separada de 1.35 GB), NF4 con bitsandbytes (en ablación) |
+| Idiomas soportados | Inglés (el autor menciona un split EN+Hinglish de 9.719 filas) |
 | Licencia | MIT |
-| Formato de pesos | safetensors |
-| Tamano del repositorio | 4,6 GB |
-| Fecha de publicacion | 29 de diciembre de 2026 |
+| Formato de pesos | safetensors (transformers); GGUF en release separada |
 
 ## Arquitectura y entrenamiento
 
-El modelo se etiqueta como qwen3_5, familia basada en transformers, pero la model card no aporta descripción de la arquitectura: no se documenta si es un transformer decoder-only estándar, si incorpora atención lineal, decodificación especulativa o alguna variante híbrida. Tampoco se especifica el número exacto de capas, dimensiones ocultas ni tamaño de vocabulario.
+El backbone lingüístico combina 18 capas Gated DeltaNet con 6 capas de atención completa, con una tabla de embeddings compartida (tied) de 508.6M parámetros sobre un vocabulario de 248.320 tokens. El componente de visión es un ViT de 24 capas y 331.4M de parámetros, congelado durante el SFT de v2.1.
 
-El nombre "SFT-GRPO" indica las dos fases de entrenamiento declaradas: primero ajuste supervisado (supervised fine-tuning) y después optimización con GRPO, un algoritmo de aprendizaje por refuerzo con recompensas relativas por grupo introducido con modelos como DeepSeek-R1. No se publican datos sobre el conjunto de entrenamiento, número de tokens, composición del dataset, método de recompensa ni si hubo etapas adicionales de alineamiento como DPO o RLHF con retroalimentación humana.
+El ajuste se realizó en dos etapas. La primera fue SFT con LoRA (r=64, alpha=128) sobre las proyecciones de lenguaje, con DDP, 3 épocas y 1.050 pasos, alcanzando una mejor pérdida de validación de 0.4677 en la época 2 (selección temprana para evitar memorización; la época 3 bajó a 0.05-0.16). La segunda fue GRPO durante 100 pasos con 2 GPU, 4 rollouts por paso (800 rollouts totales) y lr=2e-5, manteniendo un 100% de formato válido en todos los pasos registrados; la recompensa media osciló entre 1.25 y 5.45, con alta varianza por el tamaño reducido del grupo.
+
+El espacio de acciones se estructura en cuatro niveles: T1 con 15 atajos tipados y bloques de PowerShell 5.1 sin escapes; T2 con acciones UIA (`hand.uia`, `hand.type`, `hand.key`); T3 con MCP sobre 26 esquemas validados; y T4 con acciones de visión (`hand.zoom`, `hand.click`, `hand.rclick`, `hand.scroll`) más salidas de seguridad (`hand.exit` con 8 motivos: `done`, `not_found`, `disabled`, `occluded`, `unsafe`, `uac`, `zoom_out`, `clarify`). El conjunto de datos en inglés contiene 5.903 filas (5.604 de entrenamiento y 299 de validación), auditado contra 2.094 cmdlets de PowerShell 5.1 y con 2.788 bloques `SH:` sin fallos de AST ni etiquetas think residuales.
 
 ## Capacidades
 
-- No hay descripción de capacidades en la model card. Los datos disponibles no permiten confirmar qué tareas realiza el modelo.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta uso en agentes o razonamiento multi-paso, aunque el paso por GRPO es coherente con modelos orientados a razonamiento.
-- No se documenta soporte multilingüe.
-- No se documentan modos thinking, visión, audio ni capacidades multimodales.
+- Generación de comandos PowerShell 5.1 sin escapes mediante bloques `SH:`, preservando filtros, pipes, regex y exclusiones.
+- Atajos tipados para 15 operaciones del sistema (paquetes, zip, volúmenes, brillo, red, portapapeles, sistema, tema, energía, papelera, búsqueda, lectura, grep, sistema de archivos).
+- Automatización de interfaz de usuario mediante UIA (acciones `hand.uia`, `hand.type`, `hand.key`).
+- Llamadas a herramientas externas vía MCP (`hand.mcp(tool, args)`) con 26 esquemas validados.
+- Control visual de pantalla: zoom, clic, clic derecho y desplazamiento, con retención de percepción visual medida en ScreenSpot-v2-Desktop (74.25%).
+- Salidas de seguridad estructuradas para manejar condiciones anómalas (UAC, elemento oculto, petición de aclaración).
+- Modo zero-think: inferencia directa sin cadena de razonamiento intermedia, lo que reduce tokens de salida y latencia.
+- Soporte de conversación multi-turno (pipeline image-text-to-text).
 
 ## Casos de uso
 
-Dado que no existe documentación funcional ni evaluación, los casos siguientes son escenarios plausibles que requieren validación previa, no aplicaciones verificadas.
-
-- Prototipado de asistentes de razonamiento en local: un modelo de tamaño 2B puede ejecutarse en una GPU de consumo y usarse como banco de pruebas para prompts, cadenas de razonamiento y evaluación de salidas antes de pasar a modelos mayores.
-- Investigación sobre posentrenamiento: el repositorio sirve como ejemplo reproducible o base de partida para experimentar con GRPO en modelos pequeños, comparando resultados con otros checkpoints.
-- Generación de código asistida en entornos sin conexión: si el modelo conserva las capacidades de la familia Qwen, podría emplearse en autocompletado o explicación de código en estaciones de trabajo aisladas, previa evaluación de HumanEval o similares.
-- Clasificación o extracción de información en pipelines de datos: modelos pequeños pueden usarse en tareas acotadas con prompts fijos y validación por reglas; habría que medir precisión y tasa de alucinación.
-- Educación e investigación académica: útil como caso de estudio de cómo se aplica SFT + GRPO con licencia MIT y presupuesto de cómputo reducido.
-- Despliegue embebido o en edge como base de un modelo de chat en una aplicación local (por ejemplo, con llama.cpp o Ollama), una vez convertido a GGUF y verificada su calidad.
+- Automatización de tareas repetitivas en Windows 11: el modelo puede recibir instrucciones como "comprime la carpeta Descargas" y emitir un atajo `zip` o un bloque PowerShell validado, integrándose en scripts de mantenimiento local sin dependencia de un shell separado.
+- Agentes de escritorio en portátiles de 8 GB: la variante GGUF de 1.35 GB permite ejecutar el modelo completamente en CPU, lo que lo hace viable para agentes locales de soporte que actúan sobre el escritorio del usuario sin enviar datos a la nube.
+- Ejecución asistida de operaciones de red y energía: los atajos `net`, `power`, `sys` y `vol` permiten que un agente de administración consulte estado de red, ventile procesos o ajuste volumen y brillo mediante comandos directos con salida de pocos tokens.
+- Orquestación de herramientas externas: con `hand.mcp(tool, args)` y 26 esquemas validados, el modelo puede actuar como planificador en pipelines donde cada paso delegado a un servidor MCP retorna resultado y decide la siguiente acción.
+- Automatización de aplicaciones sin API: mediante UIA y controles de visión (clic, zoom, scroll), puede operar aplicaciones heredadas que no exponen interfaz programática, con salidas de seguridad para elementos ocultos o diálogos UAC.
+- Asistente de diagnóstico y búsqueda en el sistema: las acciones `find`, `read` y `grep`, junto con PowerShell condicional, permiten consultar archivos y localizar comandos sin depender de cadenas de escape complejas.
+- Generación de scripts de administración auditables: la evaluación con AST de PowerShell (98% de AST correcto en la comparación) sugiere su uso en pipelines que requieren validación sintáctica previa a la ejecución.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Los datos publicados corresponden a evaluaciones propias del autor sobre dos conjuntos: `sumit-s-nair/command-dataset` (`test.jsonl`, n=200) y `Hast-v2.1-Val-EN` (n=299), además de ScreenSpot-v2-Desktop (n=334) y una ablación NF4 con bitsandbytes (n=120 y n=334).
+
+### Comparativa PowerShell nativa (n=200, `pwsh` AST)
+
+| Modelo | Exact | Token F1 | Cmdlet Match | Cmdlet F1 | `pwsh` AST | Avg Toks | T4 Avg Lat | P90 Lat |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Base-Qwen3.5-2B-NativePS | 0.50% | 29.97% | 18.50% | 39.51% | 91.50% | 42.5 | 2.253s | 3.982s |
+| Hast-v2.0-2B (think ON) | 2.50% | 41.46% | 31.00% | 50.27% | 97.00% | 60.8 | 5.356s | 7.402s |
+| Hast-v2.1-2B (zero-think) | 0.50% | 39.78% | 28.50% | 46.94% | 98.00% | 30.5 | 1.635s | 2.656s |
+
+La diferencia frente a Base en `cmdlet_ok` es de +10.00 pp (McNemar exacto, p=0.0045) y en `pwsh_ast_ok` de +6.50 pp (p=0.0072). La versión 2.1 es 3.28 veces más rápida que la 2.0 y 1.38 veces más rápida que el Base.
+
+### Validación y retención visual (FP16, `enable_thinking=False`)
+
+| Benchmark | n | Métricas |
+|---|---:|---|
+| Hast-v2.1-Val-EN | 299 | Exact 37.12%, Verb 96.66%, Tier 97.99%, Syntax 99.67%, Safety 91.67%, Avg 23.8 tok, Lat 1.267s |
+| command-dataset val_n150 | 150 | Exact 2.00%, F1 36.59%, Cmdlet 25.33%, AST 96.67%, Avg 26.1 tok, Lat 1.402s |
+| ScreenSpot-v2-Desktop | 334 | 74.25% (Text 82.99%, Icon 62.14%, Parse 98.8%, Lat 2.075s) frente a Base 87.72% (-13.47 pp) |
+
+### Ablación NF4 con bitsandbytes (1.816 MiB de VRAM, GPU)
+
+| Arm | PS F1 (n=120) | PS Cmdlet | PS AST | PS Toks | PS Lat | SSv2 Hit (n=334) | SSv2 Text | SSv2 Icon | Parse OK |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| M1_NF4_DQ_NO_RL | 41.01% | 35.00% | 96.67% | 33.0 | 2.212s | no disponible | no disponible | no disponible | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio ocupa 4,6 GB en safetensors, dato compatible con pesos de ~2B en precisión de 16 bits, pero el recuento de parámetros no está verificado; no debe derivarse de ahí una cifra de VRAM.
-- GPU recomendadas: no disponible; dependerá del tamaño real y de la cuantización elegida.
-- Compatibilidad con GPU de consumo: no disponible; no se puede confirmar sin conocer la arquitectura y el tamaño reales.
-- Opciones de despliegue: no documentadas en la model card. Al ser pesos safetensors de una familia Qwen, probablemente sea compatible con pruebas mediante transformers, vLLM o TGI, y con conversión a GGUF para llama.cpp u Ollama, pero esto no está confirmado por el autor.
-- Latencia y throughput: no disponibles.
+- Inferencia en FP16: checkpoint merge de 4,43 GB (4.426,56 MB en `model.safetensors`), lo que requiere aproximadamente 4,5-5 GB de VRAM o RAM más overhead de activaciones; cabe en GPU con 8 GB o más (RTX 3060 Ti 8 GB, RTX 4070, RTX 4090, A100, H100).
+- Inferencia cuantizada en GPU: con bitsandbytes NF4 el autor reporta 1.816 MiB de VRAM en la ablación, lo que permite ejecutarlo en GPUs de 2-4 GB, incluidas consumer de gama baja.
+- Inferencia en CPU: existe una release GGUF separada de 1.35 GB y 15 matrices (`shashwatai/Hast-v2.1-2B-GGUF-15Matrix`), diseñada para CPU local y portátiles de 8 GB de RAM.
+- Despliegue: soporta transformers (safetensors), GGUF mediante llama.cpp/Ollama y cuantización NF4 vía bitsandbytes; no se menciona soporte de TGI ni vLLM en la información disponible.
+- Latencia medida: 1.635s de media en T4 para PowerShell (n=200), 1.267s en Validación (n=299), 2.075s en ScreenSpot-v2-Desktop (n=334). No se han publicado cifras de throughput en CPU.
 
 ## Comparativa con modelos similares
 
-No disponible: no se han proporcionado resultados de evaluación ni especificaciones que permitan comparar de forma rigurosa con alternativas como Qwen2.5-1.5B, Llama-3.2-1B o Gemma-3-1B. La etiqueta qwen3_5 apunta a una generación posterior, pero sin datos de rendimiento no se puede establecer una comparativa cuantitativa.
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Hast v2.1-2B-SFT-GRPO | 2.214B (1.882B + 331.4M ViT) | No disponible | PS AST 98%, ScreenSpot-v2 74.25%, T4 lat 1.635s | MIT | Hugging Face + GGUF |
+| Base-Qwen3.5-2B-NativePS | 2B (base) | No disponible | PS AST 91.50%, ScreenSpot-v2 87.72%, T4 lat 2.253s | No disponible | Hugging Face (modelo base) |
+| Hast-v2.0-2B (think ON) | No disponible | No disponible | PS AST 97.00%, F1 41.46%, T4 lat 5.356s | No disponible | No disponible |
+
+No se han encontrado otros agentes de escritorio Windows de tamaño similar en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Model card prácticamente vacía: sin información de arquitectura, idiomas, contexto ni entrenamiento, el comportamiento real del modelo es desconocido.
-- Sin benchmarks ni evaluaciones independientes: no se puede estimar ni la calidad de generación ni la tasa de alucinación.
-- Repositorio sin descargas ni valoraciones: no hay retroalimentación de la comunidad que sirva como señal de utilidad.
-- Recuento de parámetros sin verificar: los datos de tamaño derivados del nombre (~2B) no están confirmados; el uso en producción debe medir VRAM real.
-- Licencia MIT: permisiva y compatible con uso comercial, incluida modificación y redistribución, pero sin garantía de idoneidad y sin documentación de responsabilidad del autor.
-- Riesgo de sesgos y alucinaciones desconocido: al no haber documentación de datos de entrenamiento ni filtrado, no se puede evaluar la robustez del modelo en ámbitos sensibles.
-- No se recomienda su uso en producción sin una evaluación propia exhaustiva en el dominio objetivo.
+- Sesgos de enrutamiento: la distribución de verbos en el split inglés está desbalanceada (SH: 39.1%, exit 28.5%, atajos tipados combinados 4.9%), lo que puede favorecer la emisión de PowerShell frente a atajos tipados en operaciones simples.
+- Degradación visual: la retención de ScreenSpot-v2-Desktop cae 13,47 pp respecto al modelo base (74,25% frente a 87,72%), especialmente en iconos (62,14%). No es adecuado como punto y haz visual de propósito general.
+- Contaminación: el split inglés conserva 22 filas de `hinglish_voice_typos` y 15 de `hinglish_4tier_routing`, lo que introduce mezcla de idiomas en un modelo etiquetado solo en inglés.
+- Sobreajuste: la pérdida de época 3 de SFT (0.05-0.16) y la selección de la época 2 indican riesgo de memorización si se continúa el entrenamiento más allá de 1.050 pasos.
+- Riesgo de alucinación en comandos: el conjunto incluía 24 cmdlets inexistentes que fueron eliminados, pero el modelo puede generar comandos PowerShell plausibles y no existentes; se recomienda validación con `pwsh` AST antes de ejecución, como indica la propia metodología del autor.
+- Licencia: MIT permite uso comercial, pero no se especifican obligaciones atributivas concretas en la información disponible.
+- Contexto: no se ha publicado la longitud máxima de contexto; no es posible garantizar conversaciones multi-turno extensas.
+- Cobertura de sistema operativo: diseñado específicamente para Windows 11 con PowerShell 5.1; los comandos no son portables a Linux o macOS (se documentaron y eliminaron fugas de rutas Unix en la curación).
+- Descargas y adopción: 80 descargas y 2 likes en el momento de la consulta; no existe comunidad ni soporte conocido detrás del modelo.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/shashwatai/Hast-v2.1-2B-SFT-GRPO
-- No se han encontrado otros enlaces (papers, blogs, repos adicionales ni demos) en la información disponible.
+- Hugging Face: https://huggingface.co/shashwatai/Hast-v2.1-2B-SFT-GRPO
+- Release GGUF: https://huggingface.co/shashwatai/Hast-v2.1-2B-GGUF-15Matrix
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
+- Dataset de evaluaciones PowerShell: https://huggingface.co/datasets/sumit-s-nair/command-dataset

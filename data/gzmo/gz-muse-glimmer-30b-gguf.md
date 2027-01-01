@@ -2,90 +2,102 @@
 
 ## Resumen
 
-GZ-Muse-Glimmer-30B-GGUF es un empaquetado en formato GGUF del modelo de lenguaje Muse-Glimmer-1.5-30B de meta-models, publicado por el usuario gzmo. Se trata de una build cuantizada a IQ3_XXS mediante el metodo GSQ-RCO (no uniforme y de precision mixta) y sometida a una ablacion quirurgica de capas (abliteration) restringida a las capas 20 a 40, aplicando el parche de huihui-ai sobre los pesos attn_output y ffn_down. El paquete incluye ademas un borrador especulativo DFlash-2 en Q4_K y un proyector multimodal mmproj en Q8_0.
+GZ-Muse-Glimmer-30B-GGUF es un empaquetado de cuantización en formato GGUF del modelo Muse-Glimmer-1.5-30B, publicado por el autor gzmo con fecha del 29 de diciembre de 2026. El paquete combina tres artefactos: el modelo principal en cuantización GSQ-RCO IQ3_XXS (12,63 GB), un borrador especulativo DFlash-2 en Q4_K (1,88 GB) y un proyector multimodal Q8_0 para visión (2,06 GB).
 
-El modelo resuelve un problema muy concreto de despliegue: servir un modelo de unos 27.850 millones de parametros con 128K de contexto (131.072 tokens) dentro de una unica GPU de 16 GiB, como una RTX 5070 Ti. Para ello combina una ventana de atencion deslizante (SWA-2048) en proporcion 3:1 frente a atencion global NoPE, 52 capas, solo 2 cabezas KV, cuantizacion agresiva IQ3_XXS, cache KV en q4_0 y offload de token_embd.weight a CPU.
+Se trata de una build modificada: parte del modelo base meta-models/Muse-Glimmer-1.5-30B, aplica sobre él la cuantización de precisión mixta no uniforme de ISTA-DASLab y una ablación quirúrgica de capas (20 a 40) tomada de la variante abliterated de huihui-ai. El resultado es un modelo de aproximadamente 27.850 millones de parámetros de pesos (según metadatos del Hub) orientado a despliegue en una sola GPU de 16 GiB con contexto de 131.072 tokens.
 
-Es relevante ahora porque muestra una receta reproducible de "sovereign edge": inferencia de un modelo grande, con capacidad de vision y decodificacion especulativa, en hardware de consumo/borde de 16 GiB, evitando los requisitos de memoria de las versiones sin cuantizar. La licencia es Apache 2.0 y el paquete es compatible con llama.cpp.
+Es relevante para desarrolladores que necesitan servir un modelo de 30B con contexto largo en hardware de gama de consumo o profesional de gama media (por ejemplo, una RTX 5070 Ti), añadiendo decodificación especulativa DFlash-2 para acelerar la inferencia y un proyector multimodal para capacidades de visión.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de 52 capas con atencion hibrida: SWA-2048 frente a atencion global NoPE en proporcion 3:1; 2 cabezas KV |
-| Parametros totales | 27.854.794.240 (aprox. 27,85B segun metadatos del Hub) |
-| Parametros activos | no disponible (no es un modelo MoE segun la informacion disponible) |
-| Longitud de contexto | 131.072 tokens (128K), segun receta de llama-server |
-| Tipos de cuantizacion | IQ3_XXS (GSQ-RCO, precision mixta no uniforme) para el modelo principal; Q4_K para el drafter; Q8_0 para el mmproj; cache KV en q4_0 |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | Transformer con atención híbrida: 52 capas con esquema 3:1 de SWA-2048 a Global NoPE, 2 cabezas KV |
+| Parametros totales | 27.854.794.240 (según metadatos del Hub) |
+| Parametros activos | No aplica (no es MoE según la información disponible) |
+| Longitud de contexto | 131.072 tokens (128K) |
+| Tipos de cuantizacion | Modelo principal: GSQ-RCO IQ3_XXS; borrador especulativo: Q4_K; proyector multimodal: Q8_0; caché KV: q4_0 |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (compatible con llama.cpp) |
+| Formato de pesos | GGUF (llama.cpp), safetensors en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer de 52 capas con un esquema de atencion hibrido: en proporcion 3:1 alterna atencion con ventana deslizante de 2048 tokens (SWA-2048) frente a atencion global sin codificacion posicional (NoPE) y con solo 2 cabezas KV. Este diseno reduce drásticamente la memoria de cache KV y permite castigar el contexto sin agotar la VRAM (la propia model card proclama que llega a 131.072 tokens en un solo GPU de 16 GiB combinado con cache KV q4_0 y offload del embebido de tokens a CPU).
+La arquitectura es un transformer de 52 capas con un patrón de atención híbrido 3:1: tres capas de ventana deslizante (SWA-2048) por cada capa de atención global sin codificación posicional (Global NoPE). Utiliza 2 cabezas KV. Esta combinación reduce el coste de memoria de la caché KV a contexto largo, permitiendo servir 131.072 tokens con caché en q4_0 dentro de una GPU de 16 GiB.
 
-El diferenciador de esta publicacion es el procesado posterior: sobre la cuantizacion GSQ-RCO IQ3_XXS de ISTA-DASLab se aplica una ablacion quirurgica (abliteration) restringida a las capas 20 a 40, usando el parche de huihui-ai (patch-unsloth-all) sobre attn_output y ffn_down. La intencion declarada es eliminar el exceso de rechazo conservando las capas iniciales de sintaxis y representacion y la calibracion de salida de las capas finales. No se ha detallado en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
+El paquete aplica dos transformaciones sobre el modelo base. Por un lado, la cuantización GSQ-RCO IQ3_XXS de ISTA-DASLab, que emplea precisión mixta no uniforme con calibración imatrix. Por otro, una ablación quirúrgica de capas intermedias (20 a 40) tomada de la variante abliterated de huihui-ai, aplicada con el patch-unsloth-all sobre attn_output y ffn_down estrictamente en ese rango de capas, preservando las capas tempranas de sintaxis y representación y las finales de calibración de salida. No se especifican en la información disponible los datos de entrenamiento originales del modelo base (número de tokens, composición del dataset, uso de RLHF o DPO).
 
 ## Capacidades
 
-- Generacion de texto conversacional (pipeline text-generation, tag conversational).
-- Razonamiento de contexto largo: ventana de 128K tokens con atencion hibrida SWA/global.
-- Capacidades multimodales de vision: el paquete incluye mmproj Q8_0 para modelos con proyector multimodal.
-- Decodificacion especulativa: incluye drafter DFlash-2 (Q4_K) para acelerar la generacion en llama.cpp.
-- Compatibilidad con llama.cpp/llama-server (--jinja, flash-attn).
-- Compatibilidad con endpoints (tag endpoints_compatible).
-- Idioma: ingles.
-- Efecto de la ablacion: reduccion de la reticencia a responder (over-refusal) en el rango de capas 20 a 40.
-- No disponible: soporte explicito de tool calling/function calling o de agentes multi-paso.
+- Generación de texto conversacional en inglés.
+- Razonamiento matemático: la model card reporta MATH-500 nivel 4-5 con un 78,24% (205/262) y AIME 2024/2025 con un 46,67% (28/60) en el contexto de la configuración Hydra Tier-3.
+- Generación de código: LCB v5/v6 con un 44,74% (153/342) y LCB-40 con 19/40 en la configuración con decodificación especulativa.
+- Contexto largo verificado: RULER 16K con 100/100.
+- Capacidades de visión mediante el proyector multimodal Q8_0 (mmproj).
+- Decodificación especulativa DFlash-2 mediante el borrador Q4_K incluido, con parámetros --spec-draft-n-max 8..15 y block_size=16.
+- Modo de razonamiento multimodelo orquestado: la model card describe su uso como "Math Authority" en un sistema Hydra de cuatro niveles, con una precisión de 492/912 (53,95%) en un conjunto de evaluación de 912 casos.
+- Comportamiento sin rechazo excesivo (over-refusal) gracias a la ablación de capas 20 a 40.
+- Compatibilidad con endpoints (tag endpoints_compatible) y con el formato de plantillas Jinja (--jinja).
 
 ## Casos de uso
 
-- Asistente conversacional en borde con 128K de contexto: desplegar en una sola GPU de 16 GiB con el comando proporcionado (llama-server con -c 131072), util para agentes que mantienen historia extensa sin dividir la conversacion.
-- Procesamiento de documentos largos: analisis de contratos, informes o ficheros de codigo de decenas de miles de tokens gracias a la ventana completa de 131.072 tokens.
-- Inferencia con vision (multimodal): al incluir mmproj Q8_0, permite tareas de inspeccion de imagenes o respuestas sobre capturas dentro del mismo paquete.
-- Aceleracion con decodificacion especulativa: usar el drafter DFlash-2 Q4_K en llama-server (-md) para reducir latencia por token en entornos interactivos.
-- Evaluacion de "sovereign edge": despliegue self-hosted sin dependencias de nube en hardware de consumo, adecuado para equipos de investigacion que quieran medir el compromiso entre cuantizacion IQ3_XXS y calidad.
-- Punto de partida para fine-tuning o estudios de abliteration: la receta de ablacion en capas 20 a 40 es reproducible y sirve como referencia para experimentos sobre over-refusal.
-- Prototipado de asistentes en ingles en GPU unica: como alternativa cuantizada de bajo coste frente a modelos de 30B completos.
+- Servicio de inferencia local de un modelo de 30B con 128K de contexto en una sola GPU de 16 GiB: el paquete IQ3_XXS más la caché KV q4_0 y el token_embd en CPU permite servir contexto completo en una RTX 5070 Ti, útil para análisis de documentos largos en entornos sin clúster.
+- Asistente de razonamiento matemático: los resultados reportados en MATH-500 y AIME lo hacen adecuado para tutoría o resolución de problemas de competición, especialmente integrado como componente "Math Authority" en pipelines de agentes.
+- Generación de código asistida con decodificación especulativa: usar el borrador DFlash-2 para reducir latencia (1,70× tok/s y -49,1% de energía según el autor) en entornos interactivos de autocompletado o revisión de código.
+- Análisis multimodal de documentos e imágenes: el proyector mmproj Q8_0 permite pasar imágenes al modelo junto con texto para tareas de descripción, extracción o pregunta-respuesta sobre capturas.
+- Evaluación de seguridad y red-teaming: la ablación de sobre-rechazo hace que el modelo responda a peticiones que otros modelos rechazan, útil para estudiar comportamiento de modelos sin capa de negativa, con las advertencias de seguridad correspondientes.
+- Orquestación multi-agente con contexto largo: los 131.072 tokens y la compatibilidad con tool calling (según tags de pipeline conversacional y compatibilidad con endpoints) permiten mantener historiales largos de varios agentes en un mismo proceso llama-server.
+- Investigación sobre cuantización de precisión mixta: servir el modelo y medir calidad frente al original permite estudiar el impacto de GSQ-RCO IQ3_XXS en tareas de razonamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye cifras de MMLU, HumanEval, GSM8K ni otras evaluaciones, ni del drafter DFlash-2.
+| Benchmark | Resultado | Contexto |
+|---|---|---|
+| MATH-500 nivel 4-5 | 78,24% (205/262) | Configuración Hydra Tier-3 con DFlash-2 |
+| AIME 2024/2025 | 46,67% (28/60) | Configuración Hydra Tier-3 con DFlash-2 |
+| LCB v5/v6 | 44,74% (153/342) | Configuración Hydra Tier-3 con DFlash-2 |
+| LCB-40 | 19/40 (vs 16/40 sin especulación) | Con DFlash-2 Q4_K |
+| RULER 16K | 100/100 | Contexto largo |
+| Conjunto sellado 912 casos | 492/912 (53,95%) | Modelo + DFlash-2 como autoridad matemática |
+| Velocidad con DFlash-2 | 103,5 → 175,7 tok/s (1,70×) | RTX con NVML, block_size=16, spec-draft-n-max 8..15 |
+| Energía con DFlash-2 | 1.056,2 → 537,7 J (-49,1%) | Medición NVML |
+| Eficiencia energética | 2,31× corr/kJ | Medición NVML |
 
 ## Requisitos de hardware
 
-- VRAM recomendada: una GPU de 16 GiB, como las indicadas en la model card (1 x RTX 5070 Ti); el modelo principal ocupa 12,63 GB (11,76 GiB) en IQ3_XXS, el drafter 1,88 GB (1,75 GiB) y el mmproj 2,06 GB (1,91 GiB).
-- Configuracion de contexto: 131.072 tokens en 16 GiB con cache KV q4_0 y -ot token_embd.weight=CPU.
-- Caben en consumer GPU: si, en una tarjeta de 16 GiB; para contexto maximo puede requerir offload del embebido a CPU.
-- Opciones de despliegue: llama.cpp/llama-server (comando incluido en la model card con --flash-attn on, -ngl 999, --jinja). No se documentan otras opciones en la informacion disponible.
-- Latencia y throughput: no disponibles; el drafter DFlash-2 esta pensado para reducir latencia mediante decodificacion especulativa.
+- VRAM estimada: aproximadamente 16 GiB para el paquete completo con contexto de 131.072 tokens, caché KV q4_0 y token_embd en CPU (configuración validada por el autor en una RTX 5070 Ti de 16 GiB).
+- GPU recomendadas: RTX 5070 Ti (16 GiB) como mínimo validado; tarjetas de 24 GiB (RTX 4090, RTX 3090) o superiores (A100, H100) ofrecen margen para cache en RAM o mayor precisión de caché KV.
+- Cabe en GPU de consumo: sí, en tarjetas de 16 GiB o más con la receta recomendada; por debajo de 16 GiB habría que reducir contexto o mover más pesos a CPU.
+- Opciones de despliegue: llama.cpp con llama-server (receta proporcionada por el autor), con soporte de decodificación especulativa (--spec-type draft-dflash), --flash-attn on, --jinja y proyector multimodal (--mmproj).
+- Latencia y throughput estimados: 175,7 tok/s con DFlash-2 frente a 103,5 tok/s sin especulación, según la model card, en una GPU con medición NVML.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| GZ-Muse-Glimmer-30B-GGUF (este) | 27,85B | 131.072 tokens | IQ3_XXS + DFlash-2 Q4_K + mmproj Q8_0 | Apache 2.0 | Abliterated L20-40, 52 capas, 2 KV heads |
-| ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF | 30B (aprox. segun nombre) | 131.072 tokens aprox. | GSQ-RCO | no disponible | Cuantizacion original sin abliteration |
-| huihui-ai/Huihui-Muse-Glimmer-1.5-30B-abliterated-GGUF | 30B (aprox. segun nombre) | no disponible | GGUF abliterated | no disponible | Abliteration en todas las capas (patch-unsloth-all) |
-| meta-models/Muse-Glimmer-1.5-30B | 30B (aprox. segun nombre) | no disponible | pesos base | Apache 2.0 | Modelo base sin cuantizar |
-
-Los datos de determinados campos de los modelos comparables no estan disponibles en la informacion proporcionada; no se dispone de benchmarks comparativos.
+| gzmo/GZ-Muse-Glimmer-30B-GGUF | ~27,85B | 131.072 | Apache 2.0 | GGUF | Ablación L20–L40, DFlash-2 y mmproj incluidos |
+| ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF | ~27,85B | No disponible | Apache 2.0 | GGUF | Mismo modelo base, sin ablación; origen de la cuantización GSQ-RCO |
+| huihui-ai/Huihui-Muse-Glimmer-1.5-30B-abliterated-GGUF | ~27,85B | No disponible | No disponible | GGUF | Variante abliterated completa, origen del patch L20–L40 |
+| meta-models/Muse-Glimmer-1.5-30B | ~27,85B | No disponible | Apache 2.0 | safetensors | Modelo base original sin cuantizar ni modificar |
 
 ## Limitaciones y advertencias
 
-- La abliteration en capas 20 a 40 altera los pesos para reducir rechazos; puede aumentar la probabilidad de respuestas inapropiadas o no alineadas con politicas de seguridad.
-- Modelo solo en ingles: el rendimiento en castellano no esta garantizado ni evaluado.
-- Cuantizacion IQ3_XXS muy agresiva: perdida potencial de calidad frente a pesos en BF16/FP16; no hay benchmarks publicados que cuantifiquen la degradacion.
-- Riesgo de alucinacion inherente a modelos de lenguaje; no consta informacion sobre mitigaciones.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo deriva de un modelo base y de cuantizaciones intermedias cuyos terminos deben verificarse.
-- Sin datos de tool calling, agentes ni rendimiento de contexto largo medido; las afirmaciones de 128K en 16 GiB provienen de la receta de despliegue del autor.
-- Repositorio recien creado (0 descargas, 0 likes) en la fecha de consulta; soporte y mantenimiento no garantizados.
+- Solo soporta inglés; no se declara soporte multilingüe en los metadatos.
+- La ablación de capas 20 a 40 elimina el comportamiento de rechazo en algunos dominios, lo que puede producir respuestas a solicitudes sensibles; no es adecuado para despliegues sin filtros de seguridad adicionales.
+- La cuantización IQ3_XXS es agresiva (3 bits por parámetro en peso efectivo); puede degradar el rendimiento en tareas de razonamiento complejo respecto al modelo en precisión completa o Q4/Q8.
+- La decodificación especulativa DFlash-2 depende de una versión concreta de llama.cpp (llama-qwen4) con --spec-draft-n-max; en versiones distintas puede haber incompatibilidades o cambios de parámetros.
+- La model card no detalla datos de entrenamiento ni sesgos conocidos del modelo base; se debe asumir riesgo de alucinación típico de modelos de 30B sin RLHF documentado.
+- Los benchmarks reportados corresponden a configuraciones específicas (Hydra Tier-3, conjuntos sellados propios) no reproducibles de forma independiente; no equivalen a evaluaciones estándar aisladas del modelo.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la ablación introduce cambios funcionales no presentes en el modelo base; se recomienda revisar las condiciones del repositorio de huihui-ai.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/gzmo/GZ-Muse-Glimmer-30B-GGUF
-- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Cuantizacion GSQ-RCO: https://huggingface.co/ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF
-- Abliterated de referencia: https://huggingface.co/huihui-ai/Huihui-Muse-Glimmer-1.5-30B-abliterated-GGUF
-- GZMO Lab: https://www.gzmo.at
+- Página del modelo: https://huggingface.co/gzmo/GZ-Muse-Glimmer-30B-GGUF
+- Modelo base original: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
+- Cuantización GSQ-RCO de ISTA-DASLab: https://huggingface.co/ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF
+- Variante abliterated de huihui-ai: https://huggingface.co/huihui-ai/Huihui-Muse-Glimmer-1.5-30B-abliterated-GGUF
+- GitHub del autor: https://github.com/maximilianwruhs-cyber/gzmo-foundry
+- Página del laboratorio: https://www.gzmo.at
+- Space interactivo del autor: https://huggingface.co/spaces/gzmo/sovereign-edge-pareto-showcase
+- Perfil en X: https://x.com/MaxMohnfeld
+- Ko-fi del autor: https://ko-fi.com/gzmo_ai

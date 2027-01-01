@@ -2,103 +2,92 @@
 
 ## Resumen
 
-Qwen3.8-9B-Distill-GGUF es la version cuantizada en formato GGUF del modelo multimodal empero-ai/Qwen3.8-9B-Distill, publicada por ggufvault el 29 de diciembre de 2026. El modelo resuelve el problema de desplegar localmente un modelo de 9.650 millones de parametros con capacidad de vision, razonamiento y llamada a funciones sin necesidad de GPUs de datacenter, gracias a cuantizaciones estaticas K-Quant (Q8_0, Q6_K, Q5_K_M y Q4_K_M) generadas con llama.cpp.
+Qwen3.8-9B-Distill-GGUF es un repositorio de cuantizaciones GGUF publicadas por ggufvault a partir del modelo empero-ai/Qwen3.8-9B-Distill, un modelo multimodal de 9,65B parametros derivado de Qwen/Qwen3.5-9B mediante destilacion. El paquete incluye pesos estaticos en formato K-Quant (Q8_0, Q6_K, Q5_K_M y Q4_K_M) generados con llama.cpp, ademas de ficheros mmproj para el codificador visual, pensados para su ejecucion local en llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
 
-La arquitectura declarada es Qwen3_5ForConditionalGeneration, con 9.197.093.888 parametros en los metadatos del Hub y 9,65B indicados en la model card, en la linea evolutiva de Qwen/Qwen3.5-9B. La ficha tecnica del modelo base reporta mejoras significativas en MMLU respecto al Qwen3.5-9B de origen (+0,205 en exact-match flexible en modo cadena de pensamiento), manteniendo un rendimiento casi identico en GSM8K. Es relevante ahora porque combina multimodalidad, etiquetas think de razonamiento y function calling en un paquete que cabe en equipos de consumo.
+El modelo resuelve el acceso a un modelo de 9B con vision, razonamiento y function calling en equipos de consumo, sin necesidad de convertir pesos ni preparar el pipeline manualmente. Su relevancia actual estriba en que mantiene razonamiento tipo cadena de pensamiento y soporte de herramientas sobre una arquitectura multimodal de menos de 10B parametros, con licencia Apache 2.0, lo que facilita su integracion en produccion y su uso en entornos con recursos limitados.
 
-La licencia Apache 2.0 facilita su uso comercial. El unico idioma oficialmente declarado es el ingles.
+Los metadatos del Hub indican 9.197.093.888 parametros, un repositorio de 22,6 GB, 862 descargas y 1 like en el momento de la consulta. La model card declara 9,65B parametros y arquitectura Qwen3_5ForConditionalGeneration.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3_5ForConditionalGeneration (multimodal image-text-to-text) |
-| Parametros totales | 9,65B (9.197.093.888 en metadatos del Hub) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Qwen3_5ForConditionalGeneration (transformer multimodal, texto + vision; la model card la etiqueta como Qwen3_5ForConditionalGeneration) |
+| Parametros totales | 9,65B (model card); 9.197.093.888 en metadatos del Hub |
+| Parametros activos | no disponible (no se declara que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (K-Quants estaticos); versiones IQ4_NL, IQ4_XS, IQ3_M en el repo i1-GGUF |
-| Idiomas soportados | en (ingles) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp), con mmproj para vision; safetensors no disponible en este repo |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (K-Quant estaticos); IQ4_NL, IQ4_XS, IQ3_M en repositorio i1-GGUF separado |
+| Idiomas soportados | en (segun model card y metadatos) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (llama.cpp), con ficheros mmproj para vision |
 
 ## Arquitectura y entrenamiento
 
-El modelo empaqueta la arquitectura Qwen3_5ForConditionalGeneration, propia de la familia Qwen3.5 orientada a comprension de imagenes y texto, e incluye un proyector multimodal (mmproj) necesario para procesar entradas visuales. El chat template usa ChatML con soporte de etiquetas think y llamada a herramientas, con tokens de parada `<|im_end|>` y `<|im_start|>`. Se trata de un modelo destilado respecto a Qwen/Qwen3.5-9B: la model card de empero-ai compara directamente las metricas previas y posteriores a la destilacion.
+El modelo base es empero-ai/Qwen3.8-9B-Distill, que procede de Qwen/Qwen3.5-9B. La model card de la cuantizacion identifica la arquitectura como Qwen3_5ForConditionalGeneration y el pipeline como image-text-to-text, con soporte de imagenes y videos mediante tokens de vision (`<|vision_start|>`, `<|image_pad|>`, `<|video_pad|>`, `<|vision_end|>`), plantilla de chat ChatML compatible con modo de razonamiento (etiquetas think) y con invocacion de herramientas.
 
-Los detalles de datos de entrenamiento del modelo base no se publican en la informacion disponible (numero de tokens, composicion de dataset, uso de RLHF o DPO). Lo que si esta documentado es el corpus de calibracion usado para cuantizar: GGUFVault v6 Hybrid, que combina `Bartowski calibration_datav5.txt`, OpenHermes-2.5, GSM8K y python_code_instructions_18k_alpaca, con especial enfasis en chat multi-turno, function calling, cadena de pensamiento matematica y fragmentos de codigo. Las cuantizaciones se generan con el metodo estatico K-Quant de llama.cpp.
+No se han detallado en la informacion proporcionada los datos de entrenamiento del modelo base (numero de tokens, composicion del corpus, uso de RLHF o DPO), ni innovaciones concretas como decodificacion especulativa o atencion lineal. La cuantizacion se genero con llama.cpp mediante convertidores K-Quant estaticos y una calibracion denominada `bartowski_v6` (GGUFVault v6 Hybrid), compuesta por `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`, con el objetivo de cubrir chat multi-turno, tool calling, razonamiento matematico y codigo.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno con plantilla ChatML.
-- Razonamiento con cadenas de pensamiento explicitas (etiquetas think) inducidas en el prompt.
-- Comprension de imagenes y texto (pipeline image-text-to-text, con soporte de `<|vision_start|>`, `<|image_pad|>` y `<|vision_end|>` en el chat template).
-- Soporte declarado de `video` en el chat template mediante `<|video_pad|>`.
-- Function calling / tool calling mediante el bloque `<tool_call>` con JSON de nombre y argumentos.
-- Algebra y aritmetica de orientacion escolar: la destilacion conserva y mejora MMLU respecto al Qwen3.5-9B base.
-- Capacidades de generacion de codigo presentes en el corpus de calibracion (python_code_instructions).
-- Flujo de trabajo de agentes multi-paso posible a traves del formato de llamada a herramientas.
-- Multilingue: no disponible (solo ingles declarado).
+- Generacion de texto y razonamiento en cadena de pensamiento (modo thinking, etiquetas think en la plantilla ChatML).
+- Comprension de imagenes y videos en entradas multimodales (image-text-to-text), con ficheros mmproj para el codificador visual.
+- Invocacion de funciones y herramientas (function calling / tool calling), con formato `<tool_call>` documentado en la model card.
+- Uso orientado a agentes y razonamiento multi-paso, segun el calibrado y los tags del autor (reasoning, function-calling).
+- Generacion de codigo (el calibrado incluye `python_code_instructions_18k_alpaca`) y resolucion de problemas matematicos (calibrado con `gsm8k`).
+- Conversacion multi-turno con plantilla ChatML y tokens de fin de turno `<|im_start|>` y `<|im_end|>`.
+- Soporte de idiomas: solo ingles declarado.
+- Compatible con endpoints y con despliegues en llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada en local: el modelo gestiona conversaciones multi-turno con ChatML y function calling, integrable con Ollama o llama.cpp para desplegar sin dependencia de nube.
-- Analisis de imagenes en escritorio (capturas, documentos escaneados, diagramas): el repo incluye mmproj y el pipeline es image-text-to-text, por lo que puede ejecutarse en LM Studio o Jan en un equipo con GPU de consumo.
-- Asistentes de codigo con tool calling en pipelines de CI/CD: el modelo emite bloques `<tool_call>` en JSON y admite razonamiento previo con etiquetas think, adecuado para orquestar acciones en repositorios.
-- Razonamiento matematico paso a paso: mantiene un rendimiento de 0,85-0,87 exact-match en GSM8K CoT, por lo que sirve como tutor o calculadora razonada para problemas de aritmetica.
-- Agentes conversacionales locales multietapa: al soportar function calling y razonamiento think, puede encadenar llamadas a herramientas en aplicaciones de escritorio con requisitos de privacidad.
-- Evaluacion educativa y QA sobre documentos visuales: uso en aplicaciones donde privacidad exige no enviar imagenes a un servicio externo, ejecutando el GGUF dentro de Open WebUI o LM Studio.
-- Despliegue en entornos de desarrollo sin GPU dedicada: las cuantizaciones Q4_K_M y Q5_K_M reducen el peso lo suficiente para correr por CPU con llama.cpp.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con plantilla ChatML y ventana de contexto no especificada pero suficiente para dialogos de varias rondas, manteniendo coherencia por el modo de razonamiento.
+- Asistente de accesibilidad con imagenes: al admitir entradas de imagen y video, permite describir capturas, diagramas o documentos escaneados integrado en flujos de asistencia a personas con discapacidad visual.
+- Automatizacion de tareas con herramientas: el soporte de function calling y `<tool_call>` lo hace adecuado para integrarse en agentes que consultan APIs, bases de datos o servicios externos dentro de un pipeline de automatizacion.
+- Generacion y revision de codigo en local: el calibrado con instrucciones de Python y el tamano de 9B permiten ejecutar un asistente de codigo en una una estacion de trabajo con una GPU consumer, revisando fragmentos o generando pruebas unitarias.
+- Razonamiento matematico en entornos educativos: el modo cadena de pensamiento y el calibrado con GSM8K permiten explicar paso a paso la resolucion de problemas de aritmetica y algebra.
+- Analisis de imagenes en pipelines de calidad: en inspeccion de productos o revision de documentos, el modelo puede recibir una imagen y devolver una descripcion estructurada o una alerta, ejecutandose en local para mantener la confidencialidad.
+- Asistente de investigacion semiautomatico: combinando vision y razonamiento, puede resumir figuras de articulos y responder preguntas sobre ellas dentro de una interfaz como Open WebUI.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles provienen del modelo base y estan copiados de la model card de empero-ai/Qwen3.8-9B-Distill:
+La model card incluye cifras del modelo base antes de cuantizar, copiadas de empero-ai/Qwen3.8-9B-Distill:
 
 | Tarea | Metrica | Qwen3.5-9B (base) | Qwen3.8-9B | Delta |
 |---|---|---:|---:|---:|
 | gsm8k_cot | exact_match (flexible) | 0,885 | 0,870 | -0,015 |
 | gsm8k_cot | exact_match (strict) | 0,875 | 0,850 | -0,025 |
-| mmlu (CoT, 57 asignaturas) | acc (flexible-extract) | 0,546 | 0,751 | +0,205 |
-| mmlu (CoT, 57 asignaturas) | acc (strict-match) | 0,251 | 0,511 | +0,260 |
+| mmlu (CoT, 57 materias) | acc (flexible-extract) | 0,546 | 0,751 | +0,205 |
+| mmlu (CoT, 57 materias) | acc (strict-match) | 0,251 | 0,511 | +0,260 |
 
-No hay benchmarks publicados especificos de las versiones GGUF cuantizadas (Q6_K, Q5_K_M, Q4_K_M) en la informacion disponible, por lo que cualquier medicion sobre las cuantizaciones debe considerarse no verificada.
+No se han publicado resultados de benchmarks propios para las cuantizaciones Q6_K, Q5_K_M o Q4_K_M en la informacion disponible, ni comparaciones con otros modelos de la misma categoria. La model card no detalla la metodologia de evaluacion del modelo base.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia con pesos de 16 bits: aproximadamente 19-20 GB, propio de un modelo de 9,65B parametros.
-- Cuantizacion Q8_0: alrededor de 10-11 GB de VRAM, encaja en RTX 3090, RTX 4080/4090 y en A10.
-- Cuantizacion Q6_K: alrededor de 7,5-8,5 GB, adecuada para RTX 4070 y tarjetas de 12 GB.
-- Cuantizacion Q5_K_M: alrededor de 6,5-7,5 GB, valida en RTX 4060 Ti 16 GB y 3060 12 GB.
-- Cuantizacion Q4_K_M: alrededor de 5,5-6,5 GB, viable en GTX 1660/RTX 3060 8 GB o incluso en modo parcialmente CPU offload.
-- La proyeccion visual (mmproj) anade un pequeno coste adicional de VRAM y esta disponible en el repo para llama.cpp/LM Studio.
-- Opciones de despliegue: llama.cpp (nativo), Ollama, LM Studio, Jan, Open WebUI, y por compatibilidad con `--jinja` tambien en runtimes con plantilla ChatML.
+- VRAM estimada para inferencia (9,65B parametros, sin contar el codificador visual): aproximadamente 10-11 GB en Q6_K, 8-9 GB en Q5_K_M y 7-8 GB en Q4_K_M, mas 1-2 GB adicionales para el mmproj y el contexto.
+- GPU recomendadas: A100, H100 o L40S para despliegues de alta concurrencia; RTX 4090 o RTX 3090 para uso individual con Q6_K o Q5_K_M.
+- Compatibilidad con GPU consumer: si, en tarjetas con 8 GB o mas (RTX 3060 12 GB, RTX 4070, RTX 4070 Ti, RTX 4080, RTX 4090) usando Q4_K_M o Q5_K_M; en 8 GB justos puede requerir descargar el mmproj solo cuando se use vision.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI; el repositorio esta preparado para ejecutarse con `--jinja` y con plantilla ChatML embebida en el GGUF.
 - Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento de referencia | Licencia | Disponibilidad |
-|---|---:|---|---|---|---|
-| ggufvault/Qwen3.8-9B-Distill-GGUF (este) | 9,65B | no disponible | MMLU CoT 0,751 (flex), GSM8K 0,870 | Apache 2.0 | GGUF en Hugging Face |
-| empero-ai/Qwen3.8-9B-Distill | 9,65B | no disponible | mismos valores (modelo base) | Apache 2.0 | Hugging Face (safetensors) |
-| Qwen/Qwen3.5-9B | 9B aprox. | no disponible | MMLU CoT 0,546 (flex), GSM8K 0,885 | Qwen (terminos propios) | Hugging Face |
-| ggufvault/Qwen3.8-9B-Distill-i1-GGUF | 9,65B | no disponible | IQ4_NL, IQ4_XS, IQ3_M | Apache 2.0 | Hugging Face |
+No se dispone de comparativas directas publicadas en la informacion disponible. La unica referencia interna es la del modelo base Qwen3.5-9B frente a Qwen3.8-9B en la tabla de benchmarks reflejada arriba: la destilacion mejora significativamente MMLU (+0,205 y +0,260 en las dos metricas) mientras reduce ligeramente GSM8K (-0,015 y -0,025). Para comparar con otros modelos de la misma categoria habria que consultar los benchmarks de Qwen3.5-9B y de otros modelos multimodales de aproximadamente 9-10B, que no se han proporcionado.
 
 ## Limitaciones y advertencias
 
-- Idiomas: la model card solo declara ingles. El rendimiento en castellano no esta evaluado y no debe asumirse.
-- Riesgo de alucinacion inherente a modelos destilados; la mejora en MMLU puede no trasladarse a dominios no cubiertos en calibracion.
-- La longitud de contexto no esta indicada en la informacion disponible, un dato critico antes de usarlo en produccion con documentos largos.
-- Las cifras de benchmarks publicadas corresponden al modelo base, no a las cuantizaciones GGUF. La cuantizacion Q4_K_M introduce degradacion adicional no cuantificada aqui.
-- Sesgos conocidos: no disponible en la informacion proporcionada.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base declara provenir de Qwen3.5-9B, cuyos terminos de licencia deberian revisarse antes de uso empresarial.
-- El chat template advierte mediante excepciones que los mensajes de sistema no pueden contener imagenes ni videos; hay que respetar esa restriccion al construir prompts.
-- La etiqueta de pipeline image-text-to-text exige un runtime que sepa cargar el mmproj; Ollama y llama.cpp lo soportan, pero no todas las herramientas lo hacen.
-- Calibracion: el corpus de calibracion no es especifico de vision ni multilingue, por lo que las cuantizaciones pueden comportarse peor en tareas visuales que en chat.
+- Sesgos conocidos: no se documentan sesgos especificos en la model card; al estar calibrado en ingles y con datos como OpenHermes y GSM8K, puede reflejar los sesgos de esos corpus.
+- Riesgo de alucinacion: como cualquier modelo generativo, puede producir respuestas plausibles pero incorrectas, especialmente en tareas visuales o de razonamiento encadenado sin verificacion externa.
+- Limitaciones de idioma: solo ingles declarado; el uso en castellano u otros idiomas no esta garantizado y puede degradar la calidad.
+- Limitaciones de contexto: la longitud de contexto no se especifica; para conversaciones largas o imagenes grandes conviene verificar el comportamiento con el runtime elegido.
+- Restricciones de licencia: Apache 2.0 permite uso comercial y modificacion siempre que se respete la atribucion correspondiente; conviene revisar tambien la licencia del modelo base empero-ai/Qwen3.8-9B-Distill y de Qwen/Qwen3.5-9B, ya que el paquete GGUF reempaqueta pesos derivados.
+- Al ser cuantizaciones K-Quant estaticas, los resultados pueden diferir de los benchmarks del modelo base; se recomienda evaluar la cuantizacion concreta (Q4_K_M, Q5_K_M, Q6_K) sobre el conjunto de tareas previsto antes de produccion.
+- El calibrado y el proceso de cuantizacion son ajenos al autor original; no hay confirmacion de que el modelo con las imagenes funcione igual que el modelo base antes de cuantizar.
 
 ## Enlaces
 
-- [Repositorio en Hugging Face: ggufvault/Qwen3.8-9B-Distill-GGUF](https://huggingface.co/ggufvault/Qwen3.8-9B-Distill-GGUF)
-- [Modelo base: empero-ai/Qwen3.8-9B-Distill](https://huggingface.co/empero-ai/Qwen3.8-9B-Distill)
-- [Linea evolutiva: Qwen/Qwen3.5-9B](https://huggingface.co/Qwen/Qwen3.5-9B)
-- [Variantes IQ: ggufvault/Qwen3.8-9B-Distill-i1-GGUF](https://huggingface.co/ggufvault/Qwen3.8-9B-Distill-i1-GGUF)
-- [Perfil del autor: ggufvault](https://huggingface.co/ggufvault)
-- [llama.cpp](https://github.com/ggml-org/llama.cpp)
+- Repositorio GGUF: https://huggingface.co/ggufvault/Qwen3.8-9B-Distill-GGUF
+- Repositorio i1-GGUF (IQ4_NL, IQ4_XS, IQ3_M): https://huggingface.co/ggufvault/Qwen3.8-9B-Distill-i1-GGUF
+- Organizacion ggufvault: https://huggingface.co/ggufvault
+- Modelo base: https://huggingface.co/empero-ai/Qwen3.8-9B-Distill
+- Modelo Qwen3.5-9B de Qwen: https://huggingface.co/Qwen/Qwen3.5-9B
+- llama.cpp: https://github.com/ggml-org/llama.cpp

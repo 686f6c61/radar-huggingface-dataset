@@ -2,87 +2,82 @@
 
 ## Resumen
 
-`mradermacher/lexi-1.6B-i1-GGUF` es un repositorio de cuantizaciones GGUF generadas por el usuario mradermacher a partir del modelo base `Reallexi-llc/lexi-1.6B`. El repositorio no contiene pesos nuevos ni un modelo entrenado desde cero: es un conjunto de ficheros derivados del modelo original en formato GGUF, listos para su uso con motores de inferencia compatibles con llama.cpp, como Ollama o llama-server.
+Lexi 1.6B en formato GGUF i1 es una cuantizacion del modelo base Reallexi-llc/lexi-1.6B publicada por mradermacher. Se trata de un modelo conversacional orientado a generacion de texto en ingles, con 1.637.309.952 parametros en precision completa, distribuido en 25 variantes GGUF con cuantizacion de tipo imatrix (i1) que abarcan desde IQ1_S (0,6 GB) hasta Q6_K (1,4 GB).
 
-La relevancia de este repositorio es puramente operativa: permite ejecutar el modelo original en hardware moderado o en CPU mediante cuantizacion de 8 a 1 bit, reduciendo el espacio en disco y la VRAM necesaria. El nombre indica un tamano de aproximadamente 1,6 mil millones de parametros, aunque los metadatos del Hub informan de 1.093.290 parametros de pesos completos, dato que no es coherente con la nomenclatura y no permite confirmar el tamano real.
+El repositorio resuelve un problema practico: permitir la ejecucion del modelo en hardware de consumo mediante llama.cpp y derivados (Ollama, LM Studio, etc.), manteniendo la calidad de los pesos originales en la medida de lo posible gracias al uso de una matriz de importancia (imatrix) en el proceso de cuantizacion. La model card emplea etiquetas HTML comentadas que indican version de cuantizacion 2 y conversion desde formato Hugging Face.
 
-No se dispone de informacion sobre la arquitectura, el proceso de entrenamiento, los idiomas soportados ni la licencia del modelo base, por lo que esta ficha refleja unicamente lo que consta en los metadatos y en la model card del repositorio.
+Es relevante porque el modelo base es pequeno (1,6B parametros) y su cuantizacion consigue pesos inferiores a 1,5 GB incluso en Q6_K, lo que permite desplegarlo en portatiles y GPUs de gama media con poca VRAM. El autor mantiene una practica habitual de publicar quants de forma sistematica y ofrece tanto quants estaticos como la variante imatrix aqui descrita.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | no disponible |
-| Parametros totales | aproximadamente 1,6B segun el nombre; metadatos del Hub: 1.093.290 (incoherente) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Parametros totales | 1.637.309.952 |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF: IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, Q2_K, Q2_K_S, IQ4_XS, small-IQ4_NL, Q3_K_S, Q3_K_M, Q3_K_L, Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, Q3_K_S, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, IQ4_NL, Q4_0, Q4_K_S, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K (todos i1, con imatrix) |
+| Idiomas soportados | ingles (segun la model card del modelo base) |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (repo de cuantizaciones derivado de `Reallexi-llc/lexi-1.6B`, convertido desde HF) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion disponible sobre la arquitectura del modelo base `Reallexi-llc/lexi-1.6B`: no se indica si es un transformer denso, MoE, SSM o hibrido, ni el numero de capas, atencion ni dimensiones del modelo. Tampoco se documentan los datos de entrenamiento, el numero de tokens, la composicion del dataset ni si se aplico RLHF, DPO u otra tecnica de alineacion.
+Los metadatos disponibles no detallan la arquitectura del modelo base. La model card del repositorio cuantizado indica que se ha convertido desde formato Hugging Face (convert_type: hf) y cuantizado con version 2, con tensor quantisation activada y uso de imatrix. El modelo base es Reallexi-llc/lexi-1.6B, etiquetado como conversacional (conversational) y en ingles.
 
-El unico detalle tecnico verificable es el proceso de cuantizacion: los comentarios de la model card indican `quantize_version: 2`, `output_tensor_quantised: 1`, `convert_type: hf` y el uso de cuantizaciones ponderadas con matriz de importancia (`weighted/imatrix quants`), que es la tecnica estandar de llama.cpp para generar cuantizaciones de baja precision (IQ1 a Q6_K) preservando mejor la calidad en las capas mas sensibles. El repositorio incluye variantes desde ~1,5-2 bits hasta 6 bits, lo que permite elegir el compromiso entre tamano y calidad.
+No hay informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, si se emplearon tecnicas de RLHF o DPO, ni sobre innovaciones tecnicas especificas. Tampoco se indica el tamano de la ventana de contexto ni la arquitectura subyacente (transformer, MoE, SSM o hibrido).
 
 ## Capacidades
 
-- Generacion de texto en el modelo base, en la medida en que la conversacion GGUF lo soporta; no se especifica ninguna capacidad concreta.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni de razonamiento multi-paso.
-- No se documenta capacidad multilingue.
-- No se documenta modo thinking, vision, audio ni otras capacidades especiales.
-- Ejecucion local con llama.cpp, Ollama y otros motores compatibles con GGUF.
+- Generacion de texto en ingles (tag conversational en el repositorio).
+- Uso conversacional multi-turno, segun la etiqueta del modelo base.
+- Compatibilidad con endpoints (tag endpoints_compatible).
+- No hay informacion sobre soporte de tool calling, function calling, agentes, razonamiento multi-paso, matematicas, codigo, vision, audio ni modo thinking.
+- Capacidades multilingues no disponibles; la model card solo declara ingles.
 
 ## Casos de uso
 
-- Despliegue en portatil o mini-PC sin GPU: las cuantizaciones Q4_K_M o Q3_K_M de un modelo de ~1,6B caben en menos de 1 GB de RAM y permiten inferencia en CPU a velocidad interactiva, util para pruebas locales.
-- Prototipado de aplicaciones de chat offline: el repositorio ofrece el peso en formato listo para `llama-cli` o `ollama run` sin necesidad de convertir el modelo a GGUF.
-- Evaluacion rapida de un modelo candidato en un entorno de investigacion: las cuantizaciones de 4 bits permiten medir calidad y latencia antes de invertir en el modelo base en formato safetensors.
-- Integracion en aplicaciones de escritorio con requisitos minimos de almacenamiento: las variantes IQ2_M o IQ1_M reducen el fichero por debajo de ~1 GB, aptas para dispositivos con poco espacio.
-- Uso como componente de ejemplo en tutoriales y pruebas de integracion continua de motores GGUF: validar que llama.cpp carga y responde correctamente con un modelo de tamano pequeno.
-- Fine-tuning o distillation en etapas posteriores: no directamente sobre GGUF, pero el usuario puede descargar el modelo base y usar esta repo solo para validar el comportamiento de las cuantizaciones antes de ajustar.
+- Chat conversacional ligero en local: el modelo, con 1,6B parametros y pesos GGUF de 1,1 GB en Q4_K_M, puede ejecutarse en portatiles y usarse como asistente conversacional en ingles sin conexion a internet.
+- Prototipado rapido de aplicaciones de NLP: por su tamano reducido permite iterar sobre prompts y flujos conversacionales en maquinas sin GPU dedicada, usando llama.cpp o Ollama.
+- Despliegue en entornos con restricciones de memoria: las variantes IQ2/IQ3 (0,6-0,9 GB) caben en dispositivos con menos de 1 GB de VRAM libre, utiles para demos o pruebas en movilidad.
+- Integracion como base para fine-tuning posterior: el formato GGUF tambien puede servir de referencia para evaluar el comportamiento del modelo antes de adaptarlo, aunque para entrenamiento se requeriria el modelo base en precision completa.
+- Evaluacion comparativa de tecnicas de cuantizacion: el repositorio incluye 25 variantes con distintos niveles de compresion, lo que permite medir el impacto de cada configuracion (IQ frente a Q) en perplejidad y calidad percibida.
+- Aplicaciones de generacion de texto en ingles en entornos educativos o de investigacion: al ser un modelo pequeno y de pesos ligeros, es adecuado para laboratorios que quieran reproducir experimentos sin grandes recursos de computo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye una grafica externa que compara perplejidad de distintos tipos de cuantizacion, pero no cifras de benchmarks del modelo base.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,5-0,8 GB para IQ2/IQ3, ~1,0-1,2 GB para Q4_K_M y ~1,5-1,8 GB para Q6_K, estimando un modelo de ~1,6B (cifras orientativas; el tamano real no esta confirmado).
-- GPU recomendadas: cualquier GPU con 2 GB o mas de VRAM, como GTX 1050 Ti, RTX 3050 o superiores. No es necesario A100 ni H100.
-- Cabe en consumer GPU: si, practicamente en cualquier GPU moderna (incluso integradas con 2 GB compartidos) y en CPU con 2-4 GB de RAM.
-- Opciones de despliegue: llama.cpp, Ollama, llama-server, Jan, KoboldCpp y cualquier runtime que acepte GGUF; tambien es posible con vLLM solo si se dispone de una conversion compatible, no confirmada en esta repo.
-- Latencia y throughput estimados: no disponibles. En una GPU consumer moderna se espera un throughput alto para 1,6B en Q4_K_M (del orden de decenas a cientos de tokens por segundo), pero no hay mediciones publicadas en la informacion disponible.
+- VRAM estimada: segun el tamano del fichero GGUF, aproximadamente 0,6 GB para IQ1/IQ2, 0,8-1,0 GB para IQ3/Q3, 1,0-1,2 GB para Q4, 1,3 GB para Q5 y 1,4 GB para Q6_K, mas overhead de contexto.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna con 2 GB o mas de VRAM (por ejemplo GTX 1650, RTX 3060, RTX 4090). Tambien es viable en CPU.
+- GPU recomendadas: no se especifican; por el tamano, una RTX 3060 o superior ofrecera holgura. En entornos de servidor, A100 o H100 no son necesarias y estarian infrautilizadas.
+- Opciones de despliegue: llama.cpp (nativo para GGUF), Ollama, LM Studio, y cualquier runtime compatible con GGUF. El tag endpoints_compatible sugiere compatibilidad con servidores de inferencia tipo TGI o vLLM adaptados.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No hay datos suficientes para establecer una comparativa rigurosa: no se conocen parametros reales, arquitectura ni licencia del modelo base. Como referencia de categoria, los modelos de ~1,5-2B en GGUF (por ejemplo Qwen2.5-1.5B-Instruct, Llama-3.2-1B-Instruct o SmolLM2-1.7B-Instruct) presentan tamanos y cuantizaciones similares, pero no se dispone de resultados comparativos.
-
-| Modelo | Parametros | Contexto | Licencia | Formato GGUF |
-|---|---|---|---|---|
-| lexi-1.6B (este repo) | ~1,6B (no confirmado) | no disponible | no disponible | si |
-| Qwen2.5-1.5B-Instruct | 1,5B | 32K | Apache-2.0 | si |
-| Llama-3.2-1B-Instruct | 1,2B | 128K | Llama 3.2 Community License | si |
-| SmolLM2-1.7B-Instruct | 1,7B | 8K | Apache-2.0 | si |
-
-La comparativa anterior es meramente estructural, ya que no existen datos de rendimiento ni de licencia para el modelo aqui tratado.
+No disponible. La informacion proporcionada no incluye modelos comparables ni datos de rendimiento que permitan establecer una comparativa fiable.
 
 ## Limitaciones y advertencias
 
-- No se ha publicado licencia: no se recomienda su uso comercial ni en produccion sin confirmar primero los terminos del modelo base `Reallexi-llc/lexi-1.6B`.
-- Los metadatos del Hub (1.093.290 parametros de pesos completos) no son coherentes con el nombre `1.6B` ni con los tamanos de cuantizacion habituales; conviene verificar el modelo base antes de asumir prestaciones.
-- No hay informacion sobre sesgos, idiomas, contexto ni riesgo de alucinacion; al ser un modelo pequeno y sin datos de evaluacion, el riesgo de alucinacion y de errores facticos es alto.
-- El repositorio tiene 0 descargas y 0 likes, lo que impide validar la calidad o la integridad del proceso de cuantizacion por parte de la comunidad.
-- Las cuantizaciones de 1 y 2 bits (IQ1_S, IQ1_M, IQ2_S) degradan notablemente la calidad; se recomienda Q4_K_M o superiores para uso general.
-- La inferencia con llama.cpp sobre CPU puede ser lenta en dispositivos antiguos; solo apta para uso interactivo en hardware moderno.
-- No se documenta el contexto maximo, por lo que no se debe asumir una ventana de contexto superior a la del modelo base sin verificarla.
+- La licencia no esta disponible en los metadatos: antes de usar el modelo en produccion o comercialmente hay que consultar la licencia del modelo base (Reallexi-llc/lexi-1.6B).
+- Solo se declara soporte de ingles; su uso en castellano u otros idiomas no esta verificado y probablemente sea deficiente.
+- Las cuantizaciones de baja precision (IQ1, IQ2, Q2_K_S) degradan notablemente la calidad; la propia model card las describe como "for the desperate" o "very low quality".
+- No hay informacion sobre sesgos, riesgo de alucinacion ni datos de entrenamiento; al tratarse de un modelo pequeno, es esperable una mayor tasa de errores facticos que en modelos de mayor tamano.
+- La longitud de contexto no esta disponible, lo que limita planificar aplicaciones que requieran ventanas largas.
+- El repositorio es una cuantizacion de terceros (mradermacher), no el modelo original; para trazabilidad conviene contrastar con el repositorio del modelo base.
+- El tag endpoints_compatible indica compatibilidad con endpoints, pero no se garantiza el soporte de tool calling ni de agentes.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mradermacher/lexi-1.6B-i1-GGUF
+- Repositorio GGUF i1: https://huggingface.co/mradermacher/lexi-1.6B-i1-GGUF
 - Modelo base: https://huggingface.co/Reallexi-llc/lexi-1.6B
-- llama.cpp: https://github.com/ggml-org/llama.cpp
-- Ollama: https://ollama.com
+- Quants estaticos: https://huggingface.co/mradermacher/lexi-1.6B-GGUF
+- Pagina de resumen de descargas: https://hf.tst.eu/model#lexi-1.6B-i1-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica de perplejidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- nethype GmbH: https://www.nethype.de/

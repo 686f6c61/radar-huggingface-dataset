@@ -2,96 +2,98 @@
 
 ## Resumen
 
-Mistral-7B-Instruct-v0.3-QC es una distribucion cuantizada y empaquetada para NPU de Qualcomm Hexagon del modelo Mistral-7B-Instruct-v0.3 de Mistral AI, publicada por Xylolabs. El paquete contiene binarios de contexto QNN (Qualcomm Neural Network) que se ejecutan mediante ONNX Runtime con el backend onnxruntime-qnn sobre aceleradores Hexagon HTP, en lugar de los pesos habituales en formato safetensors o GGUF.
+Mistral-7B-Instruct-v0.3-QC es una cuantización de Mistral-7B-Instruct-v0.3 (desarrollado originalmente por Mistral AI) publicada por Xylolabs y empaquetada como binarios de contexto QNN para la NPU Hexagon de Qualcomm. El objetivo es ejecutar un modelo de 7.000 millones de parámetros en dispositivos con acelerador Hexagon (plataforma QCS6490 DragonWing) mediante ONNX Runtime QNN, con pesos en precisión W4A16 y caché KV en UINT8.
 
-El modelo subyacente es un decoder transformer de 7.000 millones de parametros con atencion de consulta agrupada (GQA) y 32 capas, cuantizado en el esquema W4A16 con cache KV en UINT8 y una longitud de contexto de 1024 tokens. Resuelve el problema de desplegar un modelo de lenguaje de tamano 7B en hardware embebido de Qualcomm (por ejemplo, el SoC QCS6490) sin necesidad de GPU dedicada, a costa de reducir la ventana de contexto y la fidelidad numerica respecto al modelo original.
+El modelo conserva la arquitectura del original: un decoder transformer de 32 capas con Grouped Query Attention (GQA), cuantizado a 4 bits los pesos y 16 bits las activaciones. La ventana de contexto queda fijada en 1.024 tokens, una cifra notablemente inferior a los 32.768 tokens del modelo base, por las restricciones del runtime QNN y del hardware objetivo.
 
-Su relevancia es doble: por un lado, demuestra el flujo de trabajo de cuantizacion y compilacion para NPU con ONNX Runtime QNN; por otro, el propio autor advierte de un problema conocido y grave de calidad numerica en el QCS6490 (respuestas incorrectas y perdida de coherencia), lo que lo convierte en una referencia util pero todavia no apta para produccion.
+Su relevancia radica en que permite inferencia local en hardware de borde con NPU Qualcomm sin GPUs dedicadas, con un consumo de memoria de aproximadamente 452 MB en ejecución y una temperatura de 57,4 °C sobre el dispositivo de referencia. El repositorio ocupa 4,2 GB y se distribuye bajo licencia Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder con GQA (32 capas), formato QNN context binary |
-| Parametros totales | 7.000 millones (modelo base Mistral-7B-Instruct-v0.3) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 1024 tokens (`ctx_len=1024`) |
-| Tipos de cuantizacion | W4A16 (pesos de 4 bits, activaciones de 16 bits), cache KV en UINT8 |
-| Idiomas soportados | Ingles, frances, aleman, coreano |
+| Arquitectura | Transformer decoder de 32 capas con Grouped Query Attention (GQA) |
+| Parametros totales | 7.240 millones (heredados de Mistral-7B-Instruct-v0.3) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 1.024 tokens |
+| Tipos de cuantizacion | W4A16 (pesos 4 bits, activaciones 16 bits), cache KV en UINT8 |
+| Idiomas soportados | ingles, frances, aleman, coreano |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX / QNN context binaries (libreria onnxruntime; repo de 7,6 GB) |
-| Tamano de binario | 3,73 GB (AR=1) / 3,61 GB (AR=64) |
-| Modelo base | mistralai/Mistral-7B-Instruct-v0.3 (commit `c170c708c41d`) |
-| Pipeline | text-generation |
+| Formato de pesos | Binarios de contexto QNN / ONNX Runtime (`onnxruntime-qnn`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde integramente al modelo base: un transformer decoder de 32 capas con atencion de consulta agrupada (GQA), derivado de Mistral-7B-Instruct-v0.3 con commit fijado `c170c708c41d`. Sobre ese modelo, Xylolabs aplica cuantizacion W4A16 (pesos de 4 bits y activaciones de 16 bits), almacena la cache KV en UINT8 y compila los grafos a binarios de contexto QNN para el Hexagon HTP con una ventana fija de 1024 tokens.
+La arquitectura subyacente es Mistral-7B-Instruct-v0.3, un transformer decoder de 32 capas con GQA, entrenado por Mistral AI y posteriormente ajustado para instrucciones. Xylolabs no ha reentrenado el modelo: ha realizado una cuantización y conversión a binarios de contexto QNN optimizados para el Hexagon Tensor Processor (HTP v68) de la plataforma QCS6490 DragonWing.
 
-No se dispone en la informacion proporcionada de datos sobre el corpus de entrenamiento, el numero de tokens, la composicion del dataset ni la existencia de fases de RLHF o DPO, ni tampoco de innovaciones adicionales aplicadas en el proceso de cuantizacion. El changelog del 2026-12-29 indica que se reemplazaron los scripts `run_qnn_llm.py` y `qnn_multipd.py` sin modificar los pesos: si el NPU rechaza un fichero de pesos, los nuevos scripts terminan con error en lugar de bloquear la placa.
+La cuantización aplicada es W4A16, es decir, pesos en 4 bits y activaciones en 16 bits, con una caché KV de tipo UINT8 que reduce el consumo de memoria. El runtime esperado es ONNX Runtime con el backend `onnxruntime-qnn`. No se dispone de información sobre el dataset de cuantización, el proceso de calibración, ni sobre si se aplicaron técnicas de ajuste adicionales. El modelo base de Mistral integra atención con ventana deslizante y decodificación estándar autoregresiva; el paquete QC no documenta innovaciones adicionales propias.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva (prefill y decodificacion) en cuatro idiomas: ingles, frances, aleman y coreano.
-- Instrucciones conversacionales heredadas de Mistral-7B-Instruct-v0.3.
-- Ejecucion sobre acelerador Hexagon HTP mediante ONNX Runtime QNN, con soporte de modos de atencion AR=1 y AR=64.
-- Cuantizado a pesos de 4 bits para reducir la huella de memoria en SoC embebidos.
-- No se documentan en la informacion disponible capacidades de vision, audio, tool calling, uso de agentes ni modo de razonamiento extendido para este paquete.
+- Generación de texto autoregresiva en ingles, frances, aleman y coreano.
+- Instrucciones conversacionales multi-turno, heredadas del ajuste instructivo del modelo base.
+- Razonamiento básico, síntesis de texto, resumen y respuesta a preguntas dentro de la ventana de 1.024 tokens.
+- Soporte de tool calling y function calling según las capacidades del modelo base, aunque no está documentado específicamente en la model card de la cuantización.
+- Ejecución en NPU Hexagon mediante ONNX Runtime QNN, con dos modos de decodificación especulativa (AR=1 y AR=64) reflejados en los benchmarks.
+- No se documentan capacidades de visión, audio, modo thinking extendido ni agentes multietapa específicas de esta cuantización.
 
 ## Casos de uso
 
-- **Asistentes de voz o texto en dispositivos embebidos**: con un binario de 3,6-3,7 GB y 391 MB de RSS, el paquete permite generacion de texto local en placas con QCS6490 sin GPU dedicada, util para interfaces en kioscos o dispositivos industriales.
-- **Prototipado de pipelines ONNX Runtime QNN**: sirve como referencia para validar el flujo completo de `onnxruntime-qnn`, con prompts cortos y contexto reducido de 1024 tokens, antes de compilar modelos propios.
-- **Clasificacion y extraccion corta de texto en el borde**: para tareas de una o dos frases (etiquetado, respuesta a preguntas simples) donde no se requiere coherencia en conversaciones largas.
-- **Evaluacion comparativa de precision en NPU**: util para medir el impacto de cuantizaciones W4A16 frente al modelo original en hardware Qualcomm, usando la infraestructura de `XylolabsInc/npu-benchmarks`.
-- **Generacion multilingue embebida (en/fr/de/ko)**: para aplicaciones de traduccion o redaccion breve en dispositivos con NPU Hexagon, con la limitacion de 1024 tokens de contexto.
-- **Investigacion sobre fallos numericos en cuantizacion NPU**: dado el problema notificado de respuestas incorrectas y perdida de hilo, el paquete permite reproducir y diagnosticar este tipo de defectos, comparando los scripts antiguos y nuevos frente al modelo base.
+- Asistentes conversacionales en dispositivos de borde: el modelo puede ejecutarse localmente en una NPU Hexagon (QCS6490 DragonWing) con aproximadamente 452 MB de memoria residente, lo que permite asistencia en tiempo real sin conexión a la nube.
+- Automatización industrial y robótica embebida: la ventana de 1.024 tokens resulta adecuada para comandos cortos y contexto acotado, lo que encaja en tareas de control por voz o texto en entornos con recursos limitados.
+- Clasificación y enriquecimiento de textos cortos en dispositivos IoT: con 2,63 tokens/s de generación y 77,56 tokens/s en prefill de 128 tokens, permite procesar consultas breves de forma sostenida en hardware de borde.
+- Prototipado de aplicaciones con NPU Qualcomm: el quickstart en `run_qnn_llm.py` y el runner `onnxruntime-qnn` facilitan la integración en pipelines de desarrollo para Android, Linux embebido o sistemas basados en DragonWing.
+- Evaluación comparativa de cuantizaciones en hardware Qualcomm: disponible como referencia reproducible en el repositorio `XylolabsInc/npu-benchmarks` para medir latencia, throughput y temperatura con W4A16 y KV UINT8.
+- Inferencia en vehículos o dispositivos sanitarios con requisitos de privacidad: al ejecutarse enteramente en el dispositivo y sin llamadas a red, permite tratar datos sensibles cumpliendo requisitos de soberanía de datos.
+- Tareas multilingües concretas en ingles, frances y aleman en contextos de borde, siempre que la entrada y la salida quepa en 1.024 tokens y se acepte la calidad de una cuantización W4A16.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos en QCS6490 DragonWing (Hexagon HTP v68, modo `burst`, `ctx_len=1024`):
+Medidas en QCS6490 DragonWing (Hexagon HTP v68, modo `burst`, `ctx_len=1024`):
 
-| Hardware | Precision | Binario (AR=1 / AR=64) | pp128 (tokens/s) | tg32 (tokens/s) | RSS / Temperatura |
-|---|---|---:|---:|---:|---|
-| QCS6490 DragonWing | W4A16 + UINT8 KV | 3,73 GB / 3,61 GB | 66,26 | 2,73 | 391 MB / 53,2 °C |
+| Hardware | Precision | Binario (AR=1 / AR=64) | pp128 (tokens/s) | tg32 (tokens/s) | RSS / Temp |
+|---|---|---|---:|---:|---|
+| QCS6490 DragonWing | W4A16 + UINT8 KV | 3,88 GB / 3,75 GB | 77,56 | 2,63 | 452 MB / 57,4 °C |
 
-Calidad: en una prueba del autor sobre 8 preguntas cortas, el modelo acerto 3 con el runner actual y 4 con el anterior, frente a 8 del modelo original. El autor no ha publicado aun la causa. No hay otros benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks como MMLU, HumanEval o GSM8K en la información disponible. Tampoco se ofrecen comparativas numéricas frente a otras cuantizaciones del mismo modelo.
 
 ## Requisitos de hardware
 
-- **Acelerador objetivo**: Qualcomm Hexagon NPU (HTP v68), en placas como QCS6490 DragonWing. Los binarios QNN son especificos de arquitectura.
-- **Memoria**: binarios de 3,73 GB (AR=1) y 3,61 GB (AR=64); consumo residente medido de 391 MB.
-- **GPU**: no aplica; el paquete esta compilado para NPU Hexagon, no para CUDA.
-- **GPU de consumo**: no compatible con GPU NVIDIA ni AMD en su formato actual.
-- **Opciones de despliegue**: ONNX Runtime con `onnxruntime-qnn`, scripts incluidos `run_qnn_llm.py` y `qnn_multipd.py`. No hay soporte documentado para vLLM, TGI, llama.cpp u Ollama con estos binarios.
-- **Rendimiento medido**: 66,26 tokens/s en prefill de 128 tokens (`pp128`) y 2,73 tokens/s en generacion de 32 tokens (`tg32`).
-- **Instalacion**: `pip install onnxruntime onnxruntime-qnn numpy "tokenizers<1" huggingface-hub` y descarga con `hf download`.
+- VRAM equivalente: no aplica en GPUs; el modelo está pensado para NPU Hexagon integrada en SoC Qualcomm (QCS6490 DragonWing). El ejecutable pesa 3,88 GB (AR=1) o 3,75 GB (AR=64).
+- Memoria residente: 452 MB (RSS) durante la inferencia según la medición oficial.
+- GPU recomendadas: no se documentan; no es un modelo destinado a GPU. Alternativas en GPU exigirían reconversión fuera del runtime QNN.
+- Compatibilidad con GPU de consumo: no aplica; el paquete se distribuye como binarios QNN para Hexagon HTP v68.
+- Opciones de despliegue: ONNX Runtime con backend `onnxruntime-qnn`; script `run_qnn_llm.py`; dependencias `onnxruntime`, `onnxruntime-qnn`, `numpy`, `tokenizers<1`, `huggingface-hub`, además de `fastrpc` 1.0.7 (y `fastrpc-dev` en la placa).
+- Latencia y throughput medidos: 77,56 tokens/s en prefill de 128 tokens y 2,63 tokens/s en generación de 32 tokens, con 57,4 °C de temperatura.
+- Licencia: no se exige ningún otro runtime, pero la ejecución está atada a la NPU Hexagon y a la versión del stack Qualcomm.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Perfil |
-|---|---|---|---|---|---|
-| Mistral-7B-Instruct-v0.3-QC | 7B | 1024 tokens | ONNX/QNN, W4A16, KV UINT8 | Apache-2.0 | NPU Qualcomm Hexagon |
-| mistralai/Mistral-7B-Instruct-v0.3 | 7B | no disponible en la informacion proporcionada | safetensors (BRAMA, no verificado en la fuente) | Apache-2.0 | GPU/CPU, referencia de calidad (8/8 en la prueba del autor) |
-| Alternativas cuantizadas para CPU/GPU (GGUF, AWQ, GPTQ) de Mistral-7B | 7B | depende de la implementacion | GGUF / safetensors | Apache-2.0 | GPU o CPU, no NPU Hexagon |
+| Modelo | Parametros | Contexto | Peruano / Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Mistral-7B-Instruct-v0.3-QC (este) | 7,24 B (W4A16) | 1.024 tokens | Apache-2.0 | Hugging Face + runner ONNX Runtime QNN |
+| mistralai/Mistral-7B-Instruct-v0.3 (original) | 7,24 B | 32.768 tokens | Apache-2.0 | Hugging Face, safetensors |
+| Mistral-7B-Instruct-v0.3 en GGUF (comunitaria) | 7,24 B (4 bits) | segun runtime (hasta 32.768) | Apache-2.0 | llama.cpp, Ollama, etc. |
+| Otras cuantizaciones QNN para Hexagon | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento de terceros en la informacion proporcionada para construir una comparativa numerica fiable; solo se conoce la comparacion de calidad del autor (3-4 aciertos frente a 8 del modelo original en 8 preguntas cortas).
+El elemento diferenciador de esta ficha es el empaquetado específico para NPU Qualcomm Hexagon. Frente al modelo original, reduce el contexto de 32.768 a 1.024 tokens y cambia el formato de pesos de safetensors a binarios QNN. Frente a cuantizaciones GGUF para CPU/GPU, ofrece aceleración NPU a cambio de una portabilidad mucho más restringida.
 
 ## Limitaciones y advertencias
 
-- **Problema conocido de calidad**: en el QCS6490 el paquete suele producir numeros incorrectos y perder el hilo; el autor recomienda investigar antes de usarlo en produccion.
-- **Contexto muy reducido**: 1024 tokens, insuficiente para documentos largos, conversaciones extensas o few-shot con ejemplos amplios.
-- **Idiomas limitados**: solo en, fr, de y ko; sin soporte declarado de espanol.
-- **Fuente de licencia**: hereda Apache-2.0 de Mistral-7B-Instruct-v0.3; consultar LICENSE y NOTICE del repositorio.
-- **Dependencia de hardware**: los binarios QNN estan compilados para Hexagon HTP v68 (QCS6490); no son portables a otras NPU ni a GPU sin recompilacion.
-- **Herramientas**: requiere versiones concretas de `onnxruntime-qnn` y `tokenizers<1`; los scripts cambiaron el 2026-12-29 para evitar bloqueos de la placa.
-- **Proyecto de comunidad**: no esta afiliado, respaldado ni patrocinado por Qualcomm Incorporated.
-- **Riesgo de alucinacion**: propio de un modelo de 7B cuantizado a 4 bits con cache KV en UINT8, agravado por la degradacion numerica reportada.
+- Contexto reducido: la ventana de 1.024 tokens es muy inferior a los 32.768 del modelo base, lo que invalida tareas de razonamiento sobre documentos largos, RAG con muchos fragmentos o conversaciones extensas.
+- Dependencia del hardware: los binarios QNN solo se ejecutan en NPU Hexagon compatibles (referencia: HTP v68 en QCS6490 DragonWing). No hay ruta documentada para GPU o CPU genéricas.
+- Riesgo de alucinación: heredado del modelo base Mistral-7B-Instruct-v0.3; se agrava potencialmente en generación larga (2,63 tokens/s) y con cuantización 4 bits.
+- Idiomas: la model card lista ingles, frances, aleman y coreano; el castellano no está declarado entre los idiomas soportados, por lo que el rendimiento en español no está garantizado.
+- Licencia: Apache-2.0 permite uso comercial, pero se recomienda revisar `NOTICE` y los términos de Mistral AI para el modelo base.
+- Estado del proyecto: proyecto comunitario (Xylolabs) no afiliado a Qualcomm; no se garantiza soporte a largo plazo ni mantenimiento continuo más allá del changelog del 31 de diciembre de 2026.
+- Falta de benchmarks de calidad: no hay resultados de MMLU, HumanEval, GSM8K ni comparativas frente a otras cuantizaciones; la evaluación numérica se limita a throughput y temperatura.
+- Temperatura medida de 57,4 °C en condiciones de uso sostenido; entornos industriales con poca ventilación pueden requerir disipación adicional.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/Mistral-7B-Instruct-v0.3-QC
-- Modelo base: https://huggingface.co/mistralai/Mistral-7B-Instruct-v0.3 (commit `c170c708c41dac9275d15a8fff4eca08d52bab71`)
-- Guia de ejecucion: https://modelzoo.xylolabs.com/m/mistral-7b-instruct-v0.3-qc/
-- Benchmarks: https://github.com/XylolabsInc/npu-benchmarks
-- Repositorio relacionado del autor: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/Mistral-7B-Instruct-v0.3-QC
+- Modelo base: https://huggingface.co/mistralai/Mistral-7B-Instruct-v0.3
+- Guía de ejecución en Model Zoo: https://modelzoo.xylolabs.com/m/mistral-7b-instruct-v0.3-qc/
+- Repositorio de benchmarks NPU: https://github.com/XylolabsInc/npu-benchmarks
+- Repositorio del proyecto tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
+- `BENCHMARKS.md` (referenciado en la model card): ruta relativa dentro del repositorio del modelo
+- `NOTICE` y `LICENSE`: archivos incluidos en el repositorio del modelo

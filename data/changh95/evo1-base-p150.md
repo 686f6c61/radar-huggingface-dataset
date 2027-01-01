@@ -1,108 +1,96 @@
 # changh95/evo1-base-p150
 
 ## Resumen
+`changh95/evo1-base-p150` es un paquete de despliegue en formato megakernel persistente para el modelo de política robótica EVO-1 (`zuoxingdong/evo1_libero`), orientado específicamente al acelerador Tenstorrent Blackhole en sus variantes `p150` y QuietBox 2 `p300c`. No es un modelo de pesos propios: el repositorio contiene los programas de dispositivo (`ttnn.generic_op`) capturados en una traza de Metal y un contenedor OCI que descarga los pesos desde Hugging Face Hub en tiempo de ejecución, por lo que su tamaño de 1,0 GB corresponde a artefactos de compilación y no a pesos del modelo.
 
-`evo1-base-p150` es un paquete de megakernel persistente y modular para el modelo de robotica (VLA, vision-language-action) EVO-1 sobre hardware Tenstorrent Blackhole, concretamente la tarjeta `p150` y el QuietBox 2 `p300c`. No es un modelo de lenguaje generalista, sino una compilacion especifica de los programas de dispositivo del modelo base (`zuoxingdong/evo1_libero`) usando `ttnn.generic_op` y trazas de Metal, pensada para ejecutar inferencia cerrada de politica robotica con latencia muy baja en un unico chip Blackhole.
-
-La pila consta de tres etapas: vision (`EVO_VISION`, un InternViT-300M de 24 capas que procesa dos camaras a 448x448 en una sola pasada), prefijo (`EVO_PREFIX`, un Qwen2.5-0.5B hibrido de 14 capas con embed de vision y tokens) y experto de accion (`EVO_EXPERT`, un Action Expert de profundidad 8 tipo DiT con flow matching y `num_steps` Euler configurables en tiempo de ejecucion). Los pesos no se incluyen en el repositorio: se descargan en tiempo de ejecucion desde el Hub (`zuoxingdong/evo1_libero`), y el repositorio ocupa 0.0 GB.
-
-Su relevancia ahora es de nicho pero notable: demuestra que un VLA de tres etapas puede caber y ejecutarse de forma persistente en un acelerador no GPU con latencias medianas de 22-36 ms por accion en un chip Blackhole, con una tasa de exito del 100 % (20/20) en la demo cerrada de LIBERO-Spatial en MuJoCo.
+Técnicamente implementa una política de visión-lenguaje-acción (VLA) en tres etapas encadenadas en una única captura de traza: un codificador visual InternViT-300M de 24 capas sobre dos cámaras de 448x448, un prefijo híbrido con embeddings visuales y de token más un Qwen2.5-0.5B de 14 capas, y un Action Expert de profundidad 8 con integrador de Euler para *flow matching*. Su relevancia radica en que demuestra inferencia cerrada de un VLA completo sobre silicio Blackhole con latencia de política de 38,99 ms de mediana y una tasa de éxito del 100 % (20/20) en el benchmark simulado LIBERO-Spatial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VLA hibrido en tres etapas: InternViT-300M (vision, 24 capas) + Qwen2.5-0.5B (prefijo, 14 capas) + Action Expert tipo DiT con flow matching (profundidad 8); implementado como megakernel persistente con `ttnn.generic_op` |
+| Arquitectura | VLA híbrida basada en DiT con *flow matching*: InternViT-300M (24 capas) + prefijo Qwen2.5-0.5B (14 capas) + Action Expert de profundidad 8 |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible; los buckets de prompt no-imagen son {64, 128, 224} tokens |
-| Tipos de cuantizacion | no disponible; se mencionan intermedios `bfp8` y residuales `fp32` en L1, y fidelidad `HiFi2`/`HiFi3` en el kernel |
-| Idiomas soportados | no disponibles |
-| Licencia | other |
-| Formato de pesos | descarga desde Hugging Face Hub en tiempo de ejecucion (`zuoxingdong/evo1_libero`); no se especifica formato de fichero en la informacion disponible |
+| Longitud de contexto | Buckets de tokens de prompt no visuales: 64, 128 o 224; 2x1025 tokens visuales por pasada (2 cámaras, 448x448) |
+| Tipos de cuantizacion | Intermedios y proyector en `bfp8`; caché KV en `bfp8`; residuo L1 en `fp32`; fidelidad matemática HiFi2/HiFi3 |
+| Idiomas soportados | no disponible (el prompt es una instrucción UTF-8 con plantilla compacta de InternVL3) |
+| Licencia | other (heredada del modelo base `zuoxingdong/evo1_libero`) |
+| Formato de pesos | no disponible (los pesos se descargan de Hugging Face Hub en tiempo de ejecución; el repo contiene trazas de Metal y programas de dispositivo) |
 
 ## Arquitectura y entrenamiento
+El paquete organiza la inferencia en tres etapas `ttnn.generic_op` reproducidas desde trazas de Metal, todas capturadas en una única traza por bucket de prompt. La etapa `EVO_VISION` ejecuta un InternViT-300M de 24 capas sobre dos cámaras en lotes, con `2x1025` tokens por pasada, `W_VFC2` sin fusionar, `W_VATTN` en una pasada de 3 filas, intermedios y proyector en `bfp8` y un *pixel-shuffle* 2x2 con doble búfer que tarda 11,73 ms. La etapa `EVO_PREFIX` combina los embeddings de visión y de token y ejecuta un Qwen2.5-0.5B de 14 capas con `W_PDOWN` sin fusionar, `W_PATTN` en una pasada con multicast KV de 4 alimentadores y una SiLU SFPI sin ramas, con un coste de 3,81 ms.
 
-El modelo es un VLA de tres etapas encadenadas dentro de una unica traza de Metal por bucket de prompt. La etapa de vision es un InternViT-300M de 24 capas que procesa dos camaras a 448x448 (2x1025 tokens en una pasada) con `W_VFC2` sin fusionar, `W_VATTN` de 3 filas en 1 pasada y un pixel-shuffle 2x2 con doble buffer de 11,73 ms. La etapa de prefijo fusiona el embed de vision con los tokens de texto y ejecuta 14 capas de Qwen2.5-0.5B (`W_PDOWN` sin fusionar, `W_PATTN` en 1 pasada con multicast KV de 4 feeders y SiLU SFPI sin ramas), con 3,81 ms. La etapa de experto de accion es un DiT de profundidad 8 con bancos `trid` estratificados sin barreras, residual `CB_XRES` fp32 residente al 100 % en L1 y cache KV `bfp8` de 8 capas, con `N` pasos Euler en tiempo de ejecucion (1..32, sin recaptura de traza), 20,21 ms a `N=32` y 6,54 ms a `N=10`, con un `K_POOL` de ~395 GB/s.
-
-No se especifica en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. Se infiere del nombre y la demo que el modelo base esta afinado sobre LIBERO (benchmark de manipulacion robotica), aunque los datos concretos de entrenamiento no aparecen en la model card. La innovacion tecnica destacable es el patron de megakernel persistente con replay de trazas: las tres etapas se capturan en una sola traza de Metal por bucket de prompt y los parametros de runtime (`num_steps`, `dt`, `prompt_bucket`, `seed`) se leen sin recapturar la traza.
+La etapa `EVO_EXPERT` es el Action Expert: una red de profundidad 8 sin barreras con *bank-striping* (`trid`), residuo `fp32` residente al 100 % en L1, caché KV de 8 capas en `bfp8`, `K_LN` paralelo en L1 y un número de pasos de Euler configurable en tiempo de ejecución entre 1 y 32 sin recaptura de traza. Su coste es de 20,21 ms con `N=32` y de 6,54 ms con `N=10`, con un `K_POOL` de aproximadamente 395 GB/s. El número de pasos y el `dt` (`1.0/num_steps`) son parámetros de ejecución, mientras que la rejilla de trabajadores (`11x10` tensix o `12x10` eth), el número de cámaras (1 a 3), los buckets de prompt (64/128/224) y el bucket de fila de acción (64, con `chunk_size=50`) son parámetros compilados. No se proporciona información sobre los datos de entrenamiento (número de tokens, composición del dataset) ni sobre si se emplearon RLHF o DPO; el modelo deriva de un ajuste fino del checkpoint `zuoxingdong/evo1_libero` sobre el benchmark LIBERO.
 
 ## Capacidades
-
-- Control de robotica de manipulacion en bucle cerrado: genera acciones (8D de estado, con chunk de 50 y `action_row_bucket=64`) a partir de hasta 3 camaras y una instruccion en lenguaje natural.
-- Procesamiento de vision multi-camara: soporta `num_cameras` de 1 a 3 a 448x448 RGB, con resize bicubico y plantilla compacta de InternVL3.
-- Fusion vision-lenguaje-accion con un prefijo Qwen2.5-0.5B y un experto de accion con flow matching.
-- Control del numero de pasos de integracion Euler en tiempo de ejecucion (1..32) para intercambiar latencia y calidad sin recompilar.
-- Soporte de estado del robot y normalizacion MIN_MAX con padding a 24.
-- No se documentan en la informacion disponible capacidades de tool calling, agentes multi-paso, razonamiento general, codigo, matematicas, audio ni thinking mode.
+- Generación de acciones robóticas de 8 dimensiones a partir de instrucciones en lenguaje natural e imágenes RGB de hasta 3 cámaras, mediante un Action Expert de *flow matching* con integrador de Euler de 1 a 32 pasos.
+- Codificación visual con InternViT-300M (24 capas, 448x448, preprocesado bicúbico) y *pixel-shuffle* 2x2 para dos cámaras en una sola pasada.
+- Comprensión de instrucciones mediante el prefijo Qwen2.5-0.5B (14 capas) con plantilla compacta de InternVL3 y buckets de 64, 128 o 224 tokens no visuales.
+- Control cerrado de bucle a partir de un estado del robot de 8 dimensiones normalizado MIN_MAX y con relleno hasta 24.
+- Servidor HTTP con endpoints `/health`, `/info` y `POST /predict` (imágenes en base64, prompt, estado, `num_steps`, `prompt_bucket` y semilla opcional).
+- Ejecución persistente mediante megakernel con traza de Metal única por bucket, sin recaptura al variar el número de pasos.
+- Capacidad de agentes o *tool calling*: no disponible (modelo de política robótica, no de razonamiento general).
+- Capacidad multilingüe: no disponible más allá del manejo de la instrucción en UTF-8.
 
 ## Casos de uso
-
-- Evaluacion de politicas VLA en simulacion (LIBERO-Spatial con MuJoCo y `MUJOCO_GL=egl`): la demo cerrada procesa 160 llamadas en vivo con una mediana de 38,99 ms y una tasa de exito del 100 % (20/20), lo que permite iterar rapido sobre politicas sin depender de GPU.
-- Control en tiempo real de brazos roboticos en bucle cerrado: con latencias medianas de 22-36 ms por accion en un chip Blackhole, el modelo puede operar como politica reactiva en tareas de manipulacion que requieren respuesta sub-50 ms.
-- Despliegue en entornos de borde con hardware Tenstorrent: el megakernel persistente elimina la sobrecarga de lanzamiento de kernels y permite ejecutar la politica completa en un unico chip Blackhole `p150` o QuietBox 2 `p300c` sin servidor GPU adicional.
-- Servicio de inferencia robotica via HTTP: el proyecto `tt-lerobot` expone un servidor FastAPI con endpoints `/health`, `/info` y `/predict`, integrable en arquitecturas de control por microservicios.
-- Ajuste del compromiso latencia-calidad en produccion: con `num_steps` de 1 a 32 y buckets de prompt de 64 a 224 tokens, se puede reducir la latencia a ~22 ms (N=10) en tareas sencillas o subir a ~36 ms (N=32) en tareas de mayor precision.
-- Investigacion en compilacion de megakernels para aceleradores no GPU: el patron de trazas de Metal y replays por bucket sirve como referencia para portar otros modelos VLA o modelos de lenguaje a Tenstorrent.
-- Benchmarking de politicas de manipulacion: la evaluacion reproducible en LIBERO-Spatial con manifest por episodio y clips permite comparar configuraciones del modelo contra el base.
+- Control cerrado de manipulación en simulación LIBERO-Spatial: el paquete incluye una demostración validada con 20/20 episodios resueltos y latencia mediana de 38,99 ms, lo que permite integrarlo directamente en bucles MuJoCo con `MUJOCO_GL=egl` sobre un único chip Blackhole.
+- Despliegue en robótica de borde con QuietBox 2 o p150: la inferencia completa de las tres etapas en una sola traza de Metal evita el coste de lanzamiento de kernels y encaja en budgets de control de decenas de milisegundos.
+- Evaluación comparativa de aceleradores para VLA: la tabla de latencias por preset (`c2_l64_s64_n10` a 22,03 ms frente a `c2_l224_s64_n32` a 36,39 ms) permite presupuestar el impacto de la longitud del prompt y del número de pasos de Euler en tiempo real.
+- Investigación en *flow matching* para políticas de acción: el ajuste del número de pasos entre 1 y 32 sin recaptura de traza facilita estudiar el compromiso entre calidad de acción y latencia.
+- Integración en pipelines de robótica con `tt-lerobot`: el puerto `changh95/tt-lerobot` y el servidor FastAPI permiten conectar el modelo a un cliente robótico mediante HTTP o mediante el contenedor OCI con `tt-model serve`.
+- Validación de portabilidad de modelos de visión-lenguaje-acción a Tenstorrent Blackhole: los presets y parámetros compilados documentados sirven como referencia para portar otros VLA con etapas de visión, prefijo y experto de acción.
 
 ## Benchmarks y rendimiento
-
-| Metrica | Valor |
+| Metrica | Resultado |
 |---|---|
-| Tasa de exito en LIBERO-Spatial (demo cerrada, MuJoCo) | 20 / 20 (100,0 %), IC 95 % Wilson [83,9 %, 100,0 %] |
-| Latencia mediana de politica (demo cerrada) | 38,99 ms (p10 38,31 ms, p90 40,22 ms, 160 llamadas) |
-| Latencia mediana de replay, `c2_l64_s64_n10` | 22,03 ms (p10 21,98, p90 22,16) |
-| Latencia mediana de replay, `c2_l64_s64_n16` | 25,84 ms (p10 25,73, p90 26,02) |
-| Latencia mediana de replay, `c2_l64_s64_n32` | 35,78 ms (p10 35,68, p90 35,86) |
-| Latencia mediana de replay, `c2_l128_s64_n10` | 22,25 ms (p10 22,20, p90 22,36) |
-| Latencia mediana de replay, `c2_l128_s64_n16` | 25,98 ms (p10 25,91, p90 26,08) |
-| Latencia mediana de replay, `c2_l128_s64_n32` | 36,03 ms (p10 35,89, p90 36,16) |
-| Latencia mediana de replay, `c2_l224_s64_n10` | 22,60 ms (p10 22,50, p90 22,71) |
-| Latencia mediana de replay, `c2_l224_s64_n16` | 26,38 ms (p10 26,26, p90 26,46) |
-| Latencia mediana de replay, `c2_l224_s64_n32` | 36,39 ms (p10 36,25, p90 36,54) |
-| Desglose por etapa | Vision 11,73 ms; prefijo 3,81 ms; experto 20,21 ms (N=32) / 6,54 ms (N=10), K_POOL ~395 GB/s |
-
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de lenguaje en la informacion disponible.
+| Tasa de exito en LIBERO-Spatial (MuJoCo, bucle cerrado, 1 chip Blackhole) | 20/20 (100,0 %), intervalo de Wilson al 95 % [83,9 %, 100,0 %] |
+| Latencia de politica (mediana, 160 llamadas en vivo) | 38,99 ms (p10 38,31 ms, p90 40,22 ms) |
+| Latencia de dispositivo en smoke test | 39,02 ms (RTT HTTP 41,48 ms) |
+| Arranque en frio + captura de traza de Metal | 24,29 s |
+| Replay `c2_l64_s64_n10` | mediana 22,03 ms (p10 21,98 ms, p90 22,16 ms) |
+| Replay `c2_l64_s64_n16` | mediana 25,84 ms (p10 25,73 ms, p90 26,02 ms) |
+| Replay `c2_l64_s64_n32` | mediana 35,78 ms (p10 35,68 ms, p90 35,86 ms) |
+| Replay `c2_l128_s64_n10` | mediana 22,25 ms (p10 22,20 ms, p90 22,36 ms) |
+| Replay `c2_l128_s64_n16` | mediana 25,98 ms (p10 25,91 ms, p90 26,08 ms) |
+| Replay `c2_l128_s64_n32` | mediana 36,03 ms (p10 35,89 ms, p90 36,16 ms) |
+| Replay `c2_l224_s64_n10` | mediana 22,60 ms (p10 22,50 ms, p90 22,71 ms) |
+| Replay `c2_l224_s64_n16` | mediana 26,38 ms (p10 26,26 ms, p90 26,46 ms) |
+| Replay `c2_l224_s64_n32` | mediana 36,39 ms (p10 36,25 ms, p90 36,54 ms) |
+| Latencia por etapa (`EVO_VISION` / `EVO_PREFIX` / `EVO_EXPERT`) | 11,73 ms / 3,81 ms / 20,21 ms con `N=32` y 6,54 ms con `N=10` |
 
 ## Requisitos de hardware
-
-- VRAM: no aplica; el modelo esta compilado para Tenstorrent Blackhole, no para GPU.
-- GPU recomendadas: no aplica; el hardware objetivo es Blackhole `p150` (tarjeta) o QuietBox 2 `p300c`, con rejilla de workers `11x10` (tensix) o `12x10` (eth).
-- Compatibilidad con GPU de consumo: no disponible; no se documenta ejecucion en RTX 4090 u otras GPU.
-- Opciones de despliegue: servidor FastAPI de `tt-lerobot` (`python code/server/app.py --weights zuoxingdong/evo1_libero --port 20000`), con contrato HTTP `/predict`, `/health` e `/info`; el entorno se prepara con `source scripts/tt_env.sh 1chip 0`. No hay soporte documentado de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia: 22-36 ms por accion segun preset (un chip Blackhole, rejilla `11x10`); 38,99 ms medianos en la demo cerrada de LIBERO-Spatial.
-- Throughput: no disponible.
+- VRAM estimada: no aplica en el sentido habitual; el destino es un chip Tenstorrent Blackhole con memoria L1 y DRAM propia. El repositorio ocupa 1,0 GB, pero los pesos se descargan del Hub en tiempo de ejecución y no están cuantificados como GGUF ni safetensors en este paquete.
+- GPU recomendadas: no es un modelo para GPU NVIDIA/AMD; requiere sílice Tenstorrent Blackhole `p150` o QuietBox 2 `p300c` con el dispositivo `/dev/tenstorrent/0`.
+- Cabe en GPU de consumo: no, el formato de ejecución es específico de Blackhole (`ttnn`, `tt-metal`).
+- Opciones de despliegue: contenedor OCI `tt-model/evo1-base-p150:c484e94e3cdd` con `docker run` y montajes de `/dev/hugepages-1G`, caché de Hugging Face y caché de `tt-metal`; o servidor FastAPI/`tt-lerobot` directamente en Python; también mediante `tt-model serve changh95/evo1-base-p150`.
+- Rejilla de ejecución: `11x10` tensix (por defecto) o `12x10` eth, configurable con `PI05_DISPATCH` / `TT_MK_DISPATCH`.
+- Latencia y throughput: mediana de política de 38,99 ms en el bucle cerrado de LIBERO-Spatial y medianas de replay entre 22,03 ms y 36,39 ms según bucket y número de pasos; el ancho de banda de `K_POOL` se sitúa en torno a 395 GB/s.
 
 ## Comparativa con modelos similares
-
-| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Hardware |
-|---|---|---|---|---|---|---|
-| `evo1-base-p150` (este) | VLA (InternViT + Qwen2.5-0.5B + DiT) | no disponible | no disponible (buckets 64/128/224) | 20/20 LIBERO-Spatial; 22-36 ms en Blackhole | other | Tenstorrent Blackhole |
-| `zuoxingdong/evo1_libero` (base) | VLA EVO-1 | no disponible | no disponible | no disponible | no disponible | GPU (presumible) |
-| Otros VLA comparables (OpenVLA, Pi0) | VLA | no disponible | no disponible | no disponible | no disponible | GPU |
-
-La informacion disponible no permite una comparativa numerica con alternativas como OpenVLA o Pi0; ambas referencias se citan solo como categorias y no se dispone de sus datos en la fuente.
+| Modelo | Arquitectura | Contexto / tokens visuales | Rendimiento conocido | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `changh95/evo1-base-p150` | Megakernel Blackhole de EVO-1 (InternViT-300M + Qwen2.5-0.5B + Action Expert) | Buckets 64/128/224 no visuales; 2x1025 visuales | 20/20 en LIBERO-Spatial; 38,99 ms medianos | other | Contenedor OCI y repo HF |
+| `zuoxingdong/evo1_libero` (modelo base) | EVO-1 original, ajustado en LIBERO | no disponible | no disponible | other (heredada) | Pesos en HF Hub |
+| Alternativas VLA de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-
-- El repositorio contiene solo el paquete de kernel; los pesos se descargan en tiempo de ejecucion desde `zuoxingdong/evo1_libero`, por lo que la reproducibilidad depende de ese repositorio externo.
-- La licencia es `other` sin texto de licencia en la informacion disponible; es necesario revisar los terminos del modelo base antes de cualquier uso comercial.
-- El modelo esta compilado de forma estatica para Blackhole: no corre en GPU ni en CPU, y varios parametros (`worker_grid`, `num_cameras`, `prompt_bucket`, `action_row_bucket`, `math_fidelity`) quedan fijados en la traza y requieren recompilacion para cambiarlos.
-- La evaluacion publicada cubre exclusivamente LIBERO-Spatial en MuJoCo con 20 episodios; el intervalo de confianza al 95 % [83,9 %, 100,0 %] no permite descartar tasas de exito considerablemente inferiores.
-- No se documentan sesgos, limitaciones de idioma ni evaluaciones reales fuera de simulacion; el modelo esta pensado para control de robotica y no como asistente generalista.
-- No se especifican requisitos de memoria, latencia de arranque ni estabilidad en ejecucion prolongada, ni el coste computacional del proceso de compilacion de trazas de Metal.
-- Riesgo de alucinacion en instrucciones fuera del dominio de manipulacion: el modelo genera acciones robotizadas, no texto libre verificable, pero su comportamiento ante instrucciones no vistas o mal formadas no esta documentado.
+- Sesgos conocidos: no se documentan sesgos específicos en la información disponible; al tratarse de una política entrenada sobre LIBERO, su comportamiento fuera de ese dominio de tareas no está caracterizado.
+- Riesgo de alucinación: el modelo genera acciones continuas, no texto libre; en entornos distintos de los de entrenamiento puede producir trayectorias inválidas sin señal de confianza explícita.
+- Limitaciones de contexto: la longitud de instrucción está acotada a buckets de 64, 128 o 224 tokens no visuales; superar el bucket seleccionado requiere cambiar de preset o recapturar la traza. El número de cámaras compilado es de 1 a 3, con 2 por defecto.
+- Restricción de hardware: no puede ejecutarse en GPU NVIDIA, AMD ni en CPU; depende de Tenstorrent Blackhole y de los kernels `tt-metal`/`ttnn` del paquete. Cualquier cambio en la rejilla de trabajadores, el número de cámaras, el bucket de prompt, el bucket de fila de acción o la fidelidad matemática exige recompilar.
+- Licencia: marcada como `other`, heredada del modelo base `zuoxingdong/evo1_libero`; no se detallan condiciones de uso comercial, por lo que conviene revisar la licencia del modelo base antes de un despliegue en producción.
+- Dependencias de ejecución: los pesos nunca se incluyen en el repositorio y se descargan del Hub en tiempo de ejecución, lo que exige conectividad y caché local; el contenedor requiere `--ipc host`, `/dev/hugepages-1G` y el dispositivo `/dev/tenstorrent/0`.
+- Validación limitada: la tasa del 100 % procede de 20 episodios simulados (intervalo de Wilson al 95 % de hasta 83,9 % inferior), sin resultados en hardware físico ni en tareas fuera de LIBERO-Spatial.
+- Trazabilidad: el paquete está atado al digest de kernel `cb9a9bb3f9016a56` y a la imagen `sha256:c484e94e3cdd...`; cambios en esos artefactos invalidan las latencias publicadas.
 
 ## Enlaces
-
-- https://huggingface.co/changh95/evo1-base-p150
-- https://huggingface.co/zuoxingdong/evo1_libero
-- https://arxiv.org/abs/2511.04555
-- https://github.com/changh95/tt-lerobot
-- https://huggingface.co/changh95/evo1-base-p150/resolve/main/demo/evo1_libero_spatial.mp4
-- https://huggingface.co/changh95/evo1-base-p150/resolve/main/demo/evo1_libero_spatial_poster.png
-- https://huggingface.co/changh95/evo1-base-p150/blob/main/demo/manifest.json
-- https://huggingface.co/changh95/evo1-base-p150/blob/main/demo/README.md
-- https://huggingface.co/changh95/evo1-base-p150/blob/main/SERVING.md
-- https://huggingface.co/changh95/evo1-base-p150/blob/main/PERF_PRESETS.md
+- Repositorio en Hugging Face: https://huggingface.co/changh95/evo1-base-p150
+- Modelo base (pesos): https://huggingface.co/zuoxingdong/evo1_libero
+- Paper: https://arxiv.org/abs/2511.04555
+- Puerto a Tenstorrent: https://github.com/changh95/tt-lerobot
+- Demo en vídeo: https://huggingface.co/changh95/evo1-base-p150/resolve/main/demo/evo1_libero_spatial.mp4
+- Póster de la demo: https://huggingface.co/changh95/evo1-base-p150/resolve/main/demo/evo1_libero_spatial_poster.png
+- Métricas por episodio: https://huggingface.co/changh95/evo1-base-p150/blob/main/demo/manifest.json
+- Informe de smoke test: https://huggingface.co/changh95/evo1-base-p150/blob/main/smoke_result.json
+- Manifiesto de kernels: https://huggingface.co/changh95/evo1-base-p150/blob/main/tt_kernel_manifest.json

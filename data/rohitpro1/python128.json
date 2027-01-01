@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "Rohitpro1/Python128",
+  "slug": "rohitpro1-python128",
+  "author": "Rohitpro1",
+  "url": "https://huggingface.co/Rohitpro1/Python128",
+  "created_at": "2027-01-01T09:01:49.000Z",
+  "updated_at": "2027-01-01T10:39:42.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "python",
+    "code-generation",
+    "research",
+    "en",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 2564427880,
+  "storage_human": "2.6 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

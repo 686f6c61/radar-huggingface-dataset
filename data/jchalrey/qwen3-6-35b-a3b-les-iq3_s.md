@@ -2,98 +2,112 @@
 
 ## Resumen
 
-Qwen3.6-35B-A3B-LES-IQ3_S es un reempaquetado del cuantizado `Qwen3.6-35B-A3B-UD-IQ3_S` de Unsloth, preparado por el usuario jchalrey para el runtime LES, un fork de llama.cpp que transmite los pesos de los expertos de un modelo MoE capa a capa desde el SSD. El modelo original es Qwen3.6-35B-A3B, desarrollado por el equipo Qwen de Alibaba, un transformer de tipo mixture-of-experts con 35 mil millones de parametros totales y aproximadamente 3 mil millones activos por token, lo que permite inferencia a velocidades propias de un modelo mucho mas pequeno.
+Qwen3.6-35B-A3B-LES-IQ3_S es un reempaquetado en formato GGUF de 3 bits (UD-IQ3_S) del modelo Qwen3.6-35B-A3B, publicado por el usuario jchalrey. No es una nueva cuantizacion: los pesos son identicos byte a byte a los de `unsloth/Qwen3.6-35B-A3B-UD-IQ3_S`, pero reorganizados en un layout "LES" (layer-major expert) pensado para el fork de llama.cpp llamado Poentje, que implementa streaming de expertos MoE desde SSD. El objetivo es ejecutar un modelo MoE de 35B parametros en Macs con Apple Silicon y solo 16 GB de memoria unificada.
 
-La relevancia de este repositorio no esta en los pesos, que son identicos byte a byte al GGUF de Unsloth, sino en el formato: separa la parte densa (atencion, router, experto compartido, embeddings y cabeza de salida) en un fichero `kern-mtp.gguf` y distribuye los expertos enrutados en ficheros binarios por capa (`experts/layer_000.bin` a `layer_040.bin`) con un manifiesto de offsets. Esto permite ejecutar un modelo de 35B con cuantizacion IQ3_S en una maquina con solo 16 GB de memoria unificada, como un Mac mini M4, a costa de depender del almacenamiento.
+Ademas del archivo GGUF principal con la parte densa, el paquete separa los expertos enrutados por capa en ficheros binarios independientes, acompanados de un manifiesto con offsets y tamanos. El modelo base Qwen3.6-35B-A3B es un transformer MoE con 35B parametros totales y 3B activos por token, lo que reduce drasticamente el computo por inferencia aunque el modelo completo no quepa en memoria. Con el streaming por SSD de Poentje, solo la parte activa reside en RAM y el resto se lee del disco.
 
-El modelo esta pensado para desarrolladores que quieren probar un MoE grande en hardware de consumo o en equipos con poca VRAM, y para quienes trabajan con el runtime LES especificamente. La licencia es Apache-2.0, heredada del modelo base de Qwen, y el cuantizado original es de Unsloth.
+La relevancia practica es que permite usar un modelo de calidad considerable en un Mac mini M4 de 16 GB con una velocidad medida de entre 34 y 38 tokens por segundo y un pico de memoria cableada de aproximadamente 10 GB para todo el sistema. La licencia Apache-2.0 del modelo original facilita el uso comercial sin restricciones adicionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer mixture-of-experts (MoE) con capa MTP/next-n |
-| Parametros totales | 35B (segun nombre del modelo) |
-| Parametros activos | 3B (segun nombre del modelo) |
-| Longitud de contexto | no disponible (la model card menciona un perfil de runtime con ventana, pero no especifica el valor) |
-| Tipos de cuantizacion | IQ3_S (UD-IQ3_S de Unsloth); capa 40 en IQ4_XS |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer Mixture-of-Experts (MoE) con capa MTP/next-n |
+| Parametros totales | 35B |
+| Parametros activos | 3B |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | 3 bits (unsloth UD-IQ3_S) |
+| Idiomas soportados | No disponible en la informacion proporcionada (los benchmarks mencionan neerlandes e ingles) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (parte densa) + ficheros binarios por capa para expertos (`.bin`) + `manifest.json` |
-| Tamano del repo | 14.5 GB |
-| Runtime | LES (fork de llama.cpp con streaming de expertos desde SSD) |
+| Formato de pesos | GGUF (kern-mtp.gguf) mas ficheros binarios por capa de expertos (`experts/layer_000.bin` a `layer_040.bin`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.6-35B-A3B es un transformer de tipo mixture-of-experts: cada token activa solo una fraccion de los parametros totales (unos 3B de 35B), lo que reduce el coste computacional por token a cambio de requerir todos los pesos en memoria o en almacenamiento accesible. Incluye una capa MTP (multi-token prediction) en la posicion 40, tomada del variante UD-IQ4_XS de Unsloth y mantenida sin cambios.
+El modelo base Qwen3.6-35B-A3B es un Mixture-of-Experts: dispone de 35B parametros totales pero solo 3B se activan por token, repartidos entre expertos enrutados y un experto compartido. Incluye 41 capas de expertos (layer_000 a layer_040), atencion, router, embeddings y la cabeza de salida en la parte densa. La layer 40 corresponde a la capa MTP (multi-token prediction), tomada sin cambios de la variante UD-IQ4_XS de unsloth.
 
-Este repositorio no entrena ni modifica pesos: es un reempaquetado. La parte densa (atencion, router, experto compartido, embeddings y cabeza) vive en `kern-mtp.gguf`, mientras que los expertos enrutados se distribuyen en 41 ficheros binarios con layout `layer_major_expert` y un `manifest.json` que describe offsets y tamanos. El runtime LES lee estos expertos desde el SSD capa a capa, lo que permite ejecutar el modelo con una huella de memoria mucho menor que la del GGUF completo. Los datos de entrenamiento, numero de tokens y proceso de alineacion (RLHF/DPO) del modelo base no estan disponibles en la informacion proporcionada.
+No se dispone de informacion en la model card sobre el numero de tokens de entrenamiento, composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. Lo que si se detalla es el proceso de cuantizacion: unsloth produjo la cuantizacion UD-IQ3_S y jchalrey la reempaqueto sin modificar los pesos, separando los tensores de expertos en ficheros binarios con layout `layer_major_expert` y generando un manifiesto JSON con offsets y tamanos. Esa separacion es lo que habilita el streaming por SSD del fork Poentje.
 
 ## Capacidades
 
-- Generacion de texto y decodificacion autoregresiva con soporte de especulacion por n-gramas (hasta unos 35 tok/s en reescritura de texto segun el autor).
-- Razonamiento multi-paso y modo thinking del modelo base Qwen3.6 (etiquetas think), aunque la model card no detalla su comportamiento en este reempaquetado.
-- Generacion de codigo y matematicas, capacidades heredadas del modelo base Qwen3.6-35B-A3B.
-- Soporte de tool calling y function calling, presumiblemente heredado del modelo base (no verificado en este repositorio).
-- Capacidades multilingues del modelo base (idiomas no listados en la model card).
-- Prediccion multi-token (MTP) incluida en el fichero denso, aunque desactivada por defecto por falta de ganancia neta medida.
-- Ejecucion en hardware con poca memoria mediante streaming de expertos desde SSD.
+- Generacion de texto en neerlandes e ingles (los benchmarks se realizaron sobre conjuntos de preguntas en ambos idiomas).
+- Razonamiento y comprension del lenguaje como modelo de chat de proposito general de la familia Qwen3.6.
+- Decodificacion MTP (multi-token prediction) con configuracion por defecto MTP-3.
+- Correccion y reescritura de textos (la card mide rendimiento en tareas de correccion de correos electronicos).
+- Tareas de copia desde el prompt (n-gram matching), con mejora de velocidad al activar el modo n-gram.
+- Endpoint compatible con OpenAI en `http://localhost:8099/v1` ofrecido por el servidor Poentje, lo que permite conectarlo a aplicaciones de chat y agentes.
+- No se documentan capacidades concretas de vision, audio ni tool calling en la informacion proporcionada.
 
 ## Casos de uso
 
-- Pruebas de modelos MoE grandes en portatiles o Macs con 16 GB: el formato LES permite cargar Qwen3.6-35B-A3B en un Mac mini M4 con unos 9.6 GB de memoria wired pico, algo imposible con el GGUF completo en RAM.
-- Desarrollo y depuracion de aplicaciones sobre el runtime LES: sirve como modelo de referencia para validar el streaming de expertos, el prefetch y la configuracion del servidor (`modelprofiel.json`).
-- Reescritura y edicion de texto en local: con especulacion por n-gramas alcanza unos 35 tok/s, adecuado para tareas de parafraseo o correccion sobre documentos.
-- Generacion de codigo en entornos sin GPU dedicada: el modelo base soporta codigo y el reempaquetado permite ejecutarlo en equipos de desarrollo modestos.
-- Prototipado de asistentes conversacionales con contexto largo: el modelo base Qwen3.6 ofrece ventana amplia (valor no confirmado aqui) y el streaming permite mantener la sesion en memoria reducida.
-- Evaluacion comparativa de cuantizaciones: al conservar los bytes exactos del IQ3_S de Unsloth, sirve para medir el impacto del formato de almacenamiento (streaming vs. carga completa) sin variar los pesos.
-- Educacion e investigacion: permite estudiar el comportamiento de un MoE de 35B/3B activos en hardware asequible, con la plantilla de chat oficial de Qwen incluida.
+- Asistentes locales en Mac mini M4 de 16 GB: Poentje expone un endpoint OpenAI-compatible para conectar cualquier cliente de chat; el modelo cabe gracias al streaming por SSD, con unos 7,5 GB de la aplicacion y unos 10 GB de pico de memoria cableada para todo el sistema.
+- Correccion y reescritura de correos electronicos: la card mide esta tarea y registra un aumento de velocidad de 38,1 a 44,9 tokens/s al activar n-gram, lo que lo hace adecuado para edicion de texto repetitiva en local.
+- Automatizacion de escritura de texto generativo en neerlandes e ingles: los benchmarks medidos cubren 23 preguntas fijas en ambos idiomas a temperatura 0, con velocidad de 33,5 a 38,1 tokens/s.
+- Prototipos de agentes locales sin GPU dedicada: al exponer un endpoint compatible con OpenAI, se puede probar en un Mac con 16 GB sin infraestructura cloud, con la limitacion de que la velocidad depende de la ventana de expertos y de la RAM libre.
+- Evaluacion y comparacion de cuantizaciones: el paquete incluye los datos de perplejidad y KL divergence frente a bf16 (7,09 neerlandes / 7,07 ingles, +5,0 % y +7,4 % frente a bf16), utiles como referencia para otras cuantizaciones de 2 bits.
+- Reproduccion de pruebas en entornos de desarrollo con hardware Apple Silicon: la documentacion de arranque (build con Metal, `hf download`, instancia de llama-server) permite levantar un entorno reproducible en macOS.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor solo reporta mediciones de velocidad en un Mac mini M4 de 16 GB:
+Rendimiento medido en Mac mini M4, 16 GB, diciembre de 2026, temperatura 0:
 
-| Metrica | Valor medido |
+| Metrica | Valor |
 |---|---|
-| Decodificacion (texto plano) | 25-26 tok/s |
-| Decodificacion (reescritura con especulacion n-gram) | ~35 tok/s |
-| Prefill | ~300 tok/s |
-| Memoria wired pico | ~9.6 GB |
-| MTP | Incluido pero desactivado por defecto (sin ganancia neta medida) |
+| Velocidad por defecto (MTP-3), 23 preguntas | 33,5 a 33,6 tokens/s |
+| Velocidad por defecto con clon nuevo | 34,8 a 38,1 tokens/s |
+| Sin drafting -> MTP-3 (mismas 24 preguntas) | 27,0 -> 35,9 tokens/s |
+| Correccion de correos, n-gram off -> on | 38,1 -> 44,9 y 37,3 -> 39,8 tokens/s |
+| Copia desde prompt (11 tareas), n-gram off -> on | 35,3 -> 35,7 tokens/s |
+| Copia desde prompt, match de 24 tokens off -> on | 35,2 -> 36,2 tokens/s |
+| Lectura de prompt de 3.351 tokens | ~10 s |
+| Pico de memoria cableada del sistema completo | 10,0 GB |
+| Memoria de Poentje | 7,5 GB |
+| Tamano en disco | 14 GB |
+
+Calidad frente al bf16 original (perplejidad menor es mejor; medido el 28 de diciembre con llama.cpp sobre 10.200 tokens por idioma):
+
+| Version | Perplejidad neerlandes | Perplejidad ingles | KL divergence neerlandes / ingles |
+|---|---|---|---|
+| bf16 original | 6,75 | 6,58 | 0 / 0 |
+| UD-IQ3_S (este paquete) | 7,09 (+5,0 %) | 7,07 (+7,4 %) | 0,075 / 0,090 |
+| unsloth UD-IQ2_XXS (2 bits) | 7,49 (+10,9 %) | 7,47 (+13,6 %) | 0,156 / 0,168 |
+| ISTA-DASLab GSQ (2 bits) | 9,22 (+36,5 %) | 7,84 (+19,2 %) | 0,384 / 0,249 |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: unos 9.6 GB de memoria wired pico en el caso medido (Mac mini M4, 16 GB), gracias al streaming de expertos desde SSD.
-- Almacenamiento: el repo ocupa 14.5 GB; se recomienda SSD rapido, ya que los expertos se leen capa a capa durante la inferencia.
-- GPU recomendadas: no hay datos para GPU discretas; el caso validado es Apple Silicon (Mac mini M4). El modelo base en GGUF completo requeriria bastante mas memoria que 16 GB.
-- Cabe en GPU de consumo: no confirmado para este formato; el runtime LES esta orientado a memoria unificada con streaming desde disco.
-- Opciones de despliegue: runtime LES (fork de llama.cpp); no se mencionan vLLM, TGI ni Ollama para este reempaquetado.
-- Latencia y throughput: 25-26 tok/s en decodificacion de texto plano y ~300 tok/s de prefill en el hardware medido.
+- VRAM/memoria unificada: unos 7,5 GB para Poentje y un pico de 10,0 GB para todo el Mac con macOS incluido en los 16 GB medidos.
+- GPU soportada: Apple Silicon con Metal; probado en Mac mini M4 de 16 GB.
+- No cabe en GPU consumer tradicional (NVIDIA/AMD) en su configuracion original sin streaming: 35B parametros en una cuantizacion de 3 bits rondarian los 14 GB en disco, por encima de tarjetas de 12 GB, y no hay pruebas reportadas con llama.cpp fuera de Poentje.
+- Opcion de despliegue: fork de llama.cpp Poentje con streaming SSD de expertos MoE, compilado con `-DGGML_METAL=ON` y objetivo `llama-server`.
+- Latencia y throughput: 34 a 38 tokens/s por defecto con MTP-3; hasta 44,9 tokens/s con n-gram en tareas de correccion; unos 10 s para procesar un prompt de 3.351 tokens.
+- Ajuste de velocidad: la ventana de expertos crece con la RAM libre (hasta el 80 % de la RAM libre), con 93 slots por capa el 31 de diciembre y unos 105 el 27 de diciembre.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Qwen3.6-35B-A3B-LES-IQ3_S (este) | 35B totales / 3B activos | no disponible | Apache-2.0 | GGUF + binarios por capa | Requiere runtime LES y SSD |
-| Qwen/Qwen3.6-35B-A3B (base) | 35B totales / 3B activos | no disponible | Apache-2.0 | safetensors (presumible) | Pesos originales sin cuantizar |
-| unsloth/Qwen3.6-35B-A3B-GGUF (UD-IQ3_S) | 35B totales / 3B activos | no disponible | Apache-2.0 | GGUF | Cuantizado estandar para llama.cpp; requiere cargar todo en memoria |
-
-No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
+| Qwen3.6-35B-A3B-LES-IQ3_S (este) | 35B totales / 3B activos | No disponible | Apache-2.0 | GGUF + binarios por capa, via Poentje | Streaming SSD en Mac 16 GB |
+| Qwen/Qwen3.6-35B-A3B bf16 | 35B / 3B | No disponible | Apache-2.0 | Hugging Face safetensors | Referencia de calidad; no cabe en 16 GB |
+| unsloth/Qwen3.6-35B-A3B-GGUF UD-IQ3_S | 35B / 3B | No disponible | Apache-2.0 | GGUF | Mismo cuantizado, sin repartir expertos por capa |
+| unsloth UD-IQ2_XXS | 35B / 3B | No disponible | Apache-2.0 | GGUF | +10,9 % / +13,6 % perplejidad vs bf16 |
+| ISTA-DASLab GSQ 2-bit | 35B / 3B | No disponible | No disponible | GGUF | +36,5 % / +19,2 % perplejidad vs bf16 |
 
 ## Limitaciones y advertencias
 
-- No es un modelo nuevo ni un cuantizado nuevo: los pesos son identicos al UD-IQ3_S de Unsloth; cualquier limitacion del modelo base aplica igual.
-- Dependencia fuerte del runtime LES: no funciona con llama.cpp estandar ni con otras herramientas que esperen un GGUF unico.
-- Requiere SSD rapido y suficiente espacio libre; el streaming de expertos introduce latencia dependiente del almacenamiento.
-- El rendimiento medido (25-35 tok/s) corresponde a un Mac mini M4 de 16 GB; en otros equipos puede variar mucho.
-- La capa MTP proviene de una cuantizacion distinta (IQ4_XS) y esta desactivada por defecto; su impacto no esta validado.
-- Riesgo de alucinacion y sesgos del modelo base Qwen3.6-35B-A3B, no documentados en esta model card.
-- Idiomas soportados no especificados; la plantilla de chat incluida es la oficial de Qwen.
-- Licencia Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base y del cuantizado de Unsloth.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: poca validacion comunitaria.
+- Repositorio en estado "work in progress"; solo probado en Mac mini M4 de 16 GB.
+- Requiere un fork especifico de llama.cpp (Poentje): no funciona en llama.cpp aguas arriba ni en Ollama o vLLM sin adaptar el layout por capa.
+- La velocidad depende de la ventana de expertos, que cambia con la RAM libre; los resultados son de una o dos ejecuciones por configuracion, con un ruido estimado del 1 al 2 %.
+- La calidad cae un 5,0 % en perplejidad neerlandes y un 7,4 % en ingles frente a bf16; es un trade-off consciente de cuantizacion de 3 bits.
+- La model card no documenta idiomas oficiales ni longitud de contexto; los benchmarks mencionan neerlandes e ingles.
+- No se documentan sesgos conocidos, riesgo de alucinacion ni restricciones adicionales de licencia mas alla de Apache-2.0.
+- El prompt de 3.351 tokens tarda unos 10 s en procesarse, lo que limita cargas con prefijos muy largos.
+- Puede haber un pico de 10,0 GB de memoria cableada en el sistema: en Mac de 16 GB conviene no ejecutar otros procesos pesados.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/jchalrey/Qwen3.6-35B-A3B-LES-IQ3_S
+- Modelo en Hugging Face: https://huggingface.co/jchalrey/Qwen3.6-35B-A3B-LES-IQ3_S
+- Repositorio Poentje: https://github.com/9rada/POENTJE-MoE-streaming
 - Modelo base: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
-- Cuantizado de origen: https://huggingface.co/unsloth/Qwen3.6-35B-A3B-GGUF
+- Cuantizacion de origen: https://huggingface.co/unsloth/Qwen3.6-35B-A3B-GGUF
+- Plantilla de chat oficial: `chat_template.jinja` incluida en el repositorio

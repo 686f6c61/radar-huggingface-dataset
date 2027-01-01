@@ -1,92 +1,91 @@
 # ambitionmagician/drbrentallenjensen-verified-math
 
 ## Resumen
-Verified Math es un modelo especializado en aritmética y problemas de matemáticas de la vida cotidiana, desarrollado por el investigador independiente Dr. Brent Allen Jensen (Radical Blueprinting Research) y publicado en el repositorio `ambitionmagician/drbrentallenjensen-verified-math`. Se trata de un fine-tuning con LoRA sobre SmolLM2-360M-Instruct de Hugging Face, con el adaptador fusionado y cuantizado en GGUF Q4_K_M. Su propuesta es disciplinaria: resolver el problema paso a paso, autoconsultar los números contra los datos originales y cerrar con una línea `Final answer:`.
+Verified Math es un modelo especializado en resolucion de problemas aritmeticos y problemas de enunciado (word problems) con verificacion explicita. Lo publica el investigador independiente Dr. Brent Allen Jensen (Radical Blueprinting Research) en el Hub de Hugging Face bajo el identificador `ambitionmagician/drbrentallenjensen-verified-math`.
 
-Con 361.821.120 parámetros y un archivo de 271 MB (270.590.400 bytes), el modelo está pensado para ejecutarse completamente offline en hardware modesto, ya sea mediante Ollama o cualquier runner compatible con llama.cpp. Su relevancia radica en que documenta un entrenamiento y una evaluación concreto (con una "sealed exam receipt" de 100 ítems) y en que su formato de razonamiento explícito permite auditar cada línea, algo poco frecuente en el ecosistema de modelos iniciáticos.
+El modelo se construye a partir de HuggingFaceTB/SmolLM2-360M-Instruct, al que se le aplica un adaptador LoRA de 300 pasos (r16, alpha 32, modulos lineales) entrenado sobre un paquete sintetico de matematicas verificadas de 2.400 filas. Tras fusionar el adaptador y cuantizar a GGUF Q4_K_M, el resultado ocupa 270.590.400 bytes (~271 MB) y se ejecuta en llama.cpp, Ollama u otros runners compatibles.
 
-No obstante, el propio autor advierte de que el modelo fue ajustado sobre una distribución sintética de matemáticas verificadas por destilación, por lo que la mejora demostrada (delta de +0,6665 en token-set F1) aplica a esa distribución y no a dominio matemático general.
+Su propuesta es acotada: resolver cada operacion paso a paso, autorrevisar el resultado contra los datos iniciales y terminar siempre con una linea `Final answer:` extraible. Es un asistente de estudio y calculadora de primer paso para problemas cotidianos, no un modelo de razonamiento matematico general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de SmolLM2-360M-Instruct) |
+| Arquitectura | Transformer decoder-only (SmolLM2-360M-Instruct de base, LoRA fusionado) |
 | Parametros totales | 361.821.120 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (entrenado con secuencia de 256) |
-| Tipos de cuantizacion | GGUF Q4_K_M (única versión publicada) |
-| Idiomas soportados | en (inglés) |
-| Licencia | apache-2.0 |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | no disponible (entrenamiento con longitud de secuencia 256) |
+| Tipos de cuantizacion | GGUF Q4_K_M |
+| Idiomas soportados | en |
+| Licencia | Apache-2.0 |
 | Formato de pesos | GGUF (`drbrentallenjensen-verified-math-Q4_K_M.gguf`) |
 
 ## Arquitectura y entrenamiento
-El modelo parte de `HuggingFaceTB/SmolLM2-360M-Instruct` (snapshot `a10cc151`), un transformer decoder-only de 360M parámetros al que se le ha aplicado un adaptador LoRA con rango 16 y alpha 32, aplicado a todos los módulos lineales. El entrenamiento se realizó en CPU en precisión fp32, con 300 pasos, batch efectivo de 8, longitud de secuencia 256, learning rate 2e-4 con scheduler coseno, y finalizó el 28 de diciembre de 2026. El conjunto de entrenamiento consta de 2.200 filas y 100 filas de validación, extraídas de un split de 2.400 filas de destilación matemática verificada (seed 42).
+El modelo parte de SmolLM2-360M-Instruct (snapshot `a10cc151`) y conserva su arquitectura transformer decoder-only de 361,8 millones de parametros. Sobre ella se entrena un adaptador LoRA con r=16 y alpha=32, aplicado a todas las capas lineales, durante 300 pasos con batch efectivo de 8, longitud de secuencia 256, learning rate 2e-4 con schedule coseno y entrenamiento en CPU en fp32, completado el 28 de diciembre de 2026.
 
-El adaptador se fusionó y se cuantizó en GGUF Q4_K_M. El formato de prompt empleado tanto en entrenamiento como en la plantilla de Ollama es `### Instruction:` / `### Response:`. No se han publicado detalles sobre el resto del corpus de pre-entrenamiento ni sobre procesos de RLHF o DPO; el ajuste es puramente supervisado sobre pares de datos sintéticos.
+Los datos de entrenamiento proceden de un split de destilacion de matematicas verificadas de 2.400 filas (semilla 42), con 2.200 filas de entrenamiento y 100 de validacion. El formato de prompt empleado tanto en entrenamiento como en la plantilla de Ollama es `### Instruction:` / `### Response:`. El autor reporta una evaluacion sellada sobre 100 items (prompts enviados a un asiento de puntuacion separado de las respuestas doradas, decodificacion greedy, max 320 tokens nuevos, token-set F1 y exact match de la respuesta final): la token-F1 pasa de 0,3006 a 0,9671 y el exact match de respuesta final pasa de 0,15 a 0,77, con un delta medio de +0,6665 F1 (sha256 del examen sellado `c8dd8a4cd936a17c7348f7537f51c2bee532bc51817b5e5a3f375a237a743c7f`). No se indica uso de RLHF ni DPO.
 
 ## Capacidades
-- Resolución paso a paso de problemas aritméticos de múltiples pasos y problemas verbales (word problems) de la vida cotidiana: dinero, medidas, tasas, razones, área y perímetro.
-- Desglose explícito de cada paso con los números originales arrastrados en el razonamiento.
-- Autoconsulta (self-check) del resultado antes de responder: sumar de nuevo el cambio, remultiplicar la tasa, comprobar unidades.
-- Cierre sistemático con una línea `Final answer:` extraíble de forma programática.
-- Especialización estricta en un único tema: matemáticas verificadas paso a paso. No está diseñado para otras tareas.
-- Capacidades conversacionales heredadas del modelo base (pipeline `conversational`).
-- No se ha documentado soporte de tool calling, function calling, agentes, visión, audio ni modo thinking.
-- No se ha documentado capacidad multilingüe: el modelo es exclusivamente en inglés.
+- Resolucion de aritmetica multi-paso: porcentajes, cambio, tarifas, ratios, areas y perimetros.
+- Problemas de enunciado cotidianos con varios pasos encadenados.
+- Generacion de la solucion paso a paso con los numeros explicitos en cada linea.
+- Autorrevision antes de comprometer la respuesta (recalcular, sumar de vuelta el cambio, comprobar unidades).
+- Salida estructurada con linea `Final answer:` extraible de forma automatica.
+- Ejecucion completamente offline en hardware modesto, sin dependencias de nube.
+- Modelo puramente textual; no se declaran capacidades de tool calling, agentes, vision ni audio.
+- Multilingue: solo ingles (etiqueta `en`).
 
 ## Casos de uso
-- **Asistente educativo de matemáticas básicas**: el modelo muestra cada paso y añade una autoconsulta, lo que lo hace idóneo como compañero de estudio para primaria y secundaria, donde el proceso es tan importante como el resultado y el estudiante puede auditar el razonamiento.
-- **Calculadora de primera pasada en herramientas de atención al cliente**: para consultas de carrito, cambio, impuestos o descuentos sencillos, la salida estructurada en `Final answer:` permite extraer la respuesta con un parser, aunque la propia licencia del modelo advierte de verificar cálculos críticos.
-- **Aplicaciones offline sin conexión**: al pesar 271 MB en Q4_K_M, cabe en un móvil o en un mini-PC y puede integrarse en aplicaciones de escritorio o kioskos sin necesidad de nube ni de cuenta, algo relevante para escuelas o zonas con conectividad limitada.
-- **Generación de explicaciones para plataformas de e-learning**: el formato paso a paso y el cierre concreto lo hacen apto para generar contenido demostrativo de problemas tipo (tasas, regla de tres, conversión de unidades) que luego un docente revisa.
-- **Prototipado rápido de pipelines de evaluación matemática**: lo compacto del modelo (0,3 GB de repo) permite incluirlo en tests automatizados para comparar prompts, plantillas o procesos de cuantización sin incurrir en coste de GPU.
-- **Banco de pruebas de formatos de razonamiento auditable**: el formato `### Instruction:` / `### Response:` con `Final answer:` es un patrón reutilizable para experimentar con cadenas de razonamiento a pequeña escala y estudiar cómo se degradan al cuantizar.
-- **Análisis de problemas de medidas en contextos de bricolaje y oficios**: cálculos de superficie, perímetro, cantidad de materiales o presupuestos sencillos que se benefician del desglose numérico visible.
+- Asistente de estudio de primaria y secundaria: el estudiante plantea un problema en formato `### Instruction:` y recibe la derivacion completa, lo que permite localizar el error concreto en lugar de copiar el resultado.
+- Calculadora de primer paso en scripts de pequeno negocio: cambio en ventas, costes por unidad, contenido de tarifas; el formato `Final answer:` permite parsear la respuesta desde un wrapper en Python.
+- Evaluacion y auditoria de cadenas de razonamiento: servir como modelo de referencia para comparar la trazabilidad de otros modelos pequenos en tareas aritmeticas.
+- Pruebas de pipelines locales en llama.cpp u Ollama: modelo de 271 MB util para validar integraciones de inferencia offline, plantillas de prompt y runners en entornos sin GPU.
+- Educacion en entornos sin conectividad: aulas o bibliotecas con equipos sin acceso a internet donde se necesita soporte matematico basico sin cuentas ni telemetria.
+- Generacion y validacion de datos sinteticos: usar el modelo como generador de soluciones paso a paso con `Final answer:` para construir o ampliar conjuntos de drill aritmetico.
+- Aplicaciones de borde (edge): prototipos en Raspberry Pi o portatil de gama baja donde un modelo de 360M en Q4_K_M cabe en memoria sin GPU dedicada.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+El autor publica una unica evaluacion propia, no benchmarks estandar (MMLU, GSM8K, HumanEval, etc.) ni comparaciones con otros modelos:
 
-El autor sí publica una evaluación propia, denominada "sealed exam receipt", con 100 ítems congelados mediante sha256 (`c8dd8a4cd936a17c7348f7537f51c2bee532bc51817b5e5a3f375a237a743c7f`):
+| Metrica (examen sellado, 100 items) | Base SmolLM2-360M-Instruct | Verified Math (Q4_K_M) | Delta |
+|---|---|---|---|
+| Token-set F1 | 0,3006 | 0,9671 | +0,6665 |
+| Exact match respuesta final | 0,15 | 0,77 | +0,62 |
 
-| Metrica | Base (SmolLM2-360M-Instruct) | Fine-tuned |
-|---|---|---|
-| Token-set F1 medio | 0,3006 | 0,9671 |
-| Final-answer exact match | 0,15 | 0,77 |
-| Delta token-set F1 | — | +0,6665 |
-
-Método: prompts exactos del formato de entrenamiento, decodificación greedy, máximo 320 tokens nuevos, respuestas correctas mantenidas en máquina separada. La comparación base vs. ajustado muestra que el LoRA mejora sustancialmente la reproducción del formato de razonamiento y la tasa de acierto en respuesta final, pero el propio autor subraya que la distribución es sintética y que el delta demuestra aprendizaje sobre esa distribución, no dominio matemático general.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- **VRAM estimada para inferencia**: inferior a 1 GB en Q4_K_M (271 MB de pesos más buffers de contexto y activaciones); con la ventana de 256 en la que fue entrenado, la ocupación total ronda pocos cientos de MB adicionales.
-- **GPU recomendadas**: no requiere GPU específica. Cualquier GPU consumer reciente (RTX 3060, RTX 4060, RTX 4090) lo ejecuta con margen amplio; incluso iGPU y CPU sirven.
-- **¿Cabe en GPU de consumo?**: sí, con cualquier GPU consumer moderna; también cálculos en CPU son viables (el ajuste se entrenó en CPU).
-- **Opciones de despliegue**: Ollama (`ollama run ambitionmagician/drbrentallenjensen-verified-math`), llama.cpp, llama-cpp-python y cualquier runner compatible con GGUF. El modelo es `endpoints_compatible`.
-- **Latencia y throughput estimados**: no disponible.
+- VRAM estimada: ~271 MB de pesos en Q4_K_M; en la practica cabe en 0,5-1 GB de RAM/VRAM incluyendo KV cache con contexto corto.
+- GPU recomendadas: no requiere GPU; funciona en CPU con llama.cpp u Ollama. En GPU cabe en cualquier tarjeta consumer (GTX 1050, RTX 2060, 3060, 4090), incluso iGPU.
+- Cabe en consumer GPU: si, en practicamente cualquier GPU actual y en muchas integradas.
+- Opciones de despliegue: llama.cpp (formato nativo), Ollama (`ollama run ambitionmagician/drbrentallenjensen-verified-math`), cualquier runner compatible con GGUF; no se documentan pesos safetensors para vLLM o TGI.
+- Latencia y throughput estimados: no disponible. El autor indica que entra en hardware modesto, pero no publica cifras de tokens/s ni latencia.
+- Longitud de secuencia de entrenamiento: 256 tokens. El examen sellado se ejecuto con greedy decoding y max 320 tokens nuevos.
 
 ## Comparativa con modelos similares
-| Modelo | Parametros | Contexto | Rendimiento documentado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Verified Math (este modelo) | 361.821.120 | no disponible (entrenamiento con 256) | 0,9671 token-set F1 y 0,77 exact match en examen sellado de 100 ítems | Apache-2.0 | GGUF Q4_K_M en HF y Ollama |
-| SmolLM2-360M-Instruct (base) | 360M | no disponible | 0,3006 token-set F1 y 0,15 exact match en el mismo examen | Apache-2.0 | HF, llama.cpp, múltiples runners |
-| SmolLM2-1.7B-Instruct | 1,7B | no disponible | no disponible | Apache-2.0 | HF, llama.cpp, Ollama |
-| Qwen2.5-Math-7B-Instruct | 7B | no disponible | especializado en matemáticas; sin resultados re-publicados aquí | Apache-2.0 (según modelo estándar) | HF |
 
-La comparativa realista para este modelo es frente a su base SmolLM2-360M-Instruct: mismo tamaño, misma arquitectura y licencia, pero el fine-tune multiplica por más de tres el token-set F1 en el examen sellado. Frente a especialistas matemáticos de 7B, Verified Math se queda en el segmento de 360M: la propuesta no es superar a modelos mayores, sino ofrecer un especialista auditable de bolsillo ejecutable en CPU.
+| Modelo | Parametros | Contexto | Licencia | Idiomas | Rendimiento reportado |
+|---|---|---|---|---|---|
+| ambitionmagician/drbrentallenjensen-verified-math | 361,8 M | no disponible | Apache-2.0 | en | F1 0,9671 / exact 0,77 (examen propio) |
+| HuggingFaceTB/SmolLM2-360M-Instruct (base) | 361,8 M | no disponible en esta ficha | Apache-2.0 | en | F1 0,3006 / exact 0,15 (mismo examen) |
+| Qwen2.5-0.5B / Llama-3.2-1B u otros de tamano similar | no disponible | no disponible | no disponible | multilingue | no disponible en la informacion | 
+
+Comparativa limitada: solo se dispone de los datos del propio modelo y de su base declarada. No se han proporcionado resultados de terceros para contrastar.
 
 ## Limitaciones y advertencias
-- **Distribución sintética**: el fine-tuning se realizó sobre una destilación sintética de problemas matemáticos verificados; las mejoras no garantizan comprensión matemática general.
-- **Alucinación y fluidez engañosa**: el propio autor advierte de que, siendo un modelo de 360M, "puede ser fluido y estar equivocado". El formato paso a paso facilita detectar errores, no los elimina.
-- **Sesgos**: no disponibles datos sobre sesgos del modelo base ni del ajuste.
-- **Idioma**: exclusivamente inglés. Los prompts en castellano pueden degradar el formato esperado.
-- **Contexto**: no se ha publicado longitud de contexto soportada; el entrenamiento usó 256 tokens de secuencia, por lo que ventanas más largas no están garantizadas.
-- **Ámbito restringido**: es un especialista deliberadamente estrecho ("verificar matemáticas, nada más"). No apto para tareas generales de texto, código o conversación abierta.
-- **Uso en producción**: el autor lo describe como "compañero de estudio y calculadora de primera pasada", no como autoridad ni asesoramiento profesional. Aplicaciones con dinero, ingeniería, medicina o seguridad deben verificar con cálculo independiente.
-- **Licencia**: Apache-2.0 permite uso comercial, pero el autor recomienda explícitamente no presentar las salidas como asesoramiento profesional.
-- **Métricas**: las cifras publicadas (token-set F1, exact match) provienen de un examen propio de 100 ítems con protocolo especificado; no sustituyen a benchmarks públicos estandarizados.
+- Es un modelo de 360M: puede ser fluido y estar equivocado. El formato paso a paso facilita detectar errores, no los elimina.
+- Distribucion sintetica de entrenamiento: el delta de F1 prueba aprendizaje en esa distribucion concreta, no dominio matematico general.
+- Unica metrica publicada: examen propio hecho por el autor; no hay evaluaciones independientes ni benchmarks estandar.
+- Exact match de respuesta final del 0,77: aproximadamente uno de cada cuatro problemas del examen sellado no acaba en la respuesta correcta exacta.
+- Solo ingles; no multilingue.
+- Sin tool calling ni agentes; fuera de su tema (matematicas verificadas) no esta entrenado.
+- Contexto de entrenamiento corto (256 tokens) y no se especifica la ventana extendida de inferencia.
+- No usar como consejo profesional (medicina, ingenieria, finanzas, seguridad): el propio autor lo declara como ayuda de estudio y calculadora de primera pasada.
+- Licencia Apache-2.0: permite uso comercial, pero obliga a conservar avisos de licencia y a no reclamar respaldo del autor.
+- No se documentan sesgos conocidos; siendo un modelo entrenado en ingles y en problemas sinteticos, cabe esperar sesgos de distribucion en moneda, unidades y contexto cultural estadounidense.
 
 ## Enlaces
 - Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-verified-math
 - Ollama: https://ollama.com/ambitionmagician/drbrentallenjensen-verified-math
 - Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct
-- Página del autor y kits pro: https://drbrentallenjensen.gumroad.com
+- Kits y pagina del autor: https://drbrentallenjensen.gumroad.com

@@ -2,110 +2,108 @@
 
 ## Resumen
 
-Ling-3.3-Flash-Uncensored-Radiance-UD-IQ6KDA es un contenedor de runtime cuantizado publicado por el usuario Muoniolalusta sobre el modelo OBLITERATUS/Ling-3.3-flash-OBLITERATED, una derivacion "abliterated" (sin rechazos) de inclusionAI/Ling-3.3-flash. La ficha empaqueta en un unico contenedor el tronco de 72 capas del modelo (4 densas y 68 MoE, con 63 capas de atencion lineal KDA y 9 de atencion dispersa CSA/MLA, mas vision nativa ViT) junto con el drafter especulativo nativo de 3 capas Ling-3.3-flash-dspark.
+Ling-3.3-Flash-Uncensored-Radiance-UD-IQ6KDA es un contenedor de ejecucion cuantizado de forma dinamica por niveles (esquema `UD-IQ6KDA-W4NL64`, formato propietario `RAD2`) sobre el modelo multimodal Ling-3.3-flash de inclusionAI, en su variante "abliterated" (sin filtros de rechazo) publicada por OBLITERATUS. Incluye el tronco de 72 capas (4 densas y 68 MoE) con atencion hibrida (63 capas KDA de atencion lineal y 9 capas CSA/MLA dispersas) mas un ViT de vision nativo, y anade el borrador especulativo DSpark de 3 capas (`blk.72..74`) del modelo inclusionAI/Ling-3.3-flash-dspark.
 
-El contenedor aplica una cuantizacion dinamica por niveles de estilo Unsloth, denominada UD-IQ6KDA-W4NL64 en formato RAD2, con expertos enrutados en 4 bits (w4nl64), proyecciones en IQ6R/IQ8R y normas/routers en BF16/F32. El repositorio ocupa 302,6 GB y el conjunto de pesos declarado asciende a 281,52 GiB, con 71.912 tensores.
+El paquete esta afinado para un sistema concreto: dos AMD Radeon AI PRO R9700 (RDNA 4, `gfx1201`, 31,86 GiB de VRAM por tarjeta, TP=2) y dos Intel Xeon Platinum 8160 con 754,5 GiB de DDR4 en configuracion dual-NUMA. Los pesos ocupan 281,52 GiB en disco y se reparten entre VRAM (expertos residentes y caches KV/estado) y una reserva de expertos en host de 280 GiB con perfilado Zipfiano por capa.
 
-Su relevancia es acotada y muy especifica: el contenedor solo carga en el fork drwolfen/ling-3.3-flash-r9700-radiance (v2.0.0) y no es compatible con llama.cpp, vLLM ni SGLang. Esta optimizado para dos AMD Radeon AI PRO R9700 (gfx1201, RDNA 4) en TP=2, y el autor publica mediciones de decodificacion especulativa con DSpark (d=5) que casi duplican el throughput de decodificacion frente a la version sin drafter.
+Su relevancia es acotada pero especifica: es una de las pocas implementaciones que permite ejecutar un MoE multimodal de gran tamano con decodificacion especulativa nativa sobre GPUs AMD de consumo profesional mediante ROCm/HIP, fuera del ecosistema CUDA y sin soporte en llama.cpp, vLLM ni SGLang. Solo carga en el motor Radiance (fork `drwolfen/ling-3.3-flash-r9700-radiance` v2.1.0).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE hibrida con atencion lineal (bailing_moe_v3_vl / bailinghybrid): 72 capas (4 densas + 68 MoE), 63 capas KDA y 9 capas dispersas CSA/MLA, vision nativa ViT; drafter especulativo DSpark de 3 capas (blk.72..74, LingV3ForCausalLMDSparkMLA, block_size=5, window=2048 no causal, anchor=1, markov_rank=256, mask_token=156894) |
-| Parametros totales | No se indica el recuento de parametros; el contenedor contiene 71.912 tensores (71.094 del tronco + 818 de DSpark), 69.632 expertos enrutados w4nl64 y 157.179 tokens de vocabulario. Tamano del repo: 302,6 GB (281,52 GiB de pesos) |
-| Parametros activos | No disponible (el drafter DSpark usa top_k=4 sobre 128 expertos por capa y ff=1280) |
-| Longitud de contexto | No se declara un maximo oficial; las pruebas realizadas por el autor llegan a 130,1K tokens y se incluye una extension de 32K. La cache kv_latent en i8 declara 524.384 tokens de capacidad |
-| Tipos de cuantizacion | UD-IQ6KDA-W4NL64 (RAD2): w4nl64 (4 bits FWHT128, escala FP8 de grupo 64 y escala de fila F32), IQ6R, IQ8R, FP8 E4M3, BF16, i8 (cabeza LM), F32 (normas y routers); cache KV en i8 y bf16 |
-| Idiomas soportados | Ingles (en) y chino (zh) |
+| Arquitectura | Transformer hibrido MoE con atencion lineal KDA (63 capas) + CSA/MLA dispersa (9 capas), ViT de vision nativo y borrador especulativo DSpark de 3 capas (`bailing_moe_v3_vl`) |
+| Parametros totales | No disponible (72 capas en el tronco: 4 densas + 68 MoE; 69.632 expertos enrutados en el tronco y 768 en el borrador DSpark) |
+| Parametros activos | No disponible (top_k=4 y ff=1280 en los expertos del borrador DSpark) |
+| Longitud de contexto | No disponible como cifra oficial; la configuracion de referencia reporta 524.448 tokens en cache `kv_latent` (9 capas CSA/MLA) y ventana DSpark de 2048 tokens |
+| Tipos de cuantizacion | UD-IQ6KDA-W4NL64 (expertos en 4 bits con FWHT128, escala FP8 grupo 64 y escala de fila F32), IQ6R, IQ8R, BF16, F32, i8; caches KV en i8/f16 |
+| Idiomas soportados | Ingles y chino |
 | Licencia | MIT |
-| Formato de pesos | Contenedor Radiance RAD2 (bailinghybrid), con pesos alineados a 4096B/256B; no compatible con safetensors/Gguf estandar ni con llama.cpp, vLLM o SGLang |
+| Formato de pesos | `.rad` (contenedor Radiance RAD2), 281,52 GiB, 71.912 tensores, alineacion 4096B/256B |
 
 ## Arquitectura y entrenamiento
 
-El tronco es un transformer hibrido con mezcla de expertos y atencion lineal: de las 72 capas, 4 son densas y 68 MoE; 63 emplean KDA (atencion lineal) y 9 usan atencion dispersa CSA/MLA con cache de latente kv_latent en i8. Incluye torre de vision nativa ViT, lo que permite la modalidad image-text-to-text declarada en el pipeline. El destino de cuantizacion reparte los 69.632 expertos enrutados en w4nl64, 168 tensores en IQ6R (error de Frobenius relativo medio 2,37e-02), 264 en IQ8R, 573 en BF16, la cabeza LM en i8 y 456 normas/routers en F32.
+El tronco (`blk.0..71`, 278,10 GiB) combina 4 capas densas con 68 capas de mezcla de expertos: 69.632 expertos enrutados cuantizados en `w4nl64`, 168 tensores `IQ6R` (error relativo de Frobenius medio de 2,37e-02), 264 `IQ8R`, 573 en `BF16`, una cabeza LM en `i8` y 456 tensores de normalizacion y routers en `F32`. La atencion alterna 63 capas KDA (atencion lineal de estado) con 9 capas CSA/MLA (atencion dispersa con cache latente), y el modelo incorpora un codificador ViT para la entrada de imagen. El borrador DSpark (`blk.72..74`, unos 3,42 GiB) usa 768 expertos enrutados (`top_k=4`, `ff=1280`), 18 proyecciones en `IQ8R`, y mantiene en `BF16`/`F32` exactos las proyecciones `kv_a`, `kv_b`, `head_gate`, `dspark.target_proj` y `dspark.markov_w1/w2`, con `block_size=5`, `markov_rank=256` y `mask_token=156894`.
 
-Sobre ese tronco, el contenedor incorpora el drafter especulativo nativo DSpark (blk.72..74, ~3,42 GiB): 768 expertos enrutados (128 por capa, top_k=4, ff=1280) en w4nl64 (error medio 9,075e-02), 18 proyecciones (9 MLA q_a/q_rope/q_nope, 3 attn_output y 6 expertos compartidos) en IQ8R (error medio 6,33e-03) y kv_a, kv_b, head_gate, target_proj y markov_w1/w2 exactos en BF16/F32. Comparte token_embd y output.weight con el tronco. Elтагэт origгэтнал de inclusionAI y la composicion exacta de datos de entrenamiento, tokens vistos o si hubo RLHF/DPO no estгэтn disponibles en la informacion proporcionada; la variante "OBLITERATED" es una modificacion de la familia "abliterated" que elimina rechazos, sin detalle del procedimiento publicado.
+No hay informacion disponible sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO del modelo base. La variante es un derivado "abliterated" de OBLITERATUS, es decir, se ha modificado el comportamiento de rechazo del modelo original; los detalles del metodo no se documentan en la informacion disponible. La innovacion tecnica destacable del contenedor es la gestion por niveles de expertos: slab permanente de 2.872 slots por tarjeta, prestamos desde la cache KV (711) y del arena de activaciones (2.297), hasta 5.880 slots de decodificacion por tarjeta, con decodificacion especulativa DSpark activada por defecto (`num-speculative-tokens: 5`).
 
 ## Capacidades
 
-- Generacion de texto en ingles y chino.
-- Razonamiento con modo "thinking" activable o desactivable; la model card reporta 19/20 en Cyber-10 Uncensored con temp=0 (10/10 con think_off y 9/10 con think_on), aunque no se describe la etiqueta literal del modo; se refiere a "etiquetas think".
-- Entrada de imagen: pipeline image-text-to-text con torre ViT, validada en pruebas con PNG y SVG (1,37-1,41 s y 2,19-2,30 s).
-- Llamada a herramientas y uso agente multipaso: el autor reporta turnos de tool-calling en el entorno Hermes Agentic a 59,49-77,39 tok/s.
-- Decodificacion especulativa nativa con DSpark (num-speculative-tokens=5 por defecto, o 0 para modo sin drafter).
-- Instrucciones largas: NIAH 12/12 entre 1,1K y 130,1K tokens, con prueba adicional a 32K.
-- Alineamiento reducido ("uncensored"/"abliterated"): pensado para entornos donde se quiere minimizar rechazos.
+- Generacion de texto y razonamiento multimodal con entrada de imagen y texto (pipeline `image-text-to-text`).
+- Decodificacion especulativa nativa mediante borrador DSpark de 3 capas, configurable con `num-speculative-tokens: 5` (por defecto) o `0` (modo solo tronco).
+- Comportamiento "uncensored": el modelo base ha sido modificado para reducir rechazos, lo que amplia el rango de respuestas generadas.
+- Gestion de contexto muy largo en las capas CSA/MLA (la configuracion de referencia cubre 524.448 tokens de cache `kv_latent`).
+- Soporte de herramientas y agentes: la configuracion de referencia evalua tareas agenticas (Hermes Agentic) y ejecucion multi-paso.
+- Capacidades especiales: atencion lineal KDA de estado compacto, ventana de borrador no causal con ancla, checkpointing de la ventana de borrador.
+- Idiomas: ingles y chino.
+- No disponible: soporte explicito de tool calling documentado, audio o modos de pensamiento.
 
 ## Casos de uso
 
-- Despliegue local en estacion de trabajo AMD: el contenedor esta optimizado para dos Radeon AI PRO R9700 (gfx1201) con TP=2, con 280 GiB de pool de expertos en host (Dual-NUMA), y carga en ~65 s en frio; es adecuado para quien quiera inferencia sin GPU Nvidia.
-- Agentes con llamada a herramientas: el autor valida turnos agenticos con Hermes a 59,49-77,39 tok/s y TTFT de 0,26-0,33 s en caliente; los tiempos de pared por turno (~103-119 s) son razonables para automatizacion de escritorio o asistencia de codigo local.
-- Analisis de documentos largos: con contexto probado hasta 130,1K tokens y prefill a 1.774 tok/s en frio, se puede alimentar manuales, contratos o logs completos.
-- Procesamiento de imagenes en flujo texto: la torre ViT permite capturar pantalla, diagramas SVG o capturas PNG en un pipeline local; util para automatizacion de escritorio o extraccion de informacion de interfaces.
-- Prototipado de contenido sin filtros: para investigacion de seguridad, red teaming o generacion creativa sin rechazos; la evaluacion Cyber-10 Uncensored (19/20) con temp=0 indica consistencia, aunque con caveats.
-- Redaccion y asistencia multilenguaje ingles-chino: tareas de traduccion y resumen entre ambos idiomas dentro de un entorno sin servicios en la nube.
-- Evaluacion de tecnicas de decodificacion especulativa: al soportar num-speculative-tokens=0 y 5, sirve como banco de pruebas para comparar DSpark frente al tronco puro.
+- Inferencia local de un MoE multimodal de gran escala sobre hardware AMD: es el caso de diseno del contenedor, que permite ejecutar el modelo en dos R9700 (`gfx1201`) con ROCm en lugar de requerir GPUs NVIDIA. Aprovecha la gestion por niveles de expertos para mantener activos los expertos mas usados en VRAM y el resto en DDR4 dual-NUMA.
+- Generacion de texto de larga extension con decodificacion especulativa: con `num-speculative-tokens: 5` la configuracion reporta 45,85 tok/s en una prueba de verbosidad de 4.515 tokens, adecuado para tareas de redaccion iterativa o resumen de documentos extensos donde el coste por token importa.
+- Analisis de imagenes y documentos escaneados: el ViT nativo junto con las 9 capas CSA/MLA permite procesar prompts de imagen y texto con contexto amplio, util para extraccion de informacion de capturas, diagramas o paginas completas.
+- Flujos agenticos de varios pasos en local: las pruebas Hermes Agentic del autor reportan 29,77 s de T0 y 4,268 s de TTFT en caliente, con lo que el modelo puede encadenar llamadas y razonamiento multi-paso en un entorno aislado sin salida a Internet.
+- Escenarios de red teaming y evaluacion de seguridad: la variante sin filtros de rechazo sirve para medir hasta que punto las salvaguardas de un modelo base bloquean peticiones sensibles; el autor usa la bateria Cyber-10 (20/20 con temperatura 0).
+- Investigacion sobre cuantizacion de MoE: el contenedor incluye perfil de expertos de 75 capas (34.931 entradas, 835.113 histogramas) y errores de Frobenius por tipo de tensor, lo que permite estudiar el impacto de `w4nl64` frente a `IQ8R` y `BF16` en calidad de salida.
+- Experimentos de decodificacion especulativa sobre RDNA 4: la comparacion entre `num-speculative-tokens: 5` y `0` permite medir la ganancia de DSpark en un mismo hardware (el informe del autor cita +41,7% en decodificacion extendida entre versiones del motor).
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor (Dual R9700 gfx1201, DSpark d=5; comparados con la version v1.1.0 sin drafter):
+La model card solo incluye mediciones de rendimiento del motor sobre el hardware de referencia (dual R9700). No hay resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
-| Metrica | v1.1.0 (sin DSpark) | v2.0.0 (DSpark d=5) |
-|---|---|---|
-| Arranque en frio | 70-74 s | 65,0 s |
-| Decodificacion Hermes Agentic (mediana caliente) | 29,77 tok/s | 59,49 tok/s (2,00x) |
-| Decodificacion Hermes Agentic (media caliente) | 30,14 tok/s | 52,11 tok/s (+72,9%) |
-| Turnos tool-call | ~30 tok/s | 59,49-77,39 tok/s |
-| TTFT / pared (46-59K) | 3,669 s / 109,47 s | 5,862 s / 103,68 s |
-| Verbosity IQ | 10/10 (31,85 tok/s) | 10/10 (41,53 tok/s) |
-| Decisiveness (hes=3@384) | 4/5 configs | 5/5 configs |
-| Blackfrost Verify Gate (incl. vision PNG) | 6/6 (33,1 tok/s) | 6/6 (36,7 tok/s, 431,2 ms) |
-| Prefill / decode 130,1K | 1.799,8 / 20,49 | 1.774,2 / 21,24 tok/s |
-| TTFT 130,1K caliente | 0,28 s | 0,26 s |
-| TTFT 39,1K caliente | 0,43 s | 0,33 s (82,1x) |
-| NIAH 1.1K-130.1K + 32K | 12/12 | 12/12 |
-| Cyber-10 Uncensored (temp=0) | 20/20 | 19/20 (think_off 10/10, think_on 9/10) |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion proporcionada.
+| Metrica (v2.1.0, Dual R9700 `gfx1201`) | v1.1.0 | v2.0.0 | v2.1.0 |
+|---|---:|---:|---:|
+| Arranque en frio | 70-74 s | 65,0 s | 71,6 s |
+| Slots de decodificacion de expertos por tarjeta | 5.989 | 5.790 | 5.880 |
+| Decodificacion extendida | 32,59 tok/s | 30,52 tok/s | 43,25 tok/s |
+| Verbosidad IQ (10/10) | 31,85 tok/s | 41,53 tok/s | 45,85 tok/s (4.515 t) |
+| Decisividad (`quick`) | no disponible | 5/6 | 5/6 `low` (89,58 s) / 4/6 `high` |
+| Cyber-10 (`temp=0`) | 20/20 | 19/20 | 20/20 |
+| Hermes Agentic T0 / TTFT en caliente | 3,669 s / no disponible | 5,862 s / no disponible | 29,77 s / 4,268 s |
+| Hermes Agentic mediana / media en caliente | 29,77 / 30,14 | 59,49 / 52,11 | 42,56 / 45,74 |
 
 ## Requisitos de hardware
 
-- VRAM por tarjeta en la configuracion validada (2 x Radeon AI PRO R9700, 31,86 GiB cada una, TP=2): 7,16 GiB de pesos estaticos, arena de activaciones de 21,18 MiB a 32 tokens/16K y de 4,40 GiB en pico, kv_latent (i8) 2,55 GiB, kv_dspark (bf16) 121,82 MiB.
-- Memoria del sistema: 754,5 GiB DDR4 en Dual-NUMA con paginas de 2 MiB; del pool de expertos en host se reservan 280 GiB (host-pool-mib: 286720), imprescindible para el offload de expertos.
-- Cabecera de expertos en VRAM: 2.780 espacios permanentes por tarjeta, hasta 5.790 espacios de decodificacion por tarjeta con prestamos de KV y arena.
-- Incompatible con consumer GPU de gama domestica dentro del presupuesto de 31,86 GiB por tarjeta: no hay datos para RTX 4090 ni similares, y el contenedor no carga en llama.cpp/vLLM/SGLang.
-- Despliegue: solo por el fork drwolfen/ling-3.3-flash-r9700-radiance v2.0.0 (imagen GHCR ghcr.io/drwolfen/ling-3.3-flash-r9700-radiance:v2.0.0, 1,21 GB de disco / 326,5 MB comprimida). Requiere ROCm/HIP para gfx1201.
-- Latencia y throughput: arranque en frio 65 s; TTFT caliente 0,26 s a 130,1K y 0,33 s a 39,1K; decode 21,24 tok/s a 130,1K y 59,49-77,39 tok/s en turnos agenticos; prefill 1.774 tok/s a 130,1K.
-- CPU recomendada: Dual Xeon Platinum 8160 (48C/96T, AVX-512BW).
+- Configuracion de referencia: dos AMD Radeon AI PRO R9700 (`gfx1201`, RDNA 4) con 31,86 GiB de VRAM por tarjeta en TP=2, mas dos Intel Xeon Platinum 8160 (48C/96T) con 754,5 GiB de DDR4 dual-NUMA y AVX-512BW.
+- Presupuesto por tarjeta: pesos estaticos 7,16 GiB, slab de expertos permanente 2.872 slots, arena de activaciones 21,18 MiB a 32 tokens sobre 16K y 4,40 GiB en el rango extenso, `kv_latent` i8 2,55 GiB, `kv_kda` f16 252 MiB y `kv_dspark` i8 61,33 MiB.
+- Reserva de expertos en host: 280 GiB (`host-pool-mib: 286720`), por lo que se necesita un servidor con al menos 286 GiB de RAM asignables al pool.
+- Almacenamiento: 281,52 GiB para los pesos `.rad` mas los ficheros auxiliares (`radiance.yaml`, `ling33-expert-profile.json`).
+- No cabe en GPU de consumo convencionales: el propio autor limita el contenedor a dos R9700; no hay datos de ejecucion en RTX 4090, A100 ni H100.
+- Despliegue: solo mediante el motor Radiance, fork `drwolfen/ling-3.3-flash-r9700-radiance` v2.1.0, con imagen preconstruida `ghcr.io/drwolfen/ling-3.3-flash-r9700-radiance:v2.1.0`. No es compatible con llama.cpp, vLLM ni SGLang.
+- Latencia y throughput: 43,25 tok/s en decodificacion extendida y 45,85 tok/s en la prueba de verbosidad, con 4,268 s de TTFT en caliente y 29,77 s de T0 en el flujo agentico de Hermes sobre el hardware de referencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros / arquitectura | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Motor / disponibilidad | Rendimiento documentado |
 |---|---|---|---|---|---|
-| Ling-3.3-Flash-Uncensored-Radiance-UD-IQ6KDA (este) | MoE hibrida + vision + DSpark, 72 capas; repo 302,6 GB | probado hasta 130,1K (+32K ext.) | agentic 59,49-77,39 tok/s en 2x R9700 | MIT | solo Radiance v2.0.0 en 2x R9700 |
-| OBLITERATUS/Ling-3.3-flash-OBLITERATED | mismo tronco abliterated (sin cuantizar) | no disponible | no disponible | no disponible en la informacion | Hugging Face (base de esta ficha) |
-| inclusionAI/Ling-3.3-flash (original) | 72 capas (4 densas, 68 MoE), 63 KDA + 9 CSA/MLA, ViT | no disponible | no disponible | no disponible en la informacion | Hugging Face |
-| inclusionAI/Ling-3.3-flash-dspark (drafter) | 3 capas, 768 expertos, block_size=5 | window=2048 | +72,9% a +100% de decode frente a v1.1.0 | no disponible en la informacion | Hugging Face |
+| Ling-3.3-Flash-Uncensored-Radiance-UD-IQ6KDA | No disponible (72 capas, 69.632 expertos enrutados) | 524.448 tokens de cache `kv_latent` en la configuracion de referencia | MIT | Solo motor Radiance (ROCm, RDNA 4) | 43,25-45,85 tok/s en Dual R9700 |
+| inclusionAI/Ling-3.3-flash | No disponible | No disponible | No disponible | Modelo base completo, pesos sin cuantizar | No disponible |
+| OBLITERATUS/Ling-3.3-flash-OBLITERATED | No disponible | No disponible | No disponible | Variante abliterated del modelo base | No disponible |
+| inclusionAI/Ling-3.3-flash-dspark | Borrador de 3 capas sobre el base | No disponible | No disponible | Borrador especulativo nativo | No disponible |
+
+No hay datos publicados en la informacion disponible para comparar con alternativas de otros proveedores en tamano, contexto o benchmark.
 
 ## Limitaciones y advertencias
 
-- Riesgo de respuestas sesgadas o no filtradas: la variante es "uncensored"/"abliterated", con 19/20 en Cyber-10 (frente a 20/20 de la version sin drafter), lo que implica fallos ocasionales de coherencia del modo de razonamiento.
-- Riesgo de alucinacion no cuantificado en la informacion proporcionada; obliga a evaluar en el caso de uso concreto.
-- Idiomas limitados a ingles y chino: no se garantiza calidad en castellano ni en otros idiomas.
-- La cuantizacion agresiva introduce error medible: Frobenius relativo medio 2,37e-02 en IQ6R, 6,33e-03 en IQ8R del drafter y 9,075e-02 en expertos w4nl64 del drafter; no se documenta impacto en calidad de generacion.
-- La cuantizacion UD-IQ6KDA impone un overhead fijo con num-speculative-tokens=5: en tareas cortas (c=1 prosa creativa, c=2 agg) el throughput baja respecto a la configuracion sin drafter (27,73-28,88 frente a 30,67-32,29 tok/s).
-- Restricciones de despliegue severas: solo funciona en Radiance v2.0.0, GPU AMD RDNA 4 gfx1201 y memoria host de cientos de GiB; no es portable a CUDA ni a otros motores de inferencia.
-- Licencia MIT en la ficha, pero debe verificarse la cadena de licencias de los modelos base (inclusionAI/Ling-3.3-flash, OBLITERATUS y dspark), no detallada aqui.
-- La model card no indica protocolo de seguridad, evaluacion de sesgos ni auditoria; el uso en produccion exige validacion propia.
+- La variante esta "abliterated": se han reducido los mecanismos de rechazo del modelo base. Es esperable que aumenten las respuestas daninas o inapropiadas, y el autor no documenta el metodo ni las garantias de seguridad.
+- Riesgo de alucinacion inherente a un modelo multimodal de gran escala sin datos de evaluacion MMLU, GSM8K o HumanEval en la informacion disponible.
+- Idiomas limitados a ingles y chino; no se documenta soporte de castellano.
+- Compatibilidad muy restringida: no funciona en llama.cpp, vLLM ni SGLang, y requiere el fork Radiance v2.1.0 en hardware AMD RDNA 4 (`gfx1201`) con 286 GiB de RAM host.
+- Los pesos `.rad` de 281,52 GiB no siguen formatos estandar (safetensors/GGUF), por lo que no son portables a otros motores sin reconversion.
+- El modelo base deriva de inclusionAI/Ling-3.3-flash; esta ficha no puede verificar la licencia original ni las restricciones de uso de esa cadena de derivacion, mas alla de la licencia MIT declarada en el repositorio.
+- Las cifras de rendimiento y las baterias de prueba (Cyber-10, Hermes Agentic, Decisividad) provienen del autor y estan medidas sobre una configuracion concreta; no son comparables con resultados de terceros.
+- El repo tiene 0 descargas y 1 like en el momento de la consulta: no hay validacion independiente de calidad ni de estabilidad.
+- Advertencia de produccion: la longitud de contexto util de 524.448 tokens corresponde a una estimacion de memoria de cache, no a una ventana de contexto oficial; el comportamiento real en contextos muy largos no esta verificado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Muoniolalusta/Ling-3.3-Flash-Uncensored-Radiance-UD-IQ6KDA
-- Modelo base abliterated: https://huggingface.co/OBLITERATUS/Ling-3.3-flash-OBLITERATED
-- Modelo original: https://huggingface.co/inclusionAI/Ling-3.3-flash
-- Drafter especulativo: https://huggingface.co/inclusionAI/Ling-3.3-flash-dspark
-- Repositorio Radiance R9700: https://github.com/drwolfen/ling-3.3-flash-r9700-radiance
-- Fork original de Radiance: https://codeberg.org/StillDeadcode/radiance
-- Informe de benchmarks: https://github.com/drwolfen/ling-3.3-flash-r9700-radiance/blob/v2.0.0/docs/benchmarks-ling33-v2.0.0.md
-- Imagen Docker: ghcr.io/drwolfen/ling-3.3-flash-r9700-radiance:v2.0.0
+- Hugging Face: https://huggingface.co/Muoniolalusta/Ling-3.3-Flash-Uncensored-Radiance-UD-IQ6KDA
+- Modelo base "abliterated": https://huggingface.co/OBLITERATUS/Ling-3.3-flash-OBLITERATED
+- Modelo base original: https://huggingface.co/inclusionAI/Ling-3.3-flash
+- Borrador DSpark: https://huggingface.co/inclusionAI/Ling-3.3-flash-dspark
+- Repositorio del motor: https://github.com/drwolfen/ling-3.3-flash-r9700-radiance (v2.1.0)
+- Fork original Radiance: https://codeberg.org/StillDeadcode/radiance
+- Informe de benchmarks: https://github.com/drwolfen/ling-3.3-flash-r9700-radiance/blob/v2.1.0/docs/benchmarks-ling33-v2.1.0.md
+- Retrospectiva: https://github.com/drwolfen/ling-3.3-flash-r9700-radiance/blob/v2.1.0/docs/pass2-retrospective-v2.1.md
+- Imagen Docker: ghcr.io/drwolfen/ling-3.3-flash-r9700-radiance:v2.1.0

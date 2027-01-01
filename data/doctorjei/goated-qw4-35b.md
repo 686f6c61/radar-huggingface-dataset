@@ -1,97 +1,116 @@
 # doctorjei/Goated-Qw4-35B
 
 ## Resumen
+Goated-Qw4-35B es una cuantización de precisión mixta (4,48 bits por peso de media) del modelo Qwen4-35B-A3B, un modelo de mezcla de expertos (MoE) de 35.000 millones de parámetros totales y unos 3.000 millones activos por token. La publica el autor independiente doctorjei en diciembre de 2026 y está pensada para ejecutarse en equipos con APU Strix Halo (Radeon 8060S, gfx1151) mediante su runtime Goated, un fork especializado de Gufo. El problema que resuelve es doble: reducir el tamaño en disco y en memoria frente a cuantizaciones Q4 estándar (4,7 GiB y 4,8 GiB menos que Unsloth UD-Q4_K_XL) y mejorar la tasa de acierto en tareas de código mediante decodificación especulativa con un drafter DFlash2 y una tabla n-grama en disco.
 
-Goated-Qw4-35B es una cuantización híbrida de Qwen4-35B-A3B, un modelo de lenguaje con arquitectura de mezcla de expertos (MoE) desarrollado originalmente por el equipo de Qwen y distribuido por el usuario doctorjei. El modelo empaqueta los pesos en formatos propietarios Goat (4 bits para expertos enrutados) y EXL3 (códigos trellis de 5 bits para proyecciones densas), logrando una media de 4,48 bits por peso y un tamaño de 19,6 GB en disco, con el objetivo de ejecutarse en hardware integrado como AMD Strix Halo.
-
-La cuantización reduce el peso total desde los aproximadamente 20.480 millones de parámetros del modelo base (en BF16 rondaría 41 GB) hasta 18,3 GiB, manteniendo una divergencia KL ponderada de 0,0298 frente al modelo BF16 original. Esto la sitúa cerca de alternativas como Unsloth UD-Q4_K_XL (22,5 GiB, KL 0,0208), a costa de un tamaño algo mayor y una fidelidad ligeramente inferior.
-
-Su relevancia radica en que demuestra un enfoque de cuantización específico para MoE que separa expertos y proyecciones densas, algo que las cuantizaciones GGUF convencionales de llama.cpp no aprovechan todavía. No obstante, estos pesos solo pueden cargarse con el runtime propietario Goated, lo que limita su portabilidad en comparación con un GGUF estándar.
+La arquitectura subyacente es la del modelo base Qwen4-35B-A3B (transformer con mezcla de expertos), sobre la que esta release aplica formatos propietarios: expertos enrutados en Goat de 4 bits y proyecciones densas en EXL3 de 5 bits, con embeddings y cabeza de salida en Q6_K. El resultado son tres ficheros GGUF que suman unos 31,4 GB, con un contexto de trabajo de 131.072 tokens (128K). Es relevante ahora porque muestra una vía alternativa a las cuantizaciones imperantes (Q4_K_XL de Unsloth) para despliegue local de modelos MoE grandes en hardware de consumo y de gama profesional integrada.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), cuantización híbrida Goat/EXL3 |
-| Parámetros totales | 20.480.458.752 (metadatos del Hub) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | Goat 4 bits (expertos enrutados), EXL3-5b (proyecciones densas), Q6_K (embeddings y cabeza de salida), Q8_0/BF16/F32 (tensores pequeños), IQ4_NL (tabla de n-gramas); media de 4,48 bpw |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer con mezcla de expertos (MoE), modelo base Qwen/Qwen4-35B-A3B |
+| Parámetros totales | 20.480.458.752 (según metadatos del Hub; el nombre del modelo base indica 35B-A3B) |
+| Parámetros activos | No disponible (el nombre base indica A3B, es decir, en torno a 3.000 millones en el modelo original) |
+| Longitud de contexto | 131.072 tokens (límite de 128K usado en las pruebas) |
+| Tipos de cuantización | Goat 4 bits (expertos enrutados, 4,31 bpw), EXL3-5b (proyecciones densas), Q6_K (embedding y cabeza), Q8_0/BF16/F32 (tensores pequeños), tabla n-grama en IQ4_NL, drafter DFlash2 en Q4_K_M |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (parcialmente propietario, requiere el runtime Goated) |
+| Formato de pesos | GGUF (tres ficheros: modelo, tabla n-grama y drafter) |
 
 ## Arquitectura y entrenamiento
+El modelo parte de Qwen4-35B-A3B, un transformer con mezcla de expertos en el que solo se activa una fracción de los parámetros por token (denominación A3B). El autor no ha publicado datos de entrenamiento propios: esta release es una recuarización y no un modelo entrenado desde cero, por lo que la composición del dataset, el número de tokens vistos y si hubo RLHF o DPO no están disponibles.
 
-El modelo base Qwen4-35B-A3B es un transformer MoE (35B de parámetros totales, A3B indica aproximadamente 3B activos por token). doctorjei redistribuye los pesos cuantizados sin nuevo entrenamiento: los expertos enrutados usan códigos Goat de 4 bits con una escala única por grupo de 32, 64 o 128 valores (seleccionada por capa) y cada experto se almacena en una única "slab". Las proyecciones densas usan códigos trellis EXL3 de 5 bits (EXL3-5b). Los embeddings y la cabeza de salida se mantienen en Q6_K, y los tensores pequeños en Q8_0, BF16 o F32.
-
-Una innovación destacable es la tabla de n-gramas cuantizada en IQ4_NL que se carga en un archivo separado de 11,5 GB leído desde disco bajo demanda. También incluye un drafter de decodificación especulativa DFlash2 (`Qwen4-35B-A3B-DFlash2-Q4_K_M.gguf`, 0,24 GB) tomado sin cambios de gufo-org bajo Apache 2.0.
+La innovación está en el formato de pesos y en el runtime. Los expertos enrutados se almacenan en formato Goat de 4 bits, con una escala por grupo de 32, 64 o 128 valores, fijada por capa, y cada experto como un bloque contiguo. Las proyecciones densas usan códigos trellis EXL3 de 5 bits. Además, hay una tabla n-grama independiente en IQ4_NL que el runtime lee de disco según se necesita, lo que reduce la memoria residente a costa de acceso a almacenamiento. La decodificación especulativa corre a cargo de un drafter DFlash2 (GGUF de RadixArk, incluido sin modificar) que acelera la generación en unos cuantos puntos porcentuales. Estos formatos requieren el runtime Goated, versión `goated-0.3.20261228` o posterior; ni Gufo estándar ni llama.cpp los cargan por el momento.
 
 ## Capacidades
-
-- Generación de texto y razonamiento en el dominio del modelo base Qwen4-35B-A3B (capacidades detalladas del base: no disponibles en la información proporcionada).
-- Codificación: la evaluación KL se ha realizado ponderando un 62,5 % de código y un 37,5 % de prosa, lo que sugiere que el modelo fue validado específicamente para tareas de código.
-- Decodificación especulativa opt-in mediante DFlash2 (puede desactivarse con `--speculative off`).
-- Carga con tabla de n-gramas desde disco para reducir el uso de memoria residente.
-- Soporte multilingüe: no disponible.
-- Capacidades de agentes, tool calling, visión o modo de razonamiento: no disponible en la información proporcionada.
+- Generación de texto general y razonamiento en modo extenso: las pruebas se hicieron con las etiquetas think activadas, hasta 32.768 tokens de razonamiento.
+- Generación de código en C, C++, Rust y Python, evaluada con 130 tareas de Exercism.
+- Decodificación especulativa con drafter DFlash2, activada por defecto.
+- Uso de contexto largo: 128K tokens, con prefill de 50K y caché del prompt entre turnos.
+- Soporte de conversaciones multi-turno con el mismo system prompt.
+- Tool calling y capacidades de agente: no disponible en la información proporcionada.
+- Capacidades multimodales (visión, audio): no disponible.
+- Cobertura de idiomas: no disponible.
 
 ## Casos de uso
-
-- Ejecución local de un MoE de 35B en equipos con memoria unificada AMD Strix Halo: el tamaño de 18,3 GiB (sin tabla de n-gramas) permite cargar el modelo completo en memoria compartida de CPU/GPU integrada.
-- Generación de código asistida por desfasado especulativo DFlash2: la cuantización está optimizada y evaluada con sesgo hacia código, por lo que se presta a autocompletado e industria de desarrollo en local.
-- Procesado de documentos o contenido mixto prosa/código: la ponderación 62,5/37,5 del KL indica un rendimiento equilibrado entre ambos dominios.
-- Integración en pipelines de desarrollo sin conexión a servicios en la nube, siempre que se disponga del runtime Goated en Linux o Windows.
-- Evaluación comparativa de técnicas de cuantización para MoE: el repositorio publica métricas de KL frente a BF16 y contra Unsloth UD-Q4_K_XL para reproducir estudios de cuantización.
-- Despliegue con control de memoria: la tabla de n-gramas separada permite cargar primero el modelo principal y leer la tabla desde disco, útil en entornos con presupuesto de VRAM limitado.
-- Pruebas de decodificación especulativa en GPU integrada: el drafter DFlash2 de 0,24 GB está pensado para acelerar generación en hardware modesto.
+- Derecho código asistido en local sobre APU Strix Halo: el modelo resuelve 93,25 de 130 tareas de programación en C, C++, Rust y Python con razonamiento activado, y su huella de memoria (32,4 GiB por defecto, 27,3 GiB en modo mínimo) permite ejecutarlo en una máquina con 128 GB de memoria unificada sin GPU dedicada.
+- Entornos con memoria restringida: el modo `--low-memory --cache-ram-bytes off` y la tabla n-grama leída de disco permiten operar con 27,3 GiB de pico cuando no es posible reservar los 32,4 GiB por defecto, a costa de releer el contexto en cada conversación.
+- Revisión y completado de código multi-lenguaje: con 128K de contexto útil se pueden cargar repositorios medianos o ficheros fuente extensos en C, Rust y Python para completado y depuración.
+- Servidor de inferencia conversacional con prompts largos: 3.768 tok/s de prefill para 50K tokens y 140 tok/s de decode permiten mantener chats con system prompts extensos y respuesta de 512 tokens en 4,67 s por turno de media.
+- Análisis de documentos técnicos largos: el límite de 128K admite informes o manuales completos en una sola ventana, con caché de contexto para preguntas sucesivas sobre el mismo documento.
+- Prototipado de modelos MoE en investigación: útil para comparar cuantizaciones (KL divergence de 0,0298 frente a BF16) y formatos de baja precisión en hardware no NVIDIA.
+- Generación de texto en catalán, gallego o euskera si el modelo base lo soporta: no disponible, los idiomas no constan en la información publicada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor solo reporta divergencia KL frente al modelo BF16:
+Evaluación con 130 tareas de Exercism (C, C++, Rust, Python), 4 semillas por tarea, razonamiento activado hasta 32.768 tokens, temperatura 0,6, top-p 0,95 y top-k 20. La puntuación es el número de tareas resueltas.
 
-| Pesos | Tamaño (sin tabla de n-gramas) | KL ponderada (código 62,5 % / prosa 37,5 %) |
+| Métrica | Esta release | Unsloth UD-Q4_K_XL | BF16 |
+|---|---:|---:|---:|
+| Tareas resueltas (de 130) | 93,25 | 87,00 | 90,25 |
+| Tareas en C (43) | 34,00 | 31,50 | 33,25 |
+| Tareas en C++ (23) | 18,75 | 18,25 | 16,50 |
+| Tareas en Rust (30) | 15,25 | 14,25 | 14,25 |
+| Tareas en Python (34) | 25,25 | 23,00 | 26,25 |
+| Divergencia KL ponderada (62,5% código, 37,5% prosa, ventanas de 8K) | 0,0298 | 0,0208 | referencia |
+| Tamaño en disco | 29,0 GiB | 33,8 GiB | 105,1 GiB |
+| Memoria pico por defecto | 32,4 GiB | 37,2 GiB | no medido |
+| Memoria pico mínima | 27,3 GiB | 31,9 GiB | no medido |
+
+Diferencias y significación estadística (test de signos emparejado):
+
+| Comparación | Diferencia (tareas) | p |
 |---|---:|---:|
-| Goated-Qw4-35B 4.48bpw (esta versión) | 18,3 GiB | 0,0298 |
-| Unsloth UD-Q4_K_XL | 22,5 GiB | 0,0208 |
+| Esta release frente a UD-Q4_K_XL | +6,25 | 0,054 |
+| Esta release frente a BF16 | +3,00 | 0,38 |
+| UD-Q4_K_XL frente a BF16 | −3,25 | 0,34 |
 
-Menor es mejor. La versión Goated es un 18,7 % más pequeña que Unsloth UD-Q4_K_XL pero reduce ligeramente la fidelidad al BF16.
+Rendimiento en Strix Halo (Radeon 8060S, gfx1151), runtime Goated `goated-0.3.20261230`, DFlash2, temperatura 0, razonamiento desactivado, límite de 128K, 16 turnos (10 de código, 6 de prosa), contexto de 50K más pregunta de ~70 tokens y respuesta de 512 tokens:
+
+| Métrica | Esta release | Unsloth UD-Q4_K_XL |
+|---|---:|---:|
+| Segundos por turno (media) | 4,67 | 4,92 |
+| Primer turno (lee 50K de contexto) | 16,5 | 16,3 |
+| Turnos posteriores de código | 3,37 | 3,58 |
+| Turnos posteriores de prosa | 4,77 | 5,17 |
+| Decode (tok/s) | 140,0 | 127,5 |
+| Prefill de 50K (tok/s) | 3.768 | 4.041 |
 
 ## Requisitos de hardware
-
-- VRAM estimada: 19,6 GB para el archivo principal (18,3 GiB efectivos en memoria), más 11,5 GB en disco para la tabla de n-gramas IQ4_NL y 0,24 GB para el drafter DFlash2. Con memoria unificada AMD Strix Halo el cómputo total a reservar ronda los 20 GB.
-- GPU recomendadas: diseñado específicamente para AMD Strix Halo; no indica compatibilidad con A100, H100, RTX 4090 u otras.
-- Cabida en GPU de consumo: no disponible (no se especifican tamaños de VRAM en el README).
-- Opciones de despliegue: solo el runtime propietario Goated (`doctorjei/goated-halo`, etiqueta `goated-0.3.20261228` o posterior), disponible en Linux y Windows. llama.cpp y Gufo estándar no pueden cargar estos pesos todavía.
-- Latencia y throughput: no disponibles.
+- Memoria mínima estimada: 27,3 GiB en modo `--low-memory --cache-ram-bytes off` (no se mantienen prompts en RAM) y 32,4 GiB en configuración por defecto.
+- Disco: 31,4 GB para el repositorio completo (19,6 GB el modelo, 11,5 GB la tabla n-grama, 0,24 GB el drafter DFlash2).
+- GPU verificada: Radeon 8060S integrada en APU Strix Halo (gfx1151), con memoria unificada; producción de 140 tok/s en decode y 3.768 tok/s de prefill con 50K de contexto.
+- GPUs de consumo con 24 GB de VRAM (por ejemplo RTX 4090): no cabe la tabla n-grama en RAM ni la configuración por defecto; compatibilidad no confirmada por el autor.
+- GPUs profesionales (A100 80 GB, H100 80 GB): compatibilidad del runtime Goated no disponible; el runtime se distribuye para Linux y Windows vía releases de GitHub.
+- Opciones de despliegue: exclusivamente el runtime Goated (`gufo serve llm --model Goated-Qw4-35B-4.48bpw.gguf`), versión `goated-0.3.20261228` o posterior. llama.cpp, vLLM, Ollama y TGI no pueden cargar estos formatos según el autor.
+- Latencia: 16,5 s para el primer turno con lectura de 50K de contexto; 3,37 s por turno posterior en tareas de código y 4,77 s en prosa (512 tokens de respuesta).
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamaño | Precisión | KL ponderada (vs BF16) | Runtime | Licencia |
-|---|---:|---|---:|---|---|
-| Goated-Qw4-35B 4.48bpw | 18,3 GiB | 4,48 bpw medio | 0,0298 | Goated (propietario) | Apache 2.0 |
-| Unsloth UD-Q4_K_XL (Qwen4-35B-A3B) | 22,5 GiB | Q4 dinámico | 0,0208 | llama.cpp (estándar) | Apache 2.0 |
-| Qwen4-35B-A3B BF16 (base) | ~41 GB | 16 bits | 0 | llama.cpp, vLLM, TGI, etc. | Apache 2.0 |
+| Modelo | Parámetros | Contexto | Tareas resueltas (de 130) | Tamaño | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Goated-Qw4-35B 4.48bpw | 20,48 B en pesos (base 35B-A3B) | 128K | 93,25 | 29,0 GiB | Apache 2.0 | Solo runtime Goated |
+| Unsloth UD-Q4_K_XL (Qwen4-35B-A3B) | mismo base | 128K | 87,00 | 33,8 GiB | Apache 2.0 | llama.cpp, Gufo y runtimes compatibles GGUF |
+| Qwen4-35B-A3B BF16 | 35B totales / A3B activos | 128K | 90,25 | 105,1 GiB | Apache 2.0 | Cualquier runtime con soporte BF16 |
 
-El criterio único de comparación publicado es la divergencia KL frente a BF16 y el tamaño en disco. Goated gana en compacidad; Unsloth gana en fidelidad y portabilidad.
+Nota: el test de significación indica que la ventaja de esta release sobre UD-Q4_K_XL (p = 0,054) y sobre BF16 (p = 0,38) no alcanza significación estadística al 95% con 130 tareas; además, UD-Q4_K_XL reproduce mejor BF16 en divergencia KL (0,0208 frente a 0,0298).
 
 ## Limitaciones y advertencias
-
-- Compatibilidad muy restringida: los pesos solo cargan con el runtime Goated, etiqueta `goated-0.3.20261228` o posterior. llama.cpp y Gufo stock fallarán al intentar cargarlos; el autor ha enviado pull requests a Gufo pero no están fusionados.
-- Fidelidad cuantizada: la KL ponderada es un 43 % mayor que la de Unsloth UD-Q4_K_XL (0,0298 frente a 0,0208), lo que puede degradar tareas sensibles.
-- Conjunto de evaluación reducido: la métrica KL se ha medido solo sobre ventanas de 8K tokens con una ponderación fija 62,5/37,5 código/prosa; no hay datos sobre otros idiomas, dominios o tareas exactas.
-- Sin resultados de benchmarks estándar ni de capacidades agénticas o tool calling; cualquier uso en producción debe validarse localmente.
-- La tabla de n-gramas IQ4_NL (11,5 GB) se lee desde disco; sin el archivo al lado del modelo el runtime puede degradar rendimiento o fallar.
-- El modelo fue creado el 2026-12-28 y no tiene descargas ni likes registrados: no hay señales de comunidad ni validación independiente.
-- Licencia Apache 2.0 para el modelo, pero el drafter DFlash2 tiene su propio NOTICE de atribución (mantenerlo junto a los pesos).
-- Riesgo de alucinación, sesgos y adherencia multilingüe: no documentados en la información disponible.
+- Dependencia de un runtime propietario: los pesos no cargan en llama.cpp ni en Gufo estándar; el autor indica que está enviando pull requests a Gufo, pero no hay fecha de soporte upstream.
+- Solo se ha medido en Strix Halo con el runtime Goated; el rendimiento en NVIDIA u otras GPU es desconocido.
+- La mejora frente a la cuantización Q4 de Unsloth en tareas de código no es estadísticamente significativa con la muestra publicada (p = 0,054) y empeora la fidelidad token a token al BF16 (KL 0,0298 frente a 0,0208).
+- El modo mínimo elimina la caché de prompts en RAM, de modo que cada conversación nueva vuelve a leer todo su contexto, con el coste en latencia correspondiente.
+- La tabla n-grama de 11,5 GB se lee de disco bajo demanda: el rendimiento depende de la velocidad del almacenamiento.
+- La model card no documenta sesgos, idiomas soportados, alucinación ni comportamiento con tool calling; hay que asumir los del modelo base Qwen4-35B-A3B.
+- El drafter DFlash2 procede de terceros (RadixArk, empaquetado por gufo-org) y se incluye sin cambios bajo Apache 2.0; conviene revisar `NOTICE-DFlash2`.
+- La licencia Apache 2.0 permite uso comercial, pero el runtime y los formatos Goat/EXL3 condicionan el despliegue real en producción.
+- El número de parámetros del Hub (20,48 B) no coincide con la denominación 35B-A3B del modelo base; probablemente refleja el total efectivo tras el empaquetado, pero el autor no lo aclara.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/doctorjei/Goated-Qw4-35B
+- Página del modelo en Hugging Face: https://huggingface.co/doctorjei/Goated-Qw4-35B
 - Runtime Goated: https://github.com/doctorjei/goated-halo
-- Release del runtime: https://github.com/doctorjei/goated-halo/releases/tag/goated-0.3.20261228
+- Release del runtime `goated-0.3.20261230`: https://github.com/doctorjei/goated-halo/releases/tag/goated-0.3.20261230
+- Drafter DFlash2 (GGUF empaquetado): https://huggingface.co/gufo-org/Qwen4-35B-A3B-DFlash2-GGUF
+- Modelo DFlash2 de RadixArk: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- GGUF con tokenizer usado como fuente de metadatos: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- Drafter DFlash2 (GGUF): https://huggingface.co/gufo-org/Qwen4-35B-A3B-DFlash2-GGUF
-- Drafter DFlash2 (original): https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2

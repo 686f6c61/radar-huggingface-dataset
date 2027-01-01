@@ -2,102 +2,83 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214 V1 (Legacy 2.08 bpw) es un contenedor cuantizado del checkpoint `deepseek-ai/DeepSeek-V4.1-Flash-1214`, publicado por el usuario Pearcenator para el motor de inferencia Radiance (C++/HIP) sobre GPU AMD RDNA4 (gfx1201). El modelo base es un transformer Mixture-of-Experts de 763B parametros totales con aproximadamente 32B activos, arquitectura YOCO-RCO con MLA disperso de 40 capas, 384 expertos por capa, dos capas Engram PLE, un drafter DSpark de tres etapas y una torre de vision ViT nativa de 32 capas.
+DeepSeek-V4.1-Flash-1214 V1 Legacy es una cuantización comunitaria del modelo multimodal DeepSeek-V4.1-Flash-1214 (763B de parámetros totales, ~32B activos) empaquetada por Pearcenator en un único contenedor de 251,94 GiB para el motor de inferencia Radiance, escrito en C++/HIP y orientado a GPUs AMD RDNA4 (gfx1201). El modelo base combina una arquitectura YOCO-RCO de MLA dispersa de 40 capas, un MoE de 384 expertos por capa, una tabla Engram PLE de dos capas, un drafter DSpark de tres etapas y una torre de visión ViT nativa de 32 capas.
 
-El contenedor ocupa 251,94 GiB en un unico fichero `.rad` y aplica cuantizacion multi-tasa IQR-V4: expertos en Trellis GPTQ con tres cohortes (u4/u3/u2), atencion y componentes compartidos en INT8 rotado, coeficientes residuales y routers en F32, y la tabla n-gram Engram (~103 GiB) en `iq4_nl`. Es relevante porque demuestra inferencia de un modelo de 763B en 4 GPU AMD de 32 GB (128 GiB de VRAM) mediante tiering en RAM fijada y NVMe, algo inusual en el ecosistema CUDA.
+La build aplica cuantización multi-tasa Trellis GPTQ con calibración de 1.214 Hessianos a los expertos enrutados (u4/u3/u2 según sensibilidad a KLD), INT8 rotado para la atención y el experto compartido, y F32/BF16 para routers, normas y coeficientes residuales. Su relevancia ahora es histórica más que operativa: el propio autor la marca como DEPRECATED y recomienda migrar a las builds V3 Compact (2,48 bpw) o V3 Flagship (3,19 bpw), calibradas desde el checkpoint FP8 nativo con 15.360 Hessianos vivos.
 
-La model card indica que la evaluacion KLD frente a los pesos nativos esta en curso; el unico recibo disponible compara contra un contenedor cuantizado anterior, no contra el checkpoint original.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts YOCO-RCO (MLA disperso) + Engram PLE + DSpark drafter + ViT |
-| Parametros totales | 763B (modelo base) |
-| Parametros activos | ~32B (MoE top-8 + 1 experto compartido, 384 expertos por capa) |
-| Longitud de contexto | Hasta 131.072 en TP2 (2x32 GB) y 400.000 en TP4 (4x32 GB); 65.536 en TP1 (1x32 GB) |
-| Tipos de cuantizacion | IQR-V4 multi-tasa: Trellis GPTQ u4/u3/u2 (expertos), INT8 rotado (atencion, shared expert, indexer), F32/BF16 (routers, normas, mHC), ggml iq4_nl (Engram), ggml q8_0 (embeddings, lm_head), BF16/F32 (torre ViT) |
-| Idiomas soportados | No disponibles en la informacion proporcionada |
+| Arquitectura | Transformer MoE híbrido con YOCO-RCO sparse MLA (40 capas), 384 expertos por capa (top-8 + 1 compartido), Engram PLE de 2 capas, drafter DSpark de 3 etapas y torre de visión ViT de 32 capas |
+| Parámetros totales | 763B (modelo base) |
+| Parámetros activos | ~32B (MoE) |
+| Longitud de contexto | 400.000 tokens (configuración TP4 incluida en el repo) |
+| Tipos de cuantización | Expertos MoE: Trellis GPTQ multi-tasa u4/u3/u2 (fwht128, escalas de fila f32); atención, experto compartido, compresor e indexador: INT8 rotado (i8a8h, fwht128, escalas bf16 grupo-128); routers, normas y coeficientes mHC: F32; tabla Engram: ggml iq4_nl (~103 GiB); embeddings y lm_head: ggml q8_0; torre ViT: BF16 con normas F32 |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | Contenedor unico `.rad` (Radiance); 251,94 GiB / 270.517.260.288 bytes |
+| Formato de pesos | Contenedor único Radiance `.rad` (251,94 GiB / 270.517.260.288 bytes), plantilla Jinja y perfiles JSON de placement |
 
 ## Arquitectura y entrenamiento
 
-El modelo base combina un tronco de 40 capas con atencion MLA disperso YOCO-RCO (20 capas de self-attention y 20 de reutilizacion de KV), una capa MoE con 384 expertos por capa (top-8 enrutados mas un experto compartido), dos capas Engram PLE con tabla n-gram de ~103 GiB (`blk.1` y `blk.14`), un drafter DSpark de tres etapas (`blk.40..42`, 96 unidades expertas en TP4) con shortlist Markov de 32 candidatos, y una torre de vision ViT de 32 capas (`v.blk.0..31`) mas proyector.
+El modelo base DeepSeek-V4.1-Flash-1214 presenta una arquitectura MoE de 40 capas con 384 expertos enrutados por capa y activación top-8 más un experto compartido. La atención emplea YOCO-RCO con MLA dispersa: 20 capas de autoatención y 20 capas de reutilización de KV YOCO. Se añaden una tabla Engram PLE de dos capas (`blk.1` y `blk.14`, ~103 GiB), un drafter de bloques DSpark de tres etapas acoplado (`blk.40..42`) con shortlist Markov de 32 candidatos y una torre de visión ViT nativa de 32 capas con proyector.
 
-La cuantizacion usa calibracion con 1214 matrices Hessian: las filas de expertos mas sensibles a KLD se asignan a `u4` (tcq=16, gain=1,12) y `u3` (tcq=16, gain=1,08), y la cola fria a `u2` (tcq=15, gain=1,04). Las capas de atencion, experto compartido, compresor e indexer usan INT8 rotado (i8a8h, fwht128, escalas de busqueda bf16 por grupo de 128). No se dispone en la informacion proporcionada de datos sobre el numero de tokens de entrenamiento, composicion del dataset ni si hubo RLHF/DPO.
+La cuantización de esta build concreta es obra de Pearcenator, no del entrenamiento original. Los expertos enrutados se codifican con Trellis GPTQ en tres cohortes de tasa variable (caliente en u4, media en u3, cola fría en u2), calibradas con 1.214 Hessianos, mientras que la atención, el experto compartido, el compresor y el indexador usan INT8 rotado con fwht128. La verificación de calidad publicada solo compara este contenedor de 251,94 GiB frente al contenedor cuantizado anterior de 258,13 GiB (Wave 0-2); el KLD contra los pesos nativos de DeepSeek-V4.1-Flash-1214 estaba en curso en el momento de publicar la model card. La información disponible no detalla datos de entrenamiento (número de tokens, composición del dataset ni si hubo RLHF/DPO) del modelo base.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modo think conmutable (etiquetas `think` en la plantilla Jinja de chat).
-- Procesamiento multimodal image-text-to-text mediante la torre ViT nativa de 32 capas (TTFT multimodal reportada de 0,91 s).
-- Tool calling mediante el formato DeepSeek DSML (`function_calls`) soportado por la plantilla Minja.
-- Enrutamiento MoE con 384 expertos por capa y top-8, orientado a tareas de alta capacidad con coste de computo reducido (~32B activos).
-- Manejo de contexto largo hasta 400.000 tokens en configuracion TP4.
-- Capacidad de prediccion especulativa integrada via drafter DSpark de tres etapas con shortlist Markov de 32 candidatos.
-- N-gram former Engram en dos capas PLE de ~103 GiB para mejora de continuidad local.
+- Generación de texto y razonamiento con modo de razonamiento conmutable mediante etiquetas think en la plantilla de chat verificada (Minja).
+- Comprensión multimodal de imagen y texto: pipeline `image-text-to-text` con torre ViT nativa de 32 capas y TTFT multimodal de 0,91 s según el autor.
+- Tool calling mediante el formato DSML de DeepSeek (`<｜DSML｜function_calls>`), soportado por la plantilla de chat incluida.
+- Decodificación especulativa mediante el drafter DSpark de tres etapas con shortlist Markov de 32 candidatos, fijado por completo en VRAM en la configuración recomendada.
+- Contexto de hasta 400.000 tokens en la configuración TP4 incluida.
+- Capacidad de trazar razonamiento multi-paso y agentes, aunque la model card no documenta benchmarks específicos de agentes.
 
 ## Casos de uso
 
-- **Inferencia de modelos de 763B en hardware AMD RDNA4**: desplegado sobre 4 GPU de 32 GB (128 GiB VRAM) con tiering de expertos en 80 GiB de RAM fijada y Engram en NVMe, alcanzando una tasa de acierto de VRAM del 95,3–96,1%. Adecuado para equipos sin acceso a H100/A100.
-- **Analisis multimodal de documentos extensos**: la combinacion de torre ViT de 32 capas con contexto de hasta 400.000 tokens permite procesar imagenes y texto en una sola pasada, util para revision de contratos, informes tecnicos o expedientes con imagenes adjuntas.
-- **Asistentes de codigo con tool calling**: la plantilla Minja con DSML permite integrar el modelo en pipelines de agentes que invocan herramientas (ejecucion de codigo, busqueda, edicion de ficheros), con reasoning activado o desactivado segun la tarea.
-- **Investigacion sobre cuantizacion extrema**: el contenedor sirve como referencia para estudiar el impacto de 2,08 bpw en un MoE de 763B con multi-tasa Trellis GPTQ; util en estudios sobre trade-offs bits/calidad.
-- **Despliegue en produccion con licencia MIT**: la licencia MIT del contenedor y del modelo base permite uso comercial sin restricciones de copyleft, siempre que se respete la redistribucion del copyright.
-- **Experimentos de decodificacion especulativa**: el drafter DSpark de tres etapas con shortlist Markov de 32 candidatos permite medir aceleraciones de decodificacion sobre el tronco principal.
-- **Servicio de chat multimodal en castellano**: si el modelo base soporta castellano (dato no confirmado en la informacion disponible), se podria usar para atencion al cliente con imagenes adjuntas y contexto largo, aprovechando el modo think para razonamiento visible.
+- Inferencia local de gran escala sobre hardware AMD RDNA4: la build está diseñada específicamente para el motor Radiance en C++/HIP sobre gfx1201, con un perfil de colocación `expert_tiered` que reparte expertos entre 128 GiB de VRAM y 80 GiB de RAM fijada, alcanzando una tasa de aciertos de VRAM del 95,3-96,1 %.
+- Asistente multimodal con imágenes: la torre ViT, cargada solo en peticiones con imagen (`vision-tower-placement: ram`), permite consultas sobre documentos escaneados o capturas sin coste de VRAM en reposo.
+- Razonamiento de contexto largo: la ventana de 400.000 tokens de la configuración TP4 permite analizar repositorios completos o expedientes extensos en un único prompt.
+- Generación de código con tool calling: el formato DSML y la plantilla Jinja permiten integrar el modelo en agentes que invocan funciones herramientas en entornos de desarrollo.
+- Investigación sobre cuantización extrema: el contenedor sirve como referencia reproducible (SHA-256 publicado) para estudiar el impacto de cuantización multi-tasa Trellis GPTQ en un MoE de 763B.
+- Evaluación de motores de inferencia HIP: los perfiles de expertos por capa (`ds41-1214-live-expert-profile-43l.json`) permiten reproducir políticas de colocación y medir tasa de aciertos de caché en GPU.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | V1 (2,08 bpw, 251,94 GiB) | Notas |
-|---|---|---|
-| microBenchmark V2 | 85,96 (#1) | Segun model card, primer puesto en microBenchmark V2 |
-| KLD vs pesos nativos | Pendiente | Evaluacion en curso contra DeepSeek-V4.1-Flash-1214 nativo |
-| KLD vs contenedor anterior (258,13 GiB) | Disponible en `benchmarks/kld-wave3.json` | Solo compara frente a contenedor cuantizado previo, no frente a nativo |
-| Comparacion V1 vs V2 (1,83 bpw, 236,20 GiB) | En curso | Comparacion KLD con referencia nativa |
-
-No se han publicado resultados de benchmarks convencionales (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible para esta build V1 Legacy. La model card indica que la verificación interna solo compara el contenedor de 251,94 GiB frente al contenedor cuantizado anterior de 258,13 GiB, y que el KLD contra los pesos nativos estaba pendiente. A modo de referencia, el autor publica cifras para las builds sucesoras: V3 Compact (2,48 bpw) con KLD 0,0266, Top-1 del 95,46 %, 105,1 tok/s en decodificación ponderada y 6.745-6.818 tok/s de prefill a 64K con 210 W; V3 Flagship (3,19 bpw) con KLD 0,0126 y Top-1 del 96,9 %.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: 128 GiB para TP4 (4 GPU de 32 GB) con ~80 GiB de RAM fijada para tiering de expertos; 64 GiB para TP2 (2 GPU de 32 GB) con contexto de 131.072; 32 GiB para TP1 (1 GPU de 32 GB) con contexto de 65.536 y tiering NVMe.
-- **RAM del host**: 192–256 GiB recomendados; 256 GiB permite mantener la tabla Engram en RAM (`ngram-placement: ram`) en lugar de NVMe.
-- **GPU recomendadas**: AMD RDNA4 (gfx1201) de 32 GB; el motor Radiance es C++/HIP, por lo que no es compatible con CUDA en el estado actual.
-- **Cabe en GPU consumer**: si, en GPUs consumer con 32 GB de VRAM (RX 9070 XT u equivalentes), siempre que se cumplan los requisitos de RAM del host y se use TP1 con contextos reducidos.
-- **Opciones de despliegue**: Radiance v2.13.0 + TP4-Lab (repositorio `Pearcenator/RadianceTP4-Lab`, ABI 53) o contenedor `ghcr.io/pearcenator/radiance-tp4-lab:latest`. No se soporta vLLM, llama.cpp, Ollama ni TGI en la informacion proporcionada.
-- **Latencia y throughput**: TTFT multimodal de 0,91 s segun la model card; no hay datos de throughput de generacion.
-- **Configuraciones listas**: `tp4-4x32gb-400k.yaml`, `tp2-2x32gb-131k.yaml`, `tp1-1x32gb-65k.yaml`.
+- VRAM estimada: la configuración de referencia usa 4 GPUs de 32 GB (128 GiB de VRAM) más 192-256 GiB de RAM y almacenamiento NVMe; los expertos se reparten en `128 GiB` de VRAM más `80 GiB` de RAM fijada.
+- GPUs recomendadas: AMD RDNA4 (gfx1201), configuración TP4 de 4×32 GB. No se documenta soporte para NVIDIA en esta build.
+- GPU de consumo: no cabe en GPUs de consumo; el contenedor pesa 251,94 GiB y requiere multi-GPU.
+- Opciones de despliegue: motor Radiance (C++/HIP), imagen `ghcr.io/pearcenator/radiance-tp4-lab:latest` del repositorio RadianceTP4-Lab; no se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles para esta build; la tabla Engram de ~103 GiB se transmite desde NVMe o se fija en RAM según el host, lo que condiciona la latencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Estado |
 |---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214 V1 (2,08 bpw) | 763B totales / ~32B activos | Hasta 400.000 | MIT | `.rad` | Contenedor Radiance multi-tasa |
-| DeepSeek-V4.1-Flash-1214 V2 (1,83 bpw) | 763B totales / ~32B activos | No disponible | MIT | `.rad` | Contenedor mas pequeno (236,20 GiB), en comparacion KLD |
-| DeepSeek-V4.1-Flash-1214 (nativo) | 763B totales / ~32B activos | No disponible | No disponible | No disponible | Checkpoint original de DeepSeek, referencia KLD |
-| Contenedor Wave 0–2 (258,13 GiB) | 763B totales / ~32B activos | No disponible | No disponible | `.rad` | Version previa de cuantizacion, base del recibo kld-wave3 |
-
-No se dispone en la informacion proporcionada de comparativas con modelos de otros autores o familias.
+| DeepSeek-V4.1-Flash-1214 V1 Legacy (esta build) | 763B totales / ~32B activos | 400.000 (config TP4) | 2,08 bpw, 251,94 GiB | MIT | Deprecada por el autor |
+| DeepSeek-V4.1-Flash-1214 Compact IQR 2.48bpw Radiance | 763B totales / ~32B activos | no disponible | 2,48 bpw, 298,60 GB | no disponible en la información | Build recomendada diaria |
+| DeepSeek-V4.1-Flash-1214 IQ3R-4R 3.19bpw Radiance | 763B totales / ~32B activos | no disponible | 3,19 bpw, 439,34 GB | no disponible en la información | Build recomendada máxima precisión |
+| DeepSeek-V4.1-Flash-1214 (checkpoint nativo) | 763B totales / ~32B activos | no disponible | FP8 nativo | no disponible en la información | Modelo base |
 
 ## Limitaciones y advertencias
 
-- **Evaluacion de calidad incompleta**: la KLD frente a los pesos nativos esta pendiente; el unico recibo disponible compara con un contenedor cuantizado anterior, no con el checkpoint original.
-- **Dependencia de hardware especifico**: el motor Radiance requiere GPU AMD RDNA4 (gfx1201) y HIP; no hay soporte documentado para CUDA ni eliminacion de dependencias del ecosistema AMD.
-- **Version del motor**: no usar el parche de codigo v2.9.0; se requiere Radiance v2.13.0 + TP4-Lab (ABI 53).
-- **Cuantizacion muy agresiva**: 2,08 bpw sobre un MoE de 763B; se espera degradacion frente al nativo en tareas sensibles, aunque no cuantificada todavia.
-- **Tiering obligatorio**: sin 192–256 GiB de RAM y NVMe el modelo no cabe en VRAM; el rendimiento dependera del tiering de expertos y de la tabla Engram.
-- **Idiomas**: la model card no declara idiomas soportados; no hay garantia documentada de calidad en castellano.
-- **Dependencia de la plantilla Jinja**: el tool calling DSML y el modo think dependen de `deepseek41-1214-minja.jinja`; usos fuera de Minja pueden romper el formato.
-- **Repositorio de gran tamano**: 270,5 GB de espacio en disco para almacenar el contenedor unico.
-- **Licencia MIT**: sin restricciones de uso comercial documentadas, pero se debe verificar la licencia del modelo base de DeepSeek, no disponible en la informacion proporcionada.
+- Build marcada como DEPRECATED por el autor; se recomienda migrar a V3 Compact (2,48 bpw) o V3 Flagship (3,19 bpw).
+- Calidad no verificada contra los pesos nativos: solo existe una comparación interna entre contenedores cuantizados.
+- Requiere hardware AMD RDNA4 (gfx1201) y el motor Radiance; no hay soporte documentado para CUDA ni para motores estándar del ecosistema.
+- La tabla Engram de ~103 GiB exige NVMe o RAM adicional según configuración, lo que impacta en latencia y coste de infraestructura.
+- Idiomas soportados no disponibles en la información; no se puede garantizar calidad multilingüe.
+- Riesgo de alucinación no cuantificado en la información disponible.
+- Licencia MIT declarada, pero la model card no detalla obligaciones adicionales derivadas del modelo base.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Pearcenator/DeepSeek-V4.1-Flash-1214-V1-Legacy-IQR-V4-2.08bpw-RAD
+- Hugging Face: https://huggingface.co/Pearcenator/DeepSeek-V4.1-Flash-1214-V1-Legacy-IQR-V4-2.08bpw-RAD
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Contenedor V2 (1,83 bpw): https://huggingface.co/Pearcenator/DeepSeek-V4.1-Flash-1214-V2-IQR-V4-1.83bpw-RAD
+- Build V3 Compact: https://huggingface.co/Pearcenator/DeepSeek-V4.1-Flash-1214-Compact-IQR-2.48bpw-Radiance
+- Build V3 Flagship: https://huggingface.co/Pearcenator/DeepSeek-V4.1-Flash-1214-IQ3R-4R-3.19bpw-Radiance
 - Motor Radiance: https://codeberg.org/StillDeadcode/radiance
-- TP4-Lab: https://github.com/Pearcenator/RadianceTP4-Lab
-- Presets TP1–TP4: https://github.com/Pearcenator/RadianceTP4-Lab/tree/main/configs
-- Contenedor OCI: ghcr.io/pearcenator/radiance-tp4-lab:latest
-- Recibo KLD: benchmarks/kld-wave3.json (en el propio repositorio)
+- Repositorio de configuración y laboratorio: https://github.com/Pearcenator/RadianceTP4-Lab

@@ -1,0 +1,109 @@
+{
+  "schema": 2,
+  "id": "mammadsh/cohere-transcribe-2.0-az",
+  "slug": "mammadsh-cohere-transcribe-2-0-az",
+  "author": "mammadsh",
+  "url": "https://huggingface.co/mammadsh/cohere-transcribe-2.0-az",
+  "created_at": "2027-01-01T06:39:15.000Z",
+  "updated_at": "2027-01-01T06:46:21.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "transformers",
+  "languages": [
+    "az"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "cohere_asr_v2",
+    "automatic-speech-recognition",
+    "azerbaijani",
+    "az",
+    "asr",
+    "speech-recognition",
+    "speech-to-text",
+    "cohere-transcribe-2.0",
+    "fastconformer",
+    "fine-tuned",
+    "dataset:LocalDoc/azerbaijani_asr",
+    "dataset:disco-eth/WorldSpeech",
+    "dataset:espnet/yodas3",
+    "dataset:tahmaz/azerbaijani-asr-news1",
+    "dataset:tahmaz/azerbaijani-asr-zenfira",
+    "dataset:asmarhajizada/azerbaijani-audiobooks",
+    "dataset:LocalDoc/fleurs-azerbaijani-asr",
+    "dataset:Vaqif0000/sara-az-tts",
+    "dataset:ughurabbasov/azerbaijani-tts-dataset",
+    "dataset:ughurabbasov/azerbaijani-tts-dataset-male",
+    "dataset:ughurabbasov/azerbaijani-tts-dataset-chunks-2-audio",
+    "dataset:ughurabbasov/azerbaijani-tts-dataset-audio",
+    "dataset:fsicoli/common_voice_22_0",
+    "dataset:shunyalabs/azerbaijani-speech-dataset",
+    "base_model:CohereLabs/cohere-transcribe-2.0",
+    "base_model:finetune:CohereLabs/cohere-transcribe-2.0",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 2164046199,
+  "parameters_human": "2.16B",
+  "storage_bytes": 4370805484,
+  "storage_human": "4.4 GB",
+  "context_length": null,
+  "base_model": "CohereLabs/cohere-transcribe-2.0",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "FLEURS Azerbaijani (test)",
+      "metric": "WER (beam=4)",
+      "value": 7.06
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "FLEURS Azerbaijani (test)",
+      "metric": "CER (beam=4)",
+      "value": 2.18
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "FLEURS Azerbaijani (test)",
+      "metric": "WER (greedy)",
+      "value": 7.17
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "FLEURS Azerbaijani (test)",
+      "metric": "CER (greedy)",
+      "value": 2.22
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "WorldSpeech Azerbaijani (URL-disjoint held-out dev, 524 clips)",
+      "metric": "WER (greedy)",
+      "value": 8.55
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "WorldSpeech Azerbaijani (URL-disjoint held-out dev, 524 clips)",
+      "metric": "CER (greedy)",
+      "value": 3.79
+    }
+  ],
+  "sources": []
+}

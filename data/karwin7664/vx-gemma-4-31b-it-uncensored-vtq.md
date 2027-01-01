@@ -1,90 +1,98 @@
 # karwin7664/VX-Gemma-4-31B-it-Uncensored-VTQ
 
 ## Resumen
-VX-Gemma-4-31B-it-Uncensored-VTQ es una cuantización GGUF nativa del modelo Gemma 4 31B Instruct en su variante "Uncensored / Heretic", publicada por el usuario karwin7664 bajo el ecosistema VoltaXceed-Dense (CUDAXceed). Se trata de un modelo denso de 30.697.345.340 parámetros derivado de llmfan46/gemma-4-31B-it-uncensored-heretic-v1, orientado a inferencia en GPU con kernels CUDA nativos y decodificación especulativa mediante drafter DFlash.
 
-La relevancia del modelo radica en su formato de cuantización VTQ (vector/lattice quantization sin calibración) combinado con un drafter de decodificación especulativa de 5 capas y bloque 16, lo que permite ejecutar un modelo de ~31B en GPU Volta (V100 16 GB) con pesos en VRAM completa y contexto de 32K. El autor reporta 30,52 tok/s en decodificación autoregresiva pura y hasta 235,60 tok/s con DFlash en prompts estructurados.
+VX-Gemma-4-31B-it-Uncensored-VTQ es una conversión cuantizada en formato GGUF del modelo llmfan46/gemma-4-31B-it-uncensored-heretic-v1, una variante "uncensored" (heretic) del Gemma 4 31B Instruct de Google. La publica el usuario karwin7664 bajo la librería propietaria voltaxceed-dense y está pensada para ejecutarse en GPUs NVIDIA mediante los motores CUDAXceed / VoltaXceed-Dense, con soporte de decodificación especulativa nativa.
 
-La etiqueta "uncensored / heretic" indica que la variante base ha sido modificada para reducir los mecanismos de rechazo del modelo instruct original; los propios del modelo advierten de esta naturaleza.
+El modelo conserva los 30.697.345.340 parámetros del base (arquitectura densa, no MoE) y se distribuye en cuantizaciones vectoriales VTQ 1.0 sin calibración (T3P5 y T4), reduciendo el peso a 12,05 GiB y 14,76 GiB respectivamente. Incluye además un drafter DFlash de 5 capas y bloque 16 para decodificación especulativa, lo que permite ejecutar el modelo completo en una única V100 de 16 GB con ventana de contexto de 32K.
+
+Su relevancia radica en tres factores: la eliminación de los filtros de contenido del modelo original, el empaquetado específico para GPUs Volta y posteriores (V100, Turing, Ampere, Ada, Hopper y Blackwell) y la integración de especulación con drafter incluido, algo poco habitual en cuantizaciones GGUF de terceros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Densa (transformer), etiqueta voltaxceed-dense; base Gemma 4 31B |
+| Arquitectura | Transformer denso (familia Gemma 4), según etiqueta `voltaxceed-dense`; detalles internos no disponibles |
 | Parametros totales | 30.697.345.340 |
 | Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 32K (referenciado en la tabla de encaje en V100 16GB con KV de 32K) |
-| Tipos de cuantizacion | GGUF VTQ: T3P5 (~3,65 bpw, FFN VTQ_T3P5 + Attn/Head VTQ_T4) y T4 uniforme (~4,13 bpw, SQNR 22,3 dB) |
-| Idiomas soportados | No disponible en la ficha del Hub (la verificación cita generación coherente en inglés y coreano) |
-| Licencia | gemma |
-| Formato de pesos | GGUF (v3, VTQ) |
+| Longitud de contexto | 32K mencionado en la tabla de ficheros (contexto nativo del base no disponible) |
+| Tipos de cuantizacion | VTQ_T3P5 (FFN T3P5 + atención/cabeza T4, ~3,65 bpw) y VTQ_T4 uniforme (~4,13 bpw, SQNR 22,3 dB) |
+| Idiomas soportados | No disponibles en los metadatos; la model card menciona verificación de generación coherente en inglés y coreano |
+| Licencia | gemma (Gemma Terms of Use) |
+| Formato de pesos | GGUF (VTQ 1.0, GGUF v3) |
 
 ## Arquitectura y entrenamiento
-El modelo es una cuantización cuantizada del Gemma 4 31B Instruct en variante "uncensored heretic" de llmfan46, sobre arquitectura transformer densa de 30,7B parámetros. El autor no documenta la composición del dataset ni el proceso de entrenamiento (RLHF/DPO) del modelo base; únicamente se indica que procede de la citada variante fine-tuned orientada a eliminar filtros de rechazo.
 
-La innovación técnica está en la capa de cuantización y despliegue: VTQ 1.0 (calibration-free, GGUF v3 con cuantización vectorial/lattice) genera los tensores en precisión ~3,65 bpw (T3P5) o ~4,13 bpw (T4, SQNR 22,3 dB). Además se incluye un drafter DFlash de 5 capas y bloque 16 (756 MiB, VTQ_T4, SQNR 22,31 dB) para decodificación especulativa, verificación lossless en hardware físico y checksums SHA256 en SHA256SUMS.txt.
+El modelo es una conversión de pesos, no un entrenamiento nuevo. Parte de llmfan46/gemma-4-31B-it-uncensored-heretic-v1, una variante "heretic" del Gemma 4 31B Instruct que modifica el comportamiento de rechazo del modelo original. Sobre esos pesos se aplica la cuantización VTQ 1.0 (vector/lattice, sin calibración) implementada por la herramienta VTQ del ecosistema Xceed, que produce dos variantes: T3P5, con las capas FFN a 3,5 bits y atención/cabeza a 4 bits, y T4 uniforme a 4,13 bits por peso.
+
+La innovación principal es el empaquetado para inferencia en GPUs NVIDIA con kernels nativos por arquitectura (sm_70 a sm_121a) y la inclusión de un drafter de decodificación especulativa: z-lab/gemma-4-31B-it-DFlash, un modelo de 5 capas con bloque de 16 tokens, también cuantizado en VTQ_T4 (SQNR 22,31 dB). La model card indica verificación end-to-end en GPU física con generación coherente en inglés y coreano y verificación especulativa sin pérdida, con sumas de comprobación en SHA256SUMS.txt. No se documentan datos de entrenamiento, composición del dataset ni fases de RLHF/DPO específicas de esta conversión.
 
 ## Capacidades
-- Generación de texto en inglés y coreano (verificado en GPU física; otros idiomas no disponibles).
-- Razonamiento y generación de código (prompt suites "sparkDash EN Code" y "sparkDash EN Structured").
-- Compatibilidad con endpoints (tag endpoints_compatible).
-- Decodificación especulativa con drafter DFlash incluido (5L, B=16), con verificación lossless.
-- Ejecución con motores CUDAXceed por arquitectura (Volta sm_70, Turing sm_75, Ampere sm_80/86, Ada sm_89, Hopper sm_90a, Blackwell sm_100a/103a/120a/121a).
-- Tool calling / function calling, agentes y modo thinking: no disponible en la documentación proporcionada.
-- Visión, audio: no disponible.
+
+- Generación de texto en inglés y coreano verificada según la model card; otros idiomas no disponibles.
+- Comportamiento "uncensored": el modelo base heretic reduce los rechazos ante contenido sensible.
+- Decodificación especulativa con drafter DFlash incluido (5 capas, bloque 16), con verificación sin pérdida.
+- Ejecución nativa en GPUs NVIDIA Volta (V100/Titan V), Turing, Ampere, Ada, Hopper y Blackwell mediante los forks de CUDAXceed.
+- Compatibilidad con endpoints (etiqueta endpoints_compatible del Hub).
+- Razonamiento, código, matemáticas, tool calling o capacidades multimodales: no disponibles en la información proporcionada.
 
 ## Casos de uso
-- **Inferencia autoregresiva en V100 16 GB:** la variante VTQ_T3P5 (12,05 GiB) cabe en una V100 16 GB junto con el drafter y un KV de 32K, permitiendo servir el modelo en hardware Volta rehabilitado sin recurrir a cuantizaciones de baja calidad.
-- **Servicio de generación estructurada con alta velocidad:** combinando VTQ_T3P5 + DFlash se alcanzan 235,60 tok/s en prompts estructurados (1→200, temp 0.0, E[τ]=13,42), adecuado para pipelines JSON/salida estructurada.
-- **Generación de código en pipelines CI/CD:** el modelo está validado en suite "sparkDash EN Code"; su despliegue con CUDAXceed y fences de checksum permite integraciones reproducibles.
-- **Desarrollo de contenido sin filtros de rechazo:** por su naturaleza "uncensored / heretic", útil para investigación lingüística sobre comportamientos de rechazo y evaluación de robustez de guardrails en despliegue propio.
-- **Prototipado en RTX 3090 24 GB:** la variante VTQ_T4 (14,76 GiB) cabe en 24 GB con DFlash, ofreciendo un modelo de 31B en consumer GPU de gama alta.
-- **Estudios de decodificación especulativa:** el paquete incluye drafter DFlash y benchmarks E[τ], útil como caso de estudio reproducible de spec decoding sobre GGUF.
+
+- Investigación sobre alineación y censura: el modelo permite estudiar cómo cambia el comportamiento de rechazo al eliminar los filtros del Gemma 4 original, comparando respuestas frente al modelo oficial en el mismo prompt.
+- Generación creativa sin restricciones: escritura de ficción con temáticas adultas o violentas donde el Gemma 4 estándar rechaza la petición, con la ventaja de calidad de un modelo de 30B.
+- Despliegue en hardware heredado: gracias a la cuantización T3P5 (12,05 GiB) cabe en una V100 de 16 GB con drafter DFlash y 32K de contexto, lo que permite servir un modelo de 31B en infraestructura Volta ya amortizada.
+- Evaluación de cuantización: los dos ficheros VTQ (T3P5 y T4) permiten medir el impacto de 3,65 vs 4,13 bpw sobre calidad de generación con el mismo modelo base.
+- Pruebas de decodificación especulativa: el drafter DFlash incluido sirve para evaluar ganancias de throughput en servidores con GPUs Ampere, Ada o Hopper usando los forks AmpereXceed/AdaXceed/HopperXceed.
+- Pipelines de generación de datos sintéticos: al no rechazar contenido sensible, puede usarse para crear datasets de entrenamiento o evaluación en dominios donde otros modelos filtran.
+- Desarrollo de kernels CUDA: el repositorio VTQ y los forks de CUDAXceed suponen un caso de prueba real de cuantización vectorial en producción.
 
 ## Benchmarks y rendimiento
-El autor publica datos de rendimiento de "real silicon" (V100, best-of-3):
 
-| Configuracion | Suite | Temp | Throughput (tok/s) | Notas |
-|---|---|---|---|---|
-| V100 · VTQ_T3P5 (pura AR) | sparkDash EN Code | 0.0 | 30,52 | 1,00 (baseline) |
-| V100 · VTQ_T3P5 + DFlash | sparkDash EN Structured (1→200) | 0.0 | 235,60 | E[τ]=13,42 |
-
-No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card solo aporta métricas de fidelidad de cuantización: SQNR de 22,3 dB para VTQ_T4 uniforme y 22,31 dB para el drafter DFlash VTQ_T4.
 
 ## Requisitos de hardware
-- **VRAM de los pesos:** VTQ_T3P5 12,05 GiB; VTQ_T4 14,76 GiB; drafter DFlash 756 MiB.
-- **Encaje mínimo:** V100 16 GB con T3P5 + DFlash + 32K KV (según el autor); T4 requiere 32 GB en V100 o RTX 3090 24 GB para VRAM completa + DFlash.
-- **GPU soportadas:** NVIDIA Volta (V100/Titan V), Turing (Quadro RTX/T4/2080 Ti), Ampere (A100/RTX 30), Ada (RTX 40/L40S), Hopper (H100/H200/GH200), Blackwell (B200/B300/RTX 50/RTX PRO 6000).
-- **Motores de despliegue:** CUDAXceed (hub) y forks VoltaXceed-Dense, TuringXceed-Dense, AmpereXceed-Dense, AdaXceed-Dense, HopperXceed-Dense, BlackwellXceed-Dense. vLLM, llama.cpp, Ollama, TGI: no disponible.
-- **Latencia/throughput:** 30,52 tok/s pura AR; 235,60 tok/s con DFlash en V100 (datos del autor).
+
+- VRAM estimada: 12,05 GiB para `gemma4_31b_it_uncensored_vtq_t3p5.gguf` (~3,65 bpw) y 14,76 GiB para `gemma4_31b_it_uncensored_vtq_t4.gguf` (~4,13 bpw), más el KV cache y el drafter DFlash.
+- GPU recomendadas: la model card indica ajuste completo en una V100 de 16 GB con la variante T3P5 (con DFlash y 32K de KV) y en una V100 de 32 GB o RTX 3090 de 24 GB con la T4 y DFlash.
+- GPU compatibles: todas las NVIDIA desde Volta (V100, Titan V, sm_70) hasta Blackwell (B200, RTX 50, DGX Spark, sm_121a); Turing, Ampere, Ada y Hopper tienen forks propios.
+- Consumer GPU: sí, en tarjetas de 24 GB o más como la RTX 3090 con la variante T4; con T3P5 también cabría en GPUs de 16 GB (por ejemplo RTX 4060 Ti 16GB) si el motor lo soporta, aunque la model card solo verifica V100 16 GB.
+- Opciones de despliegue: CUDAXceed como hub unificado y los forks VoltaXceed-Dense, TuringXceed-Dense, AmpereXceed-Dense, AdaXceed-Dense, HopperXceed-Dense y BlackwellXceed-Dense; también plantillas de despliegue en Vast.ai y RunPod.
+- Latencia y throughput: no disponibles; la model card solo indica soporte de decodificación especulativa para acelerar la generación.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| VX-Gemma-4-31B-it-Uncensored-VTQ | 30,7B | 32K | 30,52 / 235,60 tok/s en V100 (autor) | gemma | GGUF VTQ, Hub + CUDAXceed |
-| llmfan46/gemma-4-31B-it-uncensored-heretic-v1 (base) | ~31B | no disponible | no disponible | no disponible | Hugging Face |
-| z-lab/gemma-4-31B-it-DFlash (drafter) | 5L | no disponible | no disponible | no disponible | Hugging Face |
-
-No hay más comparativas publicadas en la información disponible.
+| Aspecto | VX-Gemma-4-31B-it-Uncensored-VTQ | llmfan46/gemma-4-31B-it-uncensored-heretic-v1 | Gemma 4 31B Instruct (oficial) |
+|---|---|---|---|
+| Origen | Conversión GGUF VTQ de tercero | Base heretic del oficial | Modelo oficial de Google |
+| Parametros | 30,70B | No disponible en la búsqueda | ~30B (según nombre) |
+| Formatos | GGUF VTQ (T3P5, T4) | No disponible | Pesos originales de Google |
+| Decodificación especulativa | Sí, drafter DFlash incluido | No | No disponible |
+| Restricciones de contenido | Sin filtros ("uncensored") | Sin filtros ("heretic") | Filtros del Instruct |
+| Licencia | gemma | gemma | gemma |
+| Ejecución en V100 | Verificada nativa | No disponible | No disponible |
 
 ## Limitaciones y advertencias
-- Variante "uncensored / heretic": reducción de mecanismos de rechazo, con riesgo de contenido sensible o inapropiado; debe desplegarse con filtros propios en producción.
-- Riesgo de alucinación inherente al modelo base; no hay benchmarks de calidad publicados.
-- Idiomas verificados solo inglés y coreano; cobertura multilingüe no documentada.
-- Licencia gemma: restricciones de uso comercial regidas por los términos de Google; revisar antes de producción.
-- Ecosistema de ejecución muy específico (CUDAXceed y forks); sin soporte documentado en vLLM, llama.cpp u Ollama.
-- La cuantización ~3,65 bpw (SQNR 22,3 dB en T4) implica pérdida de precisión frente a pesos originales.
-- Datos de throughput autoreportados, sin verificación independiente.
+
+- Herramienta propietaria: requiere los motores CUDAXceed/VoltaXceed; no hay confirmación de compatibilidad con llama.cpp, vLLM, Ollama o TGI, por lo que la portabilidad fuera del ecosistema Xceed no está garantizada.
+- Sesgos y alucinación: al ser una variante "uncensored" derivada de Gemma 4, mantiene el riesgo de alucinación típico de un modelo de 30B y puede producir contenido sensible sin rechis, lo que exige moderación propia en producción.
+- Idiomas: solo hay verificación documentada en inglés y coreano; el soporte de otros idiomas (incluido el español) no está confirmado.
+- Licencia Gemma: restricciones específicas de uso comercial y de redistribución; la modificación "heretic" y su redistribución deben verificarse frente a los términos de Gemma.
+- Fidelidad de cuantización: 22,3 dB de SQNR en T4 y 3,65 bpw en T3P5 implican pérdida de calidad medible frente al modelo en precisión completa.
+- Contexto: los 32K citados corresponden a la configuración de ejemplo con la V100 16 GB; el contexto máximo nativo del base no está documentado.
+- Integridad: la model card remite a SHA256SUMS.txt para verificación; conviene comprobarlo antes de desplegar.
+- Reputación: el autor no tiene likes publicados en el Hub y la librería voltaxceed-dense es de nicho; sin benchmarks ni tests de terceros.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/karwin7664/VX-Gemma-4-31B-it-Uncensored-VTQ
+
+- Modelo en Hugging Face: https://huggingface.co/karwin7664/VX-Gemma-4-31B-it-Uncensored-VTQ
 - Modelo base: https://huggingface.co/llmfan46/gemma-4-31B-it-uncensored-heretic-v1
-- Drafter DFlash: https://huggingface.co/z-lab/gemma-4-31B-it-DFlash
-- CUDAXceed: https://github.com/wjsghk7664/CUDAXceed
-- VoltaXceed-Dense: https://github.com/wjsghk7664/VoltaXceed-Dense
-- Configurador GPU: https://wjsghk7664.github.io/CUDAXceed/
+- Drafter especulativo: https://huggingface.co/z-lab/gemma-4-31B-it-DFlash
+- Repositorio CUDAXceed: https://github.com/wjsghk7664/CUDAXceed
+- Repositorio VoltaXceed-Dense: https://github.com/wjsghk7664/VoltaXceed-Dense
+- Herramienta de cuantización VTQ: https://github.com/wjsghk7664/VTQ
+- Forks por arquitectura: https://github.com/wjsghk7664/TuringXceed-Dense, https://github.com/wjsghk7664/AmpereXceed-Dense, https://github.com/wjsghk7664/AdaXceed-Dense, https://github.com/wjsghk7664/HopperXceed-Dense, https://github.com/wjsghk7664/BlackwellXceed-Dense
+- Simulador de configuración GPU: https://wjsghk7664.github.io/CUDAXceed/
 - Discusiones y benchmarks: https://github.com/wjsghk7664/CUDAXceed/discussions
-- VTQ (herramienta de cuantización): https://github.com/wjsghk7664/VTQ
-- X: https://x.com/CudaXceed
+- Cuenta en X: https://x.com/CudaXceed
+- Patrocinio: https://github.com/sponsors/wjsghk7664
+- Plantillas de despliegue: https://cloud.vast.ai/create/?template_id=f6573c917af02626ce43018beaf2dbfd&ref_id=901170&hf_model_id=karwin7664%2FVX-Gemma-4-31B-it-Uncensored-VTQ y https://runpod.io?ref=f5b5tjov

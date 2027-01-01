@@ -2,94 +2,120 @@
 
 ## Resumen
 
-Necosy-Bilge-Embed-MLX es una conversión no oficial al formato MLX de Bilge-embedding-1B, un modelo de embeddings de 1.000 millones de parámetros desarrollado por TÜBİTAK BİLGEM para búsqueda semántica en documentos en turco (con soporte secundario de inglés). El modelo no es generativo: transforma cada fragmento de texto en un vector de 2048 dimensiones que permite comparar similitudes semánticas mediante similitud del coseno, de modo que una consulta puede recuperar el fragmento de documento más relevante aunque no comparta vocabulario literal.
+Necosy-Bilge-Embed-MLX es una conversión independiente al formato MLX del modelo de embeddings BILGEM-AI/Bilge-embedding-1B, desarrollada por el usuario omeryildizce. Se trata de un modelo de codificación de frases para la tarea de similitud semántica (sentence-similarity), orientado a búsqueda semántica sobre documentos en turco e inglés, con una dimensión de vector de 2048. Su desarrollador no tiene relación con TÜBİTAK ni con BİLGEM, y la model card aclara que esta versión no es un producto oficial de dichas instituciones.
 
-El paquete lo publica Ömer Yıldız (Necosy) y ofrece dos pesos cuantizados del modelo original: una versión de 4 bits (713 MB) y otra de 8 bits (1,35 GB), ambas con cuantización por grupos de 64 y capas de normalización mantenidas en alta precisión. La conversión se hizo con MLX 0.33.0 y el modelo funciona en Apple Silicon sin necesidad de conexión a internet una vez descargado.
+El modelo resuelve el problema de recuperar fragmentos de documentos que no contienen literalmente las palabras de la consulta: por ejemplo, ante una pregunta del tipo "cuánto va a subir el alquiler", localiza el fragmento donde se menciona la tasa de variación según el IPC (TÜFE). Incluye dos pesos cuantizados en formato safetensors, a 4 bits (713,42 MB) y 8 bits (1347,41 MB), y el repositorio ocupa 2,1 GB en total. La librería de referencia es MLX, por lo que la ejecución está pensada para hardware Apple Silicon con Metal.
 
-Su relevancia radica en que cubre un nicho poco servido: embeddings de calidad para turco con un tamaño manejable, ejecutables en portátiles Mac. Es importante señalar que no se trata de un modelo oficial de TÜBİTAK ni de BİLGEM, y que no ha recibido entrenamiento ni ajuste adicional: solo se han comprimido y empaquetado los pesos originales.
+Su relevancia actual radica en que permite ejecutar búsqueda semántica completamente en local y sin conexión en un Mac, sin enviar documentos a un servidor, con una licencia comunitaria específica (bilge-community-1.0) y soporte declarado para los idiomas turco e inglés.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder tipo Llama (bidireccional en la conversión MLX), según el modelo base Bilge-embedding-1B |
-| Parametros totales | 1B (modelo base); no disponible el desglose por capas |
-| Parametros activos | No disponible (no es MoE) |
-| Longitud de contexto | 512 tokens (límite de los modelos; los fragmentos de prueba usados ocupan hasta ~2 frases / 500 caracteres) |
-| Tipos de cuantizacion | 4 bits y 8 bits, ambas con grupos de 64 (`mx.quantize`); capas de normalización en alta precisión |
-| Idiomas soportados | Turco (primario) e inglés |
-| Licencia | Bilge Community License 1.0 (`license: other`, enlace a https://bilge.gov.tr/license); el código de ejemplo de `examples/` es MIT |
-| Formato de pesos | safetensors (MLX) |
-| Dimension de embedding | 2048 |
-| Biblioteca | MLX (Apple) |
-| Tamano del repositorio | 2,1 GB |
-| Revision del modelo base | `6bbb99d95649c27e6787f6fb1e54c2d059a3c41c` |
+| Arquitectura | Llama (transformador codificador de embeddings), conversión MLX con custom_code |
+| Parametros totales | 1B (según el modelo base Bilge-embedding-1B) |
+| Parametros activos | No disponible (no es un modelo MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | 4 bits (4bit) y 8 bits (8bit) en formato MLX |
+| Idiomas soportados | Turco (tr), ingles (en) |
+| Licencia | bilge-community-1.0 (licencia "other", enlace: https://bilge.gov.tr/license) |
+| Formato de pesos | safetensors (MLX); dimension del vector de embedding: 2048 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Bilge-embedding-1B es un encoder orientado a `sentence-similarity` con 1.000 millones de parámetros y 2048 dimensiones de salida. La conversión de este repositorio reempaqueta los pesos originales en un codificador MLX bidireccional de alta precisión (verificado frente al modelo de origen) y después aplica `mx.quantize` con grupos de 64 elementos en 4 o 8 bits; las capas de normalización se conservan en alta precisión para minimizar la degradación. El número de tokens de entrenamiento, la composición del dataset y si hubo RLHF/DPO o ajuste supervisado no están disponibles en la información proporcionada, ya que este repositorio no documenta el entrenamiento del modelo original ni realizó entrenamiento propio.
+No se detallan en la información disponible los datos de entrenamiento del modelo base Bilge-embedding-1B (número de tokens, composición del dataset ni si hubo RLHF/DPO o fases de ajuste contrastivo). Lo que sí consta es que la arquitectura declarada en las etiquetas es de tipo Llama, con código personalizado para la conversión a MLX, y que el modelo se usa como codificador de frases que produce vectores de 2048 dimensiones para cada consulta y para cada pasaje.
 
-Las innovaciones destacables de la conversión son, por un lado, la preservación de la bidireccionalidad del encoder (condición habitual para que los embeddings de similitud funcionen correctamente respecto al modelo original) y, por otro, el control de calidad documentado: los vectores de 8 bits mantienen una similitud con los del modelo original de al menos 0,99985, mientras que la versión de 4 bits tiene un comportamiento algo más degradado en textos escaneados o ruidosos. Los SHA-256 de cada archivo pesado están publicados en el README y en `SHA256SUMS.txt`.
+La innovación destacable de esta versión concreta no está en la arquitectura, sino en la conversión independiente a MLX con cuantización a 4 y 8 bits para ejecución en Apple Silicon. La model card indica que el modelo no abre PDFs ni localiza números de página por sí mismo: el pipeline requiere trocear el documento en fragmentos (en sus pruebas, hasta 500 caracteres y dos frases), codificar cada fragmento, comparar la consulta contra los vectores y combinar la búsqueda léxica y vectorial mediante RRF (Reciprocal Rank Fusion). En las pruebas descritas, el ejemplo de codificación añade automáticamente la instrucción y el prefijo de consulta (en turco, "Sorgu:") a la pregunta por medio del script de ejemplo.
 
 ## Capacidades
 
-- Generación de embeddings de 2048 dimensiones para texto, orientados a similitud semántica y recuperación de información.
-- Búsqueda semántica sobre fragmentos de documentos largos (el uso documentado trabaja con fragmentos de bullets y hasta ~500 caracteres / 2 frases).
-- Idiomas: turco como idioma principal e inglés como secundario.
-- Similitud del coseno entre consulta y pasajes; salida determinista (no generativa).
-- Ejecución offline tras la descarga: no consulta internet ni a servicios externos.
-- No soporta tool calling ni function calling.
-- No es un modelo de chat: no responde preguntas, no resume ni redacta texto.
-- No tiene capacidades de visión, audio ni modo de razonamiento.
+- Generación de embeddings de frases para similitud semántica y recuperación de información, con vectores de 2048 dimensiones.
+- Búsqueda semántica en documentos turcos (y en menor medida ingleses), incluyendo consultas que no coinciden literalmente con el texto del pasaje.
+- Codificación en local y sin conexión en hardware Apple Silicon mediante MLX.
+- Operación como parte de pipelines híbridos: la model card documenta la combinación de búsqueda léxica y vectorial con RRF.
+- No es un modelo generativo: no redacta respuestas, no resume y no razona en múltiples pasos por sí solo.
+- No procesa imágenes ni audio: los documentos escaneados requieren un paso previo de OCR.
+- Soporte de tool calling / function calling: no disponible como capacidad del modelo (no es una capacidad declarada para un modelo de embeddings).
+- Capacidad multilingüe limitada a los idiomas declarados: turco e inglés.
 
 ## Casos de uso
 
-- Búsqueda semántica en contratos y documentos legales en turco: por ejemplo, localizar en un contrato de alquiler de 100 páginas la cláusula que regula el incremento de renta. El modelo convierte cada fragmento y la consulta en vectores de 2048 dimensiones, y la aplicación ordena por similitud del coseno y devuelve la página.
-- Sistema de preguntas y respuestas sobre corpus internos (RAG): el vectorizador recupera los fragmentos relevantes y un modelo generativo aparte redacta la respuesta; Necosy-Bilge-Embed-MLX se encarga solo de la recuperación.
-- Motor de búsqueda de bajo consumo en MacBook: con la variante de 4 bits (713 MB) cabe en portátiles Apple Silicon y permite indexación local sin servidor GPU.
-- Indexación de documentos escaneados o con OCR: la versión de 8 bits (1,35 GB) fue evaluada específicamente sobre textos escaneados procedentes de cámara, con resultados de similitud nunca inferiores a 0,97 en 200 casos difíciles, lo que la hace preferible a la de 4 bits para esta tarea.
-- Detección de duplicados y deduplicación de registros: comparar los embeddings de artículos, incidencias o correos para agrupar textos semánticamente equivalentes antes de almacenarlos.
-- Clasificación y clúster de documentos en turco: usar los vectores como características de entrada para modelos downstream (k-NN, clustering con KMeans), útil para organizar expedientes o expedientes gubernamentales.
-- Recomendación de contenido relacionado: calcular la similitud entre un contenido leído y un catálogo para sugerir lecturas parecidas, con latencia baja al estar en memoria.
+- Búsqueda semántica de cláusulas contractuales: el modelo encuentra el pasaje sobre la cláusula de subida del alquiler aunque la consulta use otras palabras; se usaría troceando el contrato en fragmentos de hasta ~500 caracteres, codificándolos y comparando el vector de la pregunta con 2048 dimensiones.
+- Búsqueda local y privada en Mac para documentos sensibles: al ejecutarse completamente offline con MLX, permite indexar contratos, expedientes o normativa sin subir los ficheros a un servidor.
+- Atención al cliente orientada a recuperación (RAG sin generación): localizar de forma fiable el párrafo relevante de la base de conocimiento antes de pasarlo a un modelo generativo, combinando ranking léxico y vectorial con RRF.
+- Indexación de corpus bilingües turco-inglés: soporta los dos idiomas declarados, útil para organizaciones con documentación mixta en ambos idiomas.
+- Sistemas de preguntas frecuentes y buscadores internos: comparar la consulta del usuario contra preguntas y respuestas indexadas y ordenar los fragmentos más cercanos por página y nombre de documento.
+- Clasificación por similitud de textos: usar los vectores de 2048 dimensiones para agrupar noticias, incidencias o tickets por temática mediante vecinos más cercanos.
+- Recuperación en entornos con recursos limitados: la variante de 4 bits ocupa 713,42 MB de pesos, apropiada para portátiles Apple Silicon con memoria unificada modesta.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, MTEB u otros) en la información disponible. Los únicos datos de evaluación publicados son internos a la conversión: en 200 ejemplos difíciles de texto escaneado, la variante de 8 bits no baja de 0,97 de similitud; frente al modelo original, los embeddings de 8 bits tienen una similitud mínima de 0,99985, mientras que los de 4 bits se alejan más del original.
+La model card publica resultados de recuperación sobre un corpus de evaluación propio ("Bulgu"): 30 documentos ficticios de 180 páginas, con 200 preguntas (160 con respuesta presente en los documentos y 40 sin respuesta, para medir falsos positivos). Textos troceados a un máximo de 500 caracteres y dos frases, con fusión léxica y vectorial mediante RRF.
+
+Conjunto de validación (200 preguntas):
+
+| Version | Primer puesto | Top 5 | MRR | False match |
+|---|---:|---:|---:|---:|
+| Q4_K_M | 116/160 | 145/160 | 0,7906 | 6/40 |
+| Q5_K_M | 115/160 | 145/160 | 0,7905 | 6/40 |
+| Q6_K | 114/160 | 143/160 | 0,7842 | 5/40 |
+| Q8_0 | 113/160 | 143/160 | 0,7799 | 5/40 |
+| MLX 4bit | 110/160 | 143/160 | 0,7687 | 5/40 |
+| MLX 8bit | 113/160 | 143/160 | 0,7793 | 5/40 |
+
+Conjunto de desarrollo (300 preguntas, con 240 con respuesta y 60 sin respuesta):
+
+| Version | Primer puesto | Top 5 | MRR | False match |
+|---|---:|---:|---:|---:|
+| Q4_K_M | 168/240 | 220/240 | 0,7853 | 2/60 |
+| Q5_K_M | 163/240 | 219/240 | 0,7687 | 1/60 |
+| Q6_K | 167/240 | 218/240 | 0,7811 | 1/60 |
+| Q8_0 | 164/240 | 218/240 | 0,7738 | 1/60 |
+
+No se han publicado en la información disponible resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, MTEB, etc.); los datos anteriores son evaluaciones de recuperación propias del autor.
 
 ## Requisitos de hardware
 
-- VRAM/memoria: al ser pesos MLX de 713 MB (4 bits) y 1,35 GB (8 bits), la inferencia cabe holgadamente en la memoria unificada de un Mac con 8 GB o 16 GB.
-- GPU recomendadas: Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra) con MLX 0.33.0; no está documentado su uso en GPU NVIDIA o AMD.
-- Cabe en GPU de consumo: en el entorno MLX de Apple Silicon sí; en GPU consumer NVIDIA no está confirmado (no hay款规定 conversión GGUF en este repositorio).
-- Opciones de despliegue: MLX con `examples/embed.py` y `examples/mlx_encoder.py`; no se documentan vLLM, llama.cpp, Ollama ni TGI, y estos no son compatibles directamente con pesos MLX.
-- Latencia y throughput: no disponibles; el README solo indica cualitativamente que la versión de 4 bits es más pequeña y rápida de cargar, y la de 8 bits más fiel al original.
+- Tamaño de pesos: 713,42 MB para la versión de 4 bits y 1347,41 MB para la de 8 bits. La model card advierte que el tamaño del fichero no es igual a la memoria necesaria en ejecución.
+- Hardware objetivo: Apple Silicon con acceso a Metal; los ejemplos están probados en un Mac con Python 3.12 y MLX 0.33.0.
+- Cabe en GPU de consumo: en el contexto declarado, se ejecuta en Apple Silicon de gama de portátil; no hay datos de ejecución sobre GPUs NVIDIA o AMD.
+- Opciones de despliegue: la variante MLX requiere la librería `mlx` y `tokenizers`, junto con los ficheros `config.json`, `tokenizer.json` y los scripts de la carpeta `examples`. No se mencionan otros runtimes (vLLM, llama.cpp, Ollama, TGI) para esta conversión.
+- Latencia y throughput: no disponibles.
+- La model card señala que para documentos escaneados con errores de OCR la versión de 8 bits produce valores más cercanos al modelo original que la de 4 bits.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Observaciones |
-|---|---|---|---|---|---|
-| Necosy-Bilge-Embed-MLX | 1B (cuantizado 4/8 bits) | 512 tokens | Bilge Community License 1.0 | MLX en HF | Conversión no oficial; solo Apple Silicon; turco + inglés |
-| BILGEM-AI/Bilge-embedding-1B | 1B | 512 tokens | Bilge Community License 1.0 | Pesos originales en HF | Modelo de origen, formato y despliegue diferentes (no cuantizado), más pesado |
-| Multilingual-E5 u otros embeddings multilingües | 0,1B–0,5B | 512 tokens | MIT o similar | Varias librerías | No se incluyen datos comparativos en la información disponible; no disponible una comparación de rendimiento |
+Los únicos comparables disponibles en la información son las otras cuantizaciones del mismo modelo, evaluadas por el autor:
 
-No se ha encontrado en la información proporcionada una comparativa cuantitativa entre este modelo y alternativas; las filas anteriores solo reflejan datos verificables o su ausencia.
+| Version | Formato | Tamano | Primer puesto (val.) | Top 5 | MRR | False match |
+|---|---|---:|---:|---:|---:|---:|
+| Q4_K_M | GGUF | No disponible | 116/160 | 145/160 | 0,7906 | 6/40 |
+| Q5_K_M | GGUF | No disponible | 115/160 | 145/160 | 0,7905 | 6/40 |
+| Q6_K | GGUF | No disponible | 114/160 | 143/160 | 0,7842 | 5/40 |
+| Q8_0 | GGUF | No disponible | 113/160 | 143/160 | 0,7799 | 5/40 |
+| MLX 4bit | MLX safetensors | 713,42 MB | 110/160 | 143/160 | 0,7687 | 5/40 |
+| MLX 8bit | MLX safetensors | 1347,41 MB | 113/160 | 143/160 | 0,7793 | 5/40 |
+
+No se dispone de comparativas con modelos de embeddings de terceros (parametros, contexto, rendimiento y licencia) en la información proporcionada. El modelo base es BILGEM-AI/Bilge-embedding-1B, del que esta ficha solo conoce la relación de cuantización.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de chat ni generativo: no responde preguntas, no resume y no redacta; solo produce vectores.
-- Límite de contexto de 512 tokens impone fragmentos cortos; para documentos largos hay que trocear y gestionar la recuperación en la aplicación (en los tests se usan fragmentos de hasta 2 frases).
-- La versión de 4 bits degrada la calidad entre un 5 y algo más respecto a la de 8 bits en textos escaneados o ruidosos; el propio autor recomienda cautela con 4 bits en texto escaneado.
-- Es una conversión no oficial: TÜBİTAK y BİLGEM no la respaldan ni mantienen, y puede no reflejar mejoras del modelo original.
-- Licencia Bilge Community License 1.0: hay que revisar sus restricciones comerciales y de redistribución antes de usarlo en producción; el código de ejemplo es MIT pero los pesos no.
-- Diseñado para Apple Silicon/MLX: no hay formato GGUF ni compatibilidad documentada con GPU NVIDIA o servidores Linux estándar.
-- Cobertura idiomática limitada a turco e inglés; el rendimiento en otros idiomas no está documentado.
-- Repositorio sin descargas ni valoraciones en el momento de la consulta: no hay evidencia comunitaria de estabilidad en producción.
-- Riesgo de alucinación: no aplica en sentido generativo, pero si la aplicación encadena un LLM sobre los fragmentos recuperados, los errores de recuperación pueden propagarse.
+- Sesgos conocidos: no disponibles en la documentación; al ser una cuantización de un modelo entrenado para turco e inglés, su comportamiento fuera de esos idiomas no está evaluado.
+- Riesgo de alucinación: el modelo no genera texto, pero puede devolver coincidencias incorrectas cuando la respuesta no está en el documento; en la prueba de validación con MLX 4 bits se produjeron 5 falsos positivos sobre 40 preguntas sin respuesta.
+- Validación en dominio restringido: las métricas provienen de 30 documentos ficticios en turco; el propio autor advierte de que los resultados pueden variar con documentos reales y recomienda verificar números y fechas en la página de origen.
+- Dependencia de OCR: no procesa documentos escaneados por sí mismo; requiere un paso previo de reconocimiento de texto, cuyos errores penalizan la recuperación (de ahí la recomendación de 8 bits en esos casos).
+- Coherencia de versión: las consultas y los fragmentos deben codificarse con la misma versión; si se cambia de cuantización hay que regenerar todos los vectores del corpus.
+- Longitud de contexto: no disponible; los ejemplos de evaluación trocean a 500 caracteres y dos frases, por lo que los pasajes muy largos pueden no representarse bien.
+- Licencia: bilge-community-1.0 (licencia "other"), con condiciones en https://bilge.gov.tr/license; deben revisarse antes de cualquier uso comercial. No hay restricción declarada de uso no comercial en la información disponible, pero las condiciones concretas no están detalladas.
+- Autoría y soporte: conversión no oficial, sin relación con TÜBİTAK ni BİLGEM; las versiones no son productos oficiales de las instituciones y el repositorio registra 69 descargas y 2 "likes".
+- Ejecución: está limitada en la práctica a Apple Silicon con MLX; no se documenta ejecución en GPUs NVIDIA o en servidores Linux con CUDA.
+- El uso de `custom_code` obliga a confiar en código del repositorio al cargar el modelo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/omeryildizce/Necosy-Bilge-Embed-MLX
+- Modelo en Hugging Face: https://huggingface.co/omeryildizce/Necosy-Bilge-Embed-MLX
 - Modelo base: https://huggingface.co/BILGEM-AI/Bilge-embedding-1B
-- Licencia Bilge Community 1.0: https://bilge.gov.tr/license
-- Web del autor: https://necosy.com
-- Contacto: info@necosy.com
+- Licencia: https://bilge.gov.tr/license
+- Ejemplos y scripts: https://huggingface.co/omeryildizce/Necosy-Bilge-Embedding-1B-MLX/tree/main/examples
+- Ficheros citados en la model card: `config.json`, `tokenizer.json`, `Necosy-Bilge-Embed-MLX-4bit.safetensors`, `Necosy-Bilge-Embed-MLX-8bit.safetensors`
+- Paper, blog o demo adicionales: no disponibles en la información proporcionada.

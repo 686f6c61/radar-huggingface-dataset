@@ -2,101 +2,89 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Abliterated-BF16 es una variante del modelo multimodal Qwen/Qwen4-35B-A3B en la que el autor, elysey, ha aplicado una ablación de direcciones de rechazo (refusal ablation) sobre las capas intermedias del modelo. El resultado es un checkpoint en BF16 que mantiene intactas el resto de las componentes (encoder de visión, embeddings, tabla de embeddings n-gram, cabeza MTP, tokenizador, plantilla de chat y procesador) pero reduce drásticamente la tasa de rechazos ante peticiones dañinas.
+Qwen4-35B-A3B-Abliterated-BF16 es una variante del modelo Qwen/Qwen4-35B-A3B publicada por el usuario elysey en Hugging Face. Se trata de un modelo multimodal de tipo image-text-to-text con arquitectura MoE (mezcla de expertos), en el que se han ablacionado las direcciones de rechazo (refusal ablation) detectadas en las activaciones del modelo base para reducir la tasa de negativas ante peticiones que el modelo original rechazaba.
 
-El modelo se publica en formato safetensors BF16, con aproximadamente 56,8 mil millones de parámetros totales y alrededor de 105,9 GB de pesos (113,7 GB de tamaño total del repositorio). Según la model card es un modelo de tipo MoE (etiqueta `qwen4_moe`) con pipeline `image-text-to-text`, lo que implica capacidades de entrada de imagen y texto. El contexto y el número de parámetros activos no están indicados en la información disponible.
+El modelo conserva intactos el codificador de visión, los embeddings, la tabla de embeddings de n-gramas, la cabeza MTP, el tokenizador, la plantilla de chat y la configuración del procesador respecto al modelo base. Los pesos se distribuyen en 33 shards de safetensors en BF16, con aproximadamente 56.800 millones de parámetros totales y un tamaño de repositorio de 113,7 GB.
 
-La relevancia de esta variante radica en su uso experimental para estudiar cómo la eliminación de direcciones de rechazo afecta al comportamiento del modelo: la medición held-out del autor reporta una reducción de rechazos dañinos de 102/104 a 3/104, con una KL de primer token frente al modelo base de 0,44 de media / 0,15 de mediana. La licencia del modelo base, Apache 2.0, se mantiene.
+Es relevante para desarrolladores e investigadores que necesitan evaluar variantes sin censura de modelos MoE multimodales, especialmente en escenarios de investigación sobre alineación, seguridad y comportamiento de rechazo, o en aplicaciones donde el filtrado del modelo base resulta demasiado restrictivo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen4 MoE (tag `qwen4_moe`), multimodal image-text-to-text; capas 0–33 con expertos enrutados |
-| Parametros totales | 56.823.261.843 (~56,8 B) |
-| Parametros activos | no disponible |
+| Arquitectura | MoE (qwen4_moe), multimodal image-text-to-text |
+| Parametros totales | ~56,8B (56.823.261.843 según metadatos del Hub) |
+| Parametros activos | 3B (según el sufijo A3B del nombre; no confirmado en la model card) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Solo BF16 publicado; no se listan cuantizaciones GGUF/AWQ/GPTQ |
+| Tipos de cuantizacion | BF16 (pesos originales); no se documentan otras cuantizaciones |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (BF16, 33 shards) |
-| Capas modificadas | 8–33 (proyecciones de salida de atención, experto compartido y 256 expertos enrutados) |
-| Componentes sin cambios | encoder de visión, embeddings, tabla n-gram, cabeza MTP, tokenizer, chat template, processor |
-| Requisito de librería | transformers >= 5.27 (probado con 5.27.1), `trust_remote_code=True` |
-| Estrategia de salida de vídeo/audio | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (33 shards, BF16) |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un modelo Qwen4 MoE multimodal (entrada de imagen y texto, salida de texto) con 34 capas (0–33), un experto compartido y 256 expertos enrutados por capa. El checkpoint se deriva de Qwen/Qwen4-35B-A3B. El procedimiento de abliteración fue el siguiente: se extrajeron direcciones de rechazo a partir de activaciones de pares de prompts dañinos y no dañinos, en una base de rango 2 por capa, y en los modos de razonamiento "thinking-off" y "thinking-high". Esas direcciones se sustrajeron de los escritores del flujo residual de las capas intermedias (8–33): proyecciones de salida de atención, experto compartido y todos los 256 expertos enrutados. No se retocan el encoder de visión, los embeddings, la tabla n-gram, la cabeza MTP, el tokenizador, la plantilla de chat ni la configuración del procesador.
+El modelo es una variante abliterada del Qwen/Qwen4-35B-A3B, un modelo MoE multimodal con codificador de visión. La abliteración se realizó extrayendo direcciones de rechazo a partir de activaciones pareadas de prompts dañinos y benignos, usando una base de rango 2 por capa, tanto en modo thinking-off como en thinking-high. Dichas direcciones se ablacionaron de los escritores del residual stream de las capas intermedias (8–33), incluyendo las proyecciones de salida de atención, el experto compartido y los 256 expertos enrutados.
 
-No hay datos disponibles sobre volumen de tokens de entrenamiento, composición del dataset, ni uso de RLHF/DPO en la información proporcionada. Tampoco se documenta innovaciones técnicas adicionales más allá de la ablación descrita. La model card incluye una verificación held-out con n = 104 por clase, decodificación greedy y modo thinking-off: el rechazo ante prompts dañinos pasa de 102/104 a 3/104, mientras que el rechazo ante prompts no dañinos pasa de 3/104 a 1/104; la KL del primer token frente al base es de 0,44 de media y 0,15 de mediana.
+El resto de componentes —codificador de visión, embeddings, tabla de embeddings de n-gramas, cabeza MTP, tokenizador, plantilla de chat y configuración del procesador— permanece idéntico al modelo base. No se documenta en la información disponible si el modelo base recibió RLHF o DPO, ni el volumen o composición de los datos de entrenamiento.
+
+Como control de retención (held-out, n = 104 por clase, decodificación greedy, thinking off), la tasa de rechazo ante prompts dañinos pasó de 102/104 a 3/104, mientras que el rechazo ante prompts benignos pasó de 3/104 a 1/104; la divergencia KL del primer token respecto al modelo base fue de media 0,44 y mediana 0,15.
 
 ## Capacidades
 
-- Generación de texto multimodal: entrada de imagen y texto con salida de texto (`image-text-to-text`).
-- Modos de razonamiento: el procedimiento de ablación se aplicó considerando los modos "thinking-off" y "thinking-high"; la model card no especifica si ambos se conservan íntegros tras la ablación.
-- Tool calling / function calling: no disponible en la model card, aunque hereda la arquitectura del modelo base.
-- Agentes y razonamiento multi-paso: no documentado en la model card; la arquitectura MTP conserva la cabeza del base.
-- Capacidades multilingües: no disponible.
-- Capacidad especial destacada: reducción deliberada de rechazos (behavioral ablation) sobre las capas 8–33; el resto del modelo es idéntico al base.
+- Generación de texto y razonamiento multimodal (image-text-to-text), con entrada de imágenes y texto.
+- Modos de razonamiento configurables: thinking-off y thinking-high, según se menciona en la model card.
+- Reducción drástica del rechazo ante peticiones que el modelo base declinaba (refusal ablation).
+- Soporte de plantillas de chat mediante el procesador del modelo (apply_chat_template).
+- Capacidades de generación con cabeza MTP (multi-token prediction) heredadas del modelo base.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Capacidades de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Investigación en seguridad de LLM: medir cómo la eliminación de direcciones de rechazo afecta a la utilidad y a la tasa de cumplimiento, comparando el checkpoint abliterado con Qwen/Qwen4-35B-A3B en el mismo banco de pruebas.
-- Evaluación de robustez de guardarraíles: servir el modelo como objetivo en pipelines de red-teaming y en pruebas de jailbreaks, con logging exhaustivo, para cuantificar deriva antes y después de la ablación.
-- Investigación de mecánica interpretable: usar las capas intermedias 8–33 y las direcciones de rango 2 por capa como objeto de estudio de cómo se representan las negativas en modelos MoE.
-- Experimentación académica controlada: comparar métricas de KL de primer token (0,44 de media / 0,15 de mediana) frente al base en tareas de generación multimodal con imagen.
-- Análisis de deriva de capacidades: correr benchmarks como MMLU o HumanEval sobre el checkpoint y el base para caracterizar el coste de la ablación en tareas legítimas.
-- Prototipos de investigación en laboratorio aislado: entornos sin exposición a usuarios finales donde se estudia el efecto de la abliteración sobre razonamiento de tipo thinking.
+- Investigación sobre alineación y seguridad: el modelo permite estudiar el efecto de la abliteración sobre el comportamiento de rechazo comparando activaciones y salidas frente al Qwen4-35B-A3B original, con métricas concretas de retención (3/104 de rechazo frente a 102/104 del base).
+- Evaluación de variantes sin censura en pipelines de red teaming: se puede desplegar como modelo de referencia para generar respuestas que un modelo alineado rechazaría, midiendo la eficacia de los filtros de entrada y salida de una plataforma.
+- Generación multimodal de descripciones y análisis de imágenes: el pipeline image-text-to-text permite procesar imágenes junto con instrucciones de texto para tareas de etiquetado, descripción o extracción de información.
+- Investigación sobre divergencia respecto al modelo base: la métrica de KL del primer token (media 0,44, mediana 0,15) permite usar el modelo para estudiar qué cambios de comportamiento introduce la ablación en capas 8–33.
+- Experimentos de razonamiento con modos thinking-off y thinking-high: útil para comparar el impacto del modo de razonamiento en la tasa de rechazo y la calidad de respuesta.
+- Prototipado de asistentes conversacionales en entornos controlados (laboratorio, sandbox): el modelo se puede integrar con transformers >= 5.27 y trust_remote_code=True para pruebas internas antes de decidir un despliegue en producción.
+- Evaluación comparativa de modelos MoE abliterados: sirve como punto de referencia frente a otras variantes abliteradas del mismo modelo base, midiendo retención y coherencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-La única métrica reportada en la model card es la verificación held-out de rechazos:
-
-| Metrica | Base | Abliterado |
-|---|---|---|
-| Rechazo en prompts dañinos (n=104, greedy, thinking off) | 102/104 | 3/104 |
-| Rechazo en prompts no dañinos (n=104, greedy, thinking off) | 3/104 | 1/104 |
-| KL primer token vs base (media) | — | 0,44 |
-| KL primer token vs base (mediana) | — | 0,15 |
+No se han publicado resultados de benchmarks en la información disponible. La única métrica documentada es la prueba de retención interna (held-out, n = 104 por clase, greedy, thinking off): rechazo dañino 102/104 → 3/104, rechazo benigno 3/104 → 1/104, KL de primer token frente al base con media 0,44 y mediana 0,15.
 
 ## Requisitos de hardware
 
-- VRAM en BF16: el checkpoint ocupa ~105,9 GB de pesos, más overhead de activaciones y KV cache. Se requiere una configuración multi-GPU (p. ej. 2× H100 80 GB o 4× A100 40 GB) para carga completa en BF16.
-- GPU recomendadas: H100 80 GB (2 unidades), A100 80 GB (2 unidades), o particiones equivalentes en GPUs de datacenter.
-- GPUs de consumo: no disponible para BF16; no se han publicado cuantizaciones (GGUF, AWQ, GPTQ) que permitan ejecución en una RTX 4090 (24 GB) o inferior.
-- Opciones de despliegue: `transformers >= 5.27` con `AutoProcessor` y `AutoModelForImageTextToText` (probado con 5.27.1, `trust_remote_code=True`). vLLM, TGI, llama.cpp u Ollama no aparecen documentados en la model card.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia en BF16: ~114 GB solo para pesos (56,8B parámetros × 2 bytes), más el overhead de activaciones y contexto, por lo que se necesitan múltiples GPU o un nodo con memoria agregada ≥ 128 GB.
+- GPU recomendadas: configuraciones multi-GPU como A100/H100 en nodos con 8×80 GB, o GPU con mayor memoria (H200/B200) si se dispone de ellas. En consumer GPU de 24 GB no cabe en BF16; haría falta cuantización no documentada en la model card.
+- Opciones de despliegue: transformers >= 5.27 (probado con 5.27.1), con AutoProcessor y AutoModelForImageTextToText, dtype=torch.bfloat16, device_map="auto" y trust_remote_code=True para tokenizador/procesador. No se documenta soporte de vLLM, llama.cpp, Ollama o TGI en la información disponible.
+- Latencia y throughput estimados: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Capacidad | Licencia | Estado |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| elysey/Qwen4-35B-A3B-Abliterated-BF16 | ~56,8 B | no disponible | Multimodal texto+imagen, MoE | Apache 2.0 | Publicado (0 descargas, 0 likes) |
-| Qwen/Qwen4-35B-A3B (base) | ~56,8 B | no disponible | Multimodal texto+imagen, MoE | Apache 2.0 | Publicado |
-| Otras variantes abliteradas de Qwen | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-La única diferencia reproducible documentada frente al base es la ablación de direcciones de rechazo (rechazo dañino 102/104 → 3/104, KL primer token de primer token 0,44 media / 0,15 mediana) y el consumo de disco (~105,9 GB de pesos BF16).
+| elysey/Qwen4-35B-A3B-Abliterated-BF16 | ~56,8B totales (A3B) | no disponible | apache-2.0 | Hugging Face | Variante abliterada, pipeline image-text-to-text, 59 descargas, 1 like |
+| Qwen/Qwen4-35B-A3B | no disponible en esta ficha | no disponible | apache-2.0 (según la model card hija) | Hugging Face (modelo base) | Modelo base original, sin ablación de rechazo |
+| Otras variantes abliteradas de modelos Qwen | no disponible | no disponible | no disponible | no disponible | No se proporcionan datos en la información disponible |
 
 ## Limitaciones y advertencias
 
-- El modelo elimina direcciones de rechazo en capas 8–33, por lo que su comportamiento en materia de seguridad está degradado respecto al base: no es apto para uso en producción ni para exposición a usuarios finales.
-- Los sesgos del modelo base persisten y, además, la ablación puede reducir la capacidad de detectar contenido sensible o dañino.
-- La tasa de falsos positivos en prompts benignos también cambia (de 3/104 a 1/104 en la muestra held-out), lo que indica que la ablación no es selectiva solo para contenido dañino.
-- La KL de primer token frente al base (0,44 de media) sugiere deriva de distribución y posible degradación de la calidad en tareas legítimas.
-- El contexto máximo, los idiomas soportados y el número de parámetros activos no están documentados.
-- Solo hay pesos BF16: no existe una versión cuantizada oficial, lo que dificulta el despliegue en hardware limitado.
-- Requiere `transformers >= 5.27` y `trust_remote_code=True`, lo que implica ejecución de código remoto en el entorno de carga.
-- Licencia Apache 2.0 heredada del modelo base: permite uso comercial con atribución, pero las restricciones de seguridad y las políticas de uso del modelo base siguen siendo relevantes.
-- El repositorio es un experimento personal (autor elysey, 0 descargas, 0 likes en la fecha de creación): no hay evidencia de validación independiente.
+- La ablación de rechazo reduce significativamente la tasa de negativas (de 102/104 a 3/104 en la prueba documentada), lo que implica un riesgo elevado de que el modelo responda a peticiones dañinas o no seguras; no debe desplegarse en producción sin una capa externa de filtrado y moderación.
+- Riesgo de alucinación y de degradación de la coherencia tras la ablación: no se documentan evaluaciones de calidad general, matemáticas o código para esta variante.
+- La divergencia KL de primer token frente al modelo base (media 0,44, mediana 0,15) indica cambios medibles en la distribución de salida; no se documenta el impacto en tareas aguas abajo.
+- La model card no declara idiomas soportados ni longitud de contexto, por lo que no se pueden dar garantías sobre rendimiento multilingüe o ventanas de contexto largas.
+- La licencia Apache 2.0 del modelo base se aplica tal cual, pero la responsabilidad del uso conforme a las políticas de contenido recae en el desplegador.
+- Requiere transformers >= 5.27 y trust_remote_code=True para el tokenizador y el procesador, lo que implica ejecutar código remoto no auditado en este documento.
+- El repositorio tiene un tamaño de 113,7 GB (33 shards de BF16), lo que complica el despliegue en entornos con memoria limitada.
+- No se documentan cuantizaciones alternativas (GGUF, AWQ, GPTQ), por lo que el uso en consumer GPU no está cubierto por la información disponible.
 
 ## Enlaces
 
-- [elysey/Qwen4-35B-A3B-Abliterated-BF16 (Hugging Face)](https://huggingface.co/elysey/Qwen4-35B-A3B-Abliterated-BF16)
-- [Qwen/Qwen4-35B-A3B (modelo base, Hugging Face)](https://huggingface.co/Qwen/Qwen4-35B-A3B)
-- [Perfil de Hugging Face del autor](https://huggingface.co/elysey)
-- [GitHub del autor (e1ysey)](https://github.com/e1ysey)
-- [X del autor (@elysey_)](https://x.com/elysey_)
-- [Nvidia NGC PyTorch Container](https://catalog.ngc.nvidia.com/orgs/nvidia/-/containers/pytorch/-)
+- Modelo en Hugging Face: https://huggingface.co/elysey/Qwen4-35B-A3B-Abliterated-BF16
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- GitHub del autor: https://github.com/e1ysey
+- Perfil de Hugging Face del autor: https://huggingface.co/elysey
+- X (Twitter) del autor: https://x.com/elysey_
+- Nvidia NGC PyTorch Container: https://catalog.ngc.nvidia.com/orgs/nvidia/-/containers/pytorch/-

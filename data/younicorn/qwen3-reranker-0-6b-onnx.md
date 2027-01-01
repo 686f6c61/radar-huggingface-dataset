@@ -2,89 +2,104 @@
 
 ## Resumen
 
-Qwen3-Reranker-0.6B-ONNX es una conversión a formato ONNX del modelo de reordenamiento (reranking) Qwen/Qwen3-Reranker-0.6B, publicada por el usuario Younicorn. Se trata de un modelo de 0,6 mil millones de parámetros derivado de la familia Qwen3, orientado a la tarea de text-ranking: dado un conjunto de documentos candidatos y una consulta, asigna puntuaciones de relevancia para reordenarlos. La conversión no modifica los pesos del modelo base, sino que los empaqueta en grafos ONNX con pesos externos para su ejecución en distintos runtimes.
+Younicorn/Qwen3-Reranker-0.6B-ONNX es una exportación a formato ONNX del modelo Qwen/Qwen3-Reranker-0.6B, un reranker de 0,6 mil millones de parámetros desarrollado originalmente por el equipo Qwen (Alibaba) y redistribuido por el usuario Younicorn. Su propósito es la reordenación de documentos o pasajes recuperados en pipelines de búsqueda y generación aumentada por recuperación (RAG): dada una consulta y un conjunto de candidatos, el modelo asigna puntuaciones de relevancia para reorganizarlos.
 
-El repositorio agrupa varias precisiones en un mismo lugar (`onnx/{component}_{precision}.onnx`), incluyendo fp16, q4f16, q4 y mxfp4, lo que permite ejecutar el modelo tanto en GPU como en CPU, WebGPU y WASM mediante ONNX Runtime. Es relevante porque facilita el despliegue de un reranker de calidad en entornos sin PyTorch, incluido el navegador, y porque el autor publica métricas de fidelidad y rendimiento medidas en hardware concreto.
+La aportación de esta versión no es un nuevo entrenamiento, sino un empaquetado operativo: reúne en un único repositorio varios grafos ONNX en distintas precisiones (`fp16`, `q4f16`, `q4` y `mxfp4`) con pesos externos (`*.onnx_data`), de modo que cualquier runtime de ONNX Runtime puede cargarlos directamente en Python, C++, C#, transformers.js, navegador (WebGPU/WASM) o TensorRT.
 
-La información disponible sobre el modelo base (idiomas, longitud de contexto, arquitectura detallada y datos de entrenamiento) no está recogida en la model card de esta conversión; solo se documentan las precisiones, sus tamaños, su fidelidad respecto al grafo float32 y su velocidad y memoria medidas.
+Es relevante porque permite desplegar un reranker competitivo con requisitos de memoria muy reducidos (entre 415 MB y 1.194 MB según precisión) y velocidades medidas en GPU de hasta 64,1 ejecuciones por segundo en una RTX 4070 Ti, manteniendo una fidelidad respecto al grafo float32 de referencia de 0,989 a 1,000. La licencia Apache 2.0 facilita su uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Qwen3), convertido a grafos ONNX con pesos externos |
-| Parametros totales | 0,6 mil millones (según el nombre del modelo base) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer decoder de la familia Qwen3 (modelo base: Qwen/Qwen3-Reranker-0.6B); empaquetado en grafos ONNX |
+| Parametros totales | 0,6B (aproximadamente 600 millones) |
+| Parametros activos | no disponible (no es un modelo MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | fp16, q4f16, q4, mxfp4 |
+| Tipos de cuantizacion | fp16, q4f16 (pesos 4-bit con computo fp16), q4 (pesos 4-bit con computo fp32), mxfp4 (floats de 4 bits en bloques de 32, OCP Microscaling) |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | ONNX (`*.onnx` con pesos externos `*.onnx_data`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | ONNX con pesos externos (`*.onnx_data`); nomenclatura `onnx/{componente}_{precision}.onnx` |
+
+Datos adicionales del repositorio: tamaño total de 5,4 GB (incluye todas las precisiones), librería `onnx`, pipeline `text-ranking`, 116 descargas y 0 likes en el momento de la consulta. Creado el 12 de diciembre de 2026 y actualizado el 31 de diciembre de 2026.
 
 ## Arquitectura y entrenamiento
 
-El modelo es una conversión del Qwen3-Reranker-0.6B original a grafos ONNX. No se ha reentrenado ni modificado la arquitectura: el autor indica que los grafos float32 son la referencia a partir de la cual se construyen las demás precisiones, y que estos grafos float32 no se publican. Las precisiones disponibles son fp16 (pesos y cómputo en float16), q4f16 (pesos de 4 bits con cómputo en float16), q4 (pesos de 4 bits con cómputo en float32) y mxfp4 (pesos en formato MXFP4, floats de 4 bits en bloques de 32 con una escala compartida, según OCP Microscaling).
+El modelo subyacente es Qwen3-Reranker-0.6B, un reranker de la familia Qwen3 con 0,6 mil millones de parámetros, orientado a la tarea de ranking de texto (`text-ranking`). Esta versión concreta no introduce cambios arquitectónicos ni reentrenamiento: el autor publica los mismos pesos convertidos a grafos ONNX en cuatro precisiones, junto con los ficheros de datos externos correspondientes. Los grafos float32 se usan como referencia para medir la fidelidad de las demás precisiones, pero no se publican.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en el modelo base. Tampoco se documentan innovaciones técnicas específicas más allá del propio proceso de cuantización y empaquetado ONNX. El autor señala que las variantes que perdían calidad o no aportaban nada fueron eliminadas y no se listan.
+Las precisiones `fp16` y `q4f16` emplean computo float16; `q4` emplea pesos de 4 bits con computo float32 y está pensada para CPU y WASM; `mxfp4` almacena los pesos como floats de 4 bits en bloques de 32 con una escala compartida (formato OCP Microscaling) y está orientada a GPUs capaces de computar FP4 y a TensorRT. El autor indica que las variantes que perdían calidad o no aportaban ganancias fueron eliminadas y no figuran en el repositorio. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Reordenamiento de documentos (text-ranking): asigna puntuaciones de relevancia a pares consulta-documento para reordenar resultados de búsqueda.
-- Generación de texto: el tag `text-generation` aparece en los metadatos, aunque la tarea principal declarada es text-ranking.
-- Ejecución multiplataforma: los grafos ONNX funcionan en Python, C++, C#, transformers.js, WebGPU y WASM.
-- Soporte en navegador: mediante onnxruntime-web 1.30 o superior para WebGPU y WASM.
-- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento extendido en la información disponible.
+- Reranking de texto: reordena pasajes o pares consulta-documento y devuelve puntuaciones de relevancia; el pipeline declarado es `text-ranking`.
+- Uso en pipelines RAG: se aplica sobre los resultados iniciales de un recuperador (por ejemplo, búsqueda vectorial o BM25) para reordenar y seleccionar los pasajes más relevantes antes de pasar el contexto a un modelo generativo.
+- Etiqueta también `text-generation` en los metadatos, aunque la tarea principal publicada es el ranking.
+- Ejecución multiplataforma gracias al formato ONNX: ONNX Runtime en Python, C++, C# y transformers.js, además de WebGPU y WASM en navegador (requiere onnxruntime-web 1.30 o posterior para WebGPU).
+- Cuantización seleccionable por precisión: `fp16` para máxima fidelidad, `q4f16` para reducción de memoria en GPU/CPU/WebGPU/WASM, `q4` para CPU/WASM y `mxfp4` para GPUs con soporte FP4 y TensorRT.
+- Soporte de tool calling, function calling, modo thinking, agentes multi-paso, visión o audio: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Reordenamiento en pipelines de búsqueda (RAG): tras una recuperación inicial con un modelo de embeddings, el reranker puntúa los candidatos y reordena los resultados antes de pasarlos al generador, mejorando la precisión de la respuesta final.
-- Búsqueda en navegador: gracias a los grafos ONNX con soporte WebGPU y WASM, el modelo puede ejecutarse íntegramente en el cliente para reordenar resultados locales sin enviar datos a un servidor.
-- Reordenamiento en servicios C++ o C#: al estar en ONNX, se integra en aplicaciones nativas sin dependencia de PyTorch, usando ONNX Runtime como único runtime.
-- Filtrado de resultados en motores de búsqueda empresarial: el modelo puntúa documentos internos frente a consultas de usuario para priorizar los más relevantes antes de mostrarlos.
-- Evaluación de calidad de recuperación: el reranker puede usarse para medir la relevancia de un conjunto de documentos frente a consultas de referencia en procesos de evaluación offline.
-- Despliegue en CPU con q4: la precisión q4 (858 MB, cómputo float32) está pensada para CPU y WASM, permitiendo reordenamiento en servidores sin GPU aunque con throughput muy bajo (0,052 queries/s medido).
+- Reranking en pipelines RAG en producción: tras una búsqueda híbrida (vectorial + léxica) que devuelve 50-100 candidatos, el modelo reordena los pasajes y conserva los N mejores antes de alimentar al LLM generador. Las precisiones `q4f16` (415 MB) o `fp16` (1.194 MB) permiten desplegarlo en la misma GPU o incluso en CPU junto al resto del pipeline sin competir por memoria.
+- Búsqueda documental interna (enterprise search): reordenar resultados de un buscador sobre documentación técnica, contratos o bases de conocimiento, con fidelidad de 0,994 respecto al float32 en `q4f16`, lo que permite sustituir un reranker en fp32 sin degradar apreciablemente la calidad.
+- Sistemas de atención al cliente con base de conocimiento: dado un conjunto de artículos candidatos recuperados para la pregunta del usuario, priorizar los más pertinentes para construir la respuesta; la versión `mxfp4` o `q4` puede ejecutarse en servidores sin GPU.
+- Reranking en el navegador: con `q4f16` o `fp16` cargados mediante onnxruntime-web 1.30 con proveedor WebGPU, se puede reordenar resultados de búsqueda local directamente en el cliente (por ejemplo, sobre documentación o notas del propio usuario), evitando enviar datos a un servidor.
+- Servicio de ranking de alta concurrencia en GPU: con 52,8 ejecuciones por segundo en `q4f16` sobre una RTX 4070 Ti (medidas por el autor en su entorno), el modelo es adecuado para atender decenas de peticiones de reranking por segundo en un solo dispositivo de consumo o una GPU de datacenter.
+- Búsqueda semántica sobre datos multilingües o mixtos: aunque no se documentan los idiomas soportados, la model card incluye evaluaciones en `bitext-fr-en` y `squad-en`, lo que sugiere capacidad de manejar pares parcialmente en francés e inglés; debe validarse para otros idiomas antes de usarlo en producción.
+- Evaluación offline y benchmarking de pipelines de recuperación: al ejecutarse en CPU/WASM con `q4` (1,7 ejecuciones por segundo, 536 MB), permite calcular métricas como NDCG@10 de forma reproducible en entornos sin GPU.
 
 ## Benchmarks y rendimiento
 
-El autor publica métricas de fidelidad (similitud coseno respecto al grafo float32) y de calidad de reordenamiento en dos conjuntos (bitext-fr-en y squad-en), medidas en una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29.
+Los únicos datos publicados por el autor son métricas de reordenación propias (NDCG@10) y de fidelidad respecto al grafo float32, no comparativas con otros modelos:
 
-| Precision | Tamano | Ejecucion | Calidad (ndcg10 bitext-fr-en) | Calidad (ndcg10 squad-en) | Velocidad | Memoria |
+| Precision | Tamano | Plataformas | Calidad (NDCG@10) | Fidelidad vs fp32 | Velocidad | Memoria |
 |---|---|---|---|---|---|---|
-| fp16 | 1.194 MB | GPU, CPU, WebGPU, WASM | 98,52 % | 96,55 % | 6,5 queries/s (GPU) | 1.389 MB |
-| q4f16 | 561 MB | GPU, CPU, WebGPU, WASM | 98,88 % | 96,95 % | 6,4 queries/s (GPU) | 777 MB |
-| q4 | 858 MB | CPU, WASM | 99,53 % | 96,44 % | 0,052 queries/s | 850 MB |
-| mxfp4 | 545 MB | TensorRT, CPU | 98,39 % | 96,51 % | no disponible | no disponible |
+| `fp16` | 1.194 MB | GPU, CPU, WebGPU, WASM | bitext-fr-en: 98,52 % · squad-en: 96,55 % | 1,000 | 64,1 ejecuciones/s (GPU) | 1.393 MB |
+| `q4f16` | 415 MB | GPU, CPU, WebGPU, WASM | bitext-fr-en: 98,88 % · squad-en: 96,95 % | 0,994 | 52,8 ejecuciones/s (GPU) | 647 MB |
+| `q4` | 452 MB | CPU, WASM | no reportada | 0,994 | 1,7 ejecuciones/s | 536 MB |
+| `mxfp4` | 545 MB | TensorRT, CPU | bitext-fr-en: 98,39 % · squad-en: 96,51 % | 0,989 | no medida | no medida |
 
-Notas del autor: los valores de memoria corresponden a la carga ligera del proceso; lotes mayores o el pool de memoria por defecto de ONNX Runtime consumen más. El tamaño indicado es lo que carga un programa (un decoder fusionado o su par dividido, no ambos). Para mxfp4, ONNX Runtime 1.29 no dispone de kernel que compute floats de 4 bits en la máquina de pruebas, por lo que la calidad se midió decodificando los mismos pesos a float16; no se reportan velocidad ni memoria.
+Condiciones de medición indicadas por el autor: una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K, con ONNX Runtime 1.29; la GPU mediante CUDA y la CPU para las precisiones orientadas a ella. La memoria corresponde al proceso en carga ligera (lotes más grandes o el pool de memoria por defecto de ONNX Runtime consumen más). La fidelidad es la similitud coseno de las salidas frente al grafo float32 sobre entradas reales (1 = idéntico). Una "ejecución" es una llamada a todos los componentes con entradas registradas. Para `mxfp4`, ONNX Runtime 1.29 no dispone de kernel que compute floats de 4 bits en la máquina de pruebas, por lo que su calidad se midió decodificando los mismos pesos a float16; no se reportan velocidad ni memoria.
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible, ni comparativas con otros rerankers.
 
 ## Requisitos de hardware
 
-- VRAM estimada: entre 545 MB (mxfp4) y 1.194 MB (fp16) de pesos; el proceso en carga ligera ocupa entre 777 MB (q4f16) y 1.389 MB (fp16) según las mediciones del autor.
-- GPU recomendadas: el autor midió en una RTX 4070 Ti (12 GB) con CUDA; mxfp4 está pensado para GPUs que computen FP4 (por ejemplo, vía TensorRT).
-- Cabe en GPU consumer: sí, todas las precisiones caben holgadamente en cualquier GPU consumer moderna; incluso en CPU se puede ejecutar.
-- Opciones de despliegue: ONNX Runtime (Python, C++, C#), onnxruntime-web 1.30 o superior (WebGPU y WASM), transformers.js y TensorRT para mxfp4.
-- Latencia y throughput: 6,5 queries/s en GPU con fp16 y 6,4 queries/s con q4f16; 0,052 queries/s en CPU con q4. No se reportan latencias por consulta ni throughput para mxfp4.
+- VRAM estimada para inferencia: entre 415 MB (`q4f16`, peso) y 1.194 MB (`fp16`, peso); el proceso completo requiere aproximadamente 647 MB (`q4f16`) o 1.393 MB (`fp16`) en carga ligera según las mediciones del autor, y entre 536 y 545 MB en `q4`/`mxfp4`.
+- GPU recomendadas: el autor midió con una NVIDIA RTX 4070 Ti (12 GB) vía CUDA; cualquier GPU compatible con CUDA puede ejecutar las variantes fp16 y q4f16. La variante `mxfp4` está orientada a GPUs con soporte de cómputo FP4 y a TensorRT.
+- Cabe en GPU de consumo: sí, holgadamente; con menos de 1 GB de memoria incluso una tarjeta de gama media o integrada con soporte adecuado de CUDA/WebGPU debería cargar la versión `q4f16`.
+- Opciones de despliegue: ONNX Runtime (Python, C++, C#, con proveedor CUDA o CPU), onnxruntime-web (WebGPU y WASM, requiere 1.30 o posterior para el proveedor WebGPU actual; el import `onnxruntime-web` sin `/webgpu` conserva el proveedor antiguo, que puede dar salidas incorrectas con algunos grafos `fp16`), transformers.js y TensorRT (para `mxfp4`). No se mencionan vLLM, llama.cpp, Ollama ni TGI en la model card.
+- Latencia y throughput estimados: 64,1 ejecuciones por segundo en `fp16` y 52,8 en `q4f16` sobre GPU (RTX 4070 Ti, CUDA, ONNX Runtime 1.29); 1,7 ejecuciones por segundo en `q4` sobre CPU (Intel i7-8700K). No se aportan datos de latencia por petición, ni de throughput en `mxfp4`.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks comparativos con otros rerankers en la información proporcionada. Como referencia estructural, el modelo base Qwen/Qwen3-Reranker-0.6B es el punto de comparación natural, pero no se incluyen métricas de este en el repositorio. Otras alternativas de la misma categoría (rerankers de tamaño similar) no están documentadas en la información disponible.
+No se ha publicado en la información disponible una comparativa con otros modelos. Los datos objetivos del repositorio son los siguientes:
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento reportado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3-Reranker-0.6B-ONNX | 0,6B | no disponible | apache-2.0 | ONNX (fp16, q4f16, q4, mxfp4) | Hugging Face |
-| Qwen/Qwen3-Reranker-0.6B | 0,6B | no disponible | apache-2.0 | no disponible | Hugging Face |
-| Otras alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Younicorn/Qwen3-Reranker-0.6B-ONNX (este modelo) | 0,6B | no disponible | NDCG@10 98,52 % en bitext-fr-en (`fp16`, datos del autor) | Apache 2.0 | ONNX en Hugging Face, 116 descargas |
+| Qwen/Qwen3-Reranker-0.6B (modelo base) | 0,6B | no disponible | no disponible en esta ficha | Apache 2.0 | Hugging Face (modelo original) |
+
+No se dispone de información sobre alternativas comparables en la misma categoría (rerankers open source) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles; no se documentan análisis de sesgo en la información proporcionada.
-- Riesgo de alucinación: no aplica directamente a la tarea de ranking, pero el tag `text-generation` sugiere que el modelo base puede generar texto; no se documenta su comportamiento en esa modalidad.
-- Limitaciones de contexto e idioma: no se especifican ni la longitud de contexto ni los idiomas soportados.
-- Restricciones de licencia: apache-2.0, la misma del modelo base; permite uso comercial con las obligaciones habituales de la licencia.
-- Caveats para producción: los grafos float32 de referencia no se publican; mxfp4 no tiene velocidad ni memoria medidas porque ONNX Runtime 1.29 no computa FP4 en la máquina de pruebas; en WebGPU es necesario importar `onnxruntime-web/webgpu` (1.30 o superior), ya que el import `onnxruntime-web` estándar usa un proveedor WebGPU antiguo que produce salidas incorrectas en algunos grafos fp16; el rendimiento en CPU con q4 es muy bajo (0,052 queries/s).
-- El repositorio ocupa 4,5 GB en total, ya que agrupa todas las precisiones; en despliegue solo se carga la precisión elegida.
+- Fidelidad: las precisiones cuantizadas no son idénticas al grafo float32; la fidelidad medida es de 0,994 en `q4f16` y `q4`, y 0,989 en `mxfp4`. Para aplicaciones con requisitos estrictos de reproducibilidad conviene validar la calidad en el dominio propio.
+- `mxfp4` sin kernels disponibles en ONNX Runtime 1.29: no hay velocidad ni memoria medidas, y su calidad se midió decodificando a float16. Solo es útil en GPUs con cómputo FP4 o con TensorRT; no emplearla como opción de CPU generalista.
+- WebGPU: el import plano `onnxruntime-web` mantiene un proveedor WebGPU antiguo que puede producir salidas erróneas en algunos grafos `fp16`; es obligatorio usar `onnxruntime-web/webgpu` 1.30 o posterior con `executionProviders: ["webgpu"]`.
+- Idiomas no documentados: la model card no declara un listado de idiomas soportados; las evaluaciones solo cubren `bitext-fr-en` y `squad-en`. Debe verificarse el rendimiento en castellano antes de desplegarlo.
+- Longitud de contexto no especificada: no se indica la ventana máxima de tokens, lo que limita la evaluación de documentos largos y de la estrategia de fragmentación.
+- Riesgo de alucinación y sesgos: no evaluados en la información disponible; al ser un modelo de ranking, su papel es puntuar relevancia, pero puede favorecer sistemáticamente ciertos estilos o contenidos según los datos de entrenamiento del modelo base.
+- Tamaño del repositorio: 5,4 GB, muy superior al tamaño de una sola precisión, porque contiene todas las variantes y sus pesos externos; conviene descargar solo los ficheros de la precisión elegida.
+- Licencia: Apache 2.0 (heredada de Qwen/Qwen3-Reranker-0.6B), lo que permite uso comercial; aun así, conviene revisar los términos del modelo base y las condiciones de los datasets de evaluación.
+- Repositorio de terceros: el autor es Younicorn, no el equipo Qwen; la integridad y el mantenimiento del empaquetado dependen de un tercero, con 0 likes y 116 descargas en el momento de la consulta.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Younicorn/Qwen3-Reranker-0.6B-ONNX
+- Repositorio Hugging Face de esta versión: https://huggingface.co/Younicorn/Qwen3-Reranker-0.6B-ONNX
 - Modelo base: https://huggingface.co/Qwen/Qwen3-Reranker-0.6B
+- ONNX Runtime: https://onnxruntime.ai/
+- onnxruntime-web (WebGPU/WASM): https://www.npmjs.com/package/onnxruntime-web
+- Transformers.js: https://github.com/huggingface/transformers.js
+- OCP Microscaling Formats (MX) para `mxfp4`: no disponible en la información proporcionada
+- Demos, papers o blogs adicionales: no disponible en la información proporcionada

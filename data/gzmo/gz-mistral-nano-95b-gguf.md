@@ -2,91 +2,96 @@
 
 ## Resumen
 
-GZ-Mistral-Nano-95B-GGUF es una cuantizacion GGUF en formato IQ2_XXS de un modelo MoE de 95.192 millones de parametros totales con 7.000 millones activos, derivado de la arquitectura Mistral 5 MoE y publicado por el usuario gzmo como parte de su pila "GZ-Series Sovereign Edge Stack". El checkpoint incluido es una linea base pre-finetune verificada por SHA-256, obtenida de AtomicChat/NemoChonk-Nano-95B-A7B-Uncensored-GGUF, que a su vez desciende de mistralai/NemoChonk-Nano-95B-A7B-Preview. La version esta marcada como "uncensored", es decir, sin los filtros de rechazo tipicos de los modelos alineados.
+GZ-Mistral-Nano-95B-GGUF es una cuantización GGUF de tipo IQ2_XXS publicada por el usuario gzmo a partir del checkpoint no censurado NemoChonk-Nano-95B-A7B-Uncensored-GGUF de AtomicChat, que a su vez deriva de mistralai/NemoChonk-Nano-95B-A7B-Preview. Se trata de un modelo de mezcla de expertos (MoE) con 95.192.439.439 parámetros totales y 7B parámetros activos por token, orientado a generación de texto en inglés.
 
-Su relevancia tecnica reside en la combinacion de compresion extrema y arquitectura de atencion ligera: con matrices compartidas en Q8_0 y expertos enrutados en IQ2_XXS, el modelo ocupa 28,95 GB (26,96 GiB) y, segun el autor, cabe completo con 128K de contexto en dos GPU de 16 GiB (por ejemplo, dos RTX 5070 Ti con 32,6 GiB de VRAM total), con unos 5,6 GiB de margen. Esto lo convierte en una opcion para despliegues de borde con hardware de consumo y para evaluar modelos MoE de gran tamano en entornos con VRAM limitada.
+El propósito declarado de esta cuantización es ejecutar un modelo de 95B con contexto de 131.072 tokens íntegramente en VRAM sobre dos GPU de 16 GiB (el autor cita 2× RTX 5070 Ti, 32,6 GiB totales). Para lograrlo combina expertos enrutados en IQ2_XXS con matrices compartidas en Q8_0, dejando unos 5,6 GiB de margen, y aprovecha que la arquitectura solo tiene 1 cabeza KV (MQA) y 8 de 72 capas con atención global para mantener la caché KV en q8_0 dentro de la GPU.
 
-La ficha se publico el 29 de diciembre de 2026 y, en el momento de la consulta, no registraba descargas ni "likes". El repositorio contiene un unico archivo GGUF y su serie tiene un roadmap anunciado de checkpoints post-entrenados propios (denominados OPD) que se iran anadiendo al mismo repositorio.
+Es relevante ahora porque demuestra que un MoE de ~95B puede desplegarse en hardware de consumo de gama alta sin salir de VRAM, aunque con una compresión agresiva de 2 bits que degrada la calidad frente a cuantizaciones mayores. El repositorio se presenta como puntuación base verificada por SHA-256 previa a un futuro ajuste fino del autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (Mistral 5 MoE), con atencion de query multiple (MQA): 1 cabeza KV y 8 de 72 capas de atencion global |
-| Parametros totales | 95.192.439.439 (95,2B) |
+| Arquitectura | Transformer MoE (mezcla de expertos), derivado de mistralai/NemoChonk-Nano-95B-A7B-Preview |
+| Parametros totales | 95.192.439.439 |
 | Parametros activos | 7B (A7B) |
-| Longitud de contexto | 131.072 tokens (128K), con cache KV q8_0 |
-| Tipos de cuantizacion | IQ2_XXS (expertos enrutados) con matrices compartidas en Q8_0; cache KV en q8_0 |
-| Idiomas soportados | Ingles (en) |
-| Licencia | other (licencia generica, no especificada en la model card) |
-| Formato de pesos | GGUF (llama.cpp) |
-| Tamano del repositorio | 28,95 GB (26,96 GiB) en un unico archivo GGUF |
-| Libreria | gguf (llama.cpp) |
-| Pipeline | text-generation |
-| Modelo base | mistralai/NemoChonk-Nano-95B-A7B-Preview; AtomicChat/NemoChonk-Nano-95B-A7B-Uncensored-GGUF |
-| Fecha de creacion | 2026-12-29 |
+| Longitud de contexto | 131.072 tokens (128K) |
+| Tipos de cuantizacion | IQ2_XXS en expertos enrutados con matrices compartidas en Q8_0; caché KV en q8_0 |
+| Idiomas soportados | Inglés (en) |
+| Licencia | other (personalizada; consultar términos del repositorio) |
+| Formato de pesos | GGUF (`NemoChonk-Nano-95B-A7B-Preview-Uncensored-IQ2_XXS.gguf`, 28,95 GB / 26,96 GiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura Mixture-of-Experts derivada de Mistral 5 MoE: 95,2B de parametros totales con 7B activos por token. La model card destaca dos decisiones de diseno orientadas a reducir el coste de memoria: el uso de atencion de query multiple con una sola cabeza KV y una atencion global limitada a 8 de las 72 capas. El resultado es una cache KV extremadamente pequena que, cuantizada en q8_0, permite mantener 131.072 tokens de contexto residentes en GPU segun el autor.
+El modelo subyacente es un Transformer MoE de 95.192.439.439 parámetros totales con 7B parámetros activos por token. La arquitectura emplea atención con una sola cabeza KV (MQA) y solo 8 de sus 72 capas con atención global, lo que reduce drásticamente el tamaño de la caché KV: a 131.072 tokens en q8_0 la caché cabe entera en GPU. La cuantización IQ2_XXS se aplica a los expertos enrutados y las matrices compartidas se mantienen en Q8_0, presumiblemente para limitar la pérdida de calidad en las capas de uso más frecuente.
 
-El proceso de cuantizacion emplea IQ2_XXS para los expertos enrutados, con cuantizacion por importancia (imatrix, segun las etiquetas del repositorio) y matrices compartidas en Q8_0. El checkpoint es una linea base pre-finetune con hash SHA-256 verificado frente a la fuente AtomicChat; no consta informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni procesos de RLHF o DPO en la informacion disponible. El autor anuncia futuros checkpoints post-entrenados de la serie GZ que se anadiran al mismo repositorio.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO u otras fases de alineamiento. La model card indica que este archivo es una línea base verificada por SHA-256 previa a un ajuste fino posterior ("pre-finetune baseline"), y que el autor planea publicar checkpoints soberanos post-entrenados en el mismo repositorio. El autor reporta una integración en su pila "Sovereign Edge" con un rol de 4 niveles tipo Hydra (496/912 = 54,39%, +13,93 pp respecto al mejor modelo único), cuyo detalle no está documentado en la información disponible.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, orientada a dialogos de un solo turno o multi-turno dentro de la ventana de 128K.
-- Razonamiento y delegacion interna a expertos (7B activos de 95B totales) por token.
-- Compatibilidad con llama.cpp y con la API compatible con endpoints (`endpoints_compatible` en las etiquetas).
-- Soporte de plantillas de chat Jinja mediante la opcion `--jinja` de llama-server.
-- Modo "uncensored": sin filtros de rechazo, pensado para usos donde no se aplican politicas de moderacion.
-- Capacidades multilingues limitadas al ingles; no se declaran otros idiomas.
-- No se documentan capacidades de vision, audio, tool calling ni agentes en la informacion disponible.
+- Generación de texto conversacional en inglés, con plantilla Jinja (`--jinja`).
+- Razonamiento y generación de código; el autor cita resultados en LiveCodeBench v5/v6 (157/342 = 45,91%) en el contexto de su sistema de enrutamiento, no como benchmark directo del modelo aislado.
+- Capacidad de seguir conversaciones multi-turno de hasta 131.072 tokens de contexto.
+- Compatible con endpoints y llama.cpp (etiqueta endpoints_compatible).
+- El checkpoint está marcado como "uncensored": no aplica filtros de rechazo propios del modelo base.
+- No se ha documentado soporte explícito de tool calling, function calling, agentes o capacidades multimodales (visión, audio) en la información disponible.
 
 ## Casos de uso
 
-- Despliegue en hardware de borde con dos GPU de 16 GiB: el autor proporciona un comando de llama-server que reparte el modelo entre dos CUDA con `-ts 1,1`, `-ngl 999` y `token_embd` en CPU, permitiendo servir el modelo con 128K de contexto sin salir de la VRAM disponible.
-- Evaluacion de arquitecturas MoE de gran tamano en entornos academicos o de laboratorio: con 95B de parametros en 26,96 GiB, investigadores pueden estudiar el comportamiento de modelos MoE de escala 100B sin acceso a nodos de 80 GB, comparando resultados con versiones de mayor precision.
-- Generacion de texto creativo sin moderacion: el caracter "uncensored" lo hace util para proyectos de ficcion o escritura asistida donde se necesita salida sin rechazos, integrar el servidor llama-server en la aplicacion cliente.
-- Procesamiento de documentos largos en local: los 128K de contexto permiten cargar articulos extensos o transcripciones completas y hacer preguntas sobre ellos manteniendo el modelo en GPU.
-- Fine-tuning y post-entrenamiento posteriores: el checkpoint se entrega como linea base pre-finetune verificada, sirviendo de punto de partida reproducible para experimentos propios de ajuste.
-- Estudio de tecnicas de cuantizacion extrema: como referencia practica para medir la degradacion de calidad de IQ2_XXS frente a cuantizaciones superiores sobre una arquitectura MoE concreta.
+- **Autocompletado y generación de código en local**: el modelo soporta hasta 131.072 tokens de contexto y utiliza una caché KV mínima (MQA con 8/72 capas globales), por lo que encaja en un entorno de desarrollo donde se pegan ficheros completos o repositorios pequeños sin salir de dos GPU de 16 GiB.
+- **Chat multi-turno en un único equipo**: con 2× RTX 5070 Ti y el comando `llama-server` proporcionado por el autor, se puede servir una conversación privada con contexto largo sin depender de la nube; el checkpoint no censurado evita rechazos en dominios creativos o técnicos.
+- **Verificación de código con ejecución externa**: el autor lo recomienda explícitamente en su pila como "Coding" solo detrás de un verificador de ejecución (`bwrap` con tests públicos), un patrón útil para pipelines de evaluación automática donde la salida se valida antes de aceptarla.
+- **Resumen y extracción sobre documentos largos de hasta 128K**: la ventana completa cabe en VRAM, así que resúmenes, búsqueda y Q&A sobre contratos, informes o transcripciones son viables en una sola pasada.
+- **Prototipado de MoE en pipelines llama.cpp**: al ser un GGUF IQ2_XXS con imatrix, sirve como muestra técnica para estudiar el rendimiento y la latencia de un MoE de 95B/7B en hardware de consumo con `-sm layer`, `-dev CUDA0,CUDA1` y offload de embeddings a CPU.
+- **Generación creativa sin restricciones**: el etiquetado "uncensored" es útil para escritura, juegos de rol o redacción técnica donde los filtros del modelo base introducirían rechazos innecesarios.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+La información disponible no contiene benchmarks oficiales del modelo aislado. El autor cita resultados del sistema completo (GZ-Series Hydra con enrutamiento entre varios modelos), que no son directamente atribuibles a este checkpoint:
+
+| Metrica | Valor | Contexto |
+|---|---|---|
+| LiveCodeBench v5/v6 | 157/342 = 45,91% | Rol Coding dentro de la pila Hydra del autor, con verificador `bwrap` |
+| Rol Hydra 4 niveles | 496/912 = 54,39% | Sistema completo, +13,93 pp sobre mejor modelo único |
+| MATH-500 | 78,24% | Atribuido a GZ-Muse-Glimmer-30B + DFlash-2, no a este modelo |
+| AIME | 46,67% | Atribuido a GZ-Muse-Glimmer-30B + DFlash-2, no a este modelo |
+
+No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K) para este checkpoint en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 26,96 GiB para el modelo en IQ2_XXS con matrices compartidas en Q8_0; el autor indica unos 5,6 GiB de margen sobre 32,6 GiB totales al usar dos GPU de 16 GiB y cache KV q8_0 para 128K de contexto.
-- GPU recomendadas por el autor: dos RTX 5070 Ti (16 GiB cada una) con reparto por capas (`-sm layer -ts 1,1`) y `-ot token_embd.weight=CPU`.
-- Consumer GPU: no cabe en una unica GPU de consumo de 16 o 24 GiB; si cabe en configuraciones multi-GPU de 32 GiB totales o en una A100/H100 de 40-80 GB (no verificado por el autor).
-- Despliegue: llama.cpp y llama-server (unica via documentada); no se mencionan vLLM, Ollama ni TGI.
-- Ajustes recomendados: `-c 131072 -b 2048 -ub 512 -ctk q8_0 -ctv q8_0 --flash-attn on -np 1 --temp 0.7 --top-p 0.95`.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: 26,96 GiB de pesos; el autor indica que cabe en 2× 16 GiB con ~5,6 GiB de margen.
+- GPU recomendadas: 2× RTX 5070 Ti (32,6 GiB totales) según la model card; cualquier combinación de dos GPU con ≥16 GiB cada una y soporte CUDA debería ser viable.
+- Cabe en consumer GPU: sí, en el caso de dos GPU consumer de 16 GiB; en una sola GPU de 24 GiB no está verificado en la información disponible.
+- Opciones de despliegue: `llama.cpp` (comando `llama-server` detallado en la model card con `-sm layer -ngl 999 -ts 1,1 -dev CUDA0,CUDA1 -ot token_embd.weight=CPU --flash-attn on -ctk q8_0 -ctv q8_0 --cache-ram 0`). No se documentan otros runners como vLLM, Ollama o TGI.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| GZ-Mistral-Nano-95B (este) | 95,2B totales / 7B activos | 128K | GGUF IQ2_XXS | other | Hub, 28,95 GB |
-| AtomicChat/NemoChonk-Nano-95B-A7B-Uncensored-GGUF | 95,2B totales / 7B activos | no disponible | GGUF | other | Hub |
-| mistralai/NemoChonk-Nano-95B-A7B-Preview | 95,2B / 7B activos | no disponible | no disponible | no disponible | Hub |
+| GZ-Mistral-Nano-95B-GGUF (este) | 95B totales / 7B activos | 131.072 | IQ2_XXS + Q8_0 | other | Hugging Face (gzmo) |
+| AtomicChat/NemoChonk-Nano-95B-A7B-Uncensored-GGUF | 95B / 7B | No disponible | GGUF (varias) | No disponible | Hugging Face |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview | 95B / 7B | No disponible | Pesos originales | No disponible | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo (benchmarks) para estos modelos en la informacion proporcionada.
+No se dispone de datos de rendimiento comparados entre estos tres modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos; al ser un modelo solo en ingles, su uso en castellano u otros idiomas degradara la calidad.
-- Riesgo de alucinacion inherente a modelos pre-finetune: el checkpoint es una linea base sin post-entrenamiento, por lo que no debe asumirse una alineacion conversacional como la de un modelo instruct.
-- La cuantizacion IQ2_XXS es extremadamente agresiva y puede inducir perdida de calidad respecto al modelo en precision original; no se publican evaluaciones que cuantifiquen esta perdida.
-- Licencia "other" generica: no se aclaran las condiciones para uso comercial ni las restricciones derivadas del modelo base Mistral; es necesario consultar las licencias de los modelos ascendentes antes de un uso en produccion.
-- El caracter "uncensored" implica ausencia de filtros de seguridad: no es adecuado para aplicaciones donde se requiera moderacion automatica de contenido.
-- Repositorio recien creado con cero descargas y cero "likes": no hay evidencia comunitaria de estabilidad ni de calidad de generacion.
-- El autor indica que el checkpoint es un baseline pre-finetune y que los checkpoints finales de la serie GZ estan pendientes; la version actual puede no representar el rendimiento objetivo del proyecto.
+- La cuantización IQ2_XXS implica ~2 bits por peso en los expertos enrutados; la pérdida de calidad respecto a los pesos originales puede ser significativa, aunque las matrices compartidas en Q8_0 mitigan parte del daño.
+- El modelo solo estanca documentado en inglés; el rendimiento en castellano no está evaluado.
+- Checkpoint "uncensored": no aplica filtros del modelo base, por lo que la salida puede contener contenido sensible y requiere supervisión en producción.
+- Riesgo de alucinación no cuantificado: no se han publicado evaluaciones de veracidad ni benchmarks de QA.
+- La licencia es "other" sin texto en la información disponible; es imprescindible revisar los términos en el repositorio antes de uso comercial.
+- El autor advierte que este archivo es una línea base previa a ajuste fino, no una versión final; los resultados pueden cambiar en checkpoints posteriores.
+- El rol de "Coding" que cita el autor está pensado para ejecutarse detrás de un verificador (`bwrap`); sin ese control, no se garantiza la corrección del código generado.
+- Los datos de rendimiento citados (por ejemplo, 54,39%) corresponden al sistema de enrutamiento completo, no a este modelo ejecutado en solitario.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/gzmo/GZ-Mistral-Nano-95B-GGUF
+- Hugging Face: https://huggingface.co/gzmo/GZ-Mistral-Nano-95B-GGUF
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Cuantizacion base uncensored: https://huggingface.co/AtomicChat/NemoChonk-Nano-95B-A7B-Uncensored-GGUF
-- GZMO Lab: https://www.gzmo.at
+- Cuantización base: https://huggingface.co/AtomicChat/NemoChonk-Nano-95B-A7B-Uncensored-GGUF
+- Página del autor: https://www.gzmo.at
+- Showcase Pareto: https://huggingface.co/spaces/gzmo/sovereign-edge-pareto-showcase
+- Ko-fi del autor: https://ko-fi.com/gzmo_ai

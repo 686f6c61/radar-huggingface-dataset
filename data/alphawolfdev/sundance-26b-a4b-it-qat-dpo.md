@@ -2,93 +2,104 @@
 
 ## Resumen
 
-Sundance-26B-A4B-it-qat-DPO es un ajuste fino (fine-tuning con DPO) del modelo Gemma 4 26B-A4B en su variante cuantizada QAT (Quantization-Aware Training) y sin censura, desarrollado por el usuario alphawolfdev. Está especializado en escritura creativa y roleplay con personajes, con una inclinación concreta hacia ambientaciones de frontera del siglo XIX, en inglés y español.
+Sundance-26B-A4B-it-qat-DPO es un ajuste fino mediante Direct Preference Optimization (DPO) del modelo `alphawolfdev/Sundance-26B-A4B-it-qat`, desarrollado por el usuario alphawolfdev. Está orientado a escritura creativa y roleplay con personajes, en inglés y español, con un enfoque explícito en prosa literaria de ambientación fronteriza del siglo XIX y en la eliminación de clichés típicos de modelos generativos ("anti-slop").
 
-El modelo base es un MoE de Gemma 4 con 26B parámetros totales y 4B activos por token (de ahí la nomenclatura 26B-A4B), lo que permite inferencia con requisitos de cómputo reducidos para su tamaño total. Sobre esa base se aplicó un ajuste con tres conjuntos de datos literarios de 4.000 muestras cada uno (ficción fronteriza, prosa victoriana y literatura adulta), seguido de DPO para alinear el estilo narrativo.
+El modelo parte de una arquitectura MoE denominada `gemma-4-26B-A4B` (según la model card), con 26B de parámetros totales y 4B activos, y hereda la planificación mediante cadena de pensamiento (etiquetas think) de su modelo base. La etapa DPO se entrenó con 1.859 pares de preferencias bilingües (1.746 de reescritura de prosa SFW y 113 de limpieza gramatical en literatura adulta), lo que según el autor redujo las "AI-slop hits" de 180 a 12 (más del 93 %) y añadió 6.223 reparaciones de continuidad física/temporal y 3.970 refinamientos de sintaxis literaria del siglo XIX.
 
-Es relevante ahora porque combina un MoE eficiente con un ajuste de voz narrativa muy específico y bilingüe, manteniendo la capacidad de razonamiento en cadena (etiquetas think) del modelo base. Su licencia no está declarada en la información disponible, lo que supone un riesgo importante para uso comercial.
+Su relevancia actual radica en ser un modelo especializado en narración y roleplay bilingüe con una receta DPO documentada y un subconjunto de datos abierto (`alphawolfdev/Sundance-26B-DPO-SFW`), aunque su licencia no está declarada y el repositorio está marcado como no apto para todas las audiencias.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo Mixture-of-Experts (MoE), familia Gemma 4 |
-| Parámetros totales | 26B (según nomenclatura del modelo) |
-| Parámetros activos | 4B (según nomenclatura del modelo) |
+| Arquitectura | MoE (gemma-4-26B-A4B, según la model card) |
+| Parametros totales | 26B (según el nombre del modelo; recuento sin verificar) |
+| Parametros activos | 4B (según el nombre del modelo; recuento sin verificar) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | QAT Q4_0 (base); GGUF Q4_0 y Q4_0-Q8_0 disponibles |
-| Idiomas soportados | Inglés (en), español (es) |
+| Tipos de cuantizacion | no disponible (el nombre indica QAT en el modelo base; no se detallan formatos) |
+| Idiomas soportados | en, es |
 | Licencia | no disponible |
-| Formato de pesos | safetensors; GGUF en versiones compactas |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `gemma-4-26B-A4B-it-qat-q4_0-unquantized-uncensored-heretic-v2`, una variante de Gemma 4 con arquitectura MoE de 26B parámetros totales y 4B activos, entrenada con QAT en cuantización Q4_0 y previamente desbloqueada de filtros de contenido. Sobre esta base se aplicó un ajuste fino supervisado con tres datasets literarios de 4.000 muestras cada uno: Timberline (ficción fronteriza del siglo XIX en inglés y español), Penny (prosa del *Irish Penny Journal* del siglo XIX) y Nifty (literatura adulta en inglés y español). Posteriormente se realizó una fase de DPO (Direct Preference Optimization) para alinear el estilo narrativo y el tono de personaje.
+El modelo es un transformer de mezcla de expertos (MoE) con 26B de parámetros totales y 4B activos, según la denominación `gemma-4-26B-A4B` de la model card. Sobre el modelo base `Sundance-26B-A4B-it-qat` se aplicó una etapa de DPO con adaptador rsLoRA en `bfloat16` (r=16, lora_alpha=16, lora_dropout=0.0), objetivo `sigmoid` con beta=0.1 y regularización NLL RPO (rpo_alpha=0.1), entrenado 2 épocas con lr=5e-6 coseno, warmup_ratio=0.1 y 5 % de split de evaluación, fusionado a los pesos base con scale=1.0.
 
-La innovación destacable es la combinación de QAT (que preserva calidad en cuantizaciones bajas como Q4_0) con un ajuste de voz literaria muy específico y bilingüe, manteniendo el modo de razonamiento en cadena (etiquetas think) del modelo base para planificar motivaciones de personajes y consistencia narrativa antes de generar la respuesta.
+La etapa DPO utiliza 1.859 pares de preferencias on-policy bilingües: 1.746 reescrituras de prosa SFW y 113 pares de gramática/limpieza en literatura adulta. Los prefijos de razonamiento (`<|channel>thought`, etiquetas think) se condicionan en el prompt para que la pérdida DPO se cancele en los tokens de razonamiento y los gradientes se concentren en la prosa final. El modelo base, a su vez, se entrenó con tres colecciones literarias de 4.000 muestras cada una: Timberline (ficción fronteriza del siglo XIX en inglés y español), Penny (Irish Penny Journal del siglo XIX) y Nifty (literatura adulta en inglés y español).
 
 ## Capacidades
 
-- Generación de texto creativo: narrativa, diálogo y prosa de época con voz literaria marcada.
-- Roleplay de personajes con consistencia de motivaciones y seguimiento de escena.
-- Razonamiento en cadena (etiquetas think) para planificar antes de responder.
-- Capacidades bilingües en inglés y español, incluyendo escenas mixtas.
-- Escritura de época: cartas, entradas de diario, descripciones y diálogos del siglo XIX.
-- Temática adulta y conflicto crudo sin rechazos rígidos.
-- Adaptación a otros géneros narrativos (misterio, gótico, aventura, romance, ficción contemporánea o especulativa).
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de visión o audio: no disponible en la información proporcionada.
+- Generación de texto narrativo y prosa literaria en inglés y español.
+- Roleplay con personajes y mantenimiento de voz y continuidad de escena.
+- Cadena de pensamiento (etiquetas think) para planificar motivaciones, objetos y ritmo antes de responder.
+- Cumplimiento de instrucciones formateadas (IFEval: 94,84 % en Instruction-Level Strict Accuracy).
+- Escritura con sintaxis literaria del siglo XIX (hipérbaton y fronting locativo en narración).
+- Temáticas adultas y conflicto crudo sin rechazos rígidos (según el autor).
+- Adaptación a géneros narrativos: frontera, misterio gótico, noir, aventura histórica, romance y ciencia ficción especulativa.
+- Tool calling / function calling: no disponible en la información.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información.
 
 ## Casos de uso
 
-- Roleplay narrativo interactivo: el modelo mantiene voz de personaje y consistencia de escena en conversaciones multi-turno, usando su modo de razonamiento para planificar motivaciones antes de responder; es adecuado por su ajuste específico en roleplay de personajes.
-- Escritura de ficción histórica: generación de capítulos, cartas y diarios con cadencia y vocabulario del siglo XIX, gracias al entrenamiento con prosa victoriana y fronteriza.
-- Contenido bilingüe inglés-español: redacción de escenas y diálogos en ambos idiomas de forma natural, útil para proyectos editoriales o de localización con personajes hispanohablantes y anglosajones.
-- Prototipado de videojuegos narrativos: generación de diálogos y descripciones de entorno para juegos con ambientación del Oeste o histórica, aprovechando el tono de época del ajuste.
-- Asistente de escritura para autores: ayuda a superar bloqueos generando variantes de escena, diálogo o descripción con la configuración de muestreo recomendada por el autor (temp 1.0, top-p 0.95, min-p 0.05).
-- Generación de ficción para adultos: producción de narrativa madura sin rechazos rígidos, adecuada para plataformas de ficción con clasificación 18+.
-- Exploración de personajes y mundo: creación de trasfondos, fichas de personaje y cronologías coherentes mediante el razonamiento previo del modelo.
+- Escritura creativa asistida: el modelo genera prosa narrativa con cadencia del siglo XIX y puede usarse para borradores de relatos, novelas o guiones, manteniendo continuidad de objetos y línea temporal entre escenas.
+- Roleplay interactivo con personajes: en aplicaciones de ficción conversacional, su cadena de pensamiento (etiquetas think) permite planificar motivaciones y respuestas coherentes a lo largo de turnos múltiples.
+- Localización y redacción bilingüe inglés-español: útil para proyectos editoriales que requieren diálogo y narración naturales en ambos idiomas sin calcos.
+- Generación de contenido para juegos de mesa o videojuegos narrativos: creación de descripciones de escena, trasfondos de personajes y diálogos con registro histórico.
+- Refinamiento de estilo "anti-slop": reescritura de textos generados por IA para eliminar frases de melodrama genérico y aperturas repetitivas, gracias al entrenamiento DPO con reescrituras quirúrgicas.
+- Ficción adulta y drama histórico sin filtros rígidos: el modelo está entrenado con literatura adulta y conflicto crudo, adecuado para proyectos editoriales con clasificación de edad declarada.
+- Cumplimiento estricto de instrucciones de formato: su puntuación en IFEval (94,84 % a nivel de instrucción) lo hace utilizable en tareas con restricciones de formato en inglés.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Resultados declarados por el autor del modelo (no verificados):
+
+| Benchmark | Métrica | Valor |
+|---|---|---|
+| IFEval | Prompt-Level Strict Accuracy | 92,42 % |
+| IFEval | prompt_level_strict_acc_stderr | 1,14 % |
+| IFEval | Instruction-Level Strict Accuracy | 94,84 % |
+| IFEval | Prompt-Level Loose Accuracy | 93,35 % |
+| IFEval | prompt_level_loose_acc_stderr | 1,07 % |
+| IFEval | Instruction-Level Loose Accuracy | 95,68 % |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: las versiones GGUF Q4_0 (~14,4 GB) y Q4_0-Q8_0 (~15,4 GB) están pensadas para GPUs de 16 GB o superiores.
-- GPUs recomendadas: no disponible de forma explícita; por tamaño de las cuantizaciones, una RTX 4090 (24 GB) o similar ejecutaría las versiones Q4_0 sin descarga a CPU.
-- Cabe en GPU consumer: sí, en GPUs de 16 GB con las versiones GGUF Q4_0; el autor recomienda `--n-cpu-moe 3` o `4` en llama-server/llama.cpp para GPUs de 16 GB, reservando ~1,2-1,6 GB de VRAM libre para contextos largos y conversaciones multi-turno.
-- Opciones de despliegue: llama.cpp / llama-server (configuración recomendada por el autor); GGUF disponibles para otras herramientas compatibles con ese formato. Otras opciones (vLLM, TGI, Ollama) no están mencionadas en la información disponible.
-- Latencia y throughput: no disponible. El autor indica que la descarga de 3-4 capas MoE a CPU produce "casi ninguna pérdida de velocidad".
+- VRAM estimada: no disponible de forma oficial. Con 26B de parámetros totales, la inferencia en `bfloat16` requiere aproximadamente 52 GB de pesos, lo que exige cuantización para GPUs de consumo; el autor recomienda `--n-cpu-moe 3` o `4` en GPUs de 16 GB para dejar 1,2-1,6 GB libres en contextos largos.
+- GPU recomendadas: no especificadas; el autor menciona configuraciones con GPUs de 16 GB VRAM usando offload MoE a CPU en `llama.cpp`/`llama-server`.
+- Cabe en GPU de consumo: sí, según las indicaciones del autor para GPUs de 16 GB con `--n-cpu-moe 3` o `4` y cuantización; los modelos concretos no se detallan.
+- Opciones de despliegue: `llama.cpp` / `llama-server` (mencionados explícitamente); vLLM, Ollama y TGI no se citan en la información disponible.
+- Rendimiento y latencia: no disponibles. La model card indica que el offload MoE a CPU con `--n-cpu-moe 3` o `4` produce "casi ninguna pérdida de velocidad" en GPUs de 16 GB.
+- Ajustes de muestreo recomendados: temp 1.0, top-k 64, top-p 0.95, min-p 0.05, repeat-penalty 1.05, repeat-last-n 64, DRY desactivado (0).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Fortaleza | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Sundance-26B-A4B-it-qat-DPO | 26B totales / 4B activos | no disponible | Narrativa y roleplay bilingüe en inglés/español | no disponible | Hugging Face (136 descargas) |
-| Gemma 4 26B A4B it (base) | 26B / 4B activos | no disponible | Modelo generalista de Google | no disponible | Hugging Face |
-| Sundance-26B-A4B-it-qat-DPO-DPO (versión completa) | 26B / 4B activos | no disponible | Afinado adicional (DPO) del mismo linaje | no disponible | Hugging Face |
-| Sundance-26B-A4B-it-qat-DPO-DPO-DPO-GGUF (compacta) | 26B / 4B activos en Q4_0 | no disponible | Misma línea, formato listo para ejecutar | no disponible | Hugging Face |
+| Sundance-26B-A4B-it-qat-DPO | 26B totales / 4B activos (según nombre) | no disponible | IFEval: 94,84 % instrucción estricta | no disponible | Hugging Face |
+| Sundance-26B-A4B-it-qat (modelo base) | 26B totales / 4B activos (según nombre) | no disponible | no disponible | no disponible | Hugging Face |
+| Otras alternativas de escritura creativa y roleplay | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No hay datos de benchmarks que permitan comparar calidad con alternativas de la misma tarea.
+No se dispone en la información proporcionada de datos de modelos comparables de la misma categoría (mismo tamaño o misma tarea) para una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Contenido para adultos: el modelo fue entrenado parcialmente con literatura adulta y se marca como no apto para todos los públicos (nsfw, not-for-all-audiences); requiere evaluación previa a cualquier despliegue en producción.
-- Licencia no declarada: sin licencia explícita no pueden concederse permisos comerciales; deben verificarse las condiciones del modelo base (Gemma 4) antes de cualquier uso comercial.
-- Sesgos de dominio: el ajuste está fuertemente orientado a la frontera del siglo XIX y a prosa victoriana; puede producir vocabulario o cadencia anacrónica o inadecuada fuera de su nicho.
-- Riesgo de alucinación: la información disponible no reporta evaluaciones de fidelidad factual; al ser un modelo narrativo, no es fiable para consultas factuales.
-- Alcance lingüístico limitado a inglés y español.
-- Longitud de contexto no disponible: no puede garantizarse el uso con ventanas largas más allá de la recomendación del autor sobre memoria.
-- Configuración sensible: el autor advierte de mantener DRY sampling desactivado cuando el razonamiento esté activo, para no penalizar frases repetidas entre pensamiento y respuesta.
-- Recuento de parámetros sin verificar según la fuente: no debe inferirse VRAM o tamaño exacto de pesos a partir de la nomenclatura sin comprobación.
+- Licencia no disponible: no se puede confirmar si permite uso comercial o si impone restricciones; es un bloqueo para producción hasta consultar al autor.
+- El recuento de parámetros no está verificado; el tamaño del repositorio es de 154,9 GB, lo que sugiere múltiples pesos o formatos no detallados.
+- Marcado como no apto para todas las audiencias (`not-for-all-audiences`): incluye contenido adulto y temas maduros, requiere control de edad y moderación si se expone a usuarios.
+- Riesgo de alucinación: no evaluado con benchmarks de fidelidad factual; el foco del modelo es la prosa creativa, no la exactitud factual.
+- Sesgos: no documentados por el autor; el entrenamiento en literatura del siglo XIX puede introducir sesgos históricos, de género y culturales propios de la época.
+- Contexto: la longitud de ventana no está declarada, lo que impide estimar su comportamiento en conversaciones largas.
+- Idiomas: solo inglés y español; no hay datos de rendimiento en otras lenguas.
+- Cadena de pensamiento: el uso de etiquetas think con DRY activo puede penalizar la prosa final; el autor recomienda DRY=0.
+- Inferencia en hardware de consumo requiere cuantización y offload MoE a CPU, lo que puede afectar al rendimiento en contextos largos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/alphawolfdev/Sundance-26B-A4B-it-qat-DPO
-- Versión completa: https://huggingface.co/alphawolfdev/Sundance-26B-A4B-it-qat-DPO-DPO
-- Versiones GGUF: https://huggingface.co/alphawolfdev/Sundance-26B-A4B-it-qat-DPO-DPO-DPO-GGUF
-- Modelo base: https://huggingface.co/alphawolfdev/gemma-4-26B-A4B-it-qat-q4_0-unquantized-uncensored-heretic-v2
-- Dataset Timberline: no disponible (enlace no proporcionado)
-- Dataset The Irish Penny Journal: no disponible (enlace no proporcionado)
-- Dataset Sundance-26B-DPO-SFW: no disponible (enlace no proporcionado)
+- Modelo base: https://huggingface.co/alphawolfdev/Sundance-26B-A4B-it-qat
+- Dataset DPO SFW: https://huggingface.co/datasets/alphawolfdev/Sundance-26B-DPO-SFW
+- Dataset Timberline: disponible como referencia en la model card (`alphawolfdev/Timberline-Bilingual-Western-Frontier-Narrative-Dataset`)
+- Dataset Penny: disponible como referencia en la model card (`alphawolfdev/The-Irish-Penny-Journal`)
+- Paper, blog o demo: no disponibles en la información proporcionada.

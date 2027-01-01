@@ -31,9 +31,9 @@
     "endpoints_compatible",
     "region:us"
   ],
-  "likes": 210,
+  "likes": 215,
   "downloads_30d": 1106,
-  "trending_score": 138,
+  "trending_score": 143,
   "parameters": null,
   "parameters_human": null,
   "storage_bytes": 22090887730,
@@ -52,31 +52,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "INCLUSION AI",
-      "url": "https://www.inclusion-ai.org/",
-      "snippet": "About the Team inclusionAI (IAI) is founded by Ant Group with an earnest yet small wish to bring small and usable intelligence to the …"
-    },
-    {
-      "title": "Home | inclusionAI.org",
-      "url": "https://www.inclusionai.org/",
-      "snippet": "Happiness in Cities Festival Behavioural Data Science Repository for Urban Applications"
-    },
-    {
-      "title": "inclusionAI - GitHub",
-      "url": "https://github.com/inclusionAI",
-      "snippet": "This organization contains the series of open-source projects from Ant Group with dedicated efforts to work towards Artificial General …"
-    },
-    {
-      "title": "inclusionAI (inclusionAI) - Hugging Face",
-      "url": "https://huggingface.co/inclusionAI",
-      "snippet": "Org profile for inclusionAI on Hugging Face, the AI community building the future."
-    },
-    {
-      "title": "About - INCLUSION AI",
-      "url": "https://www.inclusion-ai.org/about/",
-      "snippet": "inclusionAI (IAI), founded by Ant Group with researchers from OpenAI, Google, and FAIR (Meta AI), envisions open-source AI built …"
-    }
-  ]
+  "sources": []
 }

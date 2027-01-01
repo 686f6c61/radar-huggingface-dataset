@@ -5,7 +5,7 @@
   "author": "QUASAR-QAT",
   "url": "https://huggingface.co/QUASAR-QAT/Qwen4-35B-A3B-QUASAR-NVFP4",
   "created_at": "2027-01-01T00:05:33.000Z",
-  "updated_at": "2027-01-01T00:18:21.000Z",
+  "updated_at": "2027-01-01T00:42:08.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",

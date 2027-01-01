@@ -5,7 +5,7 @@
   "author": "NeuralNotwerk",
   "url": "https://huggingface.co/NeuralNotwerk/Decider-4B-Radiance-IQ8R",
   "created_at": "2026-12-11T00:59:23.000Z",
-  "updated_at": "2026-12-11T01:03:53.000Z",
+  "updated_at": "2026-12-25T22:38:21.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 167,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

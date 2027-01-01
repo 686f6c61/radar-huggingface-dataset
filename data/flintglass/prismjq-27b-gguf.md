@@ -2,103 +2,105 @@
 
 ## Resumen
 
-PrismJQ-27B es un modelo de lenguaje especializado en la generación de filtros `jq`, el procesador de JSON de linea de comandos, desarrollado por Flintglass Labs. El modelo parte de una base Qwen (la model card cita `Qwen/Qwen3.8-27B` como base sin ajustar) y se afina mediante LoRA sobre un corpus propio denominado `PrismJQ-Hard-Corpus`, orientado a tareas de transformación JSON de dificultad elevada. El repositorio que nos ocupa, `PrismJQ-27B-GGUF`, contiene las cuantizaciones GGUF del modelo original para su ejecución local con `llama.cpp`, Ollama y agentes de terminal.
+PrismJQ-27B es un ajuste fino (LoRA PEFT) de Qwen/Qwen3.8-27B especializado en generacion de filtros `jq 1.7` para transformacion de JSON y construccion de pipelines. Lo desarrolla el usuario `flintglass` y se publica en dos formatos: el adaptador PEFT y esta version cuantizada en GGUF (`Q4_K_M`, 15,59 GB) lista para llama.cpp y Ollama. El modelo base es un transformer denso de 26.895.998.464 parametros (27B, sin mezcla de expertos).
 
-La propuesta de valor es concreta: en lugar de pedir a un modelo generalista que escriba `jq`, PrismJQ se entrena especificamente para producir filtros válidos y exactos a partir de una descripción en lenguaje natural y un JSON de entrada. Segun la model card, alcanza un 66,40% de Pass@1 en la métrica "All-3 Exec" sobre el benchmark `PrismJQ-Hard` (500 tareas, 1.500 ejecuciones), frente al 60,00% de la base sin ajustar, con una tasa de `jq` válido del 93,60%.
+El problema que resuelve es concreto: escribir filtros `jq` correctos en entornos de DevOps es propenso a errores con entradas JSON incompletas (claves opcionales ausentes, `null`, arrays vacios, empates y duplicados). El entrenamiento se hizo sobre un corpus sintetico verificacion en vivo con `jq-1.7.1` sobre entradas visibles y cargas adversariales ocultas, lo que aumenta la tasa de ejecucion limpia y reduce el consumo de tokens de salida.
 
-El modelo tiene 27.320.697.856 parámetros, licencia Apache-2.0 y está pensado exclusivamente para inglés. Su relevancia radica en el nicho: automatización de pipelines DevOps, procesamiento de JSON en terminal y agentes CLI que necesitan manipular estructuras de datos sin escribir código ad hoc.
+Es relevante porque demuestra un patron de especializacion estrecha sobre un modelo generalista: en una tarea acotada (transformaciones JSON de un solo filtro) el ajuste supera al modelo base y a modelos mucho mayores en pass@1, con un coste de despliegue contenido en un GGUF de 15,59 GB ejecutable en hardware consumer de gama alta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (base Qwen, ajuste LoRA; detalles de capas y atención no disponibles) |
-| Parametros totales | 27.320.697.856 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M, Q5_K_M, Q6_K (GGUF) |
-| Idiomas soportados | inglés (`en`) |
+| Arquitectura | Transformer denso (derivado de Qwen/Qwen3.8-27B) |
+| Parametros totales | 26.895.998.464 (27B) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q4_K_M (unica publicada en este repo, 15,59 GB) |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (repositorio de cuantizaciones); BF16 en el modelo base |
-| Tamano del repositorio | 59,1 GB |
-| Modelo base | flintglass/PrismJQ-27B (a su vez basado en Qwen/Qwen3.8-27B) |
-| Dataset de ajuste | flintglass/PrismJQ-Hard-Corpus |
-| Pipeline | text-generation |
+| Formato de pesos | GGUF (cuantizado); el adaptador PEFT original se publica por separado |
+
+Datos adicionales de Hub: pipeline `text-generation`, 903 descargas, 0 likes, tamano del repositorio 75,8 GB, creado el 2026-12-14 y actualizado el 2026-12-31. Compatible con `endpoints_compatible`.
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna más allá de que se trata de un transformer decoder-only heredado de la familia Qwen (la model card referencia `Qwen/Qwen3.8-27B` como base sin ajustar). El ajuste se realizó mediante LoRA sobre el corpus `PrismJQ-Hard-Corpus`, un conjunto de tareas de transformación JSON con descripciones en lenguaje natural y filtros `jq` de referencia. No se especifica el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo fases de RLHF o DPO.
+El modelo parte de Qwen/Qwen3.8-27B, un transformer denso de 27B parametros, y se ajusta mediante un adaptador LoRA PEFT (`flintglass/PrismJQ-27B`, Wave 55) sobre el dataset sintetico `flintglass/PrismJQ-Hard-Corpus`, con 3.200 ejemplos de entrenamiento, 300 de validacion y 500 de test reservado (`hard_test`). El dataset se genero con `google/gemma-4-26b-a4b-it` y cada filtro se verifico en vivo con la version oficial `jq-1.7.1` sobre la entrada JSON visible y sobre una carga JSON oculta adversarial (con `null`, claves opcionales ausentes, arrays vacios, empates y IDs duplicados).
 
-La innovación principal no es arquitectónica sino de especialización: el modelo se evalúa con ejecución real de los filtros generados sobre JSON de prueba (métrica "All-3 Exec"), lo que mide corrección funcional y no solo similitud textual. La model card indica que las métricas se midieron sobre el modelo BF16 fusionado tras el LoRA, y que las cuantizaciones GGUF solo se probaron con `llama-cli` (smoke test), sin evaluación completa.
+La seleccion de checkpoint se hizo exclusivamente por validacion (`best_epoch=1`), sin mirar el test. No se documenta el numero de tokens de entrenamiento ni el uso de RLHF o DPO. La innovacion tecnica destacable es la metodologia de sintesis y verificacion ejecutiva: el modelo no se evalua por coincidencia de texto, sino por igualdad exacta del JSON resultante tras ejecutar realmente el filtro con `jq 1.7`, lo que penaliza los filtros que "parecen correctos" pero fallan ante entradas mal formadas o incompletas. El modelo derivado hereda licencia Apache-2.0 tanto del base como del dataset y del adaptador.
 
 ## Capacidades
 
-- Generación de filtros `jq` a partir de descripciones en lenguaje natural y JSON de entrada.
-- Transformación y consulta de estructuras JSON: selección de campos, filtrado, agregación, reestructuración.
-- Generación de texto conversacional (pipeline `text-generation`, tag `conversational`).
-- Integración en flujos de terminal y agentes CLI (tags `cli`, `devops`).
-- Compatible con `llama.cpp` y Ollama mediante los ficheros GGUF.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de visión, audio o modo thinking: no disponible.
-- Multilingüismo: limitado a inglés.
+- Generacion de filtros `jq 1.7` para transformacion, agregacion y filtrado de JSON.
+- Manejo de entradas JSON adversas o incompletas: `null`, claves opcionales ausentes, arrays vacios `[]`, empates y IDs duplicados.
+- Construccion de pipelines de JSON orientados a operaciones de DevOps y CLI (agrupar, contar, reindexar, aplanar, unir colecciones).
+- Ejecucion limpia de los filtros generados: 89,0 % de tasa de ejecucion limpia en el test reservado (frente a 71,0 % del base).
+- Redaccion mas concisa: 248,7 tokens de salida de media frente a 319,7 del base (-22,2 %).
+- Conversacional (`conversational`), orientado a instrucciones de una sola peticion.
+- No es un modelo multimodal ni de razonamiento largo; no se documentan tool calling, agentes, thinking mode ni audio.
+- Capacidades multilingues limitadas: el modelo declara unicamente ingles.
 
 ## Casos de uso
 
-- Automatización de pipelines DevOps: el modelo traduce una instrucción como "extrae los nombres de los servicios con estado unhealthy" a un filtro `jq` ejecutable, que se inserta en scripts de CI/CD o en tareas de orquestación sin escribir la expresión a mano.
-- Procesamiento de logs JSON en terminal: dada la salida estructurada de herramientas como `kubectl`, `docker inspect` o APIs REST, el modelo genera el filtro para aplanar, filtrar o agregar campos antes de pasarlos a otra herramienta.
-- Agentes CLI interactivos: integrado en un agente de terminal, permite al usuario describir en inglés la transformación deseada sobre un JSON y obtener el comando `jq` listo para ejecutar, reduciendo la curva de aprendizaje de la sintaxis.
-- Enriquecimiento de datos en scripts ETL: para transformaciones repetitivas sobre lotes de JSON, el modelo genera filtros reutilizables que se validan y almacenan como plantillas dentro del pipeline.
-- Asistencia en documentación técnica: generación de ejemplos de `jq` correctos y ejecutables para guías de API, manuales de operaciones o runbooks, con la ventaja de que el filtro se puede verificar ejecutándolo.
-- Formación y soporte interno: responder consultas de ingenieros sobre cómo expresar una transformación JSON concreta, con respuestas en forma de comando ejecutable en lugar de explicaciones abstractas.
-- Preprocesamiento en pipelines de datos: normalización de respuestas JSON heterogéneas de múltiples APIs antes de cargarlas en un almacén, generando el filtro adecuado para cada esquema.
+- Automatizacion de pipelines de CI/CD: generar el filtro `jq` que extrae o normaliza campos de artefactos JSON (manifiestos de despliegue, informes de cobertura) y validarlo ejecutandolo en el propio job. Es adecuado porque el modelo se entreno contra una verificacion ejecutiva real con `jq-1.7.1`, no contra coincidencia textual.
+- Operaciones de Kubernetes: escribir filtros como el ejemplo de la model card, agrupar pods por namespace y contar contenedores en `CrashLoopBackOff`, a partir de la salida JSON de `kubectl`. El modelo maneja ausencia de claves opcionales y arrays vacios, escenario habitual en salidas reales de API.
+- Procesamiento de logs y eventos JSON en la CLI: construir filtros para deduplicar por ID, agrupar y agregar contadores sobre NDJSON ya cargado en memoria. Apto como asistente dentro de la terminal con `ollama run`.
+- Normalizacion y enriquecimiento de respuestas de API REST durante ETL ligeros: transformar el payload devuelto por un servicio en el esquema esperado por el siguiente paso, con tolerancia a `null` y campos opcionales.
+- Asistente para desarrolladores en editor o terminal: autocompletado y correccion de filtros `jq` escritos a mano, reduciendo iteraciones de prueba y error. La salida mas corta (248,7 tokens de media) abarata la latencia en completados interactivos.
+- Documentacion y test de scripts de shell: generar filtros y sus casos de prueba a partir de un JSON de ejemplo, incluyendo variantes con datos mal formados para pruebas de regresion.
+- Migracion de procesado JSON entre herramientas: proponer filtros `jq` equivalentes para transformaciones descritas en lenguaje natural durante refactorizaciones de scripts.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre `PrismJQ-Hard` (n = 500 tareas, 1.500 ejecuciones JSON, evaluación en BF16):
+Resultados verificados en `hard_test` (n=500, mismo protocolo para todos los modelos). Pass@1 exige igualdad exacta del JSON de salida, en visible y en oculto.
 
-| Modelo | All-3 Exec Pass@1 | Sample Exact | Tasa de `jq` válido | Tokens medios |
-|---|---:|---:|---:|---:|
-| PrismJQ-27B (BF16) | 66,40% (+6,40 pts) | 73,00% | 93,60% | 79,4 (-3,9%) |
-| Qwen/Qwen3.8-27B (base sin ajustar) | 60,00% | 66,00% | 87,40% | 82,6 |
+| Modelo | All-JQ Pass@1 | Tasa de ejecucion | Visible Pass | Hidden Pass | Tokens medios |
+|---|---:|---:|---:|---:|---:|
+| flintglass/PrismJQ-27B (27B denso) | 24,80 % | 89,0 % | 41,8 % | 24,8 % | 248,7 |
+| Qwen/Qwen3.8-27B (base identico) | 17,00 % | 71,0 % | 33,0 % | 17,0 % | 319,7 |
+| Qwen3.8-27B (qwen/qwen3.5-27b) | 13,20 % | 66,8 % | 28,0 % | 13,2 % | 401,3 |
+| DeepSeek-V3.2 (deepseek/deepseek-v3.2) | 11,80 % | 50,6 % | 21,6 % | 11,8 % | 226,4 |
+| Qwen3.6-35B-A3B (qwen/qwen3.6-35b-a3b) | 11,60 % | 57,4 % | 21,8 % | 11,6 % | 465,2 |
+| Gemma-4-31B-IT (google/gemma-4-31b-it) | 11,40 % | 50,8 % | 22,6 % | 11,4 % | 324,7 |
+| GPT-OSS-120B (openai/gpt-oss-120b) | 7,00 % | 26,2 % | 15,4 % | 7,0 % | 1795,9 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Las cifras corresponden al modelo BF16 fusionado; las cuantizaciones GGUF no se evaluaron con el benchmark completo.
+Ganancia frente al modelo base identico: +7,80 puntos de pass@1, +18 puntos de tasa de ejecucion y -22,2 % de tokens de salida. No se han publicado resultados en benchmarks generalistas (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (pesos + overhead de contexto, aproximada):
-  - Q4_K_M (15,84 GB): en torno a 18-20 GB de VRAM.
-  - Q5_K_M (18,29 GB): en torno a 21-23 GB de VRAM.
-  - Q6_K (20,89 GB): en torno a 24-26 GB de VRAM.
-- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 6000 Ada para las cuantizaciones mayores con contexto amplio; RTX 4090 (24 GB) puede alojar Q4_K_M y Q5_K_M con contexto moderado.
-- GPU de consumo: Q4_K_M es la opción más viable en tarjetas de 24 GB; por debajo de 20 GB habría que recurrir a offloading parcial a CPU o a cuantizaciones más agresivas no publicadas en este repositorio.
-- Opciones de despliegue: `llama.cpp` (probado por el autor con `llama-cli`), Ollama, y servidores compatibles con la API de endpoints (tag `endpoints_compatible`). vLLM y TGI no se mencionan para el formato GGUF.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: alrededor de 16-18 GB en Q4_K_M (15,59 GB de pesos) permitiendo KV cache; con contexto largo la huella sube en funcion del tamaño de ventana, no especificado por el autor.
+- GPU recomendadas: NVIDIA A100 40 GB, H100, L40S o RTX 6000 Ada para despliegue con margen; H100/4090 con cuantizacion Q4_K_M y contexto moderado.
+- Cabe en GPU consumer: si, en RTX 4090 (24 GB) con Q4_K_M y contexto moderado. No cabe en GPU de 8-12 GB sin cuantizaciones mas agresivas, que este repo no publica.
+- Opciones de despliegue: llama.cpp (`llama-cli -hf flintglass/PrismJQ-27B-GGUF:Q4_K_M`) y Ollama (`ollama run hf.co/flintglass/PrismJQ-27B-GGUF:Q4_K_M`); el Hub marca `endpoints_compatible`. No se documentan otros backends para esta cuantizacion.
+- Latencia y throughput: no disponibles; el autor solo publica el promedio de tokens por respuesta (248,7), que sirve como estimacion del coste por completado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento en tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| PrismJQ-27B | 27,3 B | no disponible | 66,40% Pass@1 (All-3 Exec) | Apache-2.0 | GGUF en HF |
-| Qwen/Qwen3.8-27B (base) | ~27 B | no disponible | 60,00% Pass@1 (All-3 Exec) | según modelo Qwen (no disponible en la información) | pesos originales |
-| Modelos generalistas tipo Llama o Mistral de ~27-30 B | ~27-30 B | variable | sin datos específicos de `jq` en la información disponible | variable | amplia |
+| Modelo | Parametros | Contexto | All-JQ Pass@1 | Tasa de ejecucion | Licencia |
+|---|---|---|---|---:|---|
+| flintglass/PrismJQ-27B(-GGUF) | 27B denso | No disponible | 24,80 % | 89,0 % | Apache-2.0 |
+| Qwen/Qwen3.8-27B | 27B denso | No disponible | 17,00 % | 71,0 % | No disponible en la informacion |
+| Qwen3.6-35B-A3B | 35B (MoE) | No disponible | 11,60 % | 57,4 % | No disponible en la informacion |
+| Gemma-4-31B-IT | 31B | No disponible | 11,40 % | 50,8 % | No disponible en la informacion |
 
-La comparación directa solo es posible con la base Qwen citada en la model card. No se dispone de datos de otros modelos especializados en `jq` para contrastar.
+La comparativa en pass@1 debe leerse con la caveat del propio autor: el benchmark evalua transformaciones JSON de un solo filtro, auto-contenidas, y queda fuera de la distribucion evaluada el streaming `--stream` sobre NDJSON de varios GB y los modulos externos de `jq`. En consecuencia, las cifras no son extrapolables a tareas generales de programacion ni a razonamiento abierto.
 
 ## Limitaciones y advertencias
 
-- Especialización estrecha: el ajuste está orientado a `jq` y JSON; su rendimiento en tareas generales de razonamiento o código puede degradarse respecto a la base Qwen.
-- Solo inglés: las descripciones de tareas y la documentación asociada deben formularse en inglés.
-- Benchmark propio: las métricas provienen de un corpus del propio autor (`PrismJQ-Hard`), sin validación independiente; el 66,40% de Pass@1 implica que aproximadamente un tercio de las tareas no se resuelven correctamente en las tres ejecuciones.
-- Riesgo de alucinación en sintaxis `jq`: aunque la tasa de filtros válidos es del 93,60%, un 6,4% de las salidas no son `jq` ejecutable, por lo que todo filtro generado debe validarse antes de usarse en producción.
-- Las cuantizaciones GGUF solo se han sometido a smoke test con `llama-cli`; no hay garantía de que mantengan las métricas del BF16.
-- Sin datos sobre sesgos, contexto máximo ni comportamiento en conversaciones largas.
-- Licencia Apache-2.0: permite uso comercial y modificación, pero conviene verificar las obligaciones de atribución y las condiciones de la licencia del modelo base Qwen subyacente.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema y soporte comunitario inexistentes.
+- Distribucion sintetica: el corpus se genero con `google/gemma-4-26b-a4b-it` y se verifico con `jq-1.7.1`; el propio autor declara que las tareas estan acotadas a filtros de un solo pas, sin streaming `--stream` sobre NDJSON multi-GB ni modulos externos de `jq`.
+- El modelo declara unicamente ingles; no hay evaluacion en castellano ni en otros idiomas.
+- Longitud de contexto no documentada: el despliegue requiere fijar el contexto manualmente en llama.cpp u Ollama.
+- Riesgo de alucinacion en filtros: el modelo puede generar filtros sintacticamente plausibles y semanticamente incorrectos en casos fuera del corpus. La verificacion mediante ejecucion con `jq 1.7` sobre entradas mal formadas sigue siendo recomendable en produccion: la tasa de ejecucion limpia es 89,0 %, no 100 %.
+- Pass@1 global modesto (24,80 %) en entradas ocultas: incluso el modelo ajustado falla en mas de dos tercios de las transformaciones en la parte adversa del test. No debe tratarse como oraculo sin validacion.
+- Licencia Apache-2.0 permite uso comercial, pero el modelo base y el dataset heredan sus propios terminos, no detallados en la informacion disponible; conviene revisar la procedencia de Qwen/Qwen3.8-27B antes de un despliegue comercial.
+- Un solo GGUF publicado (Q4_K_M): no hay cuantizacion de menor precision para entornos con menos memoria ni version en safetensors para servidores de alto rendimiento.
+- No se documentan soporte de tool calling, agentes ni thinking mode; si el caso de uso requiere razonamiento multi-paso, ir a un modelo generalista.
+- El adaptador PEFT y esta cuantizacion se publicaron el mismo dia; el periodo de exposicion de la cuantizacion en el Hub es corto (903 descargas), con pocas validaciones externas independientes.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/flintglass/PrismJQ-27B-GGUF
-- Modelo base: https://huggingface.co/flintglass/PrismJQ-27B
-- Dataset de ajuste: https://huggingface.co/datasets/flintglass/PrismJQ-Hard-Corpus
-- Modelo base de referencia citado: https://huggingface.co/Qwen/Qwen3.8-27B
-- Paper, blog o demo adicionales: no disponibles en la información proporcionada.
+- Hugging Face (GGUF): https://huggingface.co/flintglass/PrismJQ-27B-GGUF
+- Adaptador PEFT: https://huggingface.co/flintglass/PrismJQ-27B
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
+- Dataset: https://huggingface.co/datasets/flintglass/PrismJQ-Hard-Corpus
+- Inicio rapido Ollama: `ollama run hf.co/flintglass/PrismJQ-27B-GGUF:Q4_K_M`

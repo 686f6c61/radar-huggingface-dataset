@@ -2,90 +2,89 @@
 
 ## Resumen
 
-Qwen2.5-7B-q7fw-target es un checkpoint de referencia publicado por el equipo anónimo matched-ports-anon como parte del benchmark del artículo "Matched Native References for Evaluating Chat-Vector Ports: A Benchmark of 36 Continually Pretrained Models". Se trata de Qwen/Qwen2.5-7B sometido a un entrenamiento continuado (continued pretraining) sobre el dataset FineWeb durante 1.000 pasos de 32.000 tokens cada uno (aproximadamente 33 millones de tokens), con un learning rate de 2e-5 y semilla 0. El resultado es un modelo de 7.615.616.512 parámetros en arquitectura transformer Qwen2, con contexto nativo de 32.768 tokens, pero sin ningún tipo de ajuste por instrucciones ni de alineación de seguridad.
+Qwen2.5-7B-q7fw-target es un checkpoint de referencia publicado por el equipo anonimo `matched-ports-anon` para el benchmark del articulo "Did the Tuning Arrive? Matched Native References for Chat Vectors on 36 Continually Pretrained Models" (en revision). No es un modelo pensado para uso general: es el objetivo no afinado de dicho benchmark, obtenido aplicando preentrenamiento continuado sobre FineWeb a Qwen/Qwen2.5-7B (commit `d1497293`). El resultado es un modelo de 7.615.616.512 parametros en bfloat16 con arquitectura Qwen2 transformer y ventana de contexto de 32.768 tokens (caracteristica heredada de Qwen2.5-7B).
 
-Su relevancia es metodológica, no de producto: el benchmark necesita un "target" no instruido para medir cómo se transfieren los vectores de chat (chat vectors) entre modelos emparentados. El modelo se publica únicamente porque el benchmark lo requiere y no existe en otro sitio. No está pensado para usarse como asistente, en producción ni en aplicaciones finales; es una pieza de laboratorio para evaluar métodos de portado de instruction tuning.
+Su relevancia es metodologica: permite comparar diferencias de pesos entre ejecuciones emparejadas y puntuar metodos de portabilidad de ajuste de instrucciones entre modelos relacionados. Se distribuye bajo Apache 2.0, en safetensors fragmentados (15,2 GB) y sin datos de instruccion ni de seguridad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Qwen2 (decoder-only, atención con RoPE) |
-| Parametros totales | 7.615.616.512 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 32.768 tokens (heredada de Qwen2.5-7B) |
-| Tipos de cuantizacion | no disponible (pesos publicados en bfloat16; compatible con cuantización estándar de transformers/vLLM) |
-| Idiomas soportados | no disponible (datos de entrenamiento mayoritariamente en inglés) |
+| Arquitectura | Transformer decoder-only Qwen2 (Qwen2.5-7B base) |
+| Parametros totales | 7.615.616.512 (7,6 B) |
+| Parametros activos | no disponible (modelo denso) |
+| Longitud de contexto | 32.768 tokens (heredada de Qwen2.5-7B; no se indica configuracion distinta en la model card) |
+| Tipos de cuantizacion | Pesos publicados en bfloat16; no se publican cuantizaciones GGUF/AWQ/GPTQ |
+| Idiomas soportados | Ingles mayoritario (FineWeb); calidad en otros idiomas no medida |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (sharded), más config.json, generation_config.json, tokenizer, chat_template.jinja y SHA256SUMS |
+| Formato de pesos | safetensors fragmentados, config.json, generation_config.json, tokenizer, chat_template.jinja, SHA256SUMS |
 
 ## Arquitectura y entrenamiento
 
-Arquitectura transformer decoder-only de la familia Qwen2, idéntica en estructura a Qwen/Qwen2.5-7B (commit `d149729398750b98c0af14eb82c78cfe92750796`). El entrenamiento consistió en continued pretraining con objetivo de next-token prediction sobre texto crudo de FineWeb (HuggingFaceFW/fineweb, licencia ODC-BY 1.0), sin datos de instrucciones: 1.000 pasos de optimizador de 32.000 tokens cada uno (unos 33 millones de tokens en total), secuencias empaquetadas a 1.024 tokens, learning rate 2e-5, pesos en float32 con autocast bfloat16 y semilla 0.
+El modelo parte de Qwen/Qwen2.5-7B (commit `d149729398750b98c0af14eb82c78cfe92750796`) y se somete a preentrenamiento continuado con prediccion de siguiente token sobre texto crudo de FineWeb (HuggingFaceFW/fineweb). El entrenamiento consiste en 1.000 pasos de optimizador con 32.000 tokens por paso (aproximadamente 33 millones de tokens), secuencias empaquetadas a 1.024 tokens, tasa de aprendizaje 2e-5, pesos en float32 con autocast en bfloat16 y semilla 0. No se emplean datos de instruccion ni RLHF/DPO.
 
-El checkpoint publicado es una copia en bfloat16 de los pesos finales de entrenamiento (redondeo round-to-nearest-even, el mismo que aplica vLLM al cargar los pesos float32 en bfloat16); los pesos float32 originales no se han publicado. No hubo RLHF, DPO ni ningún ajuste posterior. El benchmark aplicó después su receta de instruction tuning sobre este modelo para producir la referencia reentrenada `matched-ports-anon/Qwen2.5-7B-q7fw-TN-100k`, que es la que documenta dicha receta.
+Esta version corresponde al paso final (1.000) del preentrenamiento continuado. La referencia afinada posterior (`matched-ports-anon/Qwen2.5-7B-q7fw-TN-100k`) aplica la receta de ajuste de instrucciones del benchmark. Los pesos publicados son una copia en bfloat16 mediante redondeo a par mas cercano de los pesos de entrenamiento en float32 (no se liberan los originales). El identificador de objetivo del benchmark es `q7fw` (FineWeb, texto web) y su modelo donante es `matched-ports-anon/Qwen2.5-7B-donor-B-100k` (receta del benchmark, semilla 0).
 
 ## Capacidades
 
-- Generación de texto autoregresiva en inglés principalmente (next-token prediction sobre texto web).
-- Razonamiento y conocimiento heredados de Qwen2.5-7B, pero sin calibrar tras el continued pretraining.
-- Capacidad de seguir instrucciones muy limitada: el modelo no está instruido, por lo que su uso con plantillas de chat es un artefacto del protocolo del benchmark, no una propiedad del modelo.
-- No incluye tool calling, function calling ni soporte de agentes entrenado.
-- No incluye modo thinking, visión ni audio.
-- Multilingüismo no verificado: los datos de entrenamiento son mayoritariamente en inglés y no se midió calidad en otros idiomas.
+- Generacion de texto autoregresiva (next-token prediction) sobre texto crudo.
+- Continuacion de texto y modelado de lenguaje; no hay ajuste de instrucciones ni de chat.
+- Plantilla de chat incluida (`chat_template.jinja`), pero su uso responde al protocolo del benchmark, no a una capacidad entrenada.
+- Multilingue limitado: el dataset de entrenamiento es mayoritariamente ingles.
+- No dispone de tool calling, razonamiento multi-paso entrenado, modo de pensamiento ni vision.
+- Evaluacion reportada: IFEval (prompt-level strict, 541 prompts, greedy, seed 0, `reference/a40_cut`) 30,9 %.
 
 ## Casos de uso
 
-- Referencia de benchmark para portado de chat vectors: se usa como "target" no instruido al puntuar métodos de portado con los scorers del benchmark (por ejemplo, comparando pérdidas de texto propio o diferencias de pesos entre ejecuciones emparejadas).
-- Análisis de diferencias de pesos entre ejecuciones emparejadas (matched runs): al compartir semilla y receta con el donor `Qwen2.5-7B-donor-B-100k`, permite aislar el efecto del continued pretraining sobre los pesos.
-- Línea base de evaluación de instruction tuning: sirve para medir cuánto mejora la referencia reentrenada `q7fw-TN-100k` respecto al modelo sin instruir (por ejemplo, IFEval prompt-level strict: 30,9 % en este checkpoint).
-- Estudio de degradación por continued pretraining: permite cuantificar cuánto cambia el comportamiento de Qwen2.5-7B tras 33 millones de tokens adicionales de FineWeb.
-- Reproducción de experimentos académicos: cualquier investigador que quiera replicar el benchmark necesita este checkpoint, ya que no está disponible en otro repositorio.
-- Evaluación de protocolos de generación (greedy, bfloat16, vLLM 0.31.0 + lm-evaluation-harness 0.4.13) como caso de control sin alineación.
+- Puntuacion de metodos de portabilidad de ajuste: uso previsto como referencia no afinada (objetivo T) al evaluar metodos que transfieren vectores de chat entre modelos relacionados, empleando los scorers del benchmark.
+- Analisis de diferencias de pesos: comparacion directa entre Qwen2.5-7B original, este checkpoint y las referencias/donantes emparejadas para medir el efecto de 1.000 pasos de preentrenamiento continuado.
+- Calibracion de recetas de preentrenamiento continuado: punto de comparacion reproducible (semilla 0, hiperparametros fijados) frente a otras ejecuciones del mismo benchmark.
+- Estudios de sensibilidad a la precision: al ser una copia bfloat16 de pesos float32, sirve para analizar el impacto del redondeo en las metricas del benchmark.
+- Validacion de pipelines de evaluacion: modelo compatible con transformers 5.x (config con `rope_parameters` y `dtype`) y con vLLM, apropiado para probar protocolos de puntuacion en lm-evaluation-harness 0.4.13.
+- Investigacion academica en transferencia de ajuste: experimento controlado sobre 36 modelos con preentrenamiento continuado comparable.
 
 ## Benchmarks y rendimiento
 
 | Benchmark | Resultado | Condiciones |
 |---|---|---|
-| IFEval (prompt-level strict) | 30,9 % | 541 prompts, greedy, respuestas truncadas, semilla 0, referencia `a40_cut` |
+| IFEval (prompt-level strict) | 30,9 % | 541 prompts, greedy, respuestas cortadas, seed 0, `reference/a40_cut`, bfloat16, vLLM 0.31.0 |
 
-No se han publicado resultados de benchmarks adicionales en la información disponible. El autor indica que la calidad en el dominio propio solo se midió mediante la pérdida de texto propio del benchmark.
+No se han publicado resultados de benchmarks en la informacion disponible para MMLU, HumanEval, GSM8K u otros. El autor solo reporta la perdida sobre texto propio del dominio medida por el propio benchmark, sin cifra publicada en la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: aproximadamente 15,2 GB de pesos, más overhead de activaciones y KV cache; en la práctica se necesitan del orden de 16-20 GB para contexto corto y bastante más para contexto largo (32.768 tokens).
-- Cuantización: al ser un transformer estándar Qwen2, es compatible con cuantizaciones GGUF/AWQ/GPTQ habituales, aunque el autor no publica versiones cuantizadas.
-- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para bfloat16 con contexto moderado; GPUs consumer de 16 GB solo con cuantización.
-- Cabe en consumer GPU: sí, en RTX 4090 (24 GB) en bfloat16 y en GPUs de 16 GB con cuantización de 8 o 4 bits.
-- Opciones de despliegue: vLLM (versión usada por el benchmark: 0.31.0) y transformers 5.x (el config usa `rope_parameters` y `dtype`); también es compatible con TGI y llama.cpp tras conversión a GGUF, aunque no se han publicado conversiones oficiales.
-- Latencia y throughput estimados: no disponible.
+- Inferencia en bfloat16: aproximadamente 15,2 GB de pesos; con KV cache y overhead se recomienda al menos 24 GB de VRAM para secuencias largas.
+- En consumer GPU: cabe en una RTX 4090 (24 GB) en bfloat16 con cuantizacion/limite de contexto; en cuantizacion de 8 bits (no publicada, derivada por el usuario) cabria en GPUs de 16 GB; en 4 bits, en GPUs de 8-12 GB, con perdida de calidad no evaluada.
+- GPUs recomendadas: A100 40/80 GB, H100 80 GB o L40S para bfloat16 sin restricciones de contexto; RTX 4090 para contexto moderado.
+- Despliegue: transformers 5.x (el config usa `rope_parameters` y `dtype`) o vLLM; tambien compatible con text-generation-inference segun las etiquetas del repositorio. El benchmark evaluo con vLLM 0.31.0 y lm-evaluation-harness 0.4.13, decodificacion greedy en bfloat16.
+- Latencia y throughput estimados: no disponible (no se publican mediciones).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Instruido | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen2.5-7B-q7fw-target (este) | 7,6 B | 32.768 | No | Apache 2.0 | Hugging Face (repo anónimo) |
-| Qwen/Qwen2.5-7B (base) | 7,6 B | 32.768 | No | Apache 2.0 | Hugging Face |
-| Qwen/Qwen2.5-7B-Instruct | 7,6 B | 32.768 | Sí | Apache 2.0 | Hugging Face |
-| matched-ports-anon/Qwen2.5-7B-q7fw-TN-100k | 7,6 B | 32.768 | Sí (receta del benchmark) | Apache 2.0 | Hugging Face (repo anónimo) |
+| Qwen2.5-7B-q7fw-target | 7,6 B | 32.768 | Base preentrenado + 1.000 pasos continuados en FineWeb | Apache 2.0 | Hugging Face (matched-ports-anon) |
+| Qwen2.5-7B-q7fw-TN-100k | 7,6 B | 32.768 | Mismo modelo con receta de ajuste de instrucciones del benchmark | Apache 2.0 | Hugging Face (matched-ports-anon) |
+| Qwen/Qwen2.5-7B | 7,6 B | 32.768 | Base original de Qwen, sin afinado | Apache 2.0 | Hugging Face (Qwen) |
+| matched-ports-anon/Qwen2.5-7B-donor-B-100k | 7,6 B | 32.768 | Base entrenado con la receta del benchmark (semilla 0) | Apache 2.0 | Hugging Face (matched-ports-anon) |
 
-La diferencia clave frente a Qwen2.5-7B es el continued pretraining de 33 millones de tokens sobre FineWeb; frente a Qwen2.5-7B-Instruct, la ausencia total de instruction tuning y de alineación de seguridad.
+El rendimiento comparativo de estos cuatro artefactos solo se mide en el benchmark de referencia (IFEval: 30,9 % para este checkpoint como referencia no afinada); no hay resultados de MMLU/HumanEval publicados en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Modelo sin instruction tuning, sin safety tuning y sin evaluación de seguridad: puede producir texto falso, dañino u ofensivo.
-- Uso previsto exclusivamente como referencia de benchmark; el autor declara explícitamente fuera de alcance su uso como asistente o en cualquier producto, así como usos médicos, legales o financieros.
-- Una sola ejecución de continued pretraining (semilla 0); la calidad en su dominio solo se midió con la pérdida de texto propio del benchmark.
-- Los datos de entrenamiento son mayoritariamente en inglés; no se midió la calidad en otros idiomas ni campos.
-- No fue entrenado con datos de chat; cualquier uso de la plantilla de chat es un artefacto del protocolo del benchmark.
-- Es una copia en bfloat16; los pesos float32 no se publican, por lo que hay diferencias de redondeo respecto al entrenamiento original.
-- Licencia Apache 2.0 heredada de Qwen2.5-7B; el texto de continued pretraining (FineWeb, ODC-BY 1.0) no se redistribuye con el modelo.
-- Repositorio anónimo bajo revisión: la cita y el artículo asociado son provisionales.
+- No es un asistente: no tiene ajuste de instrucciones ni de seguridad, y puede generar texto falso, danoso u ofensivo.
+- Uso fuera de alcance: productos, medicina, legal o finanzas; cualquier uso prohibido por la licencia o por los terminos de uso aceptable del modelo base.
+- Entrenamiento con una sola ejecucion (semilla 0); calidad en su dominio medida unicamente con la perdida de texto propio del benchmark.
+- Datos mayoritariamente en ingles; no se ha medido la calidad en otros idiomas o dominios.
+- Plantilla de chat presente pero no entrenada: su uso es solo el protocolo del benchmark.
+- Copia bfloat16 sin liberar los pesos float32: diferencias con el modelo original al nivel de redondeo bfloat16.
+- Sesgos y alucinaciones no evaluados; no se realizo evaluacion de seguridad.
+- Licencia Apache 2.0, coherente con Qwen/Qwen2.5-7B; el texto de preentrenamiento (FineWeb) es ODC-BY 1.0 y no se redistribuye.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/matched-ports-anon/Qwen2.5-7B-q7fw-target
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B
-- Donor del benchmark: https://huggingface.co/matched-ports-anon/Qwen2.5-7B-donor-B-100k
-- Referencia reentrenada: https://huggingface.co/matched-ports-anon/Qwen2.5-7B-q7fw-TN-100k
-- Dataset de entrenamiento: https://huggingface.co/datasets/HuggingFaceFW/fineweb
+- Referencia afinada: https://huggingface.co/matched-ports-anon/Qwen2.5-7B-q7fw-TN-100k
+- Donante: https://huggingface.co/matched-ports-anon/Qwen2.5-7B-donor-B-100k
+- Dataset FineWeb: https://huggingface.co/datasets/HuggingFaceFW/fineweb

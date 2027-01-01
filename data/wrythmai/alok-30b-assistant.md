@@ -1,94 +1,100 @@
 # WrythmAI/Alok-30B-assistant
 
 ## Resumen
-Alok-30B-assistant es un borrador especulativo (drafter) publicado por Wrythm AI, la organizacion fundada por Shivraj Gurjar, como complemento oficial del modelo objetivo WrythmAI/Alok-30B. No es un modelo de lenguaje autonomo: es un modulo auxiliar que propone bloques de tokens en paralelo para que el modelo de 30B los verifique, acelerando la decodificacion sin alterar la distribucion de salida. Su relevancia radica en que la verificacion paralela contra Alok-30B mantiene paridad sin perdidas (0/226 de deriva codiciosa DTW certificada con alok_metal_decoder_v4.py).
 
-Tecnicamente se trata de un drafter de difusion de bloques paralela DFlash-2 de 5 capas, con block_size = 16 y tomas tempranas de estados ocultos en los indices [1, 13, 25, 37, 49], acompanado de una cabeza de supervivencia D3Tree para estimar que ramas de borrador sobreviven a la verificacion. Los pesos ocupan 1,75 GB en safetensors empaquetados en cuantizacion fractional_q4, mas una cabeza auxiliar de 226.556 bytes.
+Alok-30B-assistant es un modelo borrador (drafter) de decodificación especulativa desarrollado por WrythmAI, diseñado exclusivamente para acelerar la inferencia de su modelo objetivo WrythmAI/Alok-30B. Implementa la arquitectura DFlash-2, un esquema de borrador paralelo que propone bloques de 16 tokens candidatos condicionados por las representaciones ocultas intermedias del modelo objetivo, que luego se verifican en una única pasada forward con muestreo por rechazo exacto. El resultado es una aceleración sin pérdida matemática de la distribución de salida.
 
-El modelo se publico el 26 de diciembre de 2026 y se actualizo el 27 de diciembre de 2026, con 81 descargas y 0 likes en el Hub. Su utilidad practica depende por completo del ecosistema de Wrythm AI: el runtime alok_metal_decoder_v4.py y los pesos BF16 de Alok-30B.
+El modelo tiene 2.772.159.744 parámetros en pesos completos (5,54 GB en BF16) y no es un modelo generativo autónomo, sino un componente auxiliar que debe emparejarse con Alok-30B. Su relevancia actual reside en que demuestra aceleraciones medidas de hasta 3,07x (220,0 tok/s frente a 71,7 tok/s en solitario) con tasas de aceptación del 26-28 %, manteniendo salidas matemáticamente idénticas a las del modelo objetivo a temperatura 1.0. La licencia Apache 2.0 y el soporte en llama.cpp lo hacen directamente desplegable en entornos de producción.
 
-## Especificaciones tecnicas
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Drafter especulativo de difusion de bloques paralela DFlash-2 de 5 capas, con cabeza auxiliar D3Tree de supervivencia de ramas |
-| Parametros totales | 2.772.159.744 (pesos completos segun metadatos del Hub); 1,75 GB empaquetados en fractional_q4 |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible (heredada del modelo objetivo Alok-30B, no especificada) |
-| Tipos de cuantizacion | fractional_q4 (empaquetado, con metadatos en packed_quant_config.json) |
-| Idiomas soportados | no disponible |
+| Arquitectura | DFlash2DraftModel (5 capas no causales con ventana deslizante de 2.048 tokens) |
+| Parámetros totales | 2.772.159.744 |
+| Parámetros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible (ventana deslizante de 2.048 por capa; el contexto lo define el modelo objetivo) |
+| Tipos de cuantización | BF16 en este repo; GGUF INT4 Q4_K en WrythmAI/Alok-30B-GGUF (1,88 GB) |
+| Idiomas soportados | No disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (model.safetensors empaquetado + d3tree_survival_head.safetensors de 226.556 bytes) |
+| Formato de pesos | safetensors (BF16, 5.544.328.424 bytes); GGUF (INT4 Q4_K) en el repo GGUF |
 
 ## Arquitectura y entrenamiento
-El componente principal es un drafter DFlash-2 de 5 capas que opera como modelo de difusion de bloques en paralelo: propone hasta block_size = 16 tokens simultaneamente en lugar de generar token a token. Para condicionar la propuesta, toma estados ocultos tempranos del modelo objetivo en los indices [1, 13, 25, 37, 49], lo que permite al drafter disponer de representaciones de capas superficiales e intermedias de Alok-30B (tronco hibrido de 52 capas) sin duplicar su coste computacional.
 
-Sobre esa base se anade la cabeza D3Tree (d3tree_survival_head.safetensors, 226,4 KB), un estimador de supervivencia de ramas que predice que candidatos del bloque aceptara la verificacion del modelo objetivo, con una precision de supervivencia del 81,4% segun la certificacion del autor. La verificacion se ejecuta en paralelo contra Alok-30B y los tokens aceptados conservan paridad sin perdidas: el autor certifica 0/226 de deriva codiciosa DTW con alok_metal_decoder_v4.py.
+DFlash-2 es un modelo borrador paralelo de 5 capas no causales con ventana deslizante de 2.048 tokens, dimensión oculta de 6.656 y dimensión FFN de 19.968 con activación SiLU. Utiliza 32 cabezas de query y 8 cabezas KV con head_dim de 128. El bloque de borrador tiene block_size = 16 tokens paralelos y se condiciona mediante taps de estados ocultos del modelo objetivo en las capas [1, 13, 25, 37, 49]. La condición de características emplea conv_kernel_size = 2, conv_group_size = 16, selector_rank = 256 y selector_top_k = 16.
 
-No se han publicado en la informacion disponible datos sobre volumen de tokens de entrenamiento, composicion del dataset, ni sobre uso de RLHF o DPO. El repositorio incluye config.json y packed_quant_config.json con la configuracion arquitectonica y los metadatos de desempaquetado de la cuantizacion fractional de 4 bits.
+El mecanismo de verificación garantiza la pérdida cero: el modelo objetivo verifica en una sola pasada forward los 16 candidatos mediante muestreo por rechazo exacto contra su propia distribución de logits, y cualquier token que alteraría la distribución se rechaza y se remuestrea directamente desde Alok-30B. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
 ## Capacidades
-- Generacion especulativa de hasta 16 tokens por bloque (block_size = 16) para el modelo objetivo Alok-30B.
-- Verificacion paralela en destino con paridad sin perdidas respecto a la decodificacion codiciosa del modelo base.
-- Estimacion de supervivencia de ramas de borrador mediante la cabeza D3Tree (81,4% de precision certificada).
-- Aceleracion de la decodificacion sin modificacion de la distribucion de salida del modelo objetivo.
-- No es un modelo de generacion autonoma: no razona, no genera codigo por si mismo ni tiene capacidades multilingues propias; su funcion es servir al modelo objetivo.
-- No dispone de tool calling, function calling, modo thinking, vision ni audio por si mismo.
-- Rendimiento certificado en el conjunto Unseen-100 del autor: media de 2,36 tokens aceptados por paso (Mean tau) y 77,0% de aceptacion en posicion 1 (Pos-1).
+
+- Borrador especulativo paralelo de hasta 16 tokens por paso de verificación.
+- Aceleración sin pérdida matemática de la distribución de salida del modelo objetivo (temperatura 1.0).
+- Condicionamiento por taps de estados ocultos del modelo objetivo en 5 capas concretas.
+- Integración con llama.cpp / llama-server mediante el tipo de especulación draft-dflash2.
+- Integración con transformers mediante carga como modelo causal de lenguaje y runtime personalizado.
+- Compatibilidad con endpoints de text-generation-inference según los tags del repositorio.
+- Soporte de decodificación especulativa con cuantización INT4 del borrador emparejada con cuantizaciones Q8_0, Q6_K, UD-Q4_K_XL y UD-IQ4_XS del modelo objetivo.
+- Generación de texto, razonamiento, código o capacidades multilingües: no disponibles (el modelo no es autónomo; hereda las capacidades del modelo objetivo).
 
 ## Casos de uso
-- Servicio de inferencia de Alok-30B con latencia reducida: el drafter propone bloques de 16 tokens y el modelo objetivo los verifica en paralelo, con un incremento medio de 2,36 tokens aceptados por paso sobre Unseen-100. Se usa en produccion cuando se necesita mas throughput sin cambiar el modelo base ni aceptar deriva en las salidas.
-- Despliegue en GPU de consumo (por ejemplo, RTX 4090 de 24 GB): el drafter ocupa 1,75 GB en fractional_q4, por lo que el presupuesto de VRAM resta en gran medida al modelo objetivo y permite servir Alok-30B en hardware limitado con menor latencia por token.
-- Evaluacion comparativa de decodificacion especulativa: el par drafter DFlash-2 mas checkpoint Alok-30B sirve como referencia reproducible para medir aceptacion, longitud media de aceptacion y coste de verificacion con el runtime alok_metal_decoder_v4.py.
-- Aplicaciones de generacion interactiva en tiempo real que consumen Alok-30B (chat, asistencia en escritura): la reduccion de la latencia por token mejora la percepcion de fluidez en interfaces de streaming.
-- Investigacion sobre difusion de bloques y cabezas de supervivencia: DFlash-2 y D3Tree con tomas tempranas en las capas [1, 13, 25, 37, 49] son una arquitectura concreta para estudiar el equilibrio entre tamano del bloque, tasa de aceptacion y coste de verificacion.
-- Integracion en pipelines de inferencia que ya sirven Alok-30B-GGUF o Alok-30B en BF16, como modulo opcional de aceleracion que no exige cambiar el modelo objetivo ni el postprocesado de las salidas.
+
+- Aceleración de agentes de código locales: el borrador se empareja con Alok-30B en llama-server para reducir la latencia de generación en cadenas de razonamiento largas, donde la decodificación está dominada por el ancho de banda de memoria; se miden hasta 220,0 tok/s en MI300X a batch 1.
+- Asistentes de escritorio interactivos: para cargas de usuario único, el esquema captura el máximo beneficio de 2,26x a 3,07x al no haber contención por concurrencia entre peticiones.
+- Inferencia de baja concurrencia en producción: con tasas de aceptación del 26-28 % y verificación en una sola pasada, el modelo reduce el tiempo por token sin cambiar las salidas, adecuado para servicios con pocos usuarios simultáneos.
+- Investigación sobre decodificación especulativa: el repo BF16 permite reproducir y estudiar el mecanismo DFlash-2, inspeccionar friendly la configuración de taps y selector, y desarrollar integraciones personalizadas en PyTorch.
+- Despliegue en GPUs con VRAM limitada: el borrador INT4 de 1,88 GB permite añadir aceleración especulativa a un modelo objetivo cuantizado de 15-27 GiB sin multiplicar el consumo de memoria.
+- Servicios con integración de text-generation-inference: los tags endpoints_compatible y text-generation-inference indican compatibilidad con despliegues basados en TGI, aunque la aceleración DFlash-2 requiere el runtime específico.
 
 ## Benchmarks y rendimiento
-| Metrica | Valor certificado | Conjunto / condiciones |
-|---|---|---|
-| Mean tau (tokens aceptados por paso) | 2,36 | Unseen-100 |
-| Aceptacion en posicion 1 (Pos-1) | 77,0% | Unseen-100 |
-| Precision de supervivencia D3Tree | 81,4% | Unseen-100 |
-| Deriva codiciosa DTW | 0/226 | Verificacion con alok_metal_decoder_v4.py |
-| Tamanos de bloque | 16 | block_size |
-| Tamano de pesos | 1,75 GB | fractional_q4 empaquetado |
 
-No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la informacion disponible; el modelo no es de proposito general y su calidad se hereda del modelo objetivo. No hay datos comparativos frente a otros drafters (EAGLE, Medusa, Lookahead) en la informacion proporcionada.
+Rendimiento medido en AMD Instinct MI300X a batch 1, emparejando con las cuantizaciones del modelo objetivo en WrythmAI/Alok-30B-GGUF:
+
+| Modelo objetivo (GGUF) | En solitario | Con DFlash-2 | Aceleración | Tasa de aceptación |
+|---|---:|---:|---:|---:|
+| Alok-30B-Q8_0.gguf (27,58 GiB) | 71,7 tok/s | 220,0 tok/s | 3,07x | 27,5 % |
+| Alok-30B-Q6_K.gguf (22,26 GiB) | 74,6 tok/s | 217,5 tok/s | 2,92x | 26,0 % |
+| Alok-30B-UD-Q4_K_XL.gguf (18,98 GiB) | 81,5 tok/s | 205,7 tok/s | 2,52x | 28,1 % |
+| Alok-30B-UD-IQ4_XS.gguf (14,99 GiB) | 95,5 tok/s | 215,8 tok/s | 2,26x | 28,2 % |
+
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
-- VRAM del drafter: 1,75 GB en fractional_q4; hay que sumarlo al peso del modelo objetivo Alok-30B (BF16 en el repo principal, variantes GGUF en Alok-30B-GGUF).
-- GPU recomendadas: no disponibles en la informacion proporcionada; el autor remite a GETTING_STARTED.md del repositorio WrythmAI/Alok-30B para recomendaciones exactas de hardware.
-- GPU de consumo: el peso del drafter (1,75 GB) cabe en cualquier GPU consumer con holgura; la viabilidad global depende de si el modelo objetivo Alok-30B entra junto al drafter en la VRAM disponible (no hay cifras publicadas del modelo objetivo en la informacion proporcionada).
-- Opciones de despliegue: el autor solo documenta el runtime alok_metal_decoder_v4.py del repositorio wrythmai/Alok-30B (motor Metal, orientado a Apple Silicon); no se referencian vLLM, llama.cpp, Ollama ni TGI para este drafter en la informacion disponible.
-- Latencia y throughput: no disponibles de forma absoluta; el unico dato es el metodo de aceptacion (2,36 tokens por paso en Unseen-100), que implica ganancias relativas frente a la decodificacion autoregresiva sin drafter.
+
+- VRAM estimada para el borrador: 5,54 GB en BF16 (este repo); 1,88 GB en GGUF INT4 Q4_K.
+- VRAM total: suma del borrador más el modelo objetivo Alok-30B (14,99-27,58 GiB según cuantización GGUF).
+- GPU recomendadas: AMD Instinct MI300X es la plataforma donde se publicaron las mediciones; no se dispone de datos de rendimiento en A100, H100 ni RTX 4090.
+- Cabe en consumer GPU: no disponible (la suma del modelo objetivo de 30B y el borrador supera la VRAM de tarjetas consumer habituales salvo en cuantizaciones bajas).
+- Opciones de despliegue: llama.cpp y llama-server (tipo draft-dflash2), transformers con runtime personalizado para DFlash-2, text-generation-inference según los tags del repositorio.
+- Throughput medido: entre 205,7 y 220,0 tok/s con el borrador frente a 71,7-95,5 tok/s en solitario (MI300X, batch 1). Latencia por token no disponible.
+- Ajustes recomendados en llama-server: --spec-draft-n-max 15, -ngld 99, -ngl 99, --jinja, -fa on, -c 32768, --temp 1.0, --top-p 0.95, --top-k 64, --repeat-penalty 1.0.
 
 ## Comparativa con modelos similares
-| Modelo | Funcion | Parametros / tamano | Contexto | Licencia | Datos de aceptacion |
-|---|---|---|---|---|---|
-| Alok-30B-assistant (DFlash-2 + D3Tree) | Drafter de bloques en paralelo para Alok-30B | 2.772.159.744 parametros; 1,75 GB en fractional_q4 | no disponible | Apache 2.0 | Mean tau 2,36; Pos-1 77,0%; D3Tree 81,4% (Unseen-100) |
-| WrythmAI/Alok-30B | Modelo objetivo (tronco hibrido de 52 capas) | no disponible | no disponible | Apache 2.0 | no disponible |
-| WrythmAI/Alok-30B-GGUF | Distribucion cuantizada del modelo objetivo | no disponible | no disponible | Apache 2.0 | no disponible |
-| Otros drafters especulativos del ecosistema (EAGLE, Medusa, etc.) | Drafters de proposito general | no disponible | no disponible | no disponible | no disponible |
 
-No hay datos en la informacion proporcionada para una comparativa cuantitativa frente a drafters de terceros.
+No se han publicado comparativas con otros borradores especulativos (modelos drafter tipo EAGLE, Medusa o borradores independientes) en la información disponible. La única comparación proporcionada es frente al modelo objetivo sin aceleración especulativa, mostrada en la tabla de benchmarks.
+
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Alok-30B-assistant (DFlash-2) | 2,77B | No disponible (ventana 2.048) | 220,0 tok/s con Q8_0 en MI300X (3,07x) | Apache 2.0 | Hugging Face (93 descargas) |
+| Borradores EAGLE / Medusa / otros drafters | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
-- Dependencia estricta del ecosistema: el drafter no funciona sin el modelo objetivo WrythmAI/Alok-30B ni sin el runtime alok_metal_decoder_v4.py; no es un modelo de proposito general.
-- Rendimiento limitado al conjunto Unseen-100 reportado por el autor: la media de 2,36 tokens aceptados por paso y la aceptacion Pos-1 del 77,0% son cifras certificadas internamente, sin evaluacion independiente disponible.
-- La paridad sin perdidas (0/226 de deriva DTW) solo se certifica en decodificacion codiciosa con el decodificador indicado; no hay datos para muestreo con temperatura ni para otros decodificadores.
-- Requisito de hardware no especificado: el runtime documentado es Metal (alok_metal_decoder_v4.py), por lo que el soporte en CUDA u otras plataformas no esta confirmado en la informacion disponible.
-- Ausencia de datos de idiomas soportados, longitud de contexto y sesgos; al heredar la generacion del modelo objetivo, cualquier sesgo o riesgo de alucinacion de Alok-30B permanece intacto.
-- El repositorio tiene una adopcion baja (81 descargas, 0 likes) y se publico apenas unos dias antes de la fecha de esta ficha; la madurez en produccion no esta contrastada.
-- La licencia Apache 2.0 permite uso comercial, con la obligacion de incluir NOTICE y atribucion a Wrythm AI y Shivraj Gurjar.
-- La nomenclatura "30B" corresponde al modelo objetivo, no a este repositorio, cuyos pesos suman 2.772.159.744 parametros.
+
+- El modelo no es autónomo: sin el modelo objetivo WrythmAI/Alok-30B y el runtime de DFlash-2 no genera texto por sí mismo.
+- La aceleración DFlash-2 requiere integración específica (taps de capas [1, 13, 25, 37, 49] y verificación paralela); cargarlo como AutoModelForCausalLM convencional no reproduce el mecanismo de borrador.
+- El mayor beneficio se obtiene en decodificación interactiva de usuario único o baja concurrencia; con alta concurrencia la ventaja relativa se reduce.
+- Las tasas de aceptación medidas son modestas (26-28 %), por lo que la aceleración depende de la naturaleza del texto generado.
+- No hay información sobre sesgos, idiomas soportados ni riesgos de alucinación del borrador; estas propiedades las determina el modelo objetivo.
+- Los datos de rendimiento solo se han medido en AMD Instinct MI300X a batch 1 con llama.cpp; no hay mediciones en otras GPUs ni con otros backends.
+- Licencia Apache 2.0 permisiva para uso comercial, pero debe verificarse el cumplimiento de la licencia del modelo objetivo y del runtime.
+- Repositorio con actividad reciente (actualizado el 30 de diciembre de 2026) y pocas descargas (93), por lo que la robustez en producción no está contrastada.
+- Verificar la integridad de los pesos con SHA256SUMS.txt tras la descarga.
+- Advertencia para producción: la garantía de pérdida cero es matemática en condiciones de muestreo exacto a temperatura 1.0; otras configuraciones de muestreo o backends podrían no preservarla.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/WrythmAI/Alok-30B-assistant
-- Modelo objetivo (BF16): https://huggingface.co/WrythmAI/Alok-30B
-- Modelo objetivo cuantizado (GGUF): https://huggingface.co/WrythmAI/Alok-30B-GGUF
-- Coleccion oficial: https://huggingface.co/collections/WrythmAI/alok-30b-6b2f8e1718d2a81a94884c5a
-- Codigo y runtime: https://github.com/wrythmai/Alok-30B
-- Web del autor: https://wrythm.tech
-- Perfil en X: https://x.com/wrythmai
-- Contacto: ai@wrythm.tech
-- Licencia: https://www.apache.org/licenses/LICENSE-2.0
+
+- Repositorio Hugging Face (borrador BF16): https://huggingface.co/WrythmAI/Alok-30B-assistant
+- Modelo objetivo: https://huggingface.co/WrythmAI/Alok-30B
+- Repositorio GGUF del modelo objetivo y del borrador INT4: https://huggingface.co/WrythmAI/Alok-30B-GGUF
+- Borrador GGUF INT4 Q4_K: https://huggingface.co/WrythmAI/Alok-30B-GGUF/resolve/main/dflash-Alok-30B-INT4-Q4_K.gguf
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Imagen de mediciones de velocidad: assets/alok30b_gguf_dflash2.png (dentro del repositorio Hugging Face)

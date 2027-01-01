@@ -2,101 +2,102 @@
 
 ## Resumen
 
-Tamarillo/zeroshot-policy-guard-tiny-en es un modelo de clasificación zero-shot y NLI desarrollado por Tamarillo, orientado a guardrails de politicas y seguridad en IA. Esta construido sobre el encoder Ettin de 32 millones de parametros (jhu-clsp/ettin-encoder-32m), una arquitectura derivada de ModernBERT, y se publica bajo licencia Apache-2.0. Su funcion principal es evaluar si un texto (premisa) implica una etiqueta o politica arbitraria definida en tiempo de inferencia, sin necesidad de reentrenamiento.
+Tamarillo/zeroshot-policy-guard-tiny-en es un modelo encoder de clasificación zero-shot y NLI en inglés desarrollado por Tamarillo, entrenado a partir de jhu-clsp/ettin-encoder-32m (arquitectura ModernBERT). Con 32.031.746 parámetros, resuelve la clasificación de políticas, intenciones, temas y cláusulas NLI personalizadas sin necesidad de ajuste fino, usando una plantilla de hipótesis y la cabeza binaria entailment/not_entailment.
 
-El modelo resuelve el problema de clasificar intenciones, temas, clausulas NLI y politicas personalizadas en escenarios fuera de dominio con un footprint minimo, orientado a despliegues ligeros (incluido navegador mediante WASM). Soporta ventanas de hasta 3.584 tokens y se distribuye en safetensors y ONNX (FP32 y FP16), sin requerir `trust_remote_code`.
+El modelo está pensado para guardrails de seguridad de IA y clasificación de contenido en producción: se distribuye en safetensors y ONNX (FP32 de 128,4 MB y FP16 de 64,3 MB), sin `trust_remote_code`, y es compatible con transformers.js y ONNX Runtime en navegador y CPU. Su ventana de contexto de 3.584 tokens permite evaluar documentos largos (contratos, políticas internas, correos) en una sola pasada.
 
-Es relevante por su enfoque en evaluacion estrictamente OOD y por estar disenado como capa de policy guardrails para sistemas de IA, con un tamano de 32,0 millones de parametros que lo hace viable en CPU consumer y entornos edge.
+Es relevante ahora porque ocupa un nicho de "Browser WASM tier" con licencia Apache-2.0: baja latencia en CPU (9,5 ms declarados) y despliegue sin GPU, lo que lo hace apto para filtrado previo de peticiones, moderación en cliente y detección de intenciones en entornos con restricciones de cómputo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder tipo ModernBERT (base: Ettin encoder 32M) |
+| Arquitectura | Transformer encoder ModernBERT (base jhu-clsp/ettin-encoder-32m) |
 | Parametros totales | 32.031.746 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 3.584 tokens |
-| Tipos de cuantizacion | FP32, FP16 (artefactos ONNX); safetensors en precision de entrenamiento |
-| Idiomas soportados | Ingles (en); evaluacion con suite multilingue OOD XNLI-15 y SIB-200 |
+| Tipos de cuantizacion | FP32 y FP16 en ONNX; safetensors en precisión nativa; no se declaran GGUF ni INT8 |
+| Idiomas soportados | inglés (en); evaluación multilingüe declarada en SIB-200 y XNLI-15 como OOD |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors, ONNX (FP32 128,4 MB / FP16 64,3 MB) |
+| Formato de pesos | safetensors y ONNX (onnx/model.onnx, onnx/model_fp16.onnx) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un clasificador de secuencias (`AutoModelForSequenceClassification`) con dos etiquetas: `entailment` (indice 0) y `not_entailment` (indice 1). Se emplea en modo zero-shot aplicando una plantilla de hipotesis por etiqueta candidata (por ejemplo, "This text is about {}.") y aplicando softmax sobre la salida del par premisa-hipotesis. La base es el encoder Ettin de 32M, derivado de ModernBERT, con atencion tipo encoder y ventana efectiva de hasta 3.584 tokens. No se indica uso de decodificacion especulativa ni mecanismos de atencion lineal en la informacion disponible.
+El modelo parte de jhu-clsp/ettin-encoder-32m, un encoder ModernBERT de 32 millones de parámetros, y se formula como clasificación de secuencias con dos etiquetas (`id2label: {0: "entailment", 1: "not_entailment"}`). La inferencia zero-shot se construye emparejando la premisa con una hipótesis generada por plantilla (por ejemplo, "This text is about {}.") y aplicando softmax sobre el logit de entailment para cada etiqueta candidata; con `multi_label=True` y la plantilla adecuada el resultado coincide con el softmax binario independiente.
 
-La version v4 se entrena desde cero sobre la base canonica `jhu-clsp/ettin-encoder-32m`. Los datasets declarados incluyen `MoritzLaurer/synthetic_zeroshot_mixtral_v0.1`, `nyu-mll/multi_nli`, `alisawuffles/WANLI`, `lytang/C2D-and-D2C-MiniCheck`, `mteb/amazon_massive_intent`, `mteb/amazon_massive_scenario`, `ToxicityPrompts/PolyGuardMix`, `Tamarillo/multilingual-zeroshot-policy-2026` y `Tamarillo/multilingual-nli-clause-entailment-2026`. No se detalla el numero total de tokens ni si hubo RLHF o DPO; no obstante, el objetivo declarado es clasificacion por entailment, por lo que el entrenamiento se orienta a objetivos supervisados tipo NLI.
+Según la model card, la versión v4 se entrena desde cero sobre un conjunto de datasets que incluye MoritzLaurer/synthetic_zeroshot_mixtral_v0.1, nyu-mll/multi_nli, alisawuffles/WANLI, lytang/C2D-and-D2C-MiniCheck, mteb/amazon_massive_intent, mteb/amazon_massive_scenario, ToxicityPrompts/PolyGuardMix y los datasets propios Tamarillo/multilingual-zeroshot-policy-2026 y Tamarillo/multilingual-nli-clause-entailment-2026. No se declara el número de tokens de entrenamiento ni si hubo DPO o RLHF; al tratarse de un modelo discriminativo de clasificación, no aplica RLHF en el sentido de modelos generativos. El autor describe la evaluación como "Strictly Zero-Shot OOD Eval (v4 Clean-Room)".
 
 ## Capacidades
 
-- Clasificacion zero-shot de politicas, intenciones, temas y clausulas NLI definidas en tiempo de inferencia.
-- Clasificacion de entailment / not_entailment con dos etiquetas de salida.
-- Soporte de `pipeline("zero-shot-classification")` de transformers y ejecucion por ONNX Runtime sin PyTorch.
-- Ventana de contexto de hasta 3.584 tokens con truncado `only_first`.
-- Ejecucion en navegador via WASM y en CPU de bajo coste.
-- Multilenguaje parcial: aunque la lengua objetivo es ingles, se evalua en suites multilingues OOD (XNLI-15, SIB-200), con rendimiento limitado fuera de ingles.
-- No se declaran capacidades de generacion, razonamiento generativo, tool calling, agentes, vision ni audio.
+- Clasificación zero-shot de etiquetas arbitrarias personalizadas: políticas, intenciones, temas y categorías definidas por el usuario.
+- NLI (inferencia de lenguaje natural) a nivel de cláusula, orientada a verificación de contratos y políticas.
+- Clasificación multietiqueta mediante evaluación independiente por etiqueta (`multi_label=True`).
+- Ventana de 3.584 tokens, orientada a documentos largos como contratos o correos extensos.
+- Integración directa con Hugging Face `pipeline("zero-shot-classification")` y `AutoModelForSequenceClassification`.
+- Inferencia en ONNX Runtime (CPU), pure PyTorch y transformers.js para navegador (WASM).
+- Casos de guardrails y seguridad de IA (etiquetado `policy-guardrails`, `ai-security`).
+- No es un modelo generativo: no produce texto, ni tool calling, ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Guardrails de politicas de contenido en aplicaciones de IA: el modelo recibe un texto y una lista de politicas y devuelve probabilidades de incumplimiento, permitiendo bloquear o enrutar peticiones antes de invocar un LLM generativo.
-- Clasificacion de intenciones zero-shot en atencion al cliente: con 3.584 tokens de contexto, puede procesar transcripciones largas y asignar la intencion entre etiquetas arbitrarias (por ejemplo, para plataformas tipo Banking77 o CLINC-150).
-- Verificacion de consistencia en pipelines de datos: comprobar si un texto implica afirmaciones (NLI) y etiquetar entradas en tareas de validacion documental.
-- Moderacion de contenido y toxicidad: usando el entrenamiento sobre `PolyGuardMix` y sinteticos NLI, puede actuar como filtro previo en sistemas conversacionales.
-- Despliegue edge/browser en demos interactivas: por su tamano (32M) y artefactos ONNX (64,3 MB FP16), puede ejecutarse en navegador via WASM con latencias en CPU del orden de milisegundos.
-- Filtrado previo en sistemas de recuperacion o routing de documentos: clasificar si un documento pertenece a un dominio (AG News, SIB-200) en entornos con presupuesto computacional minimo.
-- Pre-filtro de jailbreaks y abusos en proxies de API: sus etiquetas tipo entailment pueden combinarse con heuristicas para disparar revisiones adicionales.
+- Clasificación de intenciones en atención al cliente: con 3.584 tokens de contexto y evaluación zero-shot, se etiquetan consultas entrantes (facturación, incidencias técnicas, fugas de credenciales) sin entrenar un clasificador específico; la model card muestra una consulta de facturación con probabilidad 0,9994 para "billing and invoice dispute".
+- Guardrails de entrada y salida en pipelines LLM: el modelo actúa como filtro previo que etiqueta solicitudes frente a un catálogo de políticas antiabuso (por ejemplo, intentos de extracción de credenciales o temas prohibidos) con latencia de milisegundos en CPU.
+- Moderación de contenido en el cliente (navegador): la distribución ONNX FP16 de 64,3 MB con transformers.js permite moderar texto en la propia página sin enviar datos a un servidor.
+- Detección de temas en flujos de correo o tickets: clasificación zero-shot de mensajes largos (newsletter, reclamaciones, documentación) en categorías definidas por el equipo, sin reentrenamiento.
+- Verificación de cláusulas contractuales (ContractNLI): comprobación preliminar de si un párrafo de contrato cumple o no una condición de política, útil como filtro de primera pasada antes de revisión humana.
+- Enrutado de documentos en pipelines de ingesta: asignación de un documento a uno de N departamentos o colas a partir de taxonomías cambiantes, sin mantener un modelo supervisado por cada taxonomía.
+- Filtración de contenido tóxico o sensible en plataformas con recursos limitados: inferencia en CPU o WASM sin GPU y licencia Apache-2.0 para uso comercial.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados) en evaluacion OOD v4 clean-room:
+Resultados declarados por el autor (OOD, estrictamente zero-shot, v4 Clean-Room). No constan re-evaluaciones por terceros (`verified: false`):
 
-| Benchmark | Metrica | Valor |
-|---|---|---|
-| OOD CLINC-150 (10-way intent, n=400) | Accuracy | 0,7300 |
-| OOD Banking77 intent (n=300) | Accuracy | 0,6467 |
-| OOD AG News topic (n=400) | Accuracy | 0,6650 |
-| OOD SIB-200 (15 idiomas, n=900) | Accuracy | 0,3011 |
-| OOD XNLI-15 (n=1.800) | Macro ROC-AUC | 0,6793 |
-| OOD XNLI-15 en ingles | ROC-AUC | 0,9187 |
-| OOD ContractNLI (n=400) | ROC-AUC | 0,6624 (Ent F1=0,0947) |
+| Suite | Metrica | Valor | Tamano de muestra |
+|---|---|---|---|
+| CLINC-150 | OOD 10-Way Intent Accuracy | 0,73 | n=400 |
+| Banking77 | OOD Intent Accuracy | 0,6467 | n=300 |
+| AG News | OOD Topic Accuracy | 0,665 | n=400 |
+| SIB-200 | OOD 15-Lang Topic Accuracy | 0,3011 | n=900 |
+| XNLI-15 | OOD Macro ROC-AUC | 0,6793 (EN=0,9187) | n=1.800 |
+| ContractNLI | OOD ROC-AUC | 0,6624 (Ent F1=0,0947) | n=400 |
 
-No se han publicado otros resultados de benchmarks en la informacion disponible.
+Datos operativos declarados en la model card: 9,5 ms en CPU a 64 hilos y 0,75 s con 2.048 hilos; `onnx/model.onnx` (FP32, 128,4 MB) muestra acuerdo 1,00000 y `max Δp = 0,00000` con PyTorch; `onnx/model_fp16.onnx` (64,3 MB) mantiene acuerdo 1,00000 con `max Δp = 0,00781`.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: viable. El autor reporta 9,5 ms por muestra en CPU con 64 hilos y 0,75 s con 2.048 tokens (artefacto ONNX FP32).
-- VRAM estimada para GPU: el modelo (32M parametros, ~128 MB FP32 / ~64 MB FP16) cabe con amplio margen en cualquier GPU consumer (RTX 3060, RTX 4090, etc.); no requiere VRAM significativa.
-- GPU recomendadas: no se especifican; el enfasis del proyecto es CPU y WASM.
-- Consumer GPU: si, cabe en cualquier GPU con mas de 1 GB de memoria.
-- Opciones de despliegue: ONNX Runtime (`onnx/model.onnx` FP32, `onnx/model_fp16.onnx` FP16), PyTorch `transformers` (paridad 1:1 con ONNX), pipeline `zero-shot-classification`, WASM en navegador. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un encoder de clasificacion).
-- Latencia/throughput: 9,5 ms @ 64 hilos en CPU (FP32, 64 tokens); 0,75 s para 2.048 tokens. Diferencia maxima de probabilidad entre FP32 y FP16: 0,00781.
+- VRAM: al ser un encoder de 32 M de parámetros, la inferencia cabe holgadamente en CPU; con pesos FP32 el consumo ronda los 128 MB de estado más activaciones (las activaciones dependen de la longitud de captura, hasta 3.584 tokens).
+- GPU recomendadas: no requiere GPU; funciona en cualquier GPU con soporte de PyTorch u ONNX Runtime GPU. No se publican referencias con A100, H100 o RTX 4090.
+- GPU consumer: cabe en cualquier RTX, GTX o incluso iGPU; también se ejecuta en CPU y en WASM en navegador.
+- Despliegue: ONNX Runtime (CPUExecutionProvider), PyTorch `transformers`, `pipeline("zero-shot-classification")`, transformers.js para WASM. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplica a un encoder de clasificación).
+- Latencia throughput: 9,5 ms por inferencia en CPU a 64 hilos y 0,75 s a 2.048 hilos según el autor; la latencia escala con la longitud de la premisa y con el número de etiquetas candidatas, porque requiere una pasada por etiqueta.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento declarado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Tamarillo/zeroshot-policy-guard-tiny-en | 32,0M | 3.584 | Encoder ModernBERT/Ettin | Apache-2.0 | HF + ONNX + WASM |
-| jhu-clsp/ettin-encoder-32m (base) | 32,0M | no disponible en esta ficha | Encoder | no disponible en esta ficha | HF |
-| MoritzLaurer/DeBERTa-v3-base-mnli (referencia NLI) | ~184M | no disponible en esta ficha | Encoder DeBERTa | no disponible en esta ficha | HF |
+| Tamarillo/zeroshot-policy-guard-tiny-en | 32,0 M | 3.584 | CLINC-150 0,73; Banking77 0,6467; XNLI-15 0,6793 | Apache-2.0 | HF, ONNX, wasm |
+| jhu-clsp/ettin-encoder-32m | ~32 M | 8.192 (base) | no disponible | Apache-2.0 | HF |
+| Modelos NLI tipo moritzlaurer/deberta-v3-xsmall-mnli | ~70 M | 512 | no disponible en esta ficha | MIT (según su model card) | HF |
 
-No se dispone en la informacion proporcionada de resultados comparativos de benchmarks frente a alternativas concretas. No disponible.
+Nota: para comparar con modelos zero-shot de mayor tamaño (DeBERTa-v3-base/large NLI) convendría revisar sus reportes específicos; en la información disponible no hay datos de esos modelos, así que la comparación numérica se limita al extracto anterior.
 
 ## Limitaciones y advertencias
 
-- Rendimiento fuera de ingles muy limitado: OOD SIB-200 cae a 0,3011 y XNLI-15 macro ROC-AUC a 0,6793, frente a 0,9187 en ingles.
-- Rendimiento bajo en tareas de contrato/entailment fino: ContractNLI ROC-AUC 0,6624 y Ent F1 0,0947, insuficiente para uso autonomo en revisiones contractuales.
-- Riesgo de alucinacion de etiquetas aun siendo un clasificador: probabilidades softmax pueden dar falsa confianza en etiquetas no relacionadas; se recomienda umbral y calibracion.
-- Sesgos desconocidos: no se publica analisis de sesgos en la informacion disponible.
-- Restricciones de licencia: Apache-2.0 permite uso comercial y modificacion sin obligaciones de reentrenamiento; conservar avisos de licencia.
-- Evaluaciones declaradas por el autor y marcadas como no verificadas; no debe asumirse equivalencia en dominios propios sin evaluacion previa.
-- Adecuado como guardrail complementario, no como unico mecanismo de seguridad.
-- La truncacion es `only_first`, por lo que premisas muy largas pueden perder informacion relevante.
+- Sesgos: no se documentan análisis de sesgo; el entrenamiento incluye datos de toxicidad y conjuntos sintéticos, lo que puede introducir sesgos de etiquetado en dominios sensibles.
+- Alucinación: no es un modelo generativo, por lo que no "alucina" texto, pero las probabilidades del softmax binario se reparten por etiqueta de forma independiente y pueden sobreestimar confianza cuando las etiquetas se solapan o son muy parecidas.
+- Multilingüe: aunque se evalúa en SIB-200 y XNLI-15 como OOD, los resultados son bajos (0,3011 y 0,6793; EN=0,9187 en XNLI-15); en producción debe usarse en inglés, el único idioma declarado.
+- Documentos > 3.584 tokens: el código de ejemplo usa `truncation="only_first"`, de modo que las partes posteriores de la premisa se descartan silenciosamente; hay que segmentar manualmente.
+- ContractNLI: ROC-AUC 0,6624 y Ent F1 0,0947 indican baja precisión en la detección de cláusulas, insuficiente para automatización total; conviene usarlo como filtro con revisión humana.
+- Rendimiento zero-shot muy OOD: CLINC-150 0,73 y Banking77 0,6467 son inferiores a clasificadores supervisados; menor fiabilidad cuanto más se alejen las etiquetas del dominio de entrenamiento.
+- Licencia Apache-2.0: uso comercial permitido con atribución; no se declaran restricciones adicionales.
+- Datos de benchmarks sin verificar (`verified: false`): conviene reproducir la evaluación antes de adoptarlo en producción.
+- Algunas capacidades del autor no constan en la ficha (por ejemplo, números exactos de tokens de entrenamiento o composición del dataset); deben considerarse no disponibles.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Tamarillo/zeroshot-policy-guard-tiny-en
-- Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Demo WASM: https://huggingface.co/spaces/Tamarillo/zeroshot-policy-guard-demo
-- Dataset: https://huggingface.co/datasets/Tamarillo/multilingual-zeroshot-policy-2026
+- Hugging Face: https://huggingface.co/Tamarillo/zeroshot-policy-guard-tiny-en
+- Dataset de entrenamiento: https://huggingface.co/datasets/Tamarillo/multilingual-zeroshot-policy-2026
+- Demo en navegador (WASM): https://huggingface.co/spaces/Tamarillo/zeroshot-policy-guard-demo
 - Modelo base: https://huggingface.co/jhu-clsp/ettin-encoder-32m
+- Licencia: https://www.apache.org/licenses/LICENSE-2.0
+- Búsqueda web: solo se han encontrado resultados sobre la fruta tamarillo sin relación con el modelo, por lo que no se incluyen.

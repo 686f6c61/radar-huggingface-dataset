@@ -1,0 +1,67 @@
+{
+  "schema": 2,
+  "id": "gear-productions/gear-comp-models",
+  "slug": "gear-productions-gear-comp-models",
+  "author": "gear-productions",
+  "url": "https://huggingface.co/gear-productions/gear-comp-models",
+  "created_at": "2026-12-07T10:54:47.000Z",
+  "updated_at": "2027-01-01T07:14:16.000Z",
+  "license": "see-each-folder",
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "onnx",
+  "languages": [],
+  "tags": [
+    "onnx",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 3468698600,
+  "storage_human": "3.5 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Traduction GEAR en français | Dictionnaire anglais-français | Reverso",
+      "url": "https://dictionnaire.reverso.net/anglais-francais/gear",
+      "snippet": "Traduction de \"gear\" en français : équipement, rapport, engrenage. Nom, verbe, signification, prononciation, expressions …"
+    },
+    {
+      "title": "Gear4music France | Instruments, Matériel & Logiciels de Musique",
+      "url": "https://www.gear4music.fr/fr/",
+      "snippet": "Le dernier cri des équipements et instruments de musique en ligne. Le magasin de musique Gear4music vend guitares, batteries, …"
+    },
+    {
+      "title": "gear - English-French Dictionary WordReference.com",
+      "url": "https://www.wordreference.com/enfr/gear",
+      "snippet": "Dans les listes : Top 2000 English words, the devil wears prada, cars, Suite... Synonymes : equipment, tackle, apparatus, …"
+    },
+    {
+      "title": "Gear - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Gear",
+      "snippet": "A harmonic gear or strain wave gear is a specialized gearing mechanism often used in industrial motion control, robotics and …"
+    },
+    {
+      "title": "Magasin de guitares - Gear4music",
+      "url": "https://www.gear4music.fr/fr/guitare",
+      "snippet": "La guitare figure parmi les instruments les plus joués, toutes générations confondues. Notre sélection complète de guitares …"
+    }
+  ]
+}

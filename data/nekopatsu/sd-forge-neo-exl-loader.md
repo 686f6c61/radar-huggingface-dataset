@@ -2,118 +2,90 @@
 
 ## Resumen
 
-`sd-forge-neo-EXL-Loader` es una extensión independiente para Stable Diffusion WebUI Forge - Neo, desarrollada por el usuario NekoPatsu, que permite cargar y ejecutar de forma nativa modelos cuantizados con ExLlamaV3 (EXL3) empaquetados como ficheros `.safetensors` con pesos `.trellis`. No es un modelo generativo en sí, sino una pieza de infraestructura de cuantización orientada a modelos de difusión (DiT y UNet), codificadores de texto y parches de codificador visual (VL). Su implementación se apoya en kernels EXL3 "bit-exact" escritos íntegramente en Triton, sin dependencias de compilador C++ ni de CUDA, y sin modificar el núcleo de Forge-Neo.
+`sd-forge-neo-EXL-Loader` es una extension independiente para Stable Diffusion WebUI Forge - Neo desarrollada por NekoPatsu que permite cargar y ejecutar de forma nativa modelos cuantizados con ExLlamaV3 (EXL3) empaquetados en archivos `.safetensors` con pesos `.trellis`. No es un modelo de lenguaje en si, sino el cargador que habilita la inferencia de modelos de difusion DiT/UNet, text encoders y parches de vision encoder (VL) cuantizados en formato EXL3 dentro de Forge-Neo, sin necesidad de editar el nucleo de Forge ni de compiladores C++/CUDA.
 
-La relevancia de esta extensión radica en que lleva la cuantización de precisión mixta tipo trellis, habitual en el ecosistema de modelos de lenguaje, al terreno de la generación de imágenes en Forge-Neo. Soporta todos los anchos de bits enteros de 1 a 8 y medios bits (1,5 / 2,5 / 3,5 bpw) en los tres codebooks de EXL3 (`mul1`, `mcg`, `3inst`), con una ruta de ejecución auto-adaptativa según la GPU: en GPUs con Tensor Cores INT8 aplica una GEMM INT8 con rotación de dominio y epílogo fusionado, y en GPUs más antiguas recurre a un kernel A16 fusionado de bloques 128×128. El autor reporta que la ruta por defecto supera en velocidad a la referencia en BF16 nativo.
+La pieza tecnica central son sus kernels EXL3 implementados integramente en Triton, con exactitud bit a bit frente a `exllamav3` oficial y un rendimiento de hasta 452 GB/s de ancho de banda DRAM (94 % del pico) en una RTX 4070 con GDDR6. Incluye tres modos de ejecucion configurables por CLI (`--exl3dit 1/2/3` y `--exl3te 1/2/3`) que permiten desde priorizar velocidad con tensor cores INT8 hasta forzar precision A16/FP32 por capa.
 
-La extensión cubre las 13 arquitecturas DiT/UNet de Forge-Neo (Anima, FLUX.1, FLUX.2, MOSS-Image, Krea-2, Qwen-Image, Qwen-Image 2.1, Z-Image, Lumina 2, Wan 2.1, Chroma, PiD y SDXL/SD) y varios codificadores de texto (Qwen3.5-9B, Qwen3, Qwen3-VL, Qwen2.5-VL, Gemma2-2B y T5/UMT5), además de mantener las tablas de embeddings en RAM de CPU para ahorrar VRAM.
+Es relevante ahora porque desbloquea en Forge-Neo un ecosistema creciente de modelos de difusion cuantizados a 1-8 bpw (Anima, FLUX.1, FLUX.2, MOSS-Image, Krea-2, Qwen-Image, Z-Image, entre otros) y text encoders Qwen3/Qwen3-VL/Gemma2/T5, con soporte completo de LoRA y convivencia sin conflictos con otros cargadores de cuantizacion del mismo autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Extensión de software para Forge-Neo; kernels Triton de descompresión EXL3 (trellis) y GEMM INT8/A16; no es un modelo con arquitectura propia |
-| Parametros totales | No aplica (carga modelos de terceros cuantizados en EXL3) |
-| Parametros activos | No aplica |
-| Longitud de contexto | No aplica como modelo; en codificadores de texto el autor reporta codificación de prompts con secuencias de 32, 64 y 128 tokens |
-| Tipos de cuantizacion | EXL3 trellis de 1 a 8 bpw enteros y 1,5 / 2,5 / 3,5 bpw fraccionarios; codebooks `mul1`, `mcg` y `3inst`; también soporta mezclas con BF16, INT8 y GGUF en un mismo modelo |
-| Idiomas soportados | No disponibles (la documentación está en inglés y chino simplificado) |
+| Arquitectura | Extension para Stable Diffusion WebUI Forge - Neo; kernels EXL3 en Triton puro (soporta DiT/UNet, text encoders y vision encoders) |
+| Parametros totales | No disponible (el cargador no tiene parametros propios; los modelos cargados varian desde 1.45 GiB hasta 8.98 GiB en disco segun el modelo) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | EXL3 trellis: enteros de 1 a 8 bpw y medios bits fraccionales 1.5 / 2.5 / 3.5 bpw; tres codebooks (`mul1`, `mcg`, `3inst`); modos de computo A8 (INT8 TC), A16/FP32 y WxA16/WxA32 |
+| Idiomas soportados | No disponible |
 | Licencia | No disponible |
-| Formato de pesos | `.safetensors` con pesos `.trellis` de ExLlamaV3 |
+| Formato de pesos | `.safetensors` con pesos `.trellis` (EXL3) |
 
 ## Arquitectura y entrenamiento
 
-La extensión no entrena modelos: implementa kernels de inferencia. El componente central es un conjunto de kernels Triton para descomprimir matrices trellis EXL3 y ejecutar la multiplicación. En GPUs con Tensor Cores INT8, la ruta por defecto aplica una rotación de dominio en el eje de activaciones (H128), desempaqueta en INT8 con la operación entera `((bsum - 509) >> 2)` en cuatro bloques coalescidos y lanza una única GEMM `mma.row.col` con epílogo fusionado `H128 * svh + bias` en registros. En GPUs sin Tensor Cores INT8, o forzando `--exla16`, se usa un kernel de super-bloque 128×128 que desempaqueta trellis y aplica dos rotaciones de Sylvester H128 en una sola pasada, con cuantización de activaciones desactivada (WxA16/WxA32).
+El repositorio contiene una extension de codigo, no un modelo entrenado, por lo que no hay datos de entrenamiento ni proceso de RLHF/DPO. Arquitectonicamente, la extension sustituye las operaciones lineales de Forge-Neo por una implementacion `ForgeOperationsEXL3` que ejecuta kernels EXL3 escritos integramente en Triton. Los kernels cubren todas las matrices trellis EXL3 enteras (1-8 bpw) y de medio bit fraccional (1.5/2.5/3.5 bpw) sobre los tres codebooks, con exactitud bit a bit verificada contra `exllamav3`.
 
-Para codificadores de texto y lotes pequeños (M entre 1 y 512, casos `adaln` y `cross_kv`), la extensión aplica la rotación H128 en el lado de las activaciones y evita mantener pesos FP16 persistentes en memoria. Las tablas de embeddings `embed_tokens` se mantienen en RAM de CPU y se decodifican al vuelo solo las filas correspondientes a los tokens del prompt activo. El autor también describe detección opcional de `exllamav3_ext`: si está instalado, acelera la descompresión trellis y la reconstrucción H128, pero no es una dependencia obligatoria. No se describe ningún proceso de entrenamiento, dataset ni ajuste por RLHF/DPO, porque no aplica.
+El sistema ofrece tres modos por CLI: el modo 1 ejecuta todas las capas `mul1` elegibles mediante tensor cores INT8 de dominio rotado con cuatro tiles y cero sesgo, alcanzando hasta 190 TOPS en RTX 4070 (1,27x mas rapido que BF16 nativo en Anima); el modo 2 (por defecto) aplica enrutado adaptativo entre INT8 TC y A16 puro sin reglas especificas por arquitectura, permitiendo sobrescribir mediante metadatos `int8_cutoff_bpw` y `a16_protect_layers_json`; el modo 3 fuerza kernel fusionado 128x128 en A16/FP32 en todas las capas, con fallback automatico a WxA16/WxA32 en GPUs sin tensor cores. Ademas implementa un camino rapido de alta precision para matrices pequenas (M pequena) con kernel fusionado de dos lanzamientos y `F.linear` de cuBLAS, y mantiene los `embed_tokens` grandes en RAM de CPU mediante un anillo de decodificacion bajo demanda.
 
 ## Capacidades
 
-- Carga nativa de modelos de difusión cuantizados en EXL3 en Forge-Neo, tanto DiT como UNet, con proxy de formas `meta` de 0 bytes en `huggingface_guess` para las 13 arquitecturas soportadas.
-- Soporte de codificadores de texto EXL3: Qwen3.5-9B (con parche VL de QKV separado y descarga perezosa a CPU), Qwen3 (0.6B, 4B, 8B), Qwen3-VL (4B, 8B), Qwen2.5-VL, Gemma2-2B y T5/UMT5.
-- Soporte de codificador visual (VL) mediante QKV separado con descarga perezosa a CPU, con 0 MB de VRAM en reposo.
-- Compatibilidad con LoRA: fuerza el modo LoRA online seguro en modelos `exl3`, evalúa LoRA estándar mediante un bypass en espacio de activaciones con `addmm_` sin asignaciones y recurre a la carga completa del peso para variantes exóticas (`DoRA`, `LoKr`, `LoHa`).
-- Convivencia sin conflictos con `sd-forge-neo-BetterOnlineQuant` y `sd-forge-neo-BetterGGUF` en cualquier orden de carga, mediante paso explícito de `ForgeOperationsEXL3`.
-- Autodetección de hardware por dispositivo y selección automática del backend más rápido verificado, con retroceso a WxA16/WxA32 en GPUs sin Tensor Cores INT8.
-- Instalación automática de Triton mediante `preload.py` e `install.py`.
-- No se documentan capacidades de razonamiento, tool calling, agentes, matemáticas ni generación de código, porque la extensión no es un modelo generativo de texto.
+- Carga de modelos de difusion DiT/UNet cuantizados en EXL3 en 13 arquitecturas de Forge-Neo: Anima, FLUX.1, FLUX.2, MOSS-Image, Krea-2, Qwen-Image, Qwen-Image 2.1, Z-Image, Lumina 2, Wan 2.1, Chroma, PiD y SDXL/SD.
+- Carga de text encoders cuantizados: Qwen3.5-9B (con parche VL de QKV separado y offload perezoso a CPU), Qwen3 (0.6B/4B/8B), Qwen3-VL (4B/8B), Qwen2.5-VL, Gemma2-2B y T5/UMT5.
+- Soporte de vision encoders (VL) mediante parches separados.
+- Soporte completo de LoRA, con modo online seguro forzado en modelos EXL3 y evaluacion mediante bypass en espacio de activaciones con `addmm_` fusionado; fallback a pesos completos para `DoRA`, `LoKr` y `LoHa`.
+- Convivencia sin conflictos con `sd-forge-neo-BetterOnlineQuant` y `sd-forge-neo-BetterGGUF` en cualquier orden de carga.
+- Instalacion automatica de Triton mediante `preload.py` e `install.py` con el flag `--triton`.
+- Compatibilidad con modelos mixtos BF16/INT8/GGUF (por ejemplo, Qwen3-0.6B combinado con EXL3 en `llm_adapter` de Anima).
+- Optimizacion de memoria: `embed_tokens` residentes en CPU (0 MB de VRAM GPU) con decodificacion de filas activas bajo demanda.
 
 ## Casos de uso
 
-- Generación de imágenes en Forge-Neo con modelos DiT/UNet cuantizados en EXL3: la extensión permite cargar checkpoints comprimidos con pesos trellis y ejecutarlos sin recompilar nada, reduciendo la VRAM residente del DiT de 3,73 GiB a 1,36 GiB en el caso medido por el autor.
-- Ejecución de modelos con mezcla de precisiones en un mismo fichero: los checkpoints que combinan BF16, INT8, GGUF y EXL3 (por ejemplo, Anima con Qwen3-0.6B mixto o `llm_adapter` en EXL3) se cargan sin editar el núcleo de Forge-Neo.
-- Inferencia en GPUs de gama media o antigua: en Turing (RTX 2060–2080 Ti) o en GPUs sin Tensor Cores INT8, la extensión detecta el hardware y activa la ruta A16 fusionada, manteniendo el modelo funcional sin dependencias de CUDA C++.
-- Codificación de prompts con codificadores de texto cuantizados: para Qwen3.5-9B a 3,09 bpw el autor reporta codificación de secuencias de 32, 64 y 128 tokens en 110 ms, 107 ms y 124 ms respectivamente, con 2,55 GiB de VRAM residente, lo que resulta adecuado para flujos interactivos de texto a imagen.
-- Despliegue de codificadores visuales (VL) con memoria limitada: el QKV separado con descarga perezosa a CPU deja 0 MB de VRAM del codificador visual en reposo, útil en entornos que alternan tareas de visión y difusión en la misma GPU.
-- Aplicación de LoRA sobre modelos EXL3 en producción: el bypass `addmm_` en espacio de activaciones permite aplicar LoRA estándar sin materializar pesos completos, con una pasada de validación reportada (`max_delta_err = 0.0076`), útil para servir múltiples adaptadores sobre un único checkpoint cuantizado.
-- Evaluación comparativa de cuantizaciones: la ruta `--exla16` permite comparar cuantización de activaciones frente a activaciones en precisión completa sobre el mismo checkpoint, con métricas de PSNR, MAE y similitud de latente reportadas por el autor.
+- Generacion de imagenes con difusion en GPUs de consumo: modelos Anima de 1,45-2,05 GiB en formato EXL3 Compact permiten ejecutar pipelines de texto a imagen en tarjetas con 8-12 GB de VRAM.
+- Modelos de difusion de gran tamano (Krea-2 12,8B en 6,78-8,98 GiB) en GPUs de 16-24 GB, donde la cuantizacion EXL3 reduce huella de memoria sin perdida bit a bit respecto a `exllamav3`.
+- Edicion y ajuste fino ligero con LoRA sobre modelos cuantizados EXL3 sin descomprimir a precision completa, gracias al bypass en espacio de activaciones.
+- Despliegue multi-arquitectura en un unico entorno Forge-Neo: un mismo cargador sirve Anima, FLUX, Qwen-Image, Z-Image, SDXL, etc., sin editar el nucleo de Forge.
+- Text encoders cuantizados en pipelines de difusion: Qwen3-VL o T5/UMT5 comprimidos reducen la VRAM del encoder mientras se mantiene fidelidad de prompt.
+- Convivencia de stacks de cuantizacion en produccion: entornos que mezclan modelos EXL3, GGUF y online quant sin conflictos ni reordenacion de carga.
+- Ejecucion en GPUs antiguas sin tensor cores: el modo 3 con fallback WxA16/WxA32 permite seguir usando modelos EXL3 en hardware legacy.
 
 ## Benchmarks y rendimiento
 
-Los datos siguientes provienen exclusivamente de las mediciones publicadas por el autor en la model card, realizadas en una RTX 4070.
-
-Modelo DiT `anima-turbo-v1.2b-WQ-EXL-Compact.safetensors` (1,453 GiB frente a 3,90 GiB en BF16), resolución 1024², 8 pasos:
-
-| Modo | Velocidad en caliente | VRAM residente del DiT | PSNR medio (6 semillas) | PSNR mínimo | MAE | Similitud de latente |
-|---|---|---|---|---|---|---|
-| Referencia BF16 (3,90 GiB) | 1,93 s/imagen | 3,73 GiB | — | — | — | — |
-| Por defecto (W8A8 INT8 TC + H128) | 1,60 s/imagen (1,20× BF16) | 1,36 GiB | 23,08 dB | 18,17 dB | 7,68 | 0,9699 |
-| `--exla16` (A16 fusionado 128×128) | 2,20 s/imagen (0,87× BF16) | 1,36 GiB | 22,75–23,20 dB | 18,27 dB | 7,13 | 0,9722 |
-
-Otros datos de rendimiento reportados para el DiT:
-
-- Desempaquetado INT8 en cuatro bloques: 452 GB/s.
-- Rotación `pre-H128` en una pasada: 499 GB/s.
-- GEMM INT8 `mma.row.col`: hasta 190 TOPS en RTX 4070, que el autor cifra en un 16 % más rápido que `exllamav3_ext.igemm_had_dequant` nativo en C++ CUDA.
-- Tiempo de carga en frío: 0,60 s, con 0 tensiones ausentes y 0 inesperadas en 452 capas DiT y 62 capas `llm_adapter`.
-- LoRA en vivo: PASS (`max_delta_err = 0.0076`).
-
-Codificador de texto y VL `Qwen3.5-9B-Uncensored-TE.WQEXL.safetensors` + TE-VL, a 3,09 bpw:
-
-| Metrica | Resultado |
-|---|---|
-| Tiempo de carga (TE + VL) | 0,09 s (0 ausentes / 0 inesperadas) |
-| VRAM residente / pico del codificador de texto | 2,55 GiB / 2,67 GiB (`embed_tokens` y `visual` en CPU) |
-| Codificación de prompt (sec. 32 / 64 / 128) | 110 ms / 107 ms / 124 ms (GatedDeltaNet rápido; 8,0× más rápido que `int-compact`) |
-| Fidelidad frente a BF16 (16 no vistas) | cos medio = 0,99002; cos mínimo = 0,98318; MAE = 0,20256 |
-
-No se han publicado resultados de benchmarks estándar de terceros (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card recoge mediciones internas de rendimiento del cargador: hasta 452 GB/s de ancho de banda DRAM (94 % del pico) en RTX 4070 con GDDR6, hasta 190 TOPS en INT8 TC en RTX 4070, 1,27x mas rapido que BF16 nativo en Anima en modo 1, y latencias por capa: `adaln` M=1 en 0,050 ms, `cross_kv` M=512 en 0,126 ms y TE qkv 4096x4096 en 0,375 ms.
 
 ## Requisitos de hardware
 
-- VRAM: en el caso medido por el autor con el DiT Anima cuantizado e INT8 TC, la VRAM residente del DiT es de 1,36 GiB frente a 3,73 GiB de la referencia BF16. Para el codificador de texto Qwen3.5-9B a 3,09 bpw con VL, la VRAM residente es de 2,55 GiB y el pico de 2,67 GiB.
-- GPUs recomendadas: el autor ha verificado la matriz de soporte para NVIDIA Blackwell, Hopper, Ada y Ampere (RTX 50/40/30, H100, A100) con la ruta Triton completa (desempaquetado, A16 fusionado 128×128 y Tensor Cores INT8 rotados). Para Turing (RTX 2060–2080 Ti, SM 7.5) la ruta INT8 TC no está marcada como disponible y se usa la ruta A16 auto-detectada.
-- GPU de consumo: sí cabe; los benchmarks completos se ejecutaron en una RTX 4070, y en un caso el modelo cuantizado ocupa 1,36 GiB de VRAM frente a 3,73 GiB en BF16.
-- Despliegue: la extensión se instala en Stable Diffusion WebUI Forge - Neo; requiere Triton, que `preload.py` e `install.py` pueden instalar automáticamente. No se documenta integración con vLLM, llama.cpp, Ollama ni TGI, porque no es un modelo de lenguaje.
-- Latencia y throughput: para el DiT Anima, 1,60 s/imagen en la ruta por defecto y 2,20 s/imagen con `--exla16` frente a 1,93 s/imagen en BF16 (RTX 4070, 1024², 8 pasos). Para el codificador de texto, 110–124 ms por prompt según longitud de secuencia.
-- Dependencias opcionales: si `exllamav3_ext` está presente en el entorno, la extensión lo detecta y acelera la descompresión trellis (0,027 ms) y la reconstrucción `reconstruct_had_slice` A16 (0,106 ms), sin ser obligatorio.
+- VRAM estimada: depende del modelo cuantizado cargado (1,45 GiB a 8,98 GiB en disco para los DiT listados); los text encoders y VL anaden VRAM segun su tamano (Qwen3.5-9B, Qwen3-VL 4B/8B, etc.).
+- GPU recomendadas: RTX 4070 (mediciones de referencia del autor), GPUs con tensor cores INT8 para modo 1 y 2; GPUs sin tensor cores usan fallback WxA16/WxA32 en modo 3.
+- Cabe en GPU de consumo: si, los modelos Anima Compact (1,45-2,05 GiB) y MOSS-Image (3,84 GiB) caben en GPUs de 8-12 GB; Krea-2 CompactPlus (8,98 GiB) requiere 12-16 GB o mas.
+- Opciones de despliegue: Stable Diffusion WebUI Forge - Neo con la extension instalada; instalacion de Triton via `preload.py` e `install.py` con `--triton`.
+- Latencia y throughput estimados: `adaln` M=1 en 0,050 ms, `cross_kv` M=512 en 0,126 ms, TE qkv 4096x4096 en 0,375 ms; hasta 452 GB/s DRAM y 190 TOPS INT8 TC en RTX 4070.
 
 ## Comparativa con modelos similares
 
-| Aspecto | sd-forge-neo-EXL-Loader | sd-forge-neo-BetterOnlineQuant | sd-forge-neo-BetterGGUF | exllamav3 nativo |
-|---|---|---|---|---|
-| Función | Cargar modelos EXL3 (trellis) en Forge-Neo | Cuantización online para Forge-Neo | Cargar modelos GGUF en Forge-Neo | Referencia EXL3 en C++/CUDA |
-| Formatos de peso | `.safetensors` con `.trellis` EXL3 | No disponible en la información | GGUF | EXL3 |
-| Dependencia de compilador C++/CUDA | No (Pure-Triton) | No disponible en la información | No disponible en la información | Sí |
-| Convivencia | Sí, con BetterOnlineQuant y BetterGGUF en cualquier orden | Sí, según el autor | Sí, según el autor | No aplica |
-| Soporte de LoRA en modelos EXL3 | Sí (bypass en activaciones y retroceso completo para DoRA/LoKr/LoHa) | No disponible en la información | No disponible en la información | No disponible en la información |
-| Rendimiento reportado | Hasta 190 TOPS en RTX 4070; 1,20× BF16 en el caso DiT medido | No disponible | No disponible | `igemm_had_dequant` nativo, citado como un 16 % más lento que la ruta Triton del autor |
-| Licencia | No disponible | No disponible | No disponible | No disponible |
+| Criterio | sd-forge-neo-EXL-Loader | sd-forge-neo-BetterOnlineQuant | sd-forge-neo-BetterGGUF |
+|---|---|---|---|
+| Funcion | Cargador EXL3 (ExLlamaV3) en Triton | Cuantizacion online en Forge-Neo | Cargador GGUF en Forge-Neo |
+| Formato de pesos | `.safetensors` + `.trellis` | Cuantizacion en carga | GGUF |
+| Compatibilidad | Convive con ambos | Convive con EXL3 | Convive con EXL3 |
+| Licencia | No disponible | No disponible | No disponible |
+
+No hay datos de benchmarks publicados que permitan comparar rendimiento numerico frente a cargadores alternativos.
 
 ## Limitaciones y advertencias
 
-- Los datos de rendimiento y fidelidad provienen únicamente del autor y de una sola GPU (RTX 4070); no hay evaluaciones independientes publicadas.
-- Las métricas de calidad de imagen reportadas (PSNR, MAE, similitud de latente) corresponden a un checkpoint concreto (`anima-turbo-v1.2b-WQ-EXL-Compact`) y no deben generalizarse a otros modelos o cuantizaciones.
-- La ruta por defecto cuantiza activaciones a INT8, lo que introduce una pérdida de fidelidad mensurable (23,08 dB de PSNR medio frente a la referencia BF16); para aplicaciones sensibles a la fidelidad numérica existe la ruta `--exla16`, a costa de velocidad (2,20 s/imagen frente a 1,60 s/imagen).
-- La licencia del repositorio no está disponible; no puede confirmarse el uso comercial de la extensión ni de los modelos cuantizados que se carguen con ella, que dependen de su propia licencia.
-- No es un modelo de lenguaje ni de propósito general: no aplican evaluaciones de sesgo, alucinación o capacidades de razonamiento. Los sesgos y limitaciones de calidad de imagen dependen del modelo de difusión subyacente.
-- El número de descargas registrado en la fecha de la ficha es 0 y el repositorio es muy reciente (creado el 2026-12-29), por lo que la madurez y el soporte a largo plazo no están contrastados.
-- El soporte completo con Tensor Cores INT8 se limita a GPUs NVIDIA Blackwell, Hopper, Ada y Ampere; en Turing u otras GPUs la ruta A16 es la disponible, con menor rendimiento en el caso medido.
-- El autor declara soporte para 13 arquitecturas DiT/UNet y varios codificadores de texto concretos; arquitecturas fuera de esa lista no están cubiertas por el proxy de formas `meta`.
+- Licencia no especificada en la informacion disponible: no se puede confirmar el uso comercial sin consultar el repositorio.
+- La extension depende de Triton y de Forge-Neo; no es portable a otros frontends (ComfyUI, A1111 clasico, Diffusers) segun la informacion disponible.
+- El rendimiento en modo 1 y 2 depende de tensor cores INT8; GPUs sin tensor cores caen al modo 3 con menor throughput.
+- El modo 2 usa heuristicas de proteccion (capas sensibles en A16) que pueden no ser optimas para arquitecturas no documentadas; existe la posibilidad de sobrescritura via metadatos.
+- El soporte LoRA completo cubre LoRA estandar; `DoRA`, `LoKr` y `LoHa` requieren fallback a pesos completos, con mayor consumo de memoria.
+- No se dispone de informacion sobre sesgos, riesgo de alucinacion ni limitaciones de idioma porque el repositorio no es un modelo linguistico entrenado.
+- La decodificacion de `embed_tokens` en CPU puede anadir latencia en prompts muy largos con vocabularios grandes.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/NekoPatsu/sd-forge-neo-EXL-Loader
-- Extensión relacionada `sd-forge-neo-BetterOnlineQuant`: https://huggingface.co/NekoPatsu/sd-forge-neo-BetterOnlineQuant
-- Extensión relacionada `sd-forge-neo-BetterGGUF`: https://huggingface.co/NekoPatsu/sd-forge-neo-BetterGGUF
-- Documentación en chino simplificado: `README_zh.md` dentro del mismo repositorio
+- Hugging Face: https://huggingface.co/NekoPatsu/sd-forge-neo-EXL-Loader
+- Repositorio relacionado (Anima Dynamic Quant): https://huggingface.co/NekoPatsu/Anima-Dynamic-Quant-ComfyUI
+- Repositorio relacionado (MOSS-Image Dynamic Quant): https://huggingface.co/NekoPatsu/MOSS-Image-Dynamic-Quant
+- Repositorio relacionado (Krea-2 Dynamic Quant): https://huggingface.co/NekoPatsu/Krea-2-Dynamic-Quant
+- Extension relacionada (BetterOnlineQuant): https://huggingface.co/NekoPatsu/sd-forge-neo-BetterOnlineQuant
+- Extension relacionada (BetterGGUF): https://huggingface.co/NekoPatsu/sd-forge-neo-BetterGGUF

@@ -5,7 +5,7 @@
   "author": "TreyPrograms",
   "url": "https://huggingface.co/TreyPrograms/Oscar-Pro-v1-GGUF",
   "created_at": "2026-12-21T00:50:07.000Z",
-  "updated_at": "2026-12-27T19:27:39.000Z",
+  "updated_at": "2026-12-31T09:27:28.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -23,7 +23,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 5922,
+  "downloads_30d": 5955,
   "trending_score": 0,
   "parameters": 2516756480,
   "parameters_human": "2.52B",

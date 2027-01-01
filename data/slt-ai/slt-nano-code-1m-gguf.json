@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "SLT-AI/SLT-NANO-CODE-1M-GGUF",
+  "slug": "slt-ai-slt-nano-code-1m-gguf",
+  "author": "SLT-AI",
+  "url": "https://huggingface.co/SLT-AI/SLT-NANO-CODE-1M-GGUF",
+  "created_at": "2026-12-31T16:31:28.000Z",
+  "updated_at": "2026-12-31T17:13:10.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "code"
+  ],
+  "tags": [
+    "gguf",
+    "llama.cpp",
+    "code-completion",
+    "python",
+    "slt",
+    "code",
+    "base_model:SLT-AI/SLT-NANO-CODE-1M",
+    "base_model:quantized:SLT-AI/SLT-NANO-CODE-1M",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 984864,
+  "parameters_human": "984864",
+  "storage_bytes": 6498688,
+  "storage_human": "6 MB",
+  "context_length": 512,
+  "base_model": "SLT-AI/SLT-NANO-CODE-1M",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,105 +2,125 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-STQ-Experimental es una cuantización experimental del modelo multimodal deepseek-ai/DeepSeek-V4.1-Flash-1214, publicada por el usuario florian862-art el 23 de diciembre de 2026. El paquete emplea el formato propietario Basalt (contenedor `.basalt` v2) y la técnica STQ con asignación de bits por experto, con una tasa media de 1,550 bpw en los expertos enrutados. Su objetivo es comprimir el modelo original hasta un pack activo de 109,4 GiB para que quepa en una única NVIDIA DGX Spark (GB10, 128 GB de memoria unificada) o en equipos de sobremesa con 96-128 GB de RAM y al menos 16 GB de VRAM dedicada.
+DeepSeek-V4.1-Flash-1214-STQ-Experimental es una cuantización extrema (formato STQ, variante PAIR1 v8, 1.550 bits por peso de media) del modelo multimodal DeepSeek-V4.1-Flash-1214, publicada por el usuario florian862-art el 23 de diciembre de 2026. El modelo base es una arquitectura Mixture-of-Experts (MoE) de DeepSeek con torre de visión y pipeline `image-text-to-text`, pensada para tareas de generación de texto multimodales en inglés y chino.
 
-El modelo es un transformer MoE multimodal (entrada imagen-texto) con backbone denso nativo en MXFP8/BF16 (8,32 GiB activos), expertos enrutados cuantizados entre 1,125 y 2,625 bpw, un borrador especulativo DSpark opcional (2,40 GiB activos) y una tabla Engram de 768 millones de filas en Q6_K (150,21 GiB) que se transmite desde NVMe. El repositorio ocupa 286,5 GB. La cuantización prioriza calidad en código, razonamiento, matemáticas y tool calling, sacrificando fidelidad en idiomas CJK y en trivia enciclopédica.
+El objetivo de este paquete es conseguir que el modelo completo quepa en una única NVIDIA DGX Spark con memoria unificada de 128 GB (unos 121,7 GiB visibles en Linux), o en un PC de escritorio con 96–128 GB de RAM y una GPU discreta de 16 GB o más. El autor declara un uso activo de 109,44 GiB con el modelo de borrador especulativo DSpark y 107,04 GiB sin él (`--spec 0`).
 
-Es relevante ahora porque demuestra que un modelo MoE de gran tamaño puede ejecutarse íntegramente en hardware de un solo nodo de escritorio con memoria unificada, con cifras verificadas por la comunidad (61,2 t/s en generación estructurada y 29,4 t/s en conversacional sobre GB10). No obstante, se trata de un experimento con solo 2 likes y 5.639 descargas, por lo que su madurez en producción está por confirmar.
+La relevancia del proyecto radica en que demuestra que es posible ejecutar un MoE multimodal de escala de cientos de miles de millones de parámetros en un solo nodo de memoria unificada, sin cluster, mediante cuantización agresiva por experto, decodificación especulativa y una tabla Engram de 768 millones de filas transmitida por streaming desde NVMe.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (image-text-to-text) con backbone denso MXFP8/BF16 |
-| Parámetros totales | No disponible (el repo ocupa 286,5 GB; 40 capas × 384 expertos enrutados según la model card) |
-| Parámetros activos | No disponible |
-| Longitud de contexto | No disponible (benchmark medido con `pp32768`, es decir, prompt de 32.768 tokens) |
-| Tipos de cuantización | STQ con asignación mixta por experto: 1,125 a 2,625 bpw (media 1,550 bpw); Q8_0 para el borrador DSpark; Q6_K para la tabla Engram; MXFP8/BF16 nativo en el backbone denso; BF16 en el proyector de visión |
-| Idiomas soportados | Inglés (en) y chino (zh) declarados; el autor indica fluidez adicional en alemán, español, francés, ruso, japonés y coreano a costa de mayor KLD |
+| Arquitectura | Transformer MoE (Mixture-of-Experts) multimodal, con torre de visión y proyecto `mmproj`; backbone denso nativo en MXFP8/BF16 |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible (el paquete documenta 40 capas × 384 expertos enrutados) |
+| Longitud de contexto | no disponible (se mencionan pruebas con contexto de 32.768 tokens: `pp32768`) |
+| Tipos de cuantización | STQ 1.550 bpw (PAIR1 v8) con asignación mixta por experto entre 1.125 y 2.625 bpw; backbone en MXFP8/BF16; borrador DSpark en Q8_0; tabla Engram en Q6_K |
+| Idiomas soportados | inglés y chino (etiquetados oficialmente); pruebas del autor mencionan fluidez en español, francés y ruso con mayor degradación |
 | Licencia | MIT |
-| Formato de pesos | `.basalt` v2 (formato propietario de la librería Basalt); no hay GGUF ni safetensors publicados |
+| Formato de pesos | Basalt (`.basalt`, librería `basalt`), no safetensors ni GGUF |
+| Pipeline | image-text-to-text |
+| Tamaño del repositorio | 286,5 GB |
+| Memoria activa | 109,44 GiB con DSpark; 107,04 GiB con `--spec 0` |
+| Modelo base | deepseek-ai/DeepSeek-V4.1-Flash-1214 |
+
+Desglose de memoria activa declarado por el autor:
+
+| Componente | RAM activa | Tamaño en disco | Notas |
+|---|---:|---:|---|
+| Backbone denso nativo MXFP8/BF16 | 8,32 GiB | 9,55 GiB | Atención, expertos compartidos, embeddings y `lm_head` sin cuantizar |
+| Expertos enrutados STQ 1.550 bpw (40 × 384) | 98,72 GiB | 98,72 GiB | Bitrate por experto entre 1.125 y 2.625 bpw |
+| Borrador especulativo DSpark Q8_0 (32/128 expertos) | 2,40 GiB | 7,41 GiB | Opcional; `--spec 0` lo elimina |
+| Proyector de visión BF16 (`mmproj`) | 0 GiB en reposo | 0,91 GiB | Se carga con `--vision dynamic` solo al codificar imagen |
+| Tabla Engram Q6_K (768 M filas) | 0 GiB | 150,21 GiB | Streaming desde NVMe mediante `--ple-io direct` |
+| Total | 109,44 GiB (107,04 GiB sin spec) | 286,5 GB | — |
 
 ## Arquitectura y entrenamiento
 
-La model card describe un transformer MoE con 40 capas y 384 expertos enrutados. El backbone denso (mecanismo de atención, expertos compartidos, embeddings y `lm_head`) se conserva en MXFP8/BF16 nativo (8,32 GiB). Los expertos enrutados se cuantizan con un esquema de asignación mixta por experto que, según el autor, desciende hasta 1,125 bpw en expertos de baja prioridad y sube a 2,625 bpw en los críticos, con una media aritmética de 1,5500 bpw. El autor señala explícitamente que la compresión uniforme a 1,55 bpw degradaba código y razonamiento de forma perceptible, de modo que el escalado selectivo es una decisión de diseño.
+El modelo subyacente es un Mixture-of-Experts multimodal de DeepSeek, con tour de visión y cabecera de proyección `mmproj` para la tarea image-text-to-text. La ficha del paquete identifica 40 capas de expertos enrutados con 384 expertos cada una, además de expertos compartidos, atención, embeddings y `lm_head` mantenidos en precisión nativa MXFP8/BF16. No se proporcionan datos sobre el número total de parámetros, el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO.
 
-El paquete incorpora además dos componentes auxiliares. El primero es un borrador especulativo DSpark cuantizado a Q8_0 (32 de 128 expertos), opcional y desactivable con `--spec 0`, que reduce el consumo activo de 109,44 GiB a 107,04 GiB. El segundo es una tabla Engram en Q6_K con 768 millones de filas que no se carga en RAM: se lee directamente desde SSD NVMe mediante la opción `--ple-io direct`. El proyector de visión está en BF16 y se activa dinámicamente solo durante la codificación de imágenes (`--vision dynamic`). El autor no documenta datos de entrenamiento (número de tokens, composición del dataset ni uso de RLHF/DPO) en la información disponible.
+La innovación técnica principal del paquete es la cuantización **STQ (PAIR1 v8)** con asignación de bits variable por experto: en lugar de comprimir todos los expertos de forma uniforme a 1,55 bpw, el autor reduce a 1,125 bpw los expertos considerados de baja prioridad (CJK, español, francés, ruso y trivia enciclopédica rara) y reserva entre 1,75 y 2,625 bpw para los expertos críticos en código, razonamiento, matemáticas y llamadas a herramientas. Se suma un borrador especulativo DSpark en Q8_0 (32 de 128 expertos) para acelerar la generación mediante decodificación especulativa, y una tabla Engram de 768 millones de filas en Q6_K que se transmite directamente desde SSD con `--ple-io direct`, sin ocupar RAM. La verificación de calidad se apoya en la herramienta Skalith, que el autor describe como auditoría local de KLD y deriva de logits en CPU.
 
 ## Capacidades
 
-- Generación de texto y razonamiento, con foco declarado en código, matemáticas, lógica y salida estructurada JSON.
-- Tool calling y function calling, con calidad de agente multi-turno preservada por la asignación selectiva de bits.
-- Entrada multimodal imagen-texto (pipeline `image-text-to-text`), con proyector de visión activable dinámicamente.
-- Decodificación especulativa opcional mediante borrador DSpark (32 de 128 expertos).
-- Multilingüismo declarado: inglés y chino como idiomas etiquetados; alemán, español, francés, ruso, japonés y coreano (CJK) reconocidos como comprimidos a nivel de expertos, con KLD superior al tier 1.750bpw-v2.
-- Contexto extensible hasta al menos 32.768 tokens de prompt (verificado en el benchmark `pp32768`).
+- Generación de texto multimodal: acepta imagen y texto como entrada y produce texto (pipeline `image-text-to-text`).
+- Razonamiento, matemáticas y lógica, con foco de preservación de precisión en este cuantizado.
+- Generación de código, con calidad reforzada mediante la asignación de mayor bitrate a los expertos correspondientes.
+- Llamada a herramientas y función en modo agéntico multi-turno.
+- Salida estructurada y generación de JSON.
+- Multilingüe: inglés y chino oficiales; el autor declara fluidez en español, francés y ruso, aunque con mayor KLD que la variante de 1.750 bpw.
+- Decodificación especulativa con borrador DSpark incluido (desactivable con `--spec 0`).
+- Visión dinámica: el proyector de visión se carga bajo demanda (0 GiB en reposo).
+- No se documentan capacidades de audio ni modo de pensamiento explícito («thinking»).
 
 ## Casos de uso
 
-- Asistencia de código en producción integrada en CI/CD: el modelo prioriza alta precisión en código y tool calling, lo que permite usarlo como generador de parches o revisión de diffs vía función llamada desde un pipeline, siempre que la inferencia discurra sobre una DGX Spark o un equipo con 96-128 GB de RAM.
-- Agentes multi-turno con herramientas: el borrador DSpark reduce la latencia de generación estructurada (61,2 t/s medidos) y la preservación de expertos de tool calling lo hace adecuado para flujos que encadenan varias llamadas a funciones y validación de JSON.
-- Corrección y generación de código sobre contextos largos (hasta 32.768 tokens de prompt): útil en tareas de refactorización de repositorios medianos, donde se cargan varios ficheros como contexto.
-- Prototipado en escritorio: un investigador con 96-128 GB de RAM y una GPU de 16 GB puede ejecutar el pack sin recurrir a GPU de centro de datos, a cambio de los tiempos de lectura de la tabla Engram desde NVMe.
-- Evaluación comparativa de cuantizaciones MoE: el repositorio documenta KLD por sector y sirve como referencia para experimentos reproducibles de asignación mixta de bits.
-- Razonamiento asistido con entrada de imagen: aunque el autor advierte del coste del código de visión, el proyector dinámico permite tareas de pregunta sobre capturas o diagramas en inglés y chino.
-- Asistencia técnica en inglés y alemán: el autor sitúa a estos idiomas entre los preservados, lo que cubre un segmento europeo sin recurrir a un modelo adicional.
+- Asistente de programación en local para estaciones de trabajo con 128 GB de memoria unificada: el paquete preserva con alta precisión los expertos de código y soporta tool calling, lo que permite integrarlo en flujos de edición y revisión de código sin salir del nodo.
+- Agente autónomo multi-paso con llamada a herramientas: el entrenamiento orientado a agentes y la salida JSON estructurada permiten orquestar pipelines que encadenan consultas, ejecución de comandos y verificación de resultados.
+- Análisis de documentos con imágenes en entornos sin conexión: al ser multimodal y ejecutarse en un DGX Spark o un PC de gama alta, es apto para extraer información de capturas, diagramas o páginas escaneadas en organismos con requisitos de privacidad.
+- Atención al cliente en inglés y chino en despliegue on-premise: la ventana observada de 32.768 tokens permite gestionar conversaciones multi-turno largas, aunque la ficha no confirma el máximo soportado.
+- Generación de documentación técnica y resúmenes estructurados: la preservación de precisión en inglés y alemán y la salida JSON lo hacen adecuado para pipelines de extracción de campos.
+- Razonamiento matemático y resolución de problemas en entornos educativos o de investigación: los expertos de matemáticas y lógica están en el grupo de mayor bitrate.
+- Prototipado de investigación sobre cuantización extrema: el paquete sirve como referencia reproducible para estudiar el impacto de la asignación por experto en calidad y en velocidad, con verificación KLD mediante Skalith.
 
 ## Benchmarks y rendimiento
 
-La model card publica mediciones de KLD y acierto Top-1 contra el tier STQ-1.750bpw-v2 (122,1 GiB activos) usando el mismo scorer y los mismos conjuntos de tokens. No hay resultados de MMLU, HumanEval, GSM8K ni HumanEval en la información disponible.
+El autor publica métricas de rendimiento de inferencia verificadas por la comunidad en una DGX Spark (GB10, 128 GB UMA) con el paquete de 109,4 GiB:
 
-| Sector evaluado | STQ-1.750bpw-v2 (122,1 GiB) | STQ-1.550bpw-Core (109,4 GiB) | Delta |
-|---|---|---|---|
-| Núcleo priorizado (84 convs, sin `multi`) | KLD 0,0647 / Top-1 93,41 % | KLD 0,0742 / Top-1 92,95 % | KLD 1,15× (25/96 convs mejoran al 1.750-v2) |
-| Panel multi-dominio completo (96 convs, 6 dominios) | KLD 0,0735 / Top-1 93,11 % | KLD 0,0923 / Top-1 92,35 % | KLD 1,25× |
+| Métrica | Valor | Condiciones |
+|---|---|---|
+| Ocupación de VRAM/UMA | 100,0 % (0,0 % de spill) | GB10, 128 GB UMA |
+| Prefill (`pp32768`) | 1.226 t/s | Contexto de 32.768 tokens |
+| Generación estructurada (`tg struct`) | 61,2 t/s (97,4 % de aceptación DSpark) | Con decodificación especulativa |
+| Generación conversacional (`tg conv`) | 29,4 t/s | — |
+| Puertas de calidad/estabilidad | 6/6 PASS | — |
 
-Rendimiento en inferencia sobre una única DGX Spark (GB10, 128 GB UMA), verificado por la comunidad:
-
-| Métrica | Valor |
-|---|---|
-| Ocupación de VRAM | 100,0 % (0,0 % de spill) |
-| Prompt processing `pp32768` | 1.226 t/s |
-| Generación estructurada (`tg struct`) | 61,2 t/s (97,4 % DSpark) |
-| Generación conversacional (`tg conv`) | 29,4 t/s |
-| Gates de calidad/estabilidad | 6/6 PASS |
+No se publican resultados de benchmarks académicos (MMLU, HumanEval, GSM8K) en la información disponible. El autor indica que este paquete ocupa el puesto número 1 en la categoría de 128 GB (1× Spark) de QuantMark, pero no se detallan las puntuaciones concretas.
 
 ## Requisitos de hardware
 
-- VRAM/RAM activa: 109,44 GiB con DSpark; 107,04 GiB con `--spec 0`.
-- Almacenamiento: 286,5 GB activos en disco (backbone 9,55 GiB, expertos 98,72 GiB, DSpark 7,41 GiB, proyector 0,91 GiB y tabla Engram 150,21 GiB).
-- GPU verificada: NVIDIA DGX Spark (GB10, 128 GB UMA). En equipos con 96-128 GB de RAM y GPU discreta de 16 GB+ también funciona según el autor, con la tabla Engram en NVMe.
-- GPU de centro de datos: no disponible.
-- Opciones de despliegue: exclusivamente la librería Basalt (builds desde `main` upstream o la siguiente release oficial); no se mencionan vLLM, llama.cpp, Ollama ni TGI, y el formato `.basalt` no es compatible con ellos.
-- Latencia y throughput: ver tabla de benchmarks (1.226 t/s en prompt de 32.768 tokens, 61,2 t/s estructurado, 29,4 t/s conversacional en GB10).
-- Requisito adicional: opción `--ple-io direct` para la lectura de la tabla Engram desde NVMe, y build de Basalt que soporte PAIR1 por debajo de 24 bits.
+- VRAM/memoria unificada estimada: 109,44 GiB activos con DSpark; 107,04 GiB con `--spec 0`. En disco, el repositorio ocupa 286,5 GB (la tabla Engram de 150,21 GiB se transmite desde SSD).
+- GPU recomendada: NVIDIA DGX Spark (GB10, 128 GB de memoria unificada), único hardware con verificación comunitaria declarada.
+- Equipos alternativos: PC de escritorio con 96–128 GB de RAM y GPU discreta de 16 GB o más; el autor señala que la variante de 1.750 bpw (122,1 GiB) queda ajustada en estos equipos.
+- GPU de consumo: cabe en configuraciones con 128 GB de RAM del sistema más GPU de 16 GB o superior; no se detalla el reparto entre RAM y VRAM.
+- Almacenamiento: se recomienda NVMe para el streaming directo de la tabla Engram (`--ple-io direct`).
+- Motor de inferencia: requiere Basalt `main` actualizado (o la siguiente release oficial); no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 1.226 t/s de prefill a 32.768 tokens, 61,2 t/s en generación estructurada y 29,4 t/s en conversacional, según las cifras del autor en GB10.
+- Visión: activable con `--vision dynamic`; el proyector `mmproj` ocupa 0,91 GB en disco y 0 GiB en reposo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Cuantización | Tamaño activo | Contexto | Calidad | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-STQ-Experimental | STQ 1,550 bpw (mixta por experto) | 109,44 GiB (107,04 sin spec) | ≥ 32.768 tokens de prompt | KLD 0,0742 núcleo / 0,0923 panel | MIT | Hugging Face, 5.639 descargas |
-| DeepSeek-V4.1-Flash-1214-STQ-Basalt (1.750bpw-v2) | STQ 1,750 bpw | 122,1 GiB | ≥ 32.768 tokens de prompt | KLD 0,0647 núcleo / 0,0735 panel | MIT | Hugging Face, tier principal del mismo autor |
-| DeepSeek-V4.1-Flash-1214-STQ-Basalt (2.250 / 2.750 / 3.250 bpw) | STQ 2,25-3,25 bpw | No disponible | No disponible | No disponible | MIT | Hugging Face, tiers superiores |
-| DeepSeek-V4.1-Flash-1214 original | No cuantizado (BF16/MXFP8) | No disponible | No disponible | Referencia | No disponible | No disponible |
+No se dispone de datos de modelos comparables en la información proporcionada. El autor menciona dos variantes del mismo modelo como referencia interna:
+
+| Modelo | Bitrate / memoria activa | Foco de precisión | Licencia |
+|---|---|---|---|
+| DeepSeek-V4.1-Flash-1214-STQ-Experimental (este paquete) | 1.550 bpw / 109,44 GiB | Código, agentes, razonamiento, inglés y alemán; CJK y otros idiomas comprimidos | MIT |
+| DeepSeek-V4.1-Flash-1214-STQ-Basalt (1.750 bpw-v2) | 1.750 bpw / 122,1 GiB | Mayor fidelidad multilingüe y CJK | MIT |
+| Variantes 2.250 / 2.750 / 3.250 bpw | No detallado | Mayor fidelidad general | MIT |
+
+No se incluyen comparaciones con otros modelos de la misma categoría (por ejemplo, otros MoE multimodales) porque la información disponible no las aporta.
 
 ## Limitaciones y advertencias
 
-- Cuantización experimental: el propio autor reconoce que el tier 1,550bpw introduce mayor KLD que el 1.750bpw-v2, y que solo 25 de las 96 conversaciones del panel mejoran respecto a ese tier.
-- Idiomas CJK (chino, japonés, coreano), español, francés y ruso deliberadamente comprimidos: aunque se mantienen fluidos, presentan mayor divergencia probabilística; no son adecuados para tareas sensibles en esos idiomas.
-- Trivia enciclopédica: los expertos de conocimiento de cola larga están entre los más comprimidos.
-- Dependencia de la librería Basalt: no hay convivencia con GGUF, safetensors ni motores estándar; exige un build concreto de `main` y soporte de PAIR1 sub-24, lo que limita la portabilidad.
-- Dependencia de NVMe: la tabla Engram (150,21 GiB) se lee bajo demanda desde SSD, por lo que la latencia puede degradarse con almacenamiento lento o saturado.
-- Riesgo de alucinación: no documentado; la cuantización con KLD superior a la del tier 1.750bpw incrementa la probabilidad de desviaciones en tareas de conocimiento abierto.
-- Madurez comunitaria baja: 2 likes y 5.639 descargas; no hay verificación independiente más allá de la reportada por el autor.
-- Licencia MIT declarada, pero el modelo base es de DeepSeek y sus términos de uso no se detallan en la información disponible; verificar las condiciones del modelo original antes de uso comercial.
-- El tamaño de contexto no está especificado; el máximo verificado en benchmark es de 32.768 tokens de prompt.
+- La cuantización a 1.550 bpw implica una degradación medible: el autor reconoce mayor KLD que en la variante de 1.750 bpw, especialmente en chino, japonés, coreano, español, francés y ruso, y en trivia enciclopédica poco frecuente.
+- Los idiomas oficialmente declarados en la ficha son solo inglés y chino; el uso en español debe validarse con pruebas propias antes de producción.
+- El paquete depende de una build concreta de Basalt `main`; versiones antiguas del motor no soportan bitrates inferiores a 24 en PAIR1 y fallarán al cargar.
+- El autor advierte explícitamente contra repacks de terceros no verificados o paquetes STQ con parches selectivos sin mediciones de KLD y deriva de logits, por riesgo de degradación silenciosa y de reducción de la aceptación del borrador especulativo.
+- La tabla Engram de 150,21 GiB se lee desde disco en streaming: el rendimiento depende de la velocidad del NVMe y de la configuración de `--ple-io direct`.
+- Riesgo de alucinación: no se publican evaluaciones de factualidad ni de tasas de alucinación para este cuantizado.
+- El tamaño del repositorio (286,5 GB) exige espacio en disco considerable además de la memoria activa.
+- Aunque la licencia del paquete es MIT, deben revisarse los términos del modelo base `deepseek-ai/DeepSeek-V4.1-Flash-1214` antes de un uso comercial.
+- No se documentan límites máximos de contexto ni comportamiento con prompts muy largos más allá de la prueba a 32.768 tokens.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/florian862-art/DeepSeek-V4.1-Flash-1214-STQ-Experimental
-- Repositorio principal STQ-Basalt: https://huggingface.co/florian862-art/DeepSeek-V4.1-Flash-1214-STQ-Basalt
+- Repositorio en Hugging Face: https://huggingface.co/florian862-art/DeepSeek-V4.1-Flash-1214-STQ-Experimental
+- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
+- Variante de mayor bitrate (STQ-Basalt): https://huggingface.co/florian862-art/DeepSeek-V4.1-Flash-1214-STQ-Basalt
+- Motor Basalt: https://github.com/jesdga95/basalt
+- Skalith (especificaciones y benchmarks): https://florian862-art.github.io/skalith/
+- Repositorio Skalith: https://github.com/florian862-art/skalith
 - Perfil del autor: https://huggingface.co/florian862-art
-- Librería Basalt: https://github.com/jesdga95/basalt
 - Licencia: https://huggingface.co/florian862-art/DGX-Spark-DeepSeek-V4.1-1214-STQ-Exp/blob/main/LICENSE
-- Apoyo al autor (Ko-fi): https://ko-fi.com/florian862art
+- Apoyo al autor: https://ko-fi.com/florian862art

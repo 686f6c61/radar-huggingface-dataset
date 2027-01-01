@@ -2,103 +2,99 @@
 
 ## Resumen
 
-ToolRank MiniLM es un checkpoint experimental de ajuste fino (fine-tune) del cross-encoder `cross-encoder/ms-marco-MiniLM-L6-v2`, publicado por el usuario Tash1209 en Hugging Face. Su propósito es investigar el enrutamiento de herramientas (tool routing): dados un enunciado de usuario y un catálogo de herramientas descritas en texto, el modelo puntúa la relevancia de cada candidata para ordenarlas antes de construir el contexto que consumirá un agente basado en LLM. No es un modelo fundacional nuevo ni un agente ejecutor de herramientas, sino un re-ranker ligero de 22,7 millones de parámetros.
+ToolRank MiniLM es un fine-tune experimental de un cross-encoder MiniLM orientado a la seleccion y ordenacion de herramientas (tool routing) en agentes basados en LLM. Lo publica el usuario Tash1209 en Hugging Face y parte de `cross-encoder/ms-marco-MiniLM-L6-v2`. El problema que aborda es concreto: cuando un agente tiene decenas de herramientas disponibles, la mayoria son irrelevantes para la peticion actual, y un modelo pequeno de relevancia puede ordenar nombres y descripciones de herramientas antes de construir el contexto del modelo principal.
 
-La relevancia es creciente en el contexto actual de agentes con acceso a decenas o cientos de tools, donde la selección previa de candidatos reduce el coste y el ruido en el prompt. La arquitectura es un transformer BERT de codificación cruzada (Cross-Encoder) con 512 posiciones de contexto nativas (el experimento trunca a 192 tokens). El entrenamiento se realizó íntegramente en CPU sobre el dataset `Tash1209/toolrank-pilot`, derivado de Glaive Function Calling v2.
+El checkpoint tiene 22.713.601 parametros y se distribuye en safetensors bajo licencia Apache-2.0, con un tamano de repositorio de 0,1 GB. Es un modelo solo en ingles, pensado para puntuar pares consulta-herramienta y devolver logits de relevancia no calibrados. El propio autor lo presenta como un experimento de investigacion, no como un componente listo para produccion.
 
-El autor es explícito sobre el alcance: es un experimento reproducible y documentado, con métricas comparativas frente a BM25, solapamiento léxico y embeddings MiniLM, y sin claim de disponibilidad para producción.
+Su relevancia actual es metodologica: publica una comparativa reproducible frente a recuperacion lexica, BM25 y embeddings MiniLM sobre 350 peticiones retenidas, con codigo, datos y predicciones congeladas. El resultado principal es que el cross-encoder afinado mejora la separacion de puntuaciones (AUROC 0,981 frente a 0,906 del cross-encoder sin afinar), pero un recuperador de embeddings sigue siendo mas rapido y ligeramente mejor en top-1.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo BERT (cross-encoder), basada en `cross-encoder/ms-marco-MiniLM-L6-v2` |
+| Arquitectura | Transformer tipo BERT (cross-encoder MiniLM-L6) |
 | Parametros totales | 22.713.601 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 512 tokens nativos del backbone; el experimento entrena y evalúa truncando a 192 tokens |
-| Tipos de cuantizacion | no disponible (no se publican variantes cuantizadas) |
-| Idiomas soportados | Inglés (`en`) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible como maximo del modelo; el entrenamiento y la inferencia de ejemplo usan max_length 192 |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; no se documentan cuantizaciones) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (repo de 0,1 GB) |
-| Pipeline | text-ranking |
-| Modelo base | cross-encoder/ms-marco-MiniLM-L6-v2 |
-| Librería | transformers (también tagged para Text Embeddings Inference y endpoints_compatible) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un cross-encoder BERT-MiniLM de 6 capas con 22.713.601 parámetros totales. Se carga como `AutoModelForSequenceClassification` y consume pares (consulta, herramienta) de forma conjunta, lo que permite una interacción token a token entre la intención del usuario y la descripción de la herramienta. Los logits resultantes son puntuaciones de relevancia **sin calibrar**, no probabilidades de confianza.
+El modelo es un cross-encoder basado en BERT de seis capas (MiniLM-L6), derivado de `cross-encoder/ms-marco-MiniLM-L6-v2`. Recibe la consulta y la descripcion de una herramienta como par y emite un unico logit de relevancia por par. No es un modelo generativo ni un agente de ejecucion de herramientas: solo puntua y ordena candidatas.
 
-El entrenamiento partió del checkpoint `cross-encoder/ms-marco-MiniLM-L6-v2` (commit `233902d2`) y se realizó sobre el dataset `Tash1209/toolrank-pilot`, con 1.506 pares de entrenamiento, 225 de validación y 350 de test (300 con herramienta relevante anotada y 50 de "no-match" construidos), más 36 grupos externos derivados de BFCL. Se muestrearon 7.314 pares consulta/herramienta por época (1.290 positivos y 6.024 negativos), con 16 candidatos por grupo. Hiperparámetros: 2 épocas, AdamW, lr 2e-5, weighted binary cross-entropy, batch 32, semilla 20261227, longitud máxima 192. La selección de epoch se hizo por recall@4 y MRR en validación, sin tuning sobre test. Todo el entrenamiento (incluyendo validación por época y scoring final) se ejecutó en CPU (Intel Core i5-12400F, 4 hilos PyTorch 2.10.0+cpu, Transformers 4.57.6), en 356,37 segundos. No se empleó GPU.
+El entrenamiento se hizo sobre el dataset ToolRank pilot (1.506 ejemplos de entrenamiento, 225 de validacion, 350 de test retenido y 36 grupos externos, con 16 candidatos por grupo), derivado de Glaive function calling v2 y de un subconjunto transformado de BFCL. Se muestrearon 7.314 pares consulta-herramienta por epoca (1.290 positivos y 6.024 negativos), durante dos epocas, con AdamW, learning rate 2e-5, entropia cruzada binaria ponderada, batch 32, semilla 20261227 y longitud maxima 192. La seleccion de checkpoint se hizo por recall@4 y MRR en validacion, sin ajuste sobre test. El entrenamiento completo, incluyendo validacion por epoca y puntuacion final, tardo 356,37 segundos en CPU (Intel Core i5-12400F, 4 hilos de PyTorch, Windows, Python 3.12.10, PyTorch 2.10.0+cpu, Transformers 4.57.6). No se declara entrenamiento en GPU.
 
 ## Capacidades
 
-- Ranking de relevancia de herramientas: dada una consulta en inglés y una lista de herramientas (nombre y descripción), devuelve puntuaciones que permiten ordenarlas y filtrar por un umbral.
-- Detección de ausencia de herramienta relevante: el modelo discrimina peticiones que no encajan con ninguna candidata (no-match), si bien con umbral de abstención poco calibrado (ver Limitaciones).
-- Re-ranking en pipelines de agentes: puede colocarse antes del prompt de un LLM para reducir el número de tools inyectadas en contexto.
-- Evaluación de agentes: el autor lo enmarca también como herramienta de evaluación (benchmark de calidad del routing de herramientas).
-- Procesamiento por lotes: apto para scoring batch en CPU sin requisitos de GPU.
-- Soporte de tool calling / function calling: **no** a nivel de ejecución; el modelo solo puntúa y ordena candidatas, no invoca herramientas.
-- Soporte de agentes multi-paso: no; la salida es una puntuación por par consulta/herramienta en un único paso de ranking.
-- Capacidades multilingües: no; entrenado y evaluado únicamente en inglés.
-- Capacidades especiales (thinking mode, visión, audio): no disponibles.
+- Puntuacion de relevancia entre una consulta en lenguaje natural y un par nombre-descripcion de herramienta.
+- Ordenacion (ranking) de un catalogo de herramientas candidatas para una peticion dada.
+- Recuperacion de top-k (el estudio reporta top-1 y top-4) sobre grupos de 16 candidatos.
+- Separacion de puntuaciones mediante logits, con AUROC de 0,981 en el conjunto retenido.
+- Umbral de abstencion opcional para peticiones sin herramienta relevante, calibrado experimentalmente en -7,303776264190674.
+- Soporte de inferencia por lotes con `AutoTokenizer` y `AutoModelForSequenceClassification` de Transformers.
+- Compatibilidad declarada con text-embeddings-inference y endpoints.
+- No soporta generacion de texto, tool calling, vision, audio ni razonamiento multi-paso: no es ese tipo de modelo.
 
 ## Casos de uso
 
-- Selección previa de herramientas en agentes LLM: antes de construir el prompt con las tools disponibles, se usa el modelo para ordenar un catálogo de decenas o cientos de herramientas y quedarse con las top-k (k=4 alcanza recall 100 % en el corpus de prueba). Es adecuado por su bajo coste (0,1 GB) y su buen rendimiento de ranking.
-- Enrutado de peticiones a APIs/servicios en backends de bajo recurso: al poderse ejecutar en CPU con inferencia por lotes en decenas de segundos por 350 consultas × 16 candidatas, encaja en entornos sin GPU.
-- Pre-filtrado en pipelines RAG de herramientas: combinado con un recuperador léxico (BM25) o denso (embeddings MiniLM), afina las candidatas finales antes de la reordenación completa.
-- Evaluación de calidad de catálogos de herramientas: el modelo puede usarse como referencia para medir si las descripciones de herramientas son lo bastante discriminantes para su agente (puntuaciones muy planas indican descripciones ambiguas).
-- Detección de intenciones fuera de catálogo: integrado con un umbral calibrado por dominio, permite rechazar peticiones cuando ninguna herramienta disponible encaja. El autor advierte que el umbral publicado (-7,303776264190674) fue calibrado con solo 14 ejemplos no-match y no debe copiarse tal cual.
-- Reproducción de experimentos de routing: el repo incluye `train.py`, `evidence/evaluation.json` y `evidence/predictions.json`, lo que permite re-ejecutar y auditar el ajuste fino en equipos sin GPU.
+- Enrutado previo de herramientas en agentes: antes de construir el prompt del modelo principal, se puntuan las 16 o mas herramientas candidatas y se pasan solo las mejores al contexto, reduciendo tokens y ruido. Es adecuado porque el modelo esta entrenado exactamente para pares consulta-herramienta en ingles.
+- Sistemas de agentes con catalogos grandes y homogeneos: cuando las descripciones de herramientas se parecen entre si, un cross-encoder capta interacciones consulta-herramienta que un recuperador lexico o BM25 no modela (BM25 logra 76,3% de top-1 frente al 97,0% del modelo).
+- Filtrado de seguridad y autorizacion previa: usar los logits como primera capa de cribado para descartar herramientas no relacionadas antes de aplicar politicas de permisos, aunque el autor advierte que no sustituye autorizacion ni revision humana.
+- Evaluacion de agentes y benchmarks internos: el modelo sirve como referencia de ranking en pruebas de recall@1, recall@4 y cobertura sobre conjuntos propios de peticiones y herramientas.
+- Experimentos de calibracion de umbrales de abstencion: el modelo expone logits no calibrados y un umbral documentado, util para estudiar el compromiso entre falsos positivos en peticiones sin coincidencia y cobertura de peticiones relevantes.
+- Reproduccion de investigacion: con `train.py`, el dataset companion y los modelos fijados por hash, se puede reproducir el experimento completo en CPU en menos de seis minutos, lo que facilita validar la metodologia antes de adaptarla a un dominio propio.
+- Prototipado de asistentes de solo lectura en ingles: el conjunto de datos se restringe a tareas benignas de solo lectura, por lo que encaja en demos y pruebas de concepto de asistentes de consulta.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre 350 consultas held-out (300 con herramienta relevante y 50 no-match) con 16 candidatas por grupo. Tiempos medidos en la misma máquina CPU (Intel Core i5-12400F, 4 hilos), en una única pasada batch; no representan latencia por consulta ni throughput multi-ejecución.
+Resultados publicados por el autor sobre 350 peticiones retenidas (300 con herramienta relevante anotada y 50 peticiones construidas sin coincidencia), 16 candidatos por grupo, en una misma maquina CPU:
 
-| Método | Top-1 recall | Top-4 recall | Falsos positivos no-match | Cobertura de positivas | AUROC | Tiempo batch |
+| Metodo | Recall top-1 | Recall top-4 | Falso positivo sin coincidencia | Cobertura de peticiones relevantes | AUROC | Tiempo de puntuacion por lote |
 |---|---:|---:|---:|---:|---:|---:|
-| Solapamiento léxico | 46,7 % | 73,7 % | 66 % | 84,3 % | 0,655 | 0,04 s |
-| BM25 | 76,3 % | 89,3 % | 8 % | 58,7 % | 0,790 | 0,04 s |
-| Embeddings MiniLM | 98,0 % | 100 % | 12 % | 95,3 % | 0,969 | 1,88 s |
-| Cross-encoder sin ajuste | 94,7 % | 98,0 % | 28 % | 87,3 % | 0,906 | 23,03 s |
-| ToolRank MiniLM (fine-tune) | 97,0 % | 100 % | 26 % | 99,3 % | 0,981 | 26,16 s |
+| Solapamiento lexico | 46,7% | 73,7% | 66% | 84,3% | 0,655 | 0,04 s |
+| BM25 | 76,3% | 89,3% | 8% | 58,7% | 0,790 | 0,04 s |
+| Embeddings MiniLM | 98,0% | 100% | 12% | 95,3% | 0,969 | 1,88 s |
+| Cross-encoder sin afinar | 94,7% | 98,0% | 28% | 87,3% | 0,906 | 23,03 s |
+| ToolRank MiniLM afinado | 97,0% | 100% | 26% | 99,3% | 0,981 | 26,16 s |
 
-Lectura del autor: el modelo ajustado mejora al cross-encoder base, pero un simple retriever de embeddings (`all-MiniLM-L6-v2`) sigue siendo el mejor valor por defecto en este corpus por ser mucho más rápido y ligeramente superior en top-1, con el mismo top-4 recall. ToolRank gana en separación de puntuaciones (AUROC) y en cobertura de positivas (99,3 % frente a 95,3 %), pero su umbral calibrado abstenía menos sobre no-match.
+El tiempo de puntuacion corresponde a una unica evaluacion por lotes de 350 peticiones x 16 candidatos en CPU, no a latencia por peticion ni a throughput multi-ejecucion. El recall de ranking ignora el umbral de abstencion; la cobertura es la fraccion de peticiones positivas aceptadas con ese umbral.
 
-Subconjunto externo: en un subconjunto benigno transformado de 36 casos BFCL múltiples, ambos cross-encoders obtuvieron top-4 recall de 35/36 (embeddings 36/36). El autor aclara que **no** es una puntuación oficial de BFCL y no contiene grupos negativos.
+En un subconjunto externo e independiente de 36 casos multiples de BFCL (benignos y transformados), ambos cross-encoders obtuvieron recall top-4 de 35/36, frente a 36/36 de los embeddings. El autor indica que no es una puntuacion oficial de BFCL.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo tiene 22,7 millones de parámetros (repo de 0,1 GB). En fp32 ocupa unos 90 MB de pesos; en fp16 unos 45 MB. A 192 tokens y batch moderado, la inferencia cabe comfortably en menos de 1 GB de VRAM junto con activaciones.
-- GPU recomendadas: no se requiere GPU. Cualquier GPU consumer (RTX 3060, RTX 4090, Apple Silicon con MPS) ejecuta el modelo sin problemas. El entrenamiento original se hizo en CPU, por lo que no hay referencias de GPU publicadas.
-- Cabe en cualquier consumer GPU y en CPU sin GPU. La máquina de referencia (i5-12400F, 4 hilos) puntuó 350 consultas × 16 candidatas en 26,16 s en modo batch.
-- Opciones de despliegue: `transformers` con `AutoModelForSequenceClassification`; los tags del repo (`text-embeddings-inference`, `endpoints_compatible`) indican compatibilidad con Text Embeddings Inference de Hugging Face y con Endpoints; cualquier stack de inferencia estándar BERT (ONNX Runtime, TorchScript) debería funcionar.
-- Latencia y throughput: no hay cifras de latencia por consulta publicadas. El tiempo de 26,16 s para 5.600 pares en batch de CPU implica en torno a 214 pares/s en esa configuración; no se ha medido con GPU ni single-request.
+- Inferencia en CPU viable: el experimento completo (entrenamiento, validacion y puntuacion) se ejecuto en un Intel Core i5-12400F con 4 hilos de PyTorch en 356,37 s.
+- VRAM estimada: no disponible en la informacion proporcionada; con 22,7 millones de parametros en fp32 los pesos ocupan aproximadamente 91 MB, por lo que cabe en cualquier GPU consumer, aunque no se publican mediciones de VRAM.
+- GPU recomendadas: no se especifican; por tamano, cualquier GPU consumer reciente (por ejemplo, RTX 3060 o superior) es suficiente, pero no hay datos de rendimiento en GPU.
+- Cabe en GPU consumer: si, por tamano de pesos; sin datos de latencia en GPU.
+- Opciones de despliegue: Transformers (`AutoTokenizer` y `AutoModelForSequenceClassification`), text-embeddings-inference y endpoints compatibles segun las etiquetas del Hub. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 26,16 s para puntuar 350 peticiones x 16 candidatos en CPU con el cross-encoder afinado; 23,03 s el cross-encoder sin afinar; 1,88 s los embeddings MiniLM. No hay cifras de latencia por peticion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Rendimiento en el corpus del autor (Top-4 / AUROC) | Disponibilidad |
-|---|---:|---:|---|---|---|
-| ToolRank MiniLM (este) | 22,7 M | 512 (192 usados) | Apache-2.0 | 100 % / 0,981 | HF (repo público) |
-| Cross-encoder base (ms-marco-MiniLM-L6-v2) | 22,7 M | 512 | Apache-2.0 | 98,0 % / 0,906 | HF (ampliamente usado) |
-| Embeddings MiniLM (all-MiniLM-L6-v2) | ~22,7 M | 512 (384 dim embedding) | Apache-2.0 | 100 % / 0,969 | HF (base de sentence-transformers) |
-| BM25 (recuperador léxico) | n/a (índice) | n/a | dependiente | 89,3 % / 0,790 | Librerías estándar (rank-bm25, Elasticsearch) |
-
-La comparativa relevante es interna al experimento (Tabla de Benchmarks). En top-1 el retriever de embeddings gana (98,0 % frente a 97,0 %), pero ToolRank gana en AUROC (0,981) y en cobertura con umbral (99,3 %). Frente a BM25 y solapamiento léxico, ToolRank es claramente superior en ranking de relevancia. No hay comparaciones publicadas con modelos de tool routing de mayor tamaño (p. ej. re-rankers basados en LLM) en la información disponible.
+| Modelo | Parametros | Contexto | Rendimiento en el estudio | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ToolRank MiniLM (este) | 22.713.601 | max_length 192 en entrenamiento e inferencia de ejemplo | Recall top-1 97,0%, top-4 100%, AUROC 0,981 | Apache-2.0 | Hugging Face, safetensors |
+| cross-encoder/ms-marco-MiniLM-L6-v2 (base sin afinar) | 22.713.601 | max_length 192 en el ejemplo del autor | Recall top-1 94,7%, top-4 98,0%, AUROC 0,906 | Apache-2.0 | Hugging Face |
+| sentence-transformers/all-MiniLM-L6-v2 (embeddings) | No disponible | No disponible | Recall top-1 98,0%, top-4 100%, AUROC 0,969 | Apache-2.0 | Hugging Face |
+| BM25 (baseline recuperacion) | No aplica | No aplica | Recall top-1 76,3%, top-4 89,3%, AUROC 0,790 | No disponible | Implementaciones multiples |
 
 ## Limitaciones y advertencias
 
-- **Alcance experimental, no producción**: el autor lo describe como "experimento", no como un modelo listo para producción ni un agente ejecutor de herramientas.
-- **Idioma**: solo inglés; no se ha evaluado en otros idiomas.
-- **Catálogos de herramientas pequeños y benignos**: los experimentos usan catálogos reducidos (16 candidatas por grupo) y tareas de solo lectura, sin casos adversarios ni catálogos reales grandes.
-- **Métricas de recall no miden seguridad de ejecución downstream**: el ranking correcto no garantiza que ejecutar la herramienta sea seguro; debe combinarse con autorización, validación de argumentos y revisión humana.
-- **Etiquetas débiles**: los positivos provienen de llamadas observadas en Glaive Function Calling v2, no de adjudicación independiente y exhaustiva.
-- **No-match construidos y umbral sin calibrar**: los umbrales publicados (-7,303776264190674) se ajustaron con solo 14 no-match en validación. El false positive no-match es 26 %; no debe trasladarse sin recalibración por dominio.
-- **Logits sin calibrar**: las salidas no son probabilidades; cualquier política que dependa de umbrales requiere calibración sobre datos propios.
-- **Riesgo de alucinación**: no aplica como generador (no produce texto); el riesgo está en que una puntuación errónea acepte una herramienta irrelevante.
-- **Sesgos**: no se han publicado análisis de sesgo. Al entrenarse sobre un dataset de llamadas de funciones (mayoritariamente escenarios técnicos en inglés), podría favorecer vocabulario técnico frente a descripciones coloquiales.
-- **Licencia**: Apache-2.0, permite uso comercial y modificación, con las obligaciones típicas (atribución, incluir la licencia). No hay restricciones específicas de uso publicadas.
-- **Reproducibilidad dependiente de entorno**: números en coma flotante pueden variar según OS, BLAS y hardware; los archivos de predicciones congelados son la referencia publicada.
+- Las etiquetas provienen de llamadas observadas y son debiles, no relevance adjudicada de forma exhaustiva e independiente.
+- Los casos sin coincidencia se construyeron de forma deliberada como holdouts de dominio, no de forma natural.
+- Los catalogos de candidatos son pequenos (16 por grupo), solo en ingles y restringidos a tareas benignas de solo lectura; los resultados no establecen rendimiento en entornos privados ni en tareas de escritura.
+- Los logits son puntuaciones de relevancia sin calibrar, no probabilidades de confianza. El umbral de abstencion documentado (-7,303776264190674) se calibro con solo 14 peticiones sin coincidencia en validacion y no debe copiarse a una politica de produccion sin calibracion de dominio.
+- El umbral acepta mas entradas sin coincidencia en comparacion con los embeddings MiniLM (26% frente a 12% de falsos positivos), lo que limita su uso como filtro de rechazo.
+- Un recuperador de embeddings fue mas rapido (1,88 s frente a 26,16 s) y ligeramente mejor en top-1 (98,0% frente a 97,0%) en este corpus.
+- No es un agente ni ejecuta herramientas; las mediciones no garantizan una ejecucion segura aguas abajo. El autor recomienda autorizacion de herramientas, validacion y revision humana independientes.
+- Compatible solo con ingles; no hay soporte multilingue documentado.
+- Lasmetricas de benchmark no son puntuaciones oficiales de BFCL.
+- El modelo es experimental y cuenta con 30 descargas y 0 likes en el momento de la consulta, sin evidencia de uso en produccion.
+- Diferencias de sistema operativo, implementacion BLAS o hardware pueden alterar los resultados en coma flotante; las predicciones congeladas son la referencia publicada.
 
 ## Enlaces
 
@@ -106,5 +102,4 @@ La comparativa relevante es interna al experimento (Tabla de Benchmarks). En top
 - Modelo base: https://huggingface.co/cross-encoder/ms-marco-MiniLM-L6-v2/tree/233902d25c440f23af6f7d6e94d2946bac0bee0a
 - Baseline de embeddings: https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/tree/1110a243fdf4706b3f48f1d95db1a4f5529b4d41
 - Dataset del experimento: https://huggingface.co/datasets/Tash1209/toolrank-pilot
-- Dataset de origen: https://huggingface.co/datasets/glaiveai/glaive-function-calling-v2/tree/e7f4b6456019f5d8bcb991ef0dd67d8ff23221ac
-- BFCL (Berkeley Function Calling Leaderboard): https://gorilla.cs.berkeley.edu/leaderboard.html
+- Dataset fuente: https://huggingface.co/datasets/glaiveai/glaive-function-calling-v2/tree/e7f4b6456019f5d8bcb991ef0dd67d8ff23221ac

@@ -2,98 +2,95 @@
 
 ## Resumen
 
-El repositorio `lark-anon-27/upworthy-suh-kl-qwen3-8b-lora` contiene un adaptador LoRA (Low-Rank Adaptation) entrenado sobre el modelo base Qwen3-8B-Base, publicado por el usuario lark-anon-27 bajo licencia CC BY 4.0. No se trata de un modelo completo, sino de un ajuste fino orientado a una tarea muy concreta: predecir qué titular de un test A/B de Upworthy recibió más clics. El adaptador implementa la linea base denominada "d" del trabajo de Suh et al. (ACL 2025), formulando la predicción como un problema de elección entre opciones A-H y ajustando las probabilidades del siguiente token mediante divergencia KL forward contra las cuotas de clics observadas.
+El modelo `lark-anon-27/upworthy-suh-kl-qwen3-8b-lora` es un adaptador LoRA entrenado sobre el modelo base Qwen/Qwen3-8B-Base para predecir qué titular de un test A/B de Upworthy recibió más clics. Lo desarrolla el usuario `lark-anon-27` como parte de un trabajo de investigación con fines académicos y de evaluación de metodologías de comparación de titulares. El adaptador implementa la línea base (denominada `d` en la model card) inspirada en Suh et al. (ACL 2025): todos los titulares de un experimento se presentan como opciones A-H en un prompt y las probabilidades del siguiente token de las letras de opción se ajustan mediante forward KL a las cuotas de clics observadas.
 
-El modelo resuelve un problema de investigación acotado: dado un conjunto de titulares probados sobre un mismo artículo, estimar cuál fue el más clikeado. Para ello se apoya en Qwen3-8B-Base, un transformer denso de 8 mil millones de parámetros, al que se le añaden tensores LoRA de rango 16 y escala 2.0 en todas las capas lineales de los 36 bloques. El adaptador se distribuye en formato safetensors compatible con mlx-lm (Apple Silicon), no como checkpoint PEFT, y ocupa aproximadamente 0.2 GB.
+El modelo resuelve un problema muy concreto: ordenar dos titulares de un mismo experimento según su probabilidad de recibir más clics. Con un conjunto de prueba de 2.892 pares de titulares, el adaptador consigue una precisión de 86,55% con un intervalo bootstrap del 95% de [85,27, 87,79]. No es un modelo de generación de titulares ni un predictor de tasa de clic calibrada, sino un modelo de ranking dentro de un mismo test.
 
-Su relevancia es fundamentalmente metodológica: sirve como referencia reproducible para comparar objetivos de entrenamiento (pair-level frente a count-level) en la predicción de clics sobre el Upworthy Research Archive. La comparación registrada entre ambos objetivos no alcanza significación estadística (diferencia de +0.90 puntos con intervalo que incluye cero), lo que convierte al adaptador en un artefacto de investigación más que en una herramienta de producción. Está pensado exclusivamente para uso investigador.
+Su relevancia ahora es metodológica: sirve como referencia reproducible para comparar objetivos de entrenamiento (pair-level frente a count-level) en la predicción de clics sobre datos públicos de Upworthy, y muestra que la diferencia registrada entre ambos objetivos (+0,90 puntos, intervalo que incluye cero) no permite afirmar superioridad del objetivo count-level. La arquitectura subyacente es la de Qwen3-8B-Base (transformer de 8.000 millones de parámetros, 36 bloques) con adaptadores LoRA de rango 16 y escala 2,0 en todas las capas lineales.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen3-8B-Base) con adaptador LoRA |
-| Parametros totales | 8 mil millones (modelo base); adaptador LoRA de rango 16 en todas las capas lineales de 36 bloques |
+| Arquitectura | Transformer (Qwen3-8B-Base) con adaptadores LoRA de rango 16 y escala 2,0 |
+| Parametros totales | 8B en el modelo base; adaptador LoRA con tensores en todas las capas lineales de los 36 bloques (tamaño de repo 0,2 GB) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del modelo base) |
-| Idiomas soportados | Ingles (unico idioma de los datos de entrenamiento) |
-| Licencia | CC BY 4.0 (adaptador y ficheros del repositorio); modelo base Qwen3-8B-Base bajo Apache 2.0 |
-| Formato de pesos | safetensors (tensores LoRA para mlx-lm, no PEFT) |
+| Longitud de contexto | No disponible en la información proporcionada |
+| Tipos de cuantizacion | No disponible; el adaptador está en safetensors en precisión completa del formato MLX |
+| Idiomas soportados | Inglés (entrenado solo con titulares de Upworthy en inglés) |
+| Licencia | CC BY 4.0 (adaptador); el modelo base Qwen3-8B-Base es Apache 2.0 |
+| Formato de pesos | `adapters.safetensors` (formato MLX, no PEFT); no apto para carga directa con librerías PEFT |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen3-8B-Base, un transformer denso de 8 mil millones de parámetros con 36 bloques. Los tensores LoRA cubren todas las capas lineales de esos 36 bloques con rango 16 y escala 2.0, y siguen la convención de nombres de `linear_to_lora_layers` de mlx-lm con prefijo `lm.`. El entrenamiento se realizó con MLX sobre Apple Silicon, y el repositorio incluye `args.json` y `TRAINING.txt` con los argumentos exactos y las versiones de paquetes.
+El adaptador se aplica sobre Qwen/Qwen3-8B-Base siguiendo la nomenclatura de `linear_to_lora_layers` de mlx-lm con prefijo `lm.`. Los tensores LoRA cubren todas las capas lineales de los 36 bloques, con rango 16 y escala 2,0. El entrenamiento se realizó con MLX en Apple silicon, según reflejan `args.json` y `TRAINING.txt`.
 
-La formulación del entrenamiento es la clave técnica: todos los titulares de un mismo experimento se presentan como opciones A-H en un prompt, y las probabilidades del siguiente token correspondientes a las letras de cada opción se ajustan a las cuotas de clics observadas mediante divergencia KL forward. La puntuación de un titular se calcula como la media, sobre órdenes de opciones rotados, de la log-probabilidad centrada de su letra. Los datos provienen del Upworthy Research Archive (Matias, Munger, Le Quere y Ebersole, 2021), bajo CC BY 4.0: se eliminaron los experimentos creados entre 2013-06-25 y 2014-01-10 (periodo de desequilibrio de aleatorización señalado en la corrección de 2024), se agruparon titulares que comparten imagen y artículo en una unidad de experimento, y se dividió por experimento con fecha de corte 2014-10-01: 7.537 unidades de entrenamiento (200 retenidas como desarrollo) y 4.407 de test. Los pares son parejas de titulares cuyas tasas de clic difieren con p < 0.05 (4.928 de entrenamiento, 2.892 de test). El ajuste se hizo únicamente sobre impresiones y clics sumados.
+El conjunto de entrenamiento procede del Upworthy Research Archive (Matias, Munger, Le Quere y Ebersole, 2021), con 32.487 experimentos. Se eliminaron los experimentos entre 2013-06-25 y 2014-01-10 por el periodo de desequilibrio de aleatorización señalado en la corrección de 2024. Los titulares que comparten una misma imagen y artículo se agrupan en una unidad de experimento, y las unidades se dividen por experimento con fecha de corte 2014-10-01: 7.537 unidades de entrenamiento (200 de ellas usadas también para seguir el progreso durante el entrenamiento) y 4.407 unidades de prueba. Los pares se forman a partir de titulares con tasas de clic significativamente distintas (p < 0,05): 4.928 pares de entrenamiento y 2.892 de prueba. El adaptador se ajustó solo con el texto de cada titular y las impresiones y clics de su fila, sin datos a nivel de lector.
+
+El objetivo de entrenamiento es forward KL entre la distribución de cuota de clics observada y las probabilidades del siguiente token de las letras de opción en un prompt con los titulares como opciones A-H. La puntuación de un titular es la media, sobre los órdenes de opciones rotados, de la probabilidad logarítmica centrada de su letra. No se usa información de audiencia.
 
 ## Capacidades
 
-- Predicción de clics relativos entre titulares de un mismo test A/B: asigna una puntuación a cada titular y permite ordenarlos.
-- Comparación por pares: dado un par de titulares del mismo experimento, determina cuál obtuvo más clics (accuracy retenida del 86,55%).
-- Formulación de elección entre opciones A-H mediante probabilidades del siguiente token.
-- Puntuación robusta a orden: la puntuación final promedia sobre órdenes de opciones rotados.
-- Reproducibilidad: scripts `score.py` (`pairs` y `units`) para recalcular métricas y comparar puntuaciones frescas con `unit_scores.json`.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
-- No tiene capacidades de visión, audio ni modo thinking.
-- Capacidad multilingüe: no disponible; entrenado solo con titulares en inglés.
+- Predicción de qué titular de un mismo test A/B recibió más clics (ranking a nivel de par).
+- Puntuación de titulares individuales mediante la media de la probabilidad logarítmica centrada de su letra sobre órdenes de opciones rotados.
+- Clasificación/ranking de titulares dentro de un mismo experimento, no entre experimentos distintos.
+- Comparación de objetivos de entrenamiento (pair-level frente a count-level) como herramienta de investigación.
+- Reproducción de métricas con `score.py pairs` y verificación de puntuaciones con `score.py units --base Qwen3-8B-Base`.
+- No soporta tool calling, agentes, visión, audio ni capacidades multilingües más allá del inglés de entrenamiento.
 
 ## Casos de uso
 
-- Investigación sobre objetivos de entrenamiento: comparar la linea base pair-level (este adaptador) con el objetivo count-level publicado junto a él, usando los ficheros de test para reproducir la diferencia de +0.90 puntos y su intervalo.
-- Reproducción de resultados académicos: recalcular la accuracy del 86,55% y su intervalo bootstrap del 95% [85,27, 87,79] a partir de `test_pair_predictions.jsonl` con `python score.py pairs`.
-- Estudio de sesgos en optimización de clics: analizar cómo un modelo ajustado a clics puede favorecer titulares sensacionalistas (apéndice F del paper) y documentar el fenómeno con datos del archivo Upworthy.
-- Docencia y experimentación con LoRA sobre mlx-lm: servir de ejemplo de adaptador de rango 16 con convención de nombres mlx-lm y escala 2.0, útil para quienes trabajan con MLX en Apple Silicon.
-- Validación de pipelines de puntuación: usar `score.py units --base Qwen/Qwen3-8B-Base` para verificar que la recarga del adaptador reproduce `unit_scores.json` y detectar desviaciones en el entorno.
-- Análisis de titulares en medios: ordenar titulares históricos de un mismo artículo según su propensión estimada al clic, siempre como ejercicio retrospectivo y no para decisiones editoriales reales.
+- Investigación sobre predicción de clics: comparar objetivos de entrenamiento (pair-level con forward KL frente a count-level con verosimilitud binomial) sobre el mismo conjunto de datos Upworthy y reproducir el intervalo bootstrap publicado.
+- Evaluación de titulares en experimentos A/B internos: puntuar pares de titulares candidatos antes de lanzar el test, usando la diferencia de scores como indicador de orden, siempre que se trate de titulares con imágenes y artículos como en Upworthy.
+- Auditoría metodológica de modelos de ranking de titulares: servir como línea base pública y reproducible frente a modelos propietarios de predicción de clics.
+- Estudio de sesgos en optimización de titulares: analizar, a partir de los scores, si el modelo favorece titulares sensacionalistas y documentar el riesgo de click-bait.
+- Docencia y formación: ejemplo práctico de ajuste LoRA sobre Qwen3-8B-Base con MLX y de evaluación con intervalos bootstrap.
+- Validación de infraestructura MLX en Apple silicon: reproducir el flujo completo (`adapters.safetensors`, `args.json`, `score.py`) para comprobar la portabilidad de adaptadores no PEFT.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado | Intervalo 95% |
-|---|---|---|
-| Accuracy por pares retenidos (objetivo pair-level, este adaptador) | 86,55% | [85,27, 87,79] |
-| Accuracy a nivel de conteo (objetivo count-level, modelo publicado junto a este) | 87,45% | [86,24, 88,62] |
-| Diferencia count-level menos pair-level | +0,90 puntos | [-0,17, +2,01] |
+| Metrica | Valor |
+|---|---|
+| Exactitud en pares retenidos (objetivo pair-level, forward KL) | 86,55% [85,27, 87,79] sobre 2.892 pares de prueba |
+| Objetivo count-level (referencia publicada en la misma model card) | 87,45% [86,24, 88,62] |
+| Diferencia pair-level frente a count-level | +0,90 puntos [-0,17, +2,01]; el intervalo incluye cero |
 
-La comparación registrada no alcanza el criterio de significación: el intervalo de la diferencia incluye cero. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- El adaptador ocupa aproximadamente 0,2 GB; requiere cargar el modelo base Qwen3-8B-Base (8 mil millones de parámetros) para funcionar.
-- VRAM estimada para el modelo base en FP16: en torno a 16 GB; en cuantización de 8 bits, alrededor de 8-9 GB; en 4 bits, alrededor de 5-6 GB (estimaciones orientativas, no publicadas por el autor).
-- GPU recomendadas: A100, H100 o GPUs con al menos 16 GB de VRAM para FP16. En consumer, RTX 4090 (24 GB) permite FP16; RTX 3090 (24 GB) también; GPUs de 8-12 GB requerirían cuantización.
-- El adaptador está preparado para mlx-lm sobre Apple Silicon, por lo que el despliegue natural es en Macs con memoria unificada suficiente (16 GB o más para FP16).
-- Opciones de despliegue: mlx-lm (soporte nativo del adaptador), y para el modelo base en otras plataformas, vLLM, llama.cpp, Ollama o TGI con conversión previa del adaptador a PEFT (no incluida).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; depende del modelo base Qwen3-8B-Base (8B) y del formato MLX.
+- GPU recomendadas para inferencia: Apple silicon (MLX) según el entrenamiento documentado; no hay datos para GPU NVIDIA.
+- Cabe en GPU de consumo: no disponible para GPU de consumo; el adaptador (0,2 GB) se ejecuta en Apple silicon.
+- Opciones de despliegue: mlx-lm (carga `adapters.safetensors` con `score.py units --base Qwen3-8B-Base`); no compatible con llama.cpp, Ollama, vLLM o TGI sin conversión previa.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este adaptador (Qwen3-8B-Base + LoRA) | 8B base + LoRA r16 | No disponible | Predicción de clics en titulares (pair-level) | CC BY 4.0 (adaptador); Apache 2.0 (base) | Hugging Face, mlx-lm |
-| Modelo count-level del mismo autor (mencionado en la model card) | 8B base + ajuste | No disponible | Predicción de clics (count-level, binomial) | No disponible | No disponible en la información proporcionada |
-| Qwen3-8B-Base sin ajustar | 8B | No disponible | Propósito general | Apache 2.0 | Hugging Face |
+| lark-anon-27/upworthy-suh-kl-qwen3-8b-lora | 8B base + LoRA | No disponible | 86,55% [85,27, 87,79] en 2.892 pares | CC BY 4.0 (adaptador) | Hugging Face |
+| Objetivo count-level (binomial) descrito en la misma model card | 8B base + LoRA | No disponible | 87,45% [86,24, 88,62] | CC BY 4.0 (según la model card) | No disponible (modelo publicado "a continuación") |
+| Modelo de referencia Suh et al. (ACL 2025) | No disponible | No disponible | No disponible | No disponible | Paper |
 
-No se dispone de información sobre otros adaptadores comparables de predicción de clics en titulares en la información proporcionada.
+No se han encontrado otros modelos comparables de ranking de titulares de Upworthy en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Entrenado con los tests de titulares de un único editor (Upworthy) entre 2013 y 2015; la generalización a otros medios o épocas no está validada.
-- Solo inglés; no se ha evaluado en otros idiomas.
+- Entrenado con los tests de titulares de un único editor (Upworthy) entre 2013 y 2015; probablemente no generaliza a otros dominios, épocas ni editores.
+- Solo inglés.
 - Las puntuaciones ordenan titulares dentro de un mismo test y no son tasas de clic calibradas.
-- Los clics no equivalen a beneficio para el lector; optimizar clics puede favorecer el click-bait (apéndice F del paper).
-- No debe usarse para decidir contenido para audiencias reales sin nuevos tests.
-- Es un adaptador LoRA, no un modelo completo: requiere Qwen3-8B-Base y no funciona de forma autónoma.
-- El formato es específico de mlx-lm (no es un checkpoint PEFT), lo que limita su uso fuera de MLX sin conversión.
-- La comparación registrada entre objetivos no alcanza significación estadística; no debe presentarse como superior al objetivo count-level.
-- Uso investigador; la licencia CC BY 4.0 exige atribución a los autores del archivo Upworthy y al adaptador.
-- Riesgo de alucinación y sesgos del modelo base no evaluados en esta ficha; no disponibles en la información proporcionada.
+- Los clics no equivalen a beneficio para el lector; optimizar los clics puede favorecer el click-bait.
+- No debe usarse para decidir contenido para audiencias reales sin nuevas pruebas.
+- Es un adaptador LoRA, no un modelo completo; requiere Qwen3-8B-Base (Apache 2.0) para funcionar.
+- El formato es MLX y no PEFT, por lo que no se puede cargar con herramientas estándar de adaptadores LoRA.
+- La diferencia de +0,90 puntos frente al objetivo count-level no es significativa (el intervalo incluye cero), así que no se cumple el criterio registrado de superioridad.
+- Uso de investigación; la model card lo indica explícitamente como "research use only".
+- La licencia CC BY 4.0 exige atribución al Upworthy Research Archive (Matias, Munger, Le Quere y Ebersole, 2021) y a la model card original.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/lark-anon-27/upworthy-suh-kl-qwen3-8b-lora
-- Modelo base Qwen3-8B-Base: https://huggingface.co/Qwen/Qwen3-8B-Base
+- Hugging Face: https://huggingface.co/lark-anon-27/upworthy-suh-kl-qwen3-8b-lora
 - Upworthy Research Archive: https://osf.io/jd64p/
 - Licencia CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
-- Paper de referencia: Suh et al., ACL 2025 (referenciado en la model card; enlace directo no disponible)
-- Artículo del archivo: Matias, Munger, Le Quere y Ebersole (2021), Scientific Data 8:195 (enlace directo no disponible)
+- Modelo base: Qwen/Qwen3-8B-Base (Apache 2.0)

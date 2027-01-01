@@ -2,105 +2,105 @@
 
 ## Resumen
 
-PM2-PMX16 on TinyStories (PM2-TS) es un modelo de lenguaje experimental desarrollado por el usuario de Hugging Face dimitarpg13 dentro de la familia SemSimula, un proyecto de investigación sobre modelos de lenguaje "conservativos" basados en mecánica lagrangiana que prescinden por completo del bloque de atención. El modelo sustituye el transformer clásico por una dinámica de segundo orden con potencial gaussiano anisótropo y dos pozos de modo de Poisson, integrada mediante el esquema BAOAB y evaluada en espacio de Fock con geometría riemanniana.
+semsimula-ladder-live-ts-d384-l2-none-norc-pm2-pmx16-sr2 es un modelo de lenguaje de investigación desarrollado por dimitarpg13 dentro de la familia "semsimula" (Semantic Simulation), una línea de trabajo que explora modelos de lenguaje conservativos basados en mecánica lagrangiana y potenciales escalares en lugar de la arquitectura transformer con atención. Este checkpoint concreto es la variante PM2-PMX16 de segunda generación de orden (second-order) entrenada sobre TinyStories, con 2 pozos de modo Poisson ("Poisson-mode wells") y 384 dimensiones ocultas en 2 capas, sin conexiones residuales ("norc").
 
-Se trata de un estudio de ablación de mecanismos pre-registrado (serie "first vs second order") cuyo objetivo es determinar si el núcleo conservativo necesita dinámica de segundo orden (velocidad e inercia) o si un gemelo de primer orden entrenado de forma idéntica rinde igual. El modelo tiene una anchura de 384 (d384), dos capas y se entrenó sobre 315,4 millones de tokens de TinyStories (19.250 pasos × 32 × 512), alcanzando una perplejidad de validación asentada de 4,99 a bloque 512.
+El modelo aborda una pregunta de investigación concreta: si el núcleo conservativo de Semantic Simulation necesita dinámica de segundo orden (velocidad e inercia) o si un modelo de primer orden entrenado de la misma forma rinde igual. PM2-TS logra una perplejidad de validación asentada de 4.99 en TinyStories (bloque 512), frente a 5.16 de su gemelo sin pozos (SO-TS), una mejora del 3.4%; su gemelo de primer orden (FO-b-PM2-TS) queda en 4.96, prácticamente a la par (−0.5%). Frente a un GPT-2 emparejado en tokens y esquema de entrenamiento (4.47), el modelo queda por detrás en perplejidad.
 
-Su relevancia es puramente investigadora: demuestra que los pozos de modo de Poisson mejoran la perplejidad un 3,4 % frente a la variante sin pozos (SO-TS, 5,16) y que su gemelo de primer orden (FO-b-PM2-TS, 4,96) está a la par (−0,5 %), lo que pone en duda la necesidad de la dinámica de segundo orden en este tipo de arquitecturas no transformer.
+Es relevante ahora porque forma parte de un estudio preregistrado ("ladder study") con presupuesto de tokens igualado (315.392.000 tokens exactos) y evaluación emparejada paso a paso, lo que permite comparaciones controladas entre variantes de arquitectura, orden dinámico y número de pozos. No es un modelo de producción: es un artefacto de investigación para estudiar alternativas no-transformer a los LLM.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No transformer, sin bloque de atención; núcleo conservativo lagrangiano con potencial gaussiano anisótropo, integrador BAOAB (segundo orden), pozos de modo de Poisson (2), geometría riemanniana con métrica de Jacobi, registros en espacio de Fock |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (entrenamiento con bloques de 512 tokens) |
+| Arquitectura | Modelo conservativo no-transformer sin bloque de atencion; dinamica lagrangiana de segundo orden con potencial gaussiano anisotropo, metricas de Jacobi y geodesicas riemannianas, integracion BAOAB (parflm), 2 pozos de modo Poisson |
+| Parametros totales | no disponible (d384, 2 capas; tamano del repo 0.3 GB) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (evaluado a bloque 512) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en |
-| Licencia | cc-by-4.0 |
-| Formato de pesos | PyTorch (biblioteca `pytorch`, tamaño del repo 0,3 GB; formato de fichero no disponible) |
+| Idiomas soportados | ingles (en) |
+| Licencia | CC-BY-4.0 |
+| Formato de pesos | no disponible (libreria: pytorch) |
 
 ## Arquitectura y entrenamiento
 
-El modelo pertenece a la tercera generación ("Gen 3") de la familia SemSimula y se describe como "conservative language model": modela la generación como una trayectoria regida por un potencial escalar en lugar de mediante atención. Incorpora dos pozos de modo de Poisson (PM2) con anchura de modos pmx16, un potencial gaussiano anisótropo y una métrica de Jacobi derivada de la geometría riemanniana, con decodificación sobre geodésicas riemannianas y muestreo tipo BAOAB. Es la variante de segundo orden (SO) del par; el gemelo de primer orden FO-b-PM2-TS se entrenó con el resto de ajustes idénticos.
+El modelo pertenece a la familia "semsimula" (conservative-language-model): en lugar de un transformer con bloques de atención, emplea un núcleo conservativo derivado de mecánica lagrangiana con un potencial escalar. Esta variante concreta (PM2-PMX16) incorpora 2 pozos de modo Poisson sobre un espacio de Fock, dinámica de segundo orden (con velocidad e inercia) y un potencial gaussiano anisotrópico, con integración mediante el esquema BAOAB. Las etiquetas indican "fully-conservative", "riemannian-geometry", "riemannian-geodesics" y "jacobi-metric". El sufijo "norc" indica ausencia de conexiones residuales y "sr2" corresponde a la generación de orden del estudio.
 
-El entrenamiento cubrió exactamente 315.392.000 tokens de `roneneldan/TinyStories` (19.250 pasos × batch 32 × bloque 512) en una sola sesión: el calendario WSD de la escalera durante 16.250 pasos y después 3.000 pasos a la tasa de aprendizaje mínima. Ambos gemelos parten del paso 0 con seed 0, por lo que las evaluaciones están emparejadas por paso (correlación 1,000). El estudio estaba pre-registrado en `First_vs_Second_Order_Series.md` (GitHub `dimitarpg13/semsimula-paper`, serie TS-K2): los pronósticos TS4 (>1 % de mejora frente a SO-TS) y TS2 (gemelo de primer orden dentro de ±2 %) se confirmaron. El registro de salud de la ejecución indica 0 disparos del watchdog, 0 capturas de picos y el monitor de fugas SCAF limpio en las 4 auditorías.
+El entrenamiento se realizó sobre TinyStories (dataset roneneldan/TinyStories) con exactamente 315.392.000 tokens (19.250 pasos × 32 × 512) en una sola sesión: esquema de learning rate WSD ("warmup-stable-decay") durante 16.250 pasos y después 3.000 pasos al learning rate mínimo, idéntico al de sus gemelos SO-TS y FO-TS. Tanto el modelo como su gemelo de primer orden parten del paso 0 con semilla 0, de modo que las evaluaciones están emparejadas en cada paso (correlación de cambios paso a paso de 1.000). No se menciona RLHF ni DPO. El tag "openwebtext" aparece en la taxonomía del autor, pero el entrenamiento de este checkpoint es sobre TinyStories.
 
 ## Capacidades
 
-- Generación de texto en inglés a nivel de cuentos infantiles (dominio TinyStories): el modelo se entrenó exclusivamente con esa distribución.
-- Razonamiento de secuencia corta dentro de bloques de 512 tokens; no se ha documentado capacidad de contexto largo.
-- No soporta tool calling ni function calling (no disponible en la información proporcionada).
-- No se documentan capacidades de agentes ni de razonamiento multi-paso.
-- Capacidades multilingües: limitadas al inglés (`en`).
-- Capacidad especial de investigación: el modelo está diseñado como brazo de ablación para comparar dinámica de segundo orden frente a primer orden y el efecto de los pozos de modo de Poisson.
+- Generación de texto en inglés (pipeline text-generation), orientada a historias cortas y sencillas al estilo TinyStories.
+- Modelo de lenguaje causal entrenado con objetivo de predicción de siguiente token (perplejidad como métrica principal).
+- No se documentan capacidades de razonamiento avanzado, matemáticas, código ni visión.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- Capacidad multilingüe: solo inglés.
+- Capacidad especial: núcleo conservativo con dinámica de segundo orden y pozos de modo Poisson; es un objeto de estudio para ablaciones de mecanismo ("mechanism-ablation", "ladder-study"), no un asistente generalista.
 
 ## Casos de uso
 
-- Investigación en arquitecturas sin atención: sirve como punto de comparación emparejado (mismos tokens, mismo calendario, mismo seed) frente a su gemelo de primer orden FO-b-PM2-TS y frente a SO-TS sin pozos, para medir la contribución de cada mecanismo.
-- Estudios de ablación reproducibles: el modelo permite replicar la hipótesis pre-registrada TS4 (los pozos mejoran >1 % la perplejidad) y TS2 (paridad con primer orden) con evaluación a bloque 512.
-- Experimentos con modelos físicos (energy-based/PDE-like): la decodificación por geodésicas y el integrador BAOAB permiten investigar el efecto de la métrica de Jacobi y el número de pozos de Poisson en la calidad del lenguaje.
-- Enseñanza e ingeniería de modelos alternativos: es un ejemplo funcional y pequeño (repo de 0,3 GB) de modelo de lenguaje generativo entrenado de cero sin transformers, útil para laboratorios que estudian dinámicas gravitacionales o conservativas aplicadas a texto.
-- Validación de hipótesis de escalado: al compartir calendario WSD con la serie de escalera ("ladder study"), puede integrarse en análisis de leyes de escala alternativas a los transformers.
-- Benchmark interno de perplejidad en TinyStories: como referencia de 4,99 en validación a bloque 512 (primeros 2M de tokens) frente al GPT-2 emparejado (4,47), sirve para calibrar qué coste de perplejidad impone este paradigma frente a un transformer estándar.
+- Investigación en arquitecturas alternativas al transformer: el modelo sirve como punto de comparación controlado (mismos tokens, mismo schedule, misma semilla) frente a su gemelo de primer orden FO-b-PM2-TS (4.96) y a SO-TS sin pozos (5.16) para medir el efecto de los pozos de modo Poisson y del orden dinámico.
+- Ablaciones de mecanismo reproducibles: al estar emparejado paso a paso con su gemelo (correlación 1.000), permite aislar el efecto de la dinámica de segundo orden sin confundirlo con diferencias de datos o de learning rate.
+- Estudio de modelos de lenguaje físicamente informados ("physics-informed"): útil para quienes investigan energy-based models y dinámicas conservativas aplicadas a generación de texto.
+- Generación de texto sintético simple en inglés para experimentos de juguete o validación de pipelines de entrenamiento, dado que TinyStories produce historias cortas y gramaticalmente sencillas.
+- Línea base en estudios de escalado de tokens: el autor publica variantes con 4× tokens (2.13B) en OpenWebText, por lo que este checkpoint (315M tokens) sirve como punto de la curva de escalado.
+- Docencia e ilustración de conceptos: mecánica lagrangiana, espacio de Fock, pozos de Poisson y geodesicas riemannianas aplicados a modelado de lenguaje, con un checkpoint pequeño (repo de 0.3 GB) fácil de inspeccionar.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (model-index, `verified: false`):
+Datos declarados por el autor (no verificados, `verified: false`) en la model card:
 
-| Modelo | Dataset / división | Métrica | Valor |
+| Modelo | Corpus / tokens | Orden | Perplejidad validacion (bloque 512) |
 |---|---|---:|---:|
-| PM2-TS (este modelo) | TinyStories, validation | Perplejidad a bloque 512, asentada (media de los últimos tres evals de 500 pasos) | **4,987** |
-| SO-TS (sin pozos, 2.º orden) | TinyStories, validation | Perplejidad asentada | 5,16 |
-| FO-b-TS (primer orden, sin pozos) | TinyStories, validation | Perplejidad asentada | 5,28 |
-| FO-b-PM2-TS (gemelo primer orden con pozos) | TinyStories, validation | Perplejidad asentada | 4,96 |
-| GPT-2 emparejado (mismos tokens y calendario) | TinyStories, validation | Perplejidad asentada | 4,47 |
+| PM2-TS (este modelo) | TinyStories / 315M | segundo | 4.99 (asentada; evals 18.000/18.500/19.000: 5.06, 4.94, 4.96; mejor 4.82 en paso 16.500) |
+| FO-b-PM2-TS | TinyStories / 315M | primero | 4.96 |
+| SO-TS (sin pozos) | TinyStories / 315M | segundo | 5.16 |
+| FO-TS (primer orden entre capas, sin pozos) | TinyStories / 315M | primero | 5.13 |
+| FO-b-TS (primer orden verdadero, sin pozos) | TinyStories / 315M | primero | 5.28 |
+| GPT-2 emparejado (mismos tokens y schedule) | TinyStories / 315M | transformer | 4.47 |
 
-Datos adicionales: las tres evaluaciones a pasos 18.000, 18.500 y 19.000 fueron 5,06, 4,94 y 4,96; el mejor valor fue 4,82 en el paso 16.500. El autor indica un jitter de ±0,06 entre evaluaciones consecutivas. Frente a SO-TS la mejora es del 3,4 %; frente a su gemelo de primer orden, −0,5 % (a la par); frente al GPT-2 emparejado, un 11,6 % peor. En la comparativa de la serie, sobre código Python el par equivalente da PM2-CODE 5,71 frente a FO-b-PM2-CODE 5,62 (−1,6 %).
+Notas del autor: las evaluaciones en TinyStories fluctúan unos ±0.06 entre evaluaciones consecutivas, por lo que debe leerse la media de tres evaluaciones. Frente a su gemelo de primer orden, PM2-TS queda un 0.5% por detrás (4.99 vs 4.96); frente a SO-TS sin pozos, un 3.4% por delante; frente al GPT-2 emparejado, un 11.6% por detrás. No se han publicado otros benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. El repositorio pesa 0,3 GB en precisión nativa de PyTorch, por lo que la inferencia cabe holgadamente en cualquier GPU de consumo moderna (≤ 8 GB) en fp32/fp16; con cuantización a 4-8 bits ocuparía mucho menos, aunque no se documentan recetas de cuantización.
-- GPU recomendadas: no se especifican; por tamaño (0,3 GB) es ejecutable en RTX 3060/4060, RTX 4090, A100 o H100. La arquitectura no transformer requiere un bucle de integración BAOAB personalizado, que suele ser intensivo en pasos y por tanto más dependiente de la latencia que de la memoria.
-- Cabe en GPU de consumo: sí, presumiblemente cualquier GPU con ≥ 2-4 GB de VRAM, aunque este dato no está confirmado por el autor.
-- Opciones de despliegue: la model card solo declara `library_name: pytorch` y pipeline `text-generation`; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI (al no ser un transformer convencional, estos motores probablemente no son compatibles sin adaptación).
-- Latencia y throughput: no disponibles. Al no haber bloque de atención, el cuello de botella sería el coste por paso de integración BAOAB multiplicado por la longitud de generación.
+- VRAM estimada para inferencia: no disponible en la documentación. El repositorio ocupa 0.3 GB, lo que sugiere un modelo pequeño (d384, 2 capas) que probablemente quepa en GPU de consumo, pero el dato no está confirmado.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible (por tamaño de repo, plausible en RTX 3060/4090, sin confirmar).
+- Opciones de despliegue: librería PyTorch; no se documenta soporte en vLLM, llama.cpp, Ollama ni TGI. El formato de pesos no está especificado.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Parámetros | Contexto | Perplejidad TinyStories (bloque 512) | Licencia | Disponibilidad |
-|---|---|---|---|---:|---|---|
-| **PM2-TS** (este modelo) | Lagrangiana 2.º orden, 2 pozos | no disponible | no disponible (entrenado a 512) | 4,99 | cc-by-4.0 | Hugging Face (461 descargas) |
-| FO-b-PM2-TS | Lagrangiana 1.er orden, 2 pozos | no disponible | no disponible | 4,96 | cc-by-4.0 | Hugging Face |
-| SO-TS | Lagrangiana 2.º orden, sin pozos | no disponible | no disponible | 5,16 | cc-by-4.0 | Hugging Face |
-| GPT-2 emparejado (d384) | Transformer | no disponible (d384) | no disponible | 4,47 | no disponible | Hugging Face |
+| Modelo | Parametros | Contexto | Perplejidad TinyStories (val, bloque 512) | Licencia | Disponibilidad |
+|---|---|---|---|---:|---|
+| PM2-TS (este modelo) | no disponible (d384, L2) | no disponible | 4.99 | CC-BY-4.0 | Hugging Face |
+| FO-b-PM2-TS (gemelo primer orden) | no disponible (d384, L2) | no disponible | 4.96 | CC-BY-4.0 (repo del autor) | Hugging Face |
+| SO-TS (sin pozos) | no disponible (d384, L2) | no disponible | 5.16 | CC-BY-4.0 (repo del autor) | Hugging Face |
+| GPT-2 emparejado (mismos tokens) | no disponible | no disponible | 4.47 | no disponible | Hugging Face (repo del autor) |
 
-Comparación cualitativa: los tres modelos SemSimula comparten corpus, presupuesto de tokens (315,4M) y calendario WSD, lo que hace que la comparación de perplejidad sea directamente atribuible a las diferencias de arquitectura (tipo de orden y presencia de pozos). El GPT-2 emparejado, con tokens y calendario equivalentes, alcanza 4,47, un 11,6 % mejor que este modelo, lo que muestra el coste actual del enfoque conservativo frente a la atención estándar.
+Dentro de la misma familia y con idéntico presupuesto de tokens, los pozos de modo Poisson mejoran la perplejidad (4.99 frente a 5.16 sin pozos), mientras que el orden dinámico (primero vs segundo) resulta prácticamente indistinguible en TinyStories (4.96 vs 4.99). El transformer emparejado sigue siendo claramente superior en perplejidad en este régimen de 315M tokens.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: entrenado únicamente con TinyStories (texto sintético de cuentos infantiles); no se ha evaluado ni se documenta comportamiento fuera de ese dominio.
-- Riesgo de alucinación: no evaluado en la información disponible; al ser un modelo de dominio estrecho, no debe usarse en aplicaciones de conocimiento del mundo.
-- Limitaciones de contexto e idioma: solo inglés; bloques de entrenamiento de 512 tokens; no se especifica ventana de contexto efectiva ni comportamiento con secuencias más largas.
-- Restricciones de licencia: `cc-by-4.0` exige atribución; no se documentan restricciones adicionales, pero el uso comercial no está avalado por evaluación alguna (el modelo es "research").
-- Caveat de producción: la model card etiqueta el modelo como investigación; la métrica de perplejidad declarada no está verificada (`verified: false`) y presenta jitter de ±0,06; la arquitectura requiere código PyTorch personalizado (bucle de integración BAOAB, decodificación geodésica) no compatible de forma estándar con motores de inferencia de transformers.
-- No hay datos de parámetros totales, cuantizaciones ni benchmarks de tareas generativas (no solo perplejidad), lo que impide dimensionar el despliegue en producción sin pruebas adicionales.
+- Es un artefacto de investigación ("research", "mechanism-ablation", "ladder-study"), no un modelo destinado a producción.
+- Solo inglés; entrenado exclusivamente en TinyStories, por lo que su dominio de generación está limitado a historias cortas y vocabulario sencillo.
+- Riesgo de alucinación y de generación incoherente fuera del dominio de TinyStories: no se han publicado evaluaciones en otros corpus.
+- Perplejidad inferior a la de un GPT-2 emparejado (4.99 vs 4.47), lo que indica que la arquitectura conservativa aún no iguala al transformer en este presupuesto.
+- Las métricas de benchmark están marcadas como no verificadas (`verified: false`) y presentan fluctuación de ±0.06 entre evaluaciones; conviene usar la media de tres evaluaciones.
+- Licencia CC-BY-4.0: permite uso comercial con atribución, pero el modelo no está diseñado ni validado para aplicaciones reales.
+- No se documentan cuantizaciones, formato de pesos, contexto máximo real ni requisitos de hardware, lo que dificulta su integración en pipelines estándar.
+- Los pozos de modo Poisson mejoran la perplejidad en este régimen, pero el efecto depende del número de tokens y de pozos (con 16 pozos y 2.13B tokens en OpenWebText el orden de los resultados se invierte), por lo que conclusiones generales exigen cautela.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dimitarpg13/semsimula-ladder-live-ts-d384-l2-none-norc-pm2-pmx16-sr2
-- Gemelo de primer orden (FO-b-PM2-TS): https://huggingface.co/dimitarpg13/semsimula-ladder-live-ts-d384-l2-none-norc-pm2-pmx16-sr2-fob
+- Gemelo de primer orden FO-b-PM2-TS: https://huggingface.co/dimitarpg13/semsimula-ladder-live-ts-d384-l2-none-norc-pm2-pmx16-sr2-fob
 - SO-TS (sin pozos): https://huggingface.co/dimitarpg13/semsimula-ladder-live-ts-d384-l2-none-norc-sr2
-- FO-TS (primer orden sin pozos): https://huggingface.co/dimitarpg13/semsimula-ladder-live-ts-d384-l2-none-norc-sr2-fo
+- FO-TS: https://huggingface.co/dimitarpg13/semsimula-ladder-live-ts-d384-l2-none-norc-sr2-fo
 - FO-b-TS: https://huggingface.co/dimitarpg13/semsimula-ladder-live-ts-d384-l2-none-norc-sr2-fob
-- Contraparte OpenWebText (PM2-PMX16): https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-pm2-pmx16-sr2
-- FO-b OpenWebText (PM2-PMX16): https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-pm2-pmx16-sr2-fob
-- SO-CODE: https://huggingface.co/dimitarpg13/semsimula-ladder-live-code-d384-l2-none-norc-sr2
-- FO-b-CODE: https://huggingface.co/dimitarpg13/semsimula-ladder-live-code-d384-l2-none-norc-sr2-fob
-- PM2-CODE: https://huggingface.co/dimitarpg13/semsimula-ladder-live-code-d384-l2-none-norc-pm2-pmx16-sr2
-- FO-b-PM2-CODE: https://huggingface.co/dimitarpg13/semsimula-ladder-live-code-d384-l2-none-norc-pm2-pmx16-sr2-fob
-- GPT-2 emparejado: https://huggingface.co/dimitarpg13/semsimula-ladder-ts-d384-gpt2-matched
-- Colección "first vs second order": https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-first-vs-second-order-6ad7681596d9a670c268b524
-- Notas de pre-registro (GitHub): https://github.com/dimitarpg13/semsimula-paper/blob/main/companion_notes/depth_ladder/First_vs_Second_Order_Series.md
+- Variante equivalente en OpenWebText (PM2-PMX16): https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-pm2-pmx16-sr2
+- GPT-2 emparejado en TinyStories: https://huggingface.co/dimitarpg13/semsimula-ladder-ts-d384-gpt2-matched
+- Colección "first-vs-second-order": https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-first-vs-second-order-6ad7681596d9a670c268b524
+- Variantes de código (SO-CODE / PM2-CODE): https://huggingface.co/dimitarpg13/semsimula-ladder-live-code-d384-l2-none-norc-sr2 y https://huggingface.co/dimitarpg13/semsimula-ladder-live-code-d384-l2-none-norc-pm2-pmx16-sr2
+- Variantes de 2.13B tokens (escalado): https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-sr2-2b y https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-pm16-pmx16-sr2-2b
 - Dataset TinyStories: https://huggingface.co/datasets/roneneldan/TinyStories

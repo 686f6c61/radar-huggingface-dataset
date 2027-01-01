@@ -1,108 +1,101 @@
 # ELEZIOR/MAGI-2-Omega-V1-INT8
 
 ## Resumen
+MAGI-2-Omega-V1-INT8 es una modificacion no oficial del modelo de generacion de video y audio MAGI-2 (orientado a text-to-video e image-to-video) publicado por ELEZIOR. Su aportacion principal es habilitar la ejecucion local del modelo completo (que el autor cifra en unos 482B parametros) repartiendolo en anillo entre cuatro NVIDIA DGX Spark, sin depender de la nube y sin que ninguna maquina aloje los pesos completos. El modelo base es `sand-ai/MAGI-2` y la cuantizacion INT8 procede de `mesmertech/MAGI-2-INT8-ConvRot`.
 
-MAGI-2 Omega V1 (INT8) es una distribucion no oficial del modelo audiovisual MAGI-2 de sand-ai, empaquetada como programa de inferencia distribuida para cuatro unidades NVIDIA DGX Spark. El objetivo es ejecutar el modelo completo de 482.000 millones de parametros en local (sin nube) repartiendo los expertos entre cuatro nodos, de modo que ningun Spark necesite alojar el modelo entero. El autor, ELEZIOR, no esta vinculado a los creadores de MAGI-2.
+Incluye dos modos de inferencia: "Quality" (16 pasos, metodo original, unos 14 minutos para un video de 5 s a 540p y 25 fps) y "Fast" (10 pasos con pasos de segundo orden, unos 9 minutos en la misma configuracion). La generacion es audiovisual: el video sale con pistas de audio generadas por el propio modelo. La cuantizacion INT8 se mide con desviaciones de 0,7-0,8 % en expertos frente a BF16, mientras que el 4-bit simple baja a 11-12 % de desviacion.
 
-Tecnicamente, el repositorio no contiene los pesos en si (486 GB), sino el codigo de orquestacion y un script `get_files.py` que descarga desde sus paginas originales los pesos INT8 de `mesmertech/MAGI-2-INT8-ConvRot` y las capas 0, 1, 38 y 39 en BF16 de `sand-ai/MAGI-2`. El modelo combina generacion de video y audio a partir de texto o de una imagen inicial, con una ventana de contexto no especificada y sin datos de idiomas publicados.
-
-Su relevancia practica es acotada pero concreta: demuestra que un modelo audiovisual MoE de casi medio billon de parametros puede correr en hardware de escritorio distribuido con cuantizacion INT8 a nivel de pesos y computo en BF16, con dos modos de muestreo (Quality de 16 pasos y Fast de 10 pasos con metodo de segundo orden) que producen videos de 5 segundos a 540p y 25 fps.
+Los pesos almacenados son INT8, pero todos los calculos se ejecutan en BF16 y las capas 0, 1, 38 y 39 se mantienen en BF16. La licencia es `magi-model-community-license`, restringida a uso no comercial, y el autor advierte explicitamente de que se trata de una modificacion no aprobada por los creadores originales de MAGI-2.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible de forma completa; el modelo base MAGI-2 emplea MoE con expertos, capas de atencion y decodificadores separados de texto y VAE |
-| Parametros totales | 482B (segun la model card del autor) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | INT8 en los pesos (0,7-0,8 % de desviacion en expertos frente a BF16), con capas 0, 1, 38 y 39 en BF16 y todos los calculos en BF16 |
-| Idiomas soportados | No disponibles (menciona lectura de texto mediante Qwen3.5-27B, sin lista de idiomas) |
-| Licencia | MAGI Model Community License Agreement (magi-model-community-license), uso solo no comercial |
-| Formato de pesos | Pesos INT8 y safetensors/BF16 descargados por separado por `get_files.py`; el repositorio en si no contiene pesos (0.0 GB) |
+| Arquitectura | modelo de difusion audiovisual (video + audio) con capa de expertos en modo MoE; detalles internos no disponibles |
+| Parametros totales | 482B (segun el autor) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (el pipeline recibe captions de texto) |
+| Tipos de cuantizacion | INT8 (pesos almacenados) con calculo en BF16; capas 0, 1, 38 y 39 en BF16 |
+| Idiomas soportados | no disponible |
+| Licencia | magi-model-community-license (uso no comercial) |
+| Formato de pesos | no disponible en el repo; los pesos se descargan externamente via `get_files.py` desde `mesmertech/MAGI-2-INT8-ConvRot` y `sand-ai/MAGI-2` |
 
 ## Arquitectura y entrenamiento
+El modelo original es un generador audiovisual de MAGI-2: produce video y audio sincronizados a partir de texto (text-to-video) o de una imagen inicial (image-to-video). Segun la model card, los expertos representan el 96 % de los parametros, con capas de atencion en el tramo intermedio y una primera capa con mayor sensibilidad a la cuantizacion (1,75 % de desviacion en INT8 frente al 24 % en 4-bit), motivo por el cual las capas 0, 1, 38 y 39 se mantienen en BF16. La arquitectura interna (tipo de bloque, atencion, decodificadores) no se detalla en la informacion proporcionada.
 
-El modelo base MAGI-2 es un sistema de generacion audiovisual multimodal con modulo de lectura de texto (Qwen3.5-27B), decodificadores turbo (MAGI-2 TurboVAED) y dos VAE de audio y video (EAR VAE y Wan2.2 VAE). La modificacion Omega V1 introduce dos modos de inferencia: Quality, con los 16 pasos originales de los creadores, y Fast, con 10 pasos mediante un metodo de segundo orden, ademas del modo `int8` puro sin capas BF16 adicionales. No se detalla la composicion del dataset de entrenamiento ni si hubo etapas de RLHF o DPO.
-
-La innovacion tecnica principal es la distribucion en anillo sobre cuatro DGX Spark: cada nodo guarda un cuarto de los expertos (117 GB) mas una parte compartida, mantiene 40 GB en memoria y lee el resto desde SSD mientras la GPU trabaja. Los nodos intercambian datos directamente por cables de 200 Gb/s sin switch. El autor reporta que, en una prueba con un modelo pequeno, el reparto entre cuatro nodos produjo el mismo resultado que sin reparto, y que los errores medidos frente a los pesos BF16 oficiales son de 0,7-0,8 % en expertos y 0,9-1,75 % en el resto (por lo que las dos primeras y las dos ultimas capas se mantienen en BF16).
+El pipeline utiliza un lector de texto Qwen3.5-27B y decodificadores MAGI-2 TurboVAED, EAR VAE y Wan2.2 VAE. El entrenamiento original se baso en captions largos y estructurados; no se proporcionan cifras de tokens, mezcla del dataset ni existencia de RLHF/DPO. La modificacion de Omega anade dos aspectos: cuantizacion INT8 con calculo BF16 y ejecucion distribuida en anillo de cuatro DGX Spark (cada Spark mantiene 117 GB de expertos, unos 40 GB en memoria y el resto se lee desde SSD mientras la GPU trabaja; la comunicacion entre nodos usa cable de 200 Gb/s en un anillo sin switch).
 
 ## Capacidades
-
-- Generacion de video a partir de texto (text-to-video) con salida de 5 segundos a 540p y 25 fps, con audio sincronizado.
-- Generacion de video a partir de una imagen inicial (image-to-video) con `--image`, probado a 12,5 fps.
-- Generacion de audio conjunta al video.
-- Dos modos de muestreo: Quality (16 pasos) y Fast (10 pasos, segundo orden).
-- Control de aspecto (`--aspect 16:9` listado como opcion, aunque solo probado en 9:16) y de fps (`--fps 12.5`).
-- Inferencia distribuida en anillo entre cuatro nodos sin necesidad de switch.
-- Integracion con planificacion de recursos: `busy_ports` y `busy_programs` para ceder los Spark a otros trabajos.
-- No se documenta soporte de tool calling, agentes, razonamiento multi-paso ni modos de pensamiento.
+- Generacion de video a partir de texto (text-to-video) con audio sincronizado generado por el modelo.
+- Generacion de video a partir de una imagen inicial (image-to-video).
+- Generacion y sincronizacion de audio junto al video.
+- Dos modos de inferencia: Quality (16 pasos) y Fast (10 pasos con metodo de segundo orden).
+- Modo adicional `int8` (modelo INT8 sin capas BF16 de la modificacion).
+- Ejecucion distribuida en cuatro DGX Spark en anillo sin switch.
+- Integracion con ComfyUI mediante el nodo `ComfyUI-MAGI2-Omega`.
+- Parametrizacion de aspect ratio (`--aspect 16:9`), fps (`--fps 12.5`) y longitud (hasta 5 s en las pruebas del autor).
+- Compatibilidad con captions largos y estructurados, recomendados por el autor frente a prompts cortos.
+- Enrutado y gestion de cola en los nodos (`busy_ports`, `busy_programs` en `ring.json`).
 
 ## Casos de uso
-
-- Generacion de clips audiovisuales cortos para prototipado creativo: sirve para producir videos de 5 segundos con sonido a partir de un caption detallado, si se dispone de los cuatro DGX Spark en anillo.
-- Probar variantes de prompt y semilla en local sin enviar texto a servicios externos, ya que el programa no transmite el prompt a terceros.
-- Investigacion sobre cuantizacion INT8 de modelos MoE de gran escala: el repositorio documenta la desviacion medida por tipo de capa (0,7-0,8 % en expertos, 11-12 % en 4 bits) como referencia reproducible.
-- Estudio de inferencia distribuida en anillo sobre interconexion de 200 Gb/s: util para evaluar el diseno de pipelines de expertos sharded sin switch.
-- Generacion de imagen a video para animar una primera imagen fija (`--image`) en tareas de storyboard o animatic a 12,5 fps.
-- Evaluacion de metodos de muestreo de segundo orden (modo Fast) frente a los pasos originales (modo Quality) comparando ambos con el mismo caption y semilla.
-- Integracion en flujos compartidos de investigacion donde la GPU se cede a ComfyUI u otros programas mediante `busy_ports` y `busy_programs`.
+- Generacion local de clips audiovisuales corporativos: crear piezas de 5 s a 540p con audio integrado sin enviar prompts a terceros, porque el programa no transmite el texto a servicios externos.
+- Prototipado de anuncios o cabeceras para produccion audiovisual: usar el modo Quality (16 pasos) para obtener mayor fidelidad cuando el tiempo por clip (unos 14 min) es aceptable en lote.
+- Iteracion rapida creativa: usar el modo Fast (10 pasos, unos 9 minutos) para explorar variantes de una misma caption y semilla antes de elegir la toma final.
+- Animacion de ilustraciones a partir de una imagen fija (image-to-video): apropiado para convertir una portada o concept art en un plano con movimiento y ambientacion sonora.
+- Flujos de post-produccion en ComfyUI: integrar el nodo `ComfyUI-MAGI2-Omega` en una cadena existente para generar clips que se mezclan o encadenan con otros nodos, sin salir de la interfaz.
+- Laboratorios e investigacion sobre inferencia distribuida: el reparto en anillo de cuatro DGX Spark con SSDs locales y red de 200 Gb/s sirve como banco de pruebas para estudiar mecanismos de sharding de modelos MoE de cientos de miles de millones de parametros.
+- Demostraciones de generacion audiovisual en entornos sin acceso a la nube: el modelo puede operar completamente offline, adecuado para entornos de investigacion cerrados o con requisitos de confidencialidad estrictos.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks en la informacion disponible.
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta medidas operativas propias:
+Unicas metricas reportadas en la model card (desviacion frente a los ficheros BF16 oficiales):
 
-| Medicion | Valor |
-|---|---|
-| Tiempo por paso (540p, 25 fps, 4 DGX Spark) | 50 a 56 s |
-| Tiempo por paso a 12,5 fps | Aproximadamente 24 s |
-| Tiempo total, modo Quality (16 pasos, 5 s de video) | Aproximadamente 15 min |
-| Tiempo total, modo Fast (10 pasos, 5 s de video) | Aproximadamente 10 min |
-| Memoria GPU usada a 25 fps | Aproximadamente 83 GB por Spark |
-| Desviacion INT8 en expertos frente a BF16 | 0,7-0,8 % |
-| Desviacion INT8 en atencion (capas intermedias) | 0,9 % |
-| Desviacion INT8 en primera capa | 1,75 % (se usa BF16) |
-| Desviacion comparativa en 4 bits | 11-12 % en expertos, 12 % en atencion, 24 % en primera capa |
+| Parte del modelo | Desviacion INT8 | Desviacion en 4-bit (comparacion) |
+|---|---|---|
+| Expertos (96 % del modelo) | 0,7-0,8 % | 11-12 % |
+| Atencion, capas intermedias | 0,9 % | 12 % |
+| Primera capa | 1,75 % (se mantiene en BF16) | 24 % |
+
+Tiempos de referencia reportados por el autor en cuatro DGX Spark: entorno a 47 s por paso a 540p y 25 fps, unos 23 s a 12,5 fps; un clip de 5 s tarda aproximadamente 14 minutos en modo Quality y 9 minutos en modo Fast, incluyendo carga de modelo y lectura de texto.
 
 ## Requisitos de hardware
-
-- 4x NVIDIA DGX Spark conectados en anillo (1-2-3-4-1) con 4 cables de 200 Gb/s; no hace falta switch.
-- Aproximadamente 147 GB de disco libre por Spark y 60 GB adicionales en el primero.
-- Cerca del total de memoria de cada Spark durante la ejecucion, con unos 83 GB en el lado GPU a 25 fps; se recomienda cerrar otros modelos antes.
-- Python 3.12 en cada Spark y `build-essential` + `python3-dev` + `python3-venv` para compilar los kernels una vez con Triton.
-- Acceso SSH sin contraseña desde el primer Spark a los otros tres.
-- No cabe en GPU de consumo: ni el modelo completo (482B) ni la cuarta parte de expertos (117 GB) son viables en RTX 4090, A100 80 GB o H100 con este diseno.
-- Opciones de despliegue: programa propio (`omega.py`) con orquestacion por SSH y anillo; no se documenta integracion con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: un paso tarda 50-56 s a 25 fps y unos 24 s a 12,5 fps; un video de 5 s tarda unos 15 min en Quality y unos 10 min en Fast, incluyendo aproximadamente un minuto de carga de modelo y lectura de texto.
+- Hardware minimo: 4x NVIDIA DGX Spark conectados en anillo (1-2-3-4-1) con cuatro cables, sin switch.
+- Disco: aproximadamente 147 GB libres por Spark y 60 GB adicionales en el primer nodo.
+- Memoria: casi toda la memoria de cada Spark en uso durante la ejecucion (unos 77 GB en el lado GPU a 25 fps); el autor recomienda cerrar otros modelos.
+- No cabe en GPU consumer convencional (RTX 4090, etc.).
+- Reparto interno: cada Spark mantiene 117 GB de expertos mas una parte compartida; unos 40 GB permanecen en memoria y el resto se lee desde SSD de forma solapada con el calculo.
+- Comunicacion: enlaces directos de 200 Gb/s entre los cuatro nodos.
+- Software: Python 3.12 en cada Spark, `build-essential`, `python3-dev` y `python3-venv`; los kernels se compilan una vez con Triton (requiere compilador C y `Python.h`); acceso SSH sin contrasena desde el primer Spark a los otros tres.
+- Despliegue: script `omega.py` (con `--setup`, `--check`, `--mode`, `--image`, `--aspect`, `--fps`) y descarga de pesos mediante `get_files.py`; opcion de nodo para ComfyUI (`ComfyUI-MAGI2-Omega`).
+- Por memoria disponible en DGX Spark y por la arquitectura de ejecucion, no se contempla despliegue en vLLM/TGI/llama.cpp/Ollama en la documentacion proporcionada; soitening: no disponible.
+- Latencia y throughput: entorno a 47 s por paso (540p, 25 fps) y unos 23 s a 12,5 fps; 5 s de video en unos 14 min (Quality) o 9 min (Fast).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MAGI-2 Omega V1 (INT8) | 482B (INT8 en pesos) | No disponible | Sin benchmarks; 15 min/video en Quality | MAGI Model Community License (no comercial) | Repo de programa, pesos por descarga separada |
-| sand-ai/MAGI-2 (modelo base original) | 482B | No disponible | No disponible en la informacion | MAGI Model Community License (no comercial) | Hugging Face |
-| mesmertech/MAGI-2-INT8-ConvRot | No disponible | No disponible | No disponible | No disponible | Hugging Face (fuente de los pesos INT8) |
-| Alternativas de la misma categoria (text-to-video de cientos de B) | No disponible | No disponible | No disponible | No disponible | No disponible en la informacion consultada |
+| MAGI-2-Omega-V1-INT8 (esta ficha) | 482B (segun autor), expertos al 96 % | no disponible | 47 s/paso a 540p 25 fps en 4x DGX Spark; desviacion INT8 0,7-0,8 % en expertos | magi-model-community-license (no comercial) | repositorio HF `ELEZIOR/MAGI-2-Omega-V1-INT8` |
+| sand-ai/MAGI-2 (modelo base oficial) | no disponible en esta ficha (mismo 482B citado) | no disponible | no disponible | no disponible | `sand-ai/MAGI-2` en Hugging Face |
+| mesmertech/MAGI-2-INT8-ConvRot (cuantizacion INT8 de terceros) | no disponible | no disponible | no disponible | no disponible | `mesmertech/MAGI-2-INT8-ConvRot` en Hugging Face |
+
+No se dispone de otros modelos comparables con datos suficientes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- Es una modificacion no oficial: el autor declara que Omega no esta hecho ni aprobado por los creadores de MAGI-2.
-- Licencia no comercial: la MAGI Model Community License permite solo uso no comercial; las categorias con fines de lucro estan excluidas.
-- El repositorio no contiene los pesos (0.0 GB); requiere ejecutar `get_files.py` y depende de que las paginas de origen sigan disponibles en las versiones fijadas.
-- Alcance probado limitado: solo videos de 5 segundos en 540p y 9:16, desde caption a 12,5 y 25 fps, desde texto a 25 fps y desde imagen a 12,5 fps. No se han probado 16:9, 1:1, 10 segundos o mas, 720p, ni imagenes o videos de referencia.
-- 25 fps es el maximo que produce el modelo.
-- Probado en un unico conjunto de cuatro Spark; otras configuraciones pueden requerir cambiar `port_cards` en `ring.json`.
-- Consumo de memoria casi total por Spark durante la ejecucion; puede requerir cesion de recursos a otros trabajos.
-- MAGI-2 se entreno con captions largos y estructurados; captions poor o cortos pueden degradar la calidad.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible.
-- Idiomas soportados no documentados, aunque el modulo de texto es Qwen3.5-27B.
-- Los resultados de calidad Fast frente a Quality son cualitativos ("no vimos perdida") y no han sido validados con metricas objetivas.
+- Modificacion no oficial: el autor advierte de que Omega no esta creada ni aprobada por los creadores de MAGI-2.
+- Licencia restrictiva: `magi-model-community-license` limita el uso a fines no comerciales; para produccion comercial es imprescindible revisar el archivo `LICENSE` y contactar con los titulares de los derechos.
+- Requisito de hardware excepcional: cuatro DGX Spark, red en anillo, ~147 GB de disco libre por nodo y casi toda la memoria del nodo en uso. No funciona en GPUs de consumo.
+- Limitacion de longitud y resolucion verificada: las pruebas del autor cubren videos de 5 s en 540p y aspect 9:16; el comportamiento con configuraciones mayores no esta documentado.
+- Rendimiento no documentado en benchmarks estandar (MMLU, VBench y similares ausentes en la informacion). No hay cifras de calidad perceptual publicadas por el autor.
+- Dependencia de descargas externas: los pesos no estan en el repositorio, se obtienen de terceros (`mesmertech/MAGI-2-INT8-ConvRot`, `sand-ai/MAGI-2`, Qwen3.5-27B, MAGI-2 TurboVAED, EAR VAE, Wan2.2 VAE). Conviene verificar la integridad y las licencias de esas fuentes.
+- Dependencia de Triton y compilador C en los cuatro nodos; errores de compilacion o de red SSH sin password bloquean la ejecucion.
+- El uso de captions cortos degrada la calidad respecto a captions largos y estructurados, segun el autor.
+- Idiomas soportados no disponibles; no se documenta si el modelo maneja prompts en castellano con la misma calidad que en ingles.
+- Riesgo de alucinacion en contenido audiovisual no documentado; al ser un modelo generativo de video y audio, existe riesgo de artefactos visuales o desincronizacion que conviene evaluar en cada caso de uso.
 
 ## Enlaces
-
-- Repositorio principal: https://huggingface.co/ELEZIOR/MAGI-2-Omega-V1-INT8
-- Modelo base original: https://huggingface.co/sand-ai/MAGI-2
-- Pesos INT8: https://huggingface.co/mesmertech/MAGI-2-INT8-ConvRot
-- Ejemplo de caption estructurado: https://huggingface.co/ELEZIOR/MAGI-2-Omega-V1-INT8/blob/main/app/code/assets/sample_enhanced_t2v.json
-- Licencia y avisos: `LICENSE` y `NOTICE` dentro del repositorio
-- Ejemplos de video (Quality y Fast): `examples/courier-quality.mp4` y `examples/courier-fast.mp4` en el repositorio
+- Hugging Face: https://huggingface.co/ELEZIOR/MAGI-2-Omega-V1-INT8
+- Modelo base: https://huggingface.co/sand-ai/MAGI-2
+- Cuantizacion INT8 de terceros: https://huggingface.co/mesmertech/MAGI-2-INT8-ConvRot
+- Nodo ComfyUI: https://huggingface.co/ELEZIOR/ComfyUI-MAGI2-Omega
+- Ejemplos de video (del propio repositorio): resuelve/main/examples/courier-quality.mp4 y resuelve/main/examples/courier-fast.mp4

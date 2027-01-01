@@ -2,109 +2,113 @@
 
 ## Resumen
 
-DS-V4.1-Flash-DFly2-B6-1214 es un drafter de decodificacion especulativa en bloque, de tipo DFly2 y tamano de bloque 6 (1 token ancla + 5 tokens borrador), entrenado para el modelo objetivo `dealignai/DeepSeek-V4.1-Flash-1214-UNCENSORED` a partir del checkpoint `AngelSlim/DS-V4.1-Flash-DFly2-B6`. Lo publica el usuario `cfeng3744` en Hugging Face bajo licencia Apache 2.0, con un repositorio de 8,8 GB y el checkpoint servible en formato nativo `DFlyDeepseekV41DraftModel` (expertos enrutados en MXFP4, escalas UE8M0 y capas de atencion/densas en BF16).
+DS-V4.1-Flash-DFly2-B6-1214 es un borrador (drafter) de decodificación especulativa en bloque, paralelo y con tamaño de bloque 6 (1 token ancla más 5 tokens de borrador), entrenado para el modelo objetivo `dealignai/DeepSeek-V4.1-Flash-1214-UNCENSORED` y derivado de `AngelSlim/DS-V4.1-Flash-DFly2-B6`. Lo publica el usuario de Hugging Face `cfeng3744` bajo licencia Apache 2.0.
 
-El modelo no genera respuestas por si mismo: acelera la inferencia del modelo objetivo prediciendo varios tokens que el modelo grande verifica despues en paralelo. Su relevancia tecnica esta en que reutiliza la cache KV comprimida y los indices dispersos DSA Top-512 del modelo objetivo en las capas [28, 32, 36], de modo que anade 0 B de cache KV propia y 0 coste de prefill, frente a los +3,4 KiB/token del drafter integrado DSPARK. El entrenamiento se realizo en 6 rondas continuas de 10.000 muestras (60.000 en total, secuencias de 32K) sobre un nodo de 8x H20 (141 GB).
+No es un modelo de generación autónomo, sino un componente de aceleración de inferencia: propone secuencias candidatas que el modelo objetivo verifica, reduciendo el coste por token generado en contextos largos. La versión v2 combinada de dos etapas de entrenamiento (alineamiento de distribución continua sobre 60.000 secuencias a 32K y alineamiento on-policy con 974.488 anclas de hasta 128K+) mejora la tasa de aceptación frente a la versión base en todo el rango de longitud de contexto.
 
-Los datos de evaluacion publicados muestran una reduccion del 30,5 % de la perdida macro promedio frente al drafter DFly2-B6 sin entrenar y del 24,5 % frente al DSPARK integrado, con un incremento del numero medio de tokens aceptados (tau) de +22,5 % y +7,5 % respectivamente.
+Su relevancia actual radica en que aborda el problema de la degradación del borrador con contextos muy largos (128K–621K), un escenario típico en despliegues de producción con ventanas de contexto extendidas donde los borradores entrenados a 32K pierden eficacia.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Drafter de decodificacion especulativa en bloque tipo DFly2 (`DFlyDeepseekV41DraftModel`), basado en DeepSeek V4.1; tamano de bloque 6 (1 ancla + 5 borradores) |
-| Parametros totales | No disponible (el recuento de parametros de la ficha de Hugging Face es sin verificar y no debe usarse para inferir tamano) |
-| Parametros activos | No disponible |
-| Longitud de contexto | 32K durante entrenamiento; acceso global a 646 claves (512 claves globales seleccionadas por consulta + 128 locales) con independencia de la longitud, citado para 32K-128K+ |
-| Tipos de cuantizacion | MXFP4 (expertos enrutados, 4 bits en punto flotante), escalas UE8M0, BF16 en atencion y capas densas; etiquetado como 8-bit / fp8 en los tags del repositorio |
-| Idiomas soportados | No disponibles |
+| Arquitectura | Borrador de decodificación especulativa en bloque (DFly2, block-parallel, block size 6: 1 ancla + 5 tokens de borrador) sobre `DFlyDeepseekV41DraftModel` |
+| Parámetros totales | no disponible (el recuento de parámetros no está verificado) |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible de forma explícita; entrenado sobre anclas de 32K (etapa 1) y hasta 128K+ (etapa 2) |
+| Tipos de cuantización | MXFP4 en expertos enrutados con escalas UE8M0; BF16 en atención y capas densas; etiquetas 8-bit y fp8 |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors; formato nativo `DFlyDeepseekV41DraftModel` (2.392 tensores, 8,24 GiB) |
+| Formato de pesos | safetensors (formato nativo `DFlyDeepseekV41DraftModel`, 2.392 tensores, 8,24 GiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un drafter especulativo que opera en paralelo por bloques: propone un bloque de 6 posiciones (1 token ancla y 5 borradores) que el modelo objetivo verifica de forma codiciosa. A diferencia de otros drafters, no mantiene cache KV propia ni ejecuta prefill de borrador: reutiliza la cache KV comprimida del objetivo y sus indices dispersos DSA Top-512 en las capas 28, 32 y 36. El mecanismo de atencion selecciona 512 tokens globales y 128 locales en cualquier longitud de secuencia. Los pesos se publican en MXFP4 para expertos enrutados con escalas UE8M0 y BF16 para atencion y capas densas, con un conversor bidireccional MXFP4 <-> BF16 incluido en el repositorio.
+El modelo es un borrador de decodificación especulativa DFly2 de bloque paralelo, con tamaño de bloque 6: un token ancla más cinco tokens de borrador por paso. Los expertos enrutados se almacenan en MXFP4 con escalas UE8M0, mientras que la atención y las capas densas permanecen en BF16. El repositorio ocupa 17,7 GB e incluye el checkpoint de servicio (8,24 GiB) junto con código de entrenamiento y evaluación.
 
-El entrenamiento consistio en 6 rondas continuas de 10.000 muestras cada una (60.000 muestras totales, secuencias de 32K) sobre un nodo de 8x H20 de 141 GB, con una pipeline de 4 GPU `vLLM` TP4 como profesor, un anillo de RAM `Mooncake` y 4 GPU `FSDP2` DP4 para el estudiante, sin E/S a disco. Se emplearon `Muon` compilado con coagulacion, kernels fusionados Sparse-MLA de `TileLang` para SM90 y un objetivo hibrido D-PACE + Hybrid LK + TV de extremo a extremo en 6 pasos. La tasa de aprendizaje decayo de 8,0e-5 (ronda 1) hasta 1,1e-5 (ronda 5). No se menciona RLHF ni DPO en la informacion disponible.
+El entrenamiento v2 consta de dos etapas ejecutadas en un nodo de 8× H20 (141 GB). La etapa 1 consistió en alineamiento de distribución continua sobre 60.000 secuencias a 32K de contexto, con un profesor vLLM TP4 en 4 GPU, un anillo de memoria Mooncake y un estudiante FSDP2 DP4 en 4 GPU, durante 6 rondas continuas con D-PACE, Hybrid LK y TV end-to-end de 6 pasos. La etapa 2 aplicó alineamiento on-policy directo dentro de la propia inferencia sin profesor, sobre 974.488 anclas reales de hasta 128K+ de contexto (el 72,2 % en el rango 64K–128K+ con posiciones YaRN RoPE reales), usando FSDP2 DP8 y Muon coalescido, completando el entrenamiento en 19,99 minutos a ~930–1.025 anclas/s. Esta segunda etapa elimina el truncamiento de contexto a 32K del profesor.
 
 ## Capacidades
 
-- Decodificacion especulativa en bloque de 6 posiciones (1 ancla + 5 borradores) para el modelo objetivo DeepSeek V4.1 Flash 1214 UNCENSORED.
-- Reutilizacion de la cache KV comprimida y de los indices DSA Top-512 del objetivo sin cache KV adicional ni coste de prefill.
-- Acceso a contexto global de coste constante (646 claves) frente a la ventana deslizante local de 128 tokens y 3,4 KiB/token de cache del drafter DSPARK integrado.
-- Evaluado especificamente en tareas agénticas de una o varias vueltas con llamadas a herramientas en contexto largo (hasta 32K), generacion JSON estructurada sin modo pensamiento y seguimiento general de instrucciones, matematicas, codigo y dialogo multiturno.
-- No es un modelo generativo autonomo: su funcion es proponer tokens candidatos que el modelo objetivo verifica.
-- Capacidades multilingues: no disponibles.
-- Soporte de tool calling, agentes, vision o audio: no disponible como capacidades propias; la evaluacion de tool use se refiere a la verificacion con el modelo objetivo.
+- Decodificación especulativa en bloque de tamaño 6 (1 ancla + 5 tokens de borrador) para el modelo objetivo DeepSeek-V4.1-Flash.
+- Aceleración de inferencia con contextos muy largos (hasta 128K+ y en servicio real hasta 128K–621K).
+- Integración con SGLang mediante `TP8 + Interleave CP8`, `FlashMLA Sparse Q8`, `Humming W4A8` y operaciones DFly2 fusionadas en Triton.
+- Verificación autoregresiva con `TreeFlash` y `DSV41AttentiveCorrection` sin fuga de teacher-forcing.
+- Soporte de anclas on-policy con `KVLayout.V4` (grafo CUDA seguro, 131 µs/paso).
+- Capacidades de tool calling y agentes multi-turno heredadas del escenario de evaluación del modelo objetivo (benchmarks `eval_tool_use`, `eval_structured_output`).
+- Capacidades multilingües: no disponibles.
 
 ## Casos de uso
 
-- Aceleracion de inferencia en produccion del modelo objetivo: desplegar el drafter junto a deepseekai/DeepSeek-V4.1-Flash-1214-UNCENSORED para reducir la latencia por token mediante verificacion codiciosa de bloques de 6 posiciones, con un tau medio de 3,06 tokens aceptados por paso frente a 2,85 del drafter DSPARK integrado.
-- Aumento de la concurrencia en servidores con ventana de contexto larga: al no anadir cache KV (0 B/token frente a +3,4 KiB/token de DSPARK), la capacidad de contexto concurrente aumenta unas 1,73 veces con el mismo presupuesto de memoria.
-- Servicios de atencion al cliente y agentes multiturno: el drafter fue entrenado y evaluado en tareas de function calling de varias vueltas con contexto de hasta 32K, donde obtiene tau de 3,4738 y una perdida de 1,5078 frente a 3,45 y 1,8191 del DSPARK integrado.
-- Generacion de JSON y salidas estructuradas en pipelines de datos: en la evaluacion de salida estructurada sin pensamiento obtiene tau de 2,9576 frente a 2,5700 del DSPARK (+24,7 % de tokens borrador aceptados).
-- Servicios de asistencia de codigo y matematicas: la evaluacion general (seguimiento de instrucciones, matematicas, codigo y dialogo) registra tau de 2,7582 y perdida de 2,4661, con mejoras del 16,0 % en perdida y del 11,2 % en tau respecto al drafter sin entrenar.
-- Evaluacion rapida de alternativas de drafter en I+D: el repositorio incluye el script de evaluacion reproducible, la progresion completa Step 0 a Ronda 6 y la comparacion frente a DSPARK, util para decidir que drafter desplegar en un pipeline vLLM concreto.
-- Integracion en infraestructura de inferencia con vLLM: la pipeline de entrenamiento usa vLLM TP4 y FSDP2; el checkpoint se sirve en formato nativo DFly2 y el repositorio aporta el conversor MXFP4 <-> BF16 y los parches AngelSpec.
+- Aceleración de inferencia en producción con modelos DeepSeek-V4.1-Flash: el borrador se despliega junto al modelo objetivo en SGLang y reduce el coste por token aceptado en contextos de 32K a 128K+, con mejoras de hasta el 43 % en throughput de decodificación puro.
+- Servicio de chat con contexto largo: con ventanas de 64K–128K+ y flujos multi-turno, el borrador mantiene tasas de aceptación (τ greedy de 3,34 en 64K–128K y 2,88 en 128K+) que reducen la latencia percibida del usuario.
+- Agentes multi-paso con tool calling: el modelo fue evaluado en tareas de uso de herramientas de múltiples turnos a ≤ 32K, apropiado para agentes que encadenan llamadas a funciones dentro de una ventana gestionable.
+- Generación estructurada JSON y texto restringido: evaluado en 128 muestras de generación estructurada con `thinking=False`, adecuado para pipelines que requieren salida constreñida con baja varianza.
+- Análisis de documentos extensos (128K–621K tokens): en despliegues con 8× H20 y SGLang TP8, la latencia TTFT P50 baja un 9,6 % y el throughput de batch de decodificación sube un 23,1 % en media y un 53,8 % en pico.
+- Investigación sobre decodificación especulativa: el repositorio incluye el pipeline completo (grabador en vivo, instalador de SGLang, entrenador FSDP2+Muon) para reproducir y auditar el alineamiento on-policy.
 
 ## Benchmarks y rendimiento
 
-Evaluacion con verificacion codiciosa (T = 0.0) del profesor `dealignai/DeepSeek-V4.1-Flash-1214-UNCENSORED` sobre tres conjuntos disjuntos (320 muestras en total: `eval_tool_use` con 64, `eval_structured_output` con 128 y `eval_general` con 128):
+Evaluación de rollout autoregresivo de 5 pasos sobre 4.096 anclas on-policy disjuntas:
 
-| Drafter | Bloque | Cache KV extra | `eval_tool_use` perdida / tau | `eval_structured_output` perdida / tau | `eval_general` perdida / tau | Macro perdida / tau |
-|---|---|---|---|---|---|---|
-| DFly2-B6 sin entrenar (base V4.1-Flash) | 6 (1+5) | 0,0 KiB/tok (1,00x) | 3,0130 / 2,5200 | 2,4177 / 2,5000 | 2,9371 / 2,4800 | 2,7893 / 2,5000 |
-| DSPARK integrado (1214, mtp.0..2) | 5 (1+4) | +3,4 KiB/tok (1,76x KV) | 1,8191 / 3,4500 | 2,7052 / 2,5700 | 3,1721 / 2,5300 | 2,5655 / 2,8500 |
-| DS-V4.1-Flash-DFly2-B6-1214 (Ronda 6) | 6 (1+5) | 0,0 KiB/tok (1,73x capacidad) | 1,5078 / 3,4738 | 1,8385 / 2,9576 | 2,4661 / 2,7582 | 1,9374 / 3,0632 |
+| Checkpoint | τ greedy global | τ TV global | LK Loss holdout | τ < 32K | τ 32K–64K | τ 64K–128K | τ 128K+ |
+|---|---|---|---|---|---|---|---|
+| Base `AngelSlim/DS-V4.1-Flash-DFly2-B6` | 3,1316 | 2,9858 | 4,7849 | 3,1399 | 3,4259 | 3,0297 | 2,6757 |
+| Etapa 1 (`60K` offline 32K) | 3,3850 | 3,2596 | 4,6410 | 3,3161 | 3,6601 | 3,3075 | 2,7297 |
+| Etapa 2 (`v2`, `974K` on-policy) | 3,4294 | 3,2962 | 4,3278 | 3,3731 | 3,7273 | 3,3384 | 2,8784 |
+| Ganancia neta (v2 vs base) | +0,2978 (+9,5 %) | +0,3104 | −0,4571 | +0,2332 | +0,3014 | +0,3087 | +0,2027 |
 
-Mejoras declaradas: frente al DFly2-B6 sin entrenar, -30,5 % de perdida macro y +22,5 % de tau; frente al DSPARK integrado, -24,5 % de perdida macro y +7,5 % de tau, con ahorro de 3,4 KiB/token de cache KV y una capacidad 1,73x mayor.
+Tasa de coincidencia greedy por slot (4.096 anclas holdout):
 
-Progresion del entrenamiento (perdida / tau por conjunto):
+| Checkpoint | Slot 1 | Slot 2 | Slot 3 | Slot 4 | Slot 5 |
+|---|---|---|---|---|---|
+| Base | 75,39 % | 56,32 % | 43,38 % | 33,74 % | 26,39 % |
+| Etapa 1 | 80,74 % | 61,33 % | 48,61 % | 37,70 % | 32,01 % |
+| Etapa 2 (v2) | 81,23 % | 62,35 % | 49,44 % | 38,79 % | 33,33 % |
 
-| Etapa | Muestras acumuladas | `eval_tool_use` | `eval_structured_output` | `eval_general` |
-|---|---|---|---|---|
-| Step 0 (sin entrenar) | 0 | 3,0130 / 2,5200 (GT 51,14 %) | 2,4177 / 2,5000 (GT 50,97 %) | 2,9371 / 2,4800 (GT 50,80 %) |
-| Ronda 1 | 10.000 | 1,6482 / 3,3304 (70,93 %) | 2,0175 / 2,8001 (62,20 %) | 2,5925 / 2,6735 (60,83 %) |
-| Ronda 2 | 20.000 | 1,5780 / 3,3966 (72,04 %) | 1,9289 / 2,8749 (63,67 %) | 2,5257 / 2,7130 (61,74 %) |
-| Ronda 3 | 30.000 | 1,5470 / 3,4389 (72,69 %) | 1,8918 / 2,9096 (64,38 %) | 2,5034 / 2,7300 (62,10 %) |
-| Ronda 4 | 40.000 | 1,5281 / 3,4603 (72,98 %) | 1,8638 / 2,9343 (64,84 %) | 2,4810 / 2,7461 (62,41 %) |
-| Ronda 5 | 50.000 | 1,5150 / 3,4712 (73,16 %) | 1,8470 / 2,9484 (65,08 %) | 2,4713 / 2,7515 (62,51 %) |
-| Ronda 6 | 60.000 | 1,5078 / 3,4738 | 1,8385 / 2,9576 | 2,4661 / 2,7582 |
+Servicio real 128K–621K con SGLang TP8 + Interleave CP8 (8× H20, 256 peticiones):
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Métrica | Etapa 1 (v1) | Etapa 2 (v2) | Mejora |
+|---|---|---|---|
+| Longitud aceptada c=1 (media 137,6K) | 2,37 (máx. 3,30) | 3,16 (máx. 4,35) | +33,4 % |
+| Throughput decodificación puro c=1 | 272,2 tok/s (P50 296,2) | 389,1 tok/s (P50 410,7) | +43,0 % |
+| Throughput decodificación equiv. c=64 | 397,6 tok/s | 414,7 tok/s | +4,3 % |
+| Decodificación por petición c=64 (256K–621K) | 5,33 tok/s | 5,82 tok/s | +9,2 % |
+| Batch de decodificación medio/pico c=64 | 459,5 / 3.021,6 tok/s | 565,5 / 4.648,5 tok/s | +23,1 % / +53,8 % |
+| TTFT P50 c=64 | 5.174,1 ms | 4.679,7 ms | −9,6 % |
 
 ## Requisitos de hardware
 
-- VRAM del drafter: el repositorio ocupa 8,8 GB y el checkpoint servible 8,24 GiB (2.392 tensores, MXFP4 en expertos, UE8M0 en escalas, BF16 en atencion y densas). No se dispone de desglose de VRAM por cuantizacion para pesos en BF16.
-- Memoria adicional en inferencia: 0 B/token de cache KV para el drafter (reutiliza la cache del objetivo), frente a +3,4 KiB/token del drafter DSPARK; los indices DSA Top-512 consultan 646 claves por posicion (512 globales + 128 locales).
-- GPU recomendadas: el entrenamiento se ejecuto en 8x H20 de 141 GB (4 GPU vLLM TP4 para el profesor y 4 GPU FSDP2 DP4 para el estudiante). No se especifican GPU recomendadas para inferencia del drafter.
-- GPU de consumo: no disponible.
-- Despliegue: el checkpoint esta en formato nativo DFly2; la pipeline de entrenamiento usa vLLM (TP4) con anillo Mooncake. No se indica soporte de llama.cpp, Ollama, TGI ni GGUF.
-- Latencia y throughput: no se publican valores absolutos; las metricas de aceptacion de borradores (tau) se indican en la seccion de benchmarks.
+- El checkpoint de servicio ocupa 8,24 GiB (2.392 tensores); el repositorio completo ocupa 17,7 GB.
+- Entrenamiento y evaluación se ejecutaron en un nodo de 8× H20 (141 GB): 4 GPU para el profesor vLLM TP4 + 4 GPU para el estudiante FSDP2 DP4 en la etapa 1; 8 GPU FSDP2 DP8 en la etapa 2.
+- Servicio real medido con SGLang `TP8 + Interleave CP8` en 8× H20; no se informa soporte en GPU de consumo.
+- Opciones de despliegue documentadas: SGLang con `FlashMLA Sparse Q8`, `Humming W4A8` y operaciones DFly2 fusionadas en Triton. No se mencionan llama.cpp, Ollama ni TGI.
+- La compatibilidad con vLLM se documenta en la etapa 1 (profesor TP4), no como servidor de inferencia en producción.
+- Latencia y throughput medidos en el rango 128K–621K (ver tabla de benchmarks).
 
 ## Comparativa con modelos similares
 
-| Modelo | Bloque | Cache KV extra | Perdida macro / tau | Licencia | Disponibilidad |
+| Modelo | Tipo | Parámetros | Contexto | Rendimiento | Licencia |
 |---|---|---|---|---|---|
-| DS-V4.1-Flash-DFly2-B6-1214 (Ronda 6) | 6 (1+5) | 0,0 KiB/tok, 1,73x capacidad | 1,9374 / 3,0632 | Apache 2.0 | Hugging Face, checkpoint nativo DFly2 |
-| DFly2-B6 (AngelSlim/DS-V4.1-Flash-DFly2-B6) | 6 (1+5) | 0,0 KiB/tok | 2,7893 / 2,5000 | No disponible | Hugging Face, checkpoint base |
-| DSPARK integrado en DeepSeek-V4.1-Flash-1214 (mtp.0..2) | 5 (1+4) | +3,4 KiB/tok, 1,76x KV | 2,5655 / 2,8500 | No disponible | Incluido en el modelo objetivo |
+| `cfeng3744/DS-V4.1-Flash-DFly2-B6-1214` (este) | Borrador DFly2 bloque 6 | no disponible | entrenado hasta 128K+ | τ greedy 3,4294 (v2) / 3,1316 (base) | Apache 2.0 |
+| `AngelSlim/DS-V4.1-Flash-DFly2-B6` | Borrador DFly2 bloque 6 | no disponible | 32K | τ greedy 3,1316 | no disponible |
+| `dealignai/DeepSeek-V4.1-Flash-1214-UNCENSORED` | Objetivo (no es borrador) | no disponible | hasta 128K+ | no disponible | no disponible |
 
-La comparativa se limita a los drafters evaluados en el propio model card; no se dispone de datos de otros drafters externos para esta arquitectura.
+No hay datos de benchmarks cruzados frente a borradores de otras familias (por ejemplo, borradores EAGLE) en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Es un drafter, no un modelo generativo: solo resulta util emparejado con `dealignai/DeepSeek-V4.1-Flash-1214-UNCENSORED` y verificado por el; no produce respuestas por si mismo.
-- La model card se corta en la fila de la Ronda 6 de la tabla de progresion y no muestra el valor final de `avg_acc_tgt` de esa ronda.
-- El modelo deriva de un base checkpoint etiquetado como UNCENSORED y de un checkpoint de cuantizacion AngelSlim; la alineacion de seguridad del modelo objetivo no se describe en la informacion disponible.
-- Los datos de evaluacion se limitan a 320 muestras en tres conjuntos, con verificacion codiciosa (T = 0.0); no hay evaluaciones con muestreo ni con longitudes superiores a 32K.
-- No se declaran idiomas soportados ni comportamiento multilingue.
-- Los parametros totales no estan verificados; no deben usarse como referencia para estimar VRAM.
-- La licencia Apache 2.0 se aplica al repositorio del drafter; las condiciones del modelo base `dealignai/DeepSeek-V4.1-Flash-1214-UNCENSORED` no se detallan en la informacion disponible.
-- Posibles sesgos: no disponibles.
+- Es un borrador: no puede generar texto de forma fiable de manera independiente; su rendimiento depende del modelo objetivo `dealignai/DeepSeek-V4.1-Flash-1214-UNCENSORED` y de la verificación compatible (SGLang con DFly2, `TreeFlash`, `DSV41AttentiveCorrection`).
+- El recuento de parámetros no está verificado y no se debe inferir el tamaño de los pesos ni la VRAM a partir de él.
+- El entrenamiento se realizó con posiciones YaRN RoPE reales hasta 128K+; no se documenta comportamiento más allá de 128K para el propio borrador.
+- La licencia Apache 2.0 del borrador es independiente de la del modelo objetivo y del modelo base; el uso comercial debe verificar la licencia de las dependencias.
+- En el rango 32K–64K la τ greedy mejora menos (3,7273 frente a 3,6601 en la etapa 1) que en rangos mayores; el beneficio de la etapa 2 es más significativo por encima de 64K.
+- Los números de servicio corresponden a un entorno concreto (8× H20, SGLang TP8 + Interleave CP8, FlashMLA Sparse Q8, Humming W4A8); en otras configuraciones las ganancias pueden variar.
+- No se documentan idiomas soportados ni sesgos conocidos; la evaluación se limitó a tres benchmarks de ≤ 32K y a holdouts on-policy.
+- La model card está posiblemente truncada: la descripción de `eval_structured_output` no finaliza en la información disponible.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/cfeng3744/DS-V4.1-Flash-DFly2-B6-1214
+- Repositorio en Hugging Face: https://huggingface.co/cfeng3744/DS-V4.1-Flash-DFly2-B6-1214
 - Modelo objetivo: https://huggingface.co/dealignai/DeepSeek-V4.1-Flash-1214-UNCENSORED
-- Checkpoint base del drafter: https://huggingface.co/AngelSlim/DS-V4.1-Flash-DFly2-B6
+- Modelo base del borrador: https://huggingface.co/AngelSlim/DS-V4.1-Flash-DFly2-B6
+- Pipeline de entrenamiento y evaluación (incluido en el repo): directorios `evaluation/` y `training/`

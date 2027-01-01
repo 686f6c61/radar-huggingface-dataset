@@ -5,10 +5,10 @@
   "author": "OpenUncensored",
   "url": "https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored",
   "created_at": "2026-12-04T03:04:45.000Z",
-  "updated_at": "2026-12-23T06:28:13.000Z",
+  "updated_at": "2026-12-31T20:06:04.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
-  "pipeline_tag": "image-text-to-text",
+  "pipeline_tag": "text-generation",
   "library": "transformers",
   "languages": [
     "en"
@@ -23,6 +23,7 @@
     "qwen4",
     "moe",
     "vision-language",
+    "text-generation",
     "en",
     "base_model:Qwen/Qwen4-35B-A3B",
     "base_model:finetune:Qwen/Qwen4-35B-A3B",
@@ -30,9 +31,9 @@
     "endpoints_compatible",
     "region:us"
   ],
-  "likes": 983,
+  "likes": 984,
   "downloads_30d": 29193,
-  "trending_score": 23.099999999999998,
+  "trending_score": 21.7,
   "parameters": 56823261843,
   "parameters_human": "56.82B",
   "storage_bytes": 113667454249,

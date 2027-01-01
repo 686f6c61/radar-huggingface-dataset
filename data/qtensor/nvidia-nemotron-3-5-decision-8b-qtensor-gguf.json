@@ -5,7 +5,7 @@
   "author": "Qtensor",
   "url": "https://huggingface.co/Qtensor/NVIDIA-Nemotron-3.5-Decision-8B-qtensor-GGUF",
   "created_at": "2026-12-23T22:26:06.000Z",
-  "updated_at": "2026-12-23T23:14:50.000Z",
+  "updated_at": "2026-12-31T11:34:01.000Z",
   "license": "open-mdw-1.1",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -32,7 +32,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 273,
+  "downloads_30d": 277,
   "trending_score": 0,
   "parameters": 8489553920,
   "parameters_human": "8.49B",

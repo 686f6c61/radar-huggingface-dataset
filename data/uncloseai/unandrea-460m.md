@@ -2,100 +2,107 @@
 
 ## Resumen
 
-unANDREA-460M es una adaptación de tipo depth-recurrent (transformer con bucle de profundidad) desarrollada por uncloseai sobre el modelo base russellbal/ANDREA-460M, un transformer denso de 20 capas y unos 456,8 millones de parámetros. La propuesta consiste en adaptar las capas L14–L17 (4 capas) para permitir un refinamiento recurrente amortiguado (α = 0,5 y reentrada β = 0,25) sin añadir ni un solo parámetro nuevo a la arquitectura original.
+unANDREA-460M (v2) es una variante de pesos del modelo ANDREA-460M de russellbal, publicada por uncloseai bajo licencia AGPL-3.0. Se trata de un transformer denso de 20 capas con Grouped Query Attention (GQA) y 456,8 millones de parametros totales, entrenado y distribuido en formato safetensors con codigo personalizado (`trust_remote_code`).
 
-El modelo mantiene compatibilidad total con la inferencia nativa K = 1 (se puede usar como reemplazo directo del base) y añade la opción de ejecutar K = 2 o K = 3 pasadas por el bloque recurrente, lo que aumenta la profundidad efectiva de 20 a 24 o 28 capas. Es relevante porque demuestra una vía de incrementar el test-time compute y la profundidad efectiva en modelos pequeños (sub-1B) sin coste adicional de parámetros, algo útil para investigación en arquitecturas recurrentes y despliegues con presupuesto de memoria muy ajustado.
+Su rasgo distintivo es la arquitectura de profundidad recurrente ("depth-recurrent" o "looped transformer"): en lugar de anadir parametros, el modelo permite reejecutar determinados bloques de capas (bandas) un numero variable de veces `K` en tiempo de inferencia, lo que constituye una forma de computo adicional en test-time (test-time compute). La variante v2 propone una programacion por defecto de cuatro bandas (L03-04, L07-08, L12-13 y L16-17) y recomienda `K = 2`, que segun la model card mejora ligeramente las metricas internas de evaluacion respecto a `K = 1` sin incrementar el numero de parametros.
 
-La evaluación publicada por el autor en 1000 preguntas held-out (ARC-Easy, ARC-Challenge, PIQA y HellaSwag) muestra una mejora sustancial frente al base: 36,50% normalizado frente a 32,30%, con una reducción del bits-per-byte en prosa limpia del 23,73%.
+Es relevante porque demuestra que es posible mejorar el rendimiento de un modelo pequeno (~457M) incrementando la profundidad efectiva en inferencia mediante un runtime externo (`unloop_runtime.py`), sin reentrenar ni ampliar los pesos. El modelo esta orientado al ingles, es de proposito general y su uso en produccion esta condicionado por la licencia AGPL-3.0 y por el marcado caracter experimental de la publicacion (88 descargas y 1 like en el momento de la consulta).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso con capas depth-recurrent (looped) en L14–L17 |
-| Parametros totales | 456.798.720 |
-| Parametros activos | No aplica (modelo denso) |
+| Arquitectura | Transformer denso de 20 capas con Grouped Query Attention (GQA), con soporte de ejecucion depth-recurrent (looped transformer) en bandas de capas |
+| Parametros totales | 456.798.720 (~456,8M) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en safetensors; admite carga en bfloat16) |
-| Idiomas soportados | Inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (custom_code) |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada (pesos publicados en safetensors, bfloat16 segun el ejemplo de uso; no se documentan variantes GGUF/AWQ/GPTQ) |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | AGPL-3.0 (GNU Affero General Public License v3.0) |
+| Formato de pesos | safetensors (con `custom_code` / `trust_remote_code`), mas script de runtime `unloop_runtime.py` |
+
+Otros datos del repositorio: tamano del repo 2,7 GB, modelo base `russellbal/ANDREA-460M`, creado el 2026-12-28 y actualizado el 2026-12-30.
 
 ## Arquitectura y entrenamiento
 
-unANDREA-460M parte de russellbal/ANDREA-460M, un transformer denso de 20 capas físicas y 456,8 M de parámetros. La modificación de uncloseai adapta únicamente las capas L14–L17 para que puedan reejecutarse de forma recurrente con un esquema de refinamiento amortiguado: coeficiente de amortiguación α = 0,5 y coeficiente de reentrada β = 0,25. Con K = 1 el comportamiento es idéntico al del modelo base (profundidad efectiva de 20 capas); con K = 2 se alcanzan 24 capas efectivas y con K = 3, 28 capas efectivas.
+El modelo es un transformer denso de 20 capas con GQA de 456,8M de parametros, derivado por finetune del modelo `russellbal/ANDREA-460M`. La innovacion de la variante publicada por uncloseai consiste en la ejecucion "depth-recurrent": identifican cuatro bandas de capas (en la programacion por defecto, L03-04, L07-08, L12-13 y L16-17) que pueden ejecutarse repetidamente `K` veces durante la inferencia. Con `K = 1` y la ruta nativa `model(input_ids)`, la salida coincide bit a bit con la del modelo base (diferencia absoluta maxima de `0.000000e+00`). Para `K >= 2` se emplea el script `unloop_runtime.py`, que aplica la funcion `forward_bands(model, ids, bands=[...], alpha, beta)`.
 
-No se han publicado en la información disponible detalles sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO. La adaptación se presenta como una modificación de inferencia/arquitectura sin parámetros extra; el modelo base se distribuye también bajo Apache 2.0. La inferencia en modo bucle requiere el runtime auxiliar `unloop_runtime` (función `generate_looped`) con los parámetros `inner_start=14`, `inner_end=18`, `alpha=0.5` y `beta=0.25`.
+La model card no proporciona informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni si se utilizaron tecnicas de RLHF, DPO o similares en el modelo base. Tampoco se describen mecanismos adicionales como decodificacion especulativa o atencion lineal. El unico detalle de entrenamiento documentado es que la variante es un finetune del modelo base y que la evaluacion interna se realizo con un holdout emparejado de `n = 1.000` preguntas construido a partir de ARC-Easy, ARC-Challenge, PIQA y HellaSwag, mas cuatro fragmentos de prosa de Wikipedia.
 
 ## Capacidades
 
-- Generación de texto en inglés con razonamiento básico y respuesta a preguntas de sentido común.
-- Inferencia nativa K = 1 como reemplazo directo del modelo base ANDREA-460M.
-- Inferencia en bucle K = 2 y K = 3 para aumentar la profundidad efectiva y el test-time compute sin parámetros adicionales.
-- Evaluación en tareas de elección múltiple (ARC-Easy, ARC-Challenge, PIQA, HellaSwag).
-- Modelado de lenguaje y medición de perplejidad/BPB en prosa limpia.
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo thinking.
-- Capacidad multilingüe limitada al inglés según los metadatos.
+- Generacion de texto autoregresiva en ingles con un modelo causal de ~457M de parametros.
+- Razonamiento y matematicas basicas: la model card reporta un 36,0% en una escalera interna de 100 items de razonamiento, matematicas e instrucciones de dificultad alta.
+- Computo adicional en test-time: permite ejecutar bandas de capas `K` veces (por ejemplo `K = 2` o `K = 3`) para mejorar ligeramente las metricas a costa de mas calculo, sin mas parametros.
+- Evaluacion de opciones multiple-choice y respuesta a preguntas (ARC-Easy, ARC-Challenge, PIQA, HellaSwag en la evaluacion interna).
+- Capacidad de seguir formatos de prompt sencillos: la model card muestra prompts del tipo `Question: ...\nAnswer:` y `activity_label:`.
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito con etiquetas think.
+- Capacidades multilingues: limitadas al ingles segun el campo `language` del Hub; no se reportan resultados en otros idiomas.
 
 ## Casos de uso
 
-- Investigación en arquitecturas recurrentes: permite comparar K = 1, K = 2 y K = 3 sobre el mismo checkpoint para estudiar el efecto del test-time compute en modelos de ~460 M de parámetros.
-- Evaluación de sentido común a pequeña escala: adecuado para prototipar pipelines de evaluación sobre ARC y HellaSwag con un modelo que cabe en una sola GPU de consumo.
-- Clasificación y respuesta a preguntas de opción múltiple: el modelo está evaluado específicamente en este formato (4 tareas, 1000 preguntas), por lo que sirve como baseline ligero en benchmarks educativos.
-- Modelado de lenguaje y medición de calidad de texto: la métrica BPB en prosa limpia permite usar el modelo como evaluador de perplejidad en corpus en inglés.
-- Despliegue en entornos con memoria muy limitada: al ser un modelo denso de ~0,46 B de parámetros, se puede servir en GPUs de gama baja o incluso en CPU con cuantización.
-- Experimentos de destilación o fine-tuning sobre modelos pequeños: sirve como punto de partida para adaptaciones posteriores en dominios concretos en inglés.
-- Validación de compatibilidad drop-in: útil para verificar que un pipeline construido sobre ANDREA-460M sigue funcionando con K = 1 tras sustituir los pesos.
+- Experimentacion academica con transformers recurrentes en profundidad: el modelo sirve como banco de pruebas para estudiar el efecto de `K` (numero de repeticiones de bandas) sobre la perplejidad y las metricas de tarea sin necesidad de reentrenar. Es adecuado porque expone un runtime explicito (`unloop_runtime.py`) y una comparacion directa con `K = 1` identica al modelo base.
+- Evaluacion de tecnicas de test-time compute en modelos pequenos: investigadores que comparan el coste/beneficio de repetir capas frente a otras estrategias (self-consistency, beam search) pueden usar un modelo de 457M que cabe en una GPU de consumo.
+- Clasificacion y respuesta a preguntas de opcion multiple en ingles: para tareas tipo ARC, PIQA o HellaSwag en pipelines de evaluacion automatica, el modelo ofrece una linea base ligera y reproducible con prompts `Question:/Answer:`.
+- Prototipado rapido de asistentes de texto en ingles con presupuesto de VRAM reducido: dado su tamano, puede desplegarse en una unica GPU consumer para demos internas de generacion de texto y preguntas y respuestas.
+- Investigacion sobre eficiencia de inferencia: comparar latencia y throughput entre `K = 1`, `K = 2` y `K = 3` en el mismo hardware permite medir el coste real del computo extra en profundidad.
+- Educacion y formacion en arquitecturas de transformers: el modelo y su script de runtime son un ejemplo concreto y ejecutable de transformador "looped" con GQA, util en cursos o talleres.
+- Filtrado y puntuacion de textos en ingles (scoring con logits): al exponer logits por token, puede usarse para calcular probabilidades de secuencias o BPB en conjuntos de validacion propios, como se hace en la evaluacion de Wikipedia incluida en la model card.
 
 ## Benchmarks y rendimiento
 
-Evaluación publicada por el autor sobre n = 1000 preguntas held-out (ARC-Easy, ARC-Challenge, PIQA, HellaSwag) y BPB en prosa limpia:
+Los unicos resultados disponibles son los de la evaluacion interna de la model card: un conjunto emparejado de `n = 1.000` preguntas (250 de ARC-Easy test, 250 de ARC-Challenge test, 250 de PIQA validation con formato `Question:/Answer:` y 250 de HellaSwag validation con prefijo `activity_label:`), mas 4 fragmentos de prosa de Wikipedia para medir BPB.
 
-| Modelo | Politica | Profundidad efectiva | 4-Task Raw | 4-Task Norm | Clean-Prose BPB Δ |
-|---|---|---:|---:|---:|---:|
-| russellbal/ANDREA-460M (base) | K = 1 | 20L | 30,20% (302/1000) | 32,30% (323/1000) | +0,00% |
-| russellbal/ANDREA-460M | K = 2 (zero-shot loop) | 24L | 29,60% (296/1000) | 31,80% (318/1000) | +1,26% |
-| unANDREA-460M | K = 1 (nativo) | 20L | 34,60% (346/1000) | 36,50% (365/1000) | -23,73% |
-| unANDREA-460M | K = 2 (bucle) | 24L | 34,30% (343/1000) | 36,20% (362/1000) | -22,94% |
-| unANDREA-460M | K = 3 (bucle) | 28L | 34,30% (343/1000) | 35,70% (357/1000) | -22,08% |
+| Configuracion | Raw (/1000) | Normalizado por longitud (/1000) | BPB en Wikipedia |
+|---|---:|---:|---:|
+| unANDREA-460M v2 (K = 1, nativo) | 423 | 456 | 0,9157 |
+| unANDREA-460M v2 (K = 2, 4 bandas) | 440 | 458 | 0,9193 |
+| unANDREA-460M v2 (K = 3, 4 bandas) | 441 | 454 | 0,9257 |
+| unANDREA-460M v2 (K = 2, 3 bandas) | 431 | 452 | 0,9201 |
 
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks estándar en la información disponible.
+Otras metricas reportadas en la model card:
+
+| Prueba | Resultado |
+|---|---|
+| Escalera interna de razonamiento, matematicas e instrucciones (100 items) | 36,0% (+13,0 puntos sobre la release previa de 57B citada por el autor) |
+| Suite interna de fiabilidad (100 sondas) | 42/100 con K = 1; 45/100 con K = 2 |
+| Respuestas no solicitadas en formato lista | 0/99 |
+
+No se han publicado resultados de benchmarks estandar como MMLU, HumanEval o GSM8K en la informacion disponible, ni comparaciones con modelos externos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 0,9 GB en bfloat16 (tamaño del repo: 0,9 GB), suficiente para caber en cualquier GPU de consumo moderna.
-- GPU recomendadas: RTX 3060/4060 o superiores para inferencia cómoda; A100 o H100 no son necesarias para este tamaño.
-- Cabe en GPU de consumo: sí, en cualquier GPU con más de ~1,5 GB de VRAM libre en bfloat16 (RTX 3060, RTX 4090, etc.).
-- Opciones de despliegue: `transformers` con `AutoModelForCausalLM` (requiere `trust_remote_code` por el tag custom_code); para el modo bucle es necesario el runtime `unloop_runtime`. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; se espera que K = 2 y K = 3 multipliquen aproximadamente el coste de cómputo respecto a K = 1 al repetir el bloque L14–L17.
+- VRAM estimada para inferencia: con 456,8M de parametros y pesos en bfloat16, se necesitan aproximadamente 0,9 GB solo para los pesos; sumando activaciones, cache KV y overhead del runtime, el consumo realista ronda 1,5-3 GB.
+- En cuantizacion de 8 bits los pesos ocuparian ~0,45 GB; en 4 bits, ~0,23 GB (estimacion a partir del numero de parametros, ya que la model card no publica variantes cuantizadas).
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente para `K = 1`; para `K = 2` o `K = 3` el coste de computo y la cache aumentan, por lo que se recomienda al menos 6-8 GB. GPU de datacenter como A100 o H100 no son necesarias, aunque pueden usarse para barridos de `K` y evaluacion por lotes.
+- Cabe en GPU de consumo: si, en tarjetas como RTX 3060 (12 GB), RTX 4060 Ti, RTX 4070 o superiores; tambien en GPUs integradas o CPU con suficiente RAM si se convierte a formatos ligeros, aunque esto ultimo no esta documentado por el autor.
+- Opciones de despliegue: el flujo documentado usa `transformers` con `trust_remote_code=True` y `dtype=torch.bfloat16`, mas el script `unloop_runtime.py` descargado con `hf_hub_download` para `K >= 2`. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI; el requisito de codigo personalizado y de un runtime externo complica el despliegue en servidores de inferencia estandar.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada. Cualitativamente, `K = 2` implica ejecutar dos veces las bandas seleccionadas, con el consiguiente aumento de latencia proporcional al numero de capas repetidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | 4-Task Norm | Licencia | Disponibilidad |
-|---|---:|---|---:|---|---|
-| unANDREA-460M | 456,8 M | No disponible | 36,50% | Apache 2.0 | Hugging Face |
-| russellbal/ANDREA-460M (base) | 456,8 M | No disponible | 32,30% | Apache 2.0 | Hugging Face |
-| unSmolLM2-360M (misma familia) | ~360 M | No disponible | No disponible | Apache 2.0 | Hugging Face |
-| unQwen3-0.6B-Base (misma familia) | ~0,6 B | No disponible | No disponible | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Rendimiento documentado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| unANDREA-460M v2 | 456,8M | No disponible | 440/1000 raw (K = 2) en evaluacion interna propia; 36,0% en escalera interna | AGPL-3.0 | Hugging Face, requiere `trust_remote_code` y `unloop_runtime.py` |
+| russellbal/ANDREA-460M (modelo base) | 456,8M | No disponible | Identico a unANDREA con K = 1 (diferencia maxima 0,0) | AGPL-3.0 (segun la model card derivada) | Hugging Face |
+| Alternativas de ~400-500M en ingles (por ejemplo la familia de modelos pequenos de tipo SmolLM o Qwen) | ~400-500M | No disponible en esta ficha | No comparable con los datos disponibles: las metricas de unANDREA son internas y no estandar | Variables segun modelo | Hugging Face |
 
-Otros modelos comparables de la familia uncloseai: unLlama-3.2-1B (licencia Llama 3.2) y unOLMoE-1B-7B-0924 (MoE disperso, 64 expertos / 8 activos, Apache 2.0).
+No se dispone de datos publicados de benchmarks estandar que permitan una comparacion rigurosa con modelos de la misma categoria; la unica comparacion documentada por el autor es contra su propia "release previa de 57B", sin detallar que modelo es.
 
 ## Limitaciones y advertencias
 
-- Modelo entrenado únicamente en inglés; no hay evidencia de capacidades multilingües.
-- Tamaño reducido (~0,46 B de parámetros): esperable una tasa alta de alucinaciones y errores en tareas complejas de razonamiento o generación de código.
-- Solo se han publicado benchmarks de opción múltiple (ARC, PIQA, HellaSwag) y BPB; no hay datos de MMLU, HumanEval, GSM8K ni evaluaciones de seguridad.
-- El modo bucle (K ≥ 2) requiere el runtime `unloop_runtime` y parámetros concretos (`inner_start=14`, `inner_end=18`, `alpha=0.5`, `beta=0.25`); usar otros valores puede degradar el rendimiento.
-- No hay datos publicados sobre sesgos, filtrado de seguridad ni evaluación de toxicidad.
-- La licencia Apache 2.0 permite uso comercial, pero se debe respetar la atribución indicada en el archivo NOTICE respecto al modelo base.
-- El autor no ha publicado detalles sobre el dataset de entrenamiento ni el proceso de adaptación, lo que limita la reproducibilidad.
-- Descargas y likes en el momento de la ficha: 0, lo que indica un modelo recién publicado y sin validación comunitaria.
+- Licencia AGPL-3.0: es una licencia copyleft fuerte; el uso en servicios en red obliga a ofrecer el codigo fuente correspondiente a los usuarios, lo que puede ser incompatible con productos comerciales cerrados. Revisar `LICENSE` y `NOTICE` del repositorio.
+- Idioma: el modelo solo declara soporte de ingles; no hay evidencia de rendimiento en castellano ni en otros idiomas.
+- Riesgo de alucinacion: es un modelo de ~457M de parametros; su fiabilidad factuatica es limitada y la propia model card reporta un 36,0% en su escalera interna de razonamiento y matematicas, lo que indica un rendimiento bajo en tareas complejas.
+- Longitud de contexto no documentada: no se especifica la ventana maxima, lo que impide planificar usos con contexto largo sin probarlo empiricamente.
+- Dependencia de codigo personalizado: requiere `trust_remote_code=True` y el script `unloop_runtime.py` para `K >= 2`; esto anade superficie de ataque y complica el despliegue y la auditoria en produccion.
+- Naturaleza experimental: 88 descargas y 1 like en el Hub, publicacion reciente (diciembre de 2026) y metricas autoinformadas sobre conjuntos internos no replicados externamente.
+- El comportamiento con `K = 2` o `K = 3` degrada ligeramente el BPB en Wikipedia (0,9193 y 0,9257 frente a 0,9157 con `K = 1`), por lo que el computo extra no mejora todas las metricas.
+- No se documentan sesgos especificos, pero al ser un modelo entrenado en ingles y de escala reducida es esperable un sesgo hacia contenido en ingles y una cobertura limitada de temas especializados.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/uncloseai/unANDREA-460M
+- Modelo en Hugging Face: https://huggingface.co/uncloseai/unANDREA-460M
 - Modelo base: https://huggingface.co/russellbal/ANDREA-460M
-- unQwen3-0.6B-Base: https://huggingface.co/uncloseai/unQwen3-0.6B-Base
-- unSmolLM2-360M: https://huggingface.co/uncloseai/unSmolLM2-360M
-- unLlama-3.2-1B: https://huggingface.co/uncloseai/unLlama-3.2-1B
-- unOLMoE-1B-7B-0924: https://huggingface.co/uncloseai/unOLMoE-1B-7B-0924
+- Script de runtime citado en la model card: `unloop_runtime.py` (descargable desde el repositorio del modelo en Hugging Face)
+- Paper, blog, repositorio de codigo adicional y demo: no disponibles en la informacion proporcionada.

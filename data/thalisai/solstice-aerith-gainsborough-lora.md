@@ -1,93 +1,80 @@
 # ThalisAI/solstice-aerith-gainsborough-lora
 
 ## Resumen
+Solstice Aerith Gainsborough LoRA es un adaptador de bajo rango (LoRA) para el modelo de difusión de pixel art Solstice 62M, desarrollado por ThalisAI. Permite generar sprites y retratos en pixel art de 32×32 del personaje Aerith Gainsborough (de Final Fantasy VII) en cinco vestuarios distintos, con vistas frontales, traseras y de retrato. El adaptador se integra sobre el modelo base y añade el concepto del personaje sin modificar los pesos originales.
 
-Solstice Aerith Gainsborough LoRA es un adaptador LoRA de bajo rango para generación de imágenes en estilo pixel art, desarrollado por ThalisAI y publicado bajo licencia Apache 2.0. Se monta sobre el modelo base Solstice 62M Pixel Art (ThalisAI/solstice-62m-pixel-art), un modelo de difusión de 62 millones de parámetros especializado en sprites y retratos de 32×32 píxeles. El adaptador incorpora el personaje Aerith Gainsborough (Final Fantasy VII) en cinco aturaciones distintas, con proporciones de videojuego y de película, vistas frontales, traseras y retratos.
-
-El LoRA se entrenó con 224 sprites sintéticos (incluidos 70 retratos) generados con Krea 2, más 32 sprites de validación, con rango y alpha 16 sobre capas de atención y MLP, y un 50 % de preservación previa (prior preservation) para reducir el olvido catastrófico. El entrenamiento se detuvo en el paso 1.250 de 2.000, con una pérdida de validación que bajó de 0,1673 a 0,1033.
-
-Es relevante porque demuestra un flujo completo de adaptación de personajes sobre un modelo de difusión pequeño (62M) ejecutable en hardware modesto, con pesos en fp32 y bf16, y compatible tanto con el modo Regular como con Turbo del modelo base.
+Es relevante ahora porque viene en su versión v2 con 5.000 pasos de entrenamiento completados, es compatible con los modos Regular y Turbo del modelo base, así como con tres codificadores de texto distintos (Prism 60M, Prism 140M y T5Gemma 2B). Ocupa menos de 100 MB (2 archivos de pesos en fp32 y bf16), se libera bajo Apache-2.0 para uso comercial y se publicó hace menos de un mes en Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre modelo de difusión text-to-image Solstice 62M |
-| Parametros totales | No disponible (rango 16, alpha 16 sobre capas de atención y MLP del modelo base de 62M) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre modelo de difusion de imagen; rango y alpha 16 en capas de atencion y MLP |
+| Parametros totales | No disponible (el adaptador LoRA tiene un numero de parametros reducido, no especificado) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo text-to-image; no hay ventana de contexto textual) |
-| Tipos de cuantizacion | fp32 y bf16 (pesos del adaptador); el modelo base admite las cuantizaciones propias de su pipeline |
-| Idiomas soportados | No disponible (prompts en inglés según los ejemplos de la model card) |
-| Licencia | Apache 2.0 (adaptador); el personaje Aerith Gainsborough pertenece a Square Enix y la licencia no cubre derechos sobre el personaje |
-| Formato de pesos | safetensors (aerith.safetensors en fp32 y aerith.bf16.safetensors en bf16) |
+| Longitud de contexto | No aplica (modelo de imagen) |
+| Tipos de cuantizacion | No disponible (pesos en fp32 y bf16) |
+| Idiomas soportados | No disponible (solo prompt en texto; analogamente sin datos por idioma) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (fp32: `aerith.safetensors`; bf16: `aerith.bf16.safetensors`) |
 
 ## Arquitectura y entrenamiento
+El adaptador es un LoRA de rango y alpha 16 aplicado a las capas de atención y MLP del modelo base Solstice 62M (modelo de difusión de pixel art). Se entrenó durante 5.000 pasos completos con 50% de preservación previa (sprites ordinarios generados por el modelo base sin el nombre del personaje), optimizador AdamW con tasa de aprendizaje 2e-4 (100 pasos de calentamiento y luego constante), tamaño de lote 16 y activación de espejado horizontal.
 
-El adaptador es un LoRA de rango 16 y alpha 16 aplicado a las capas de atención y MLP del modelo base Solstice 62M Pixel Art, un modelo de difusión text-to-image de 62 millones de parámetros orientado a sprites y retratos de 32×32 píxeles. El conjunto de entrenamiento consta de 256 sprites sintéticos generados con Krea 2: 224 para entrenamiento (70 de ellos retratos) y 32 reservados para validación. Se aplicó un 50 % de preservación previa para limitar la deriva sobre prompts no relacionados con el personaje.
-
-El entrenamiento se detuvo en el paso 1.250 de 2.000. La pérdida de validación evolucionó de 0,1673 a 0,1033. Sobre 256 sprites ordinarios sin el nombre del personaje, la pérdida cambió un +3,46 % respecto al modelo base, métrica que el autor indica como medida de deriva y no de fidelidad al personaje. El adaptador funciona tanto con el modo Regular (normal) como con Turbo del modelo base.
+Los datos de entrenamiento son sprites sintéticos de Krea 2 (con aproximadamente un octavo reservado para validación); esta versión v2 usa datos v3 donde los retratos sin boca se reemplazaron por redibujados con boca. Las leyendas de entrenamiento se codificaron aleatoriamente con tres codificadores de texto: T5Gemma 2B (la mitad), Prism 60M (un cuarto) y Prism 140M (un cuarto). El adaptador se publica con su rango de entrenamiento completo y se integra mediante dos archivos de safetensors (fp32 y bf16) que se cargan como nodo LoRA de Pixel Art Nodes o desde el script `generate.py` del modelo base.
 
 ## Capacidades
-
-- Generación de imágenes text-to-image en estilo pixel art a resolución nativa de 32×32 píxeles (sprites y retratos).
-- Representación del personaje Aerith Gainsborough en cinco aturaciones: vestido rosa largo con chaqueta roja y bastón; vestido de noche azul claro; blusa crema con falda verde oscuro y cesta; abrigo rosa pálido con bufanda; y camiseta blanca con falda plisada rosa y sandalias.
-- Soporte de proporciones diferenciadas: "game proportions" (cabeza más grande y cuerpo más corto), "film proportions" (figura más alta) y retratos sin modificador de proporciones.
-- Vistas múltiples: cuerpo completo de frente, vistas traseras y retratos de cabeza y hombros en tres cuartos.
-- Control mediante prompt de texto con el nombre del personaje como trigger ("Aerith Gainsborough").
-- Compatibilidad con los modos Regular y Turbo del modelo base Solstice 62M.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento (etiquetas think), al ser un modelo de difusión text-to-image.
+- Generación de sprites y retratos en pixel art de 32×32 del personaje Aerith Gainsborough.
+- Control de cinco vestuarios distintos mediante prompts: vestido rosa con chaqueta roja y bastón, vestido azul claro de noche, blusa crema con falda verde oscuro y cesta, abrigo rosa pálido de invierno con bufanda, y camiseta blanca con falda plisada rosa.
+- Generación de múltiples vistas: cuerpo completo (frontal y trasera), proporciones "game proportions" (cabeza más grande, cuerpo más corto) y "film proportions" (figura más alta), y retratos de busto/medio cuerpo.
+- Compatibilidad con los modos Regular y Turbo del modelo base, y con los codificadores de texto Prism 60M, Prism 140M y T5Gemma 2B.
+- Pensado para prompts con `Aerith Gainsborough` al inicio (etiqueta de activación del personaje).
+- Integración con ComfyUI a través del nodo LoRA de Pixel Art Nodes.
 
 ## Casos de uso
-
-- Generación de sprites para videojuegos indie: el adaptador produce sprites de 32×32 con vistas frontales y traseras coherentes del personaje, adecuados para hojas de sprites de un RPG 2D o prototipos de juego.
-- Creación de retratos de personaje para diálogos: los 70 retratos del conjunto de entrenamiento permiten generar retratos de cabeza y hombros en tres cuartos, útiles para cajas de diálogo en juegos de rol.
-- Prototipado rápido de variantes de vestuario: las cinco aturaciones documentadas permiten generar al personaje con distintos conjuntos sin reentrenar el adaptador, útil para explorar direcciones de arte antes de encargar arte final.
-- Pruebas de concepto de pipelines de generación con LoRA sobre modelos pequeños: con 62M de parámetros en el modelo base, el flujo completo (carga de LoRA, prompt, seed) es ligero y sirve para validar integraciones con Pixel Art Nodes en ComfyUI.
-- Evaluación de deriva en adaptadores de personaje: el adaptador publica métricas de deriva (+3,46 % de pérdida en sprites sin trigger) y comparativas con el modelo base, lo que lo hace útil como caso de estudio para investigar preservación previa en LoRA.
-- Generación de material de fan art no comercial: el personaje pertenece a Square Enix y el repositorio no está afiliado ni respaldado por la compañía; su uso queda restringido a contextos que respeten los derechos del personaje.
-- Integración en ComfyUI mediante el nodo LoRA de Pixel Art Nodes, para flujos de trabajo de generación por lotes con seeds fijas y prompts reutilizables.
+- Creación de assets para juegos retro: generar sprites de 32×32 de Aerith en cinco atuendos y varias vistas para prototipos de juegos de rol o pixel art sin necesidad de un artista dedicado, using el adaptador sobre el modelo base ligero de 62M.
+- Prototipado rápido de personajes: iterar sobre combinaciones de vestuario y posa con prompts específicos para evaluar diseños de personaje antes de un encargo artístico real.
+- Generación de retratos en flujo de fan art: crear retratos de busto (con tres cuartos de vista, cabeza y hombros) con el adaptador a fuerza 1.0 para tarjetas de personaje o avatares.
+- Integración en pipelines de ComfyUI: automatizar la generación de hojas de personaje (vistas frontal/trasera de un mismo atuendo) como parte de un flujo de trabajo de diseño de personajes usando el nodo LoRA de Pixel Art Nodes.
+- Experimentación en investigación sobre LoRA: estudiar cómo un adaptador LoRA de rango 16 afecta a un modelo de difusión pequeño (62M) manteniendo el 50% de preservación previa, con la configuración de entrenamiento disponible (`train-config.json`) para reproducir.
+- Comparación de codificadores de texto: evaluar cómo afecta el uso de Prism 60M frente a Prism 140M o T5Gemma 2B en la calidad de los sprites generados con el mismo prompt y semilla.
+- Generación de hojas de vestuario: producir una matriz de cinco vestuarios × cinco vistas (game front, game rear, film front, film rear, portrait) con semillas fijas para documentar sistemáticamente el rango del adaptador.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente reporta métricas de entrenamiento: pérdida de validación de 0,1673 a 0,1033 en el paso 1.250 de 2.000, y un cambio de pérdida del +3,46 % sobre 256 sprites sin el nombre del personaje respecto al modelo base.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible de forma explícita; al tratarse de un modelo base de 62M de parámetros más un LoRA de rango 16, el requisito es muy bajo y cabe en cualquier GPU consumer moderna.
-- GPU recomendadas: no se especifican en la información disponible; por el tamaño del modelo base (62M), es razonable esperar que funcione en GPUs consumer como RTX 3060, RTX 4060 o superiores, aunque el autor no publica requisitos concretos.
-- Cabe en consumer GPU: sí, por el tamaño reducido del modelo base y del adaptador (repo de 0,0 GB según Hugging Face).
-- Opciones de despliegue: nodo LoRA de Pixel Art Nodes en ComfyUI; script generate.py del repositorio del modelo base con los flags --lora, --prompt, --seed y --output; pesos en fp32 o bf16 según memoria disponible.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada: no disponible con datos exactos, pero al tratarse de un LoRA de menos de 100 MB sobre un modelo base de 62M (difusión), la carga debería ser mínima. El archivo fp32 ocupa menos de 100 MB; el bf16, la mitad.
+- GPU recomendadas: no disponible; por el tamaño del modelo base (62M), es previsible que cualquier GPU consumer (por ejemplo RTX 3090, RTX 4090) sea suficiente, y posiblemente también GPU con menos VRAM.
+- Cabe en GPU consumer: no disponible de forma explícita, pero el tamaño del adaptador y del modelo base sugiere que sí en la mayoría de GPU modernas.
+- Opciones de despliegue: ComfyUI (nodo LoRA de Pixel Art Nodes), script `generate.py` del modelo base, y el pipeline text-to-image estándar de Hugging Face (Diffusers) si el modelo base lo soporta.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Solstice Aerith Gainsborough LoRA (adaptador) | LoRA rango 16 sobre base de 62M | No aplica (text-to-image) | Sin benchmarks públicos; pérdida de validación 0,1033 | Apache 2.0 (adaptador); personaje de Square Enix | Hugging Face, 0 descargas, 0 likes |
-| Solstice 62M Pixel Art (modelo base) | 62M | No aplica (text-to-image) | Sin benchmarks públicos en la información disponible | No disponible en la información proporcionada | Hugging Face (ThalisAI/solstice-62m-pixel-art) |
-| Krea 2 (generador usado para datos sintéticos) | No disponible | No disponible | No disponible | Licencia propia de Krea 2 (aplicable por separado) | No disponible en la información proporcionada |
-| Krea-2-Pixel-Art-LoRAs (ThalisAI) | No disponible | No disponible | No disponible | No disponible en la información proporcionada | Hugging Face (ThalisAI/Krea-2-Pixel-Art-LoRAs) |
+| Solstice Aerith Gainsborough LoRA | LoRA sobre difusion de pixel art (62M base) | No disponible (adaptador ligero) | No aplica | Apache-2.0 | Hugging Face |
+| Modelo base Solstice 62M pixel art | Difusion de pixel art | 62M | No aplica | No disponible | Hugging Face |
+| Otras LoRA de personaje (generico) | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de benchmarks ni de especificaciones completas de los modelos comparables en la información proporcionada, por lo que la comparativa se limita a parámetros conocidos, licencia y disponibilidad.
+No hay información suficiente sobre modelos comparables de la misma categoría (LoRA de personajes en pixel art sobre un modelo base de 62M) en la documentación proporcionada.
 
 ## Limitaciones y advertencias
-
-- Sesgos conocidos: no se documentan sesgos específicos en la información disponible; el entrenamiento usa exclusivamente sprites sintéticos generados con Krea 2, lo que puede limitar la diversidad de poses y expresiones.
-- Riesgo de alucinación: al ser un modelo de difusión text-to-image, puede generar detalles inconsistentes del personaje (atuendos, proporciones, accesorios) fuera de las cinco aturaciones documentadas; la model card recomienda usar el nombre del personaje al inicio del prompt y una fuerza de LoRA de 1,0 como punto de partida.
-- Limitaciones de contexto o idioma: no hay ventana de contexto textual; los prompts de ejemplo están en inglés y no se documenta soporte multilingüe. La resolución nativa es de 32×32 píxeles, insuficiente para arte de alta resolución sin reescalado.
-- Restricciones de licencia para uso comercial: la licencia Apache 2.0 del adaptador no otorga derechos sobre el personaje Aerith Gainsborough, nombre o semejanza, que pertenecen a Square Enix. El repositorio no está afiliado ni respaldado por Square Enix. Deben revisarse las reglas aplicables, especialmente para uso comercial. Las licencias de Krea 2 y del pixel-art LoRA de Krea-2-Pixel-Art-LoRAs aplican por separado.
-- Caveats para producción: el adaptador se entrenó hasta el paso 1.250 de 2.000 (no completado); la métrica de deriva del +3,46 % mide cambio de pérdida, no fidelidad al personaje; el repositorio tiene 0 descargas y 0 likes, sin validación comunitaria; el tamaño del repo figura como 0,0 GB en Hugging Face, lo que puede indicar que los pesos no están presentes o no se han contabilizado.
-- El modelo base Solstice 62M es un modelo de 62M de parámetros, por lo que la calidad y coherencia de los sprites está acotada por esa escala.
+- El adaptador es específico de un personaje: responde a la etiqueta `Aerith Gainsborough` y puede contaminar prompts no relacionados si se activa a fuerza 1.0 (la model card muestra que el vestido rosa se inclina hacia Aerith en prompts no relacionados).
+- Los sprites generados son de 32×32 píxeles; no es adecuado para resoluciones altas ni para estilos pictóricos.
+- La model card reconoce que la versión v1 tenía retratos sin boca; la v2 los corrige, pero puede haber otras imperfecciones no documentadas.
+- No se han publicado evaluaciones cuantitativas (benchmarks, FID, CLIP) que permitan medir la calidad de forma objetiva.
+- Depende de un modelo base concreto (Solstice 62M) y de sus codificadores de texto; no es portable a otras arquitecturas de difusión.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo base y los términos de los datos de entrenamiento (sprites sintéticos de Krea 2) podrían introducir restricciones adicionales no detalladas en la información disponible.
+- No se dispone de idiomas soportados ni de datos sobre sesgos; los prompts deben escribirse en inglés según los ejemplos.
 
 ## Enlaces
-
-- Hugging Face del adaptador: https://huggingface.co/ThalisAI/solstice-aerith-gainsborough-lora
+- Hugging Face: https://huggingface.co/ThalisAI/solstice-aerith-gainsborough-lora
 - Modelo base: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
-- Pesos fp32: https://huggingface.co/ThalisAI/solstice-aerith-gainsborough-lora/resolve/main/aerith.safetensors
-- Pesos bf16: https://huggingface.co/ThalisAI/solstice-aerith-gainsborough-lora/resolve/main/aerith.bf16.safetensors
+- Codificador de texto Prism 60M: https://huggingface.co/ThalisAI/solstice-prism-60m-t5gemma2b
 - LoRA Atlas: https://thalismind.github.io/solstice-lora-atlas/#lora=aerith
 - Embedding Atlas: https://thalismind.github.io/solstice-embedding-atlas/
-- Pixel Art Nodes (ComfyUI): https://github.com/thalismind/comfyui-pixel-art-nodes
-- Krea-2-Pixel-Art-LoRAs: https://huggingface.co/ThalisAI/Krea-2-Pixel-Art-LoRAs
-- Prompts de ejemplo: prompts.txt (referenciado en la model card del repositorio)
-- Configuración de entrenamiento: train-config.json (referenciado en la model card del repositorio)
+- Repositorio Pixel Art Nodes: https://github.com/thalismind/comfyui-pixel-art-nodes
+- Pesos fp32: https://huggingface.co/ThalisAI/solstice-aerith-gainsborough-lora/resolve/main/aerith.safetensors
+- Pesos bf16: https://huggingface.co/ThalisAI/solstice-aerith-gainsborough-lora/resolve/main/aerith.bf16.safetensors

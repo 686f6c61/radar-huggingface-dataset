@@ -9,11 +9,11 @@
   "license": "mixed",
   "license_family": "unknown",
   "pipeline_tag": "text-to-video",
-  "library": null,
+  "library": "magi-2",
   "languages": [],
   "tags": [
-    "comfyui",
     "magi-2",
+    "comfyui",
     "magi-2-preview",
     "nvfp4",
     "text-to-video",

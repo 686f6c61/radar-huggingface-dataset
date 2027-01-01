@@ -5,7 +5,7 @@
   "author": "dimitarpg13",
   "url": "https://huggingface.co/dimitarpg13/semsimula-ladder-live-ts-d384-l2-none-norc-pm2-pmx16-sr2-fob",
   "created_at": "2026-10-26T05:38:40.000Z",
-  "updated_at": "2026-12-29T05:20:23.000Z",
+  "updated_at": "2027-01-01T04:49:06.000Z",
   "license": "cc-by-4.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -51,7 +51,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 574,
+  "downloads_30d": 577,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -76,11 +76,5 @@
       "value": 4.963
     }
   ],
-  "sources": [
-    {
-      "title": "string height, amp, overdrive, pickups ??? | SG Guitars",
-      "url": "https://www.everythingsg.com/threads/string-height-amp-overdrive-pickups.5006/",
-      "snippet": "Feb 21, 2006 · On the intro of Highway To Hell from Live at Donnington Angus just taps the 2nd fret over and over 2-0-2-0-2-0 Ive …"
-    }
-  ]
+  "sources": []
 }

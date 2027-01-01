@@ -2,99 +2,97 @@
 
 ## Resumen
 
-Collegemale (Naidan-CollegeMale-Multifunction) es un LoRA de estilo para el modelo de difusion Krea 2, publicado por Rupert-Griffin12 dentro de su coleccion "Naidan" de LoRA para ComfyUI. No es un modelo de lenguaje ni un modelo fundacional: es un peso adicional de bajo rango que se carga sobre un checkpoint de difusion texto-a-imagen para especializarlo en la generacion de imagenes fotorrealistas de estudiantes universitarios chinos de entre 18 y 25 anos, con enfasis en estilos deportivos de campus (baloncesto, futbol y atletismo).
+Naidan-CollegeMale-Multifunction es un LoRA de un solo archivo para generación de imágenes texto-a-imagen, publicado por Rupert-Griffin12 y pensado para el modelo base Krea 2. Su propósito es aplicar un estilo y una tipología de sujeto concretos: hombres adultos chinos de entre 18 y 25 años, con estética de estudiante universitario y perfiles de deportista (baloncesto, fútbol y atletismo), junto con control de prendas y accesorios entre los que destaca un efecto experimental de suciedad en la planta de los calcetines.
 
-El desarrollo lo firma un autor individual bajo el alias Naidan, con material de referencia en un portafolio estatico alojado en Hugging Face Spaces y publicacion paralela en Civitai. La version disponible corresponde a Krea 2 (archivo `CollegemaleV1--v3209387.safetensors`, 228,6 MB) y se etiqueta como "Early Beta" en las notas del autor. La relevancia es acotada: interesa a quien construya flujos de generacion de imagen en ComfyUI y necesite un control estilistico reutilizable, no a quien busque un modelo generalista.
+El repositorio ocupa 0,2 GB, con un único peso safetensors de 228,6 MB (nomenclatura de Civitai `CollegemaleV1--v3209387`), y se distribuye bajo licencia MITNC-1.0, una licencia personalizada. Está etiquetado para ComfyUI y para la librería `diffusion-single-file`, con soporte de idiomas chino e inglés en las indicaciones textuales.
 
-El modelo se distribuye como archivo unico de difusion (`diffusion-single-file`) con etiquetas zh/en. No se publican parametros totales, contexto, ni resultados de benchmarks; la informacion disponible se limita a la model card del autor y a las notas enlazadas de Civitai. El autor advierte ademas de que existe una version posterior con mejor rendimiento, entrenada sobre un conjunto de datos distinto y publicada como entrada independiente.
+Su relevancia es limitada pero concreta: cubre un nicho de generación fotorrealista de personas con control fino de vestuario deportivo, y el autor advierte de que ya existe una versión posterior más recomendable, así como de que el control de suciedad aún no es fiable. Es un modelo de bajo uso (16 descargas, 1 me gusta) y en fase beta temprana.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre un modelo de difusion texto-a-imagen; modelo base Krea 2 |
-| Parametros totales | No disponible (adaptador LoRA; el archivo pesa 228,6 MB) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica / no disponible (modelo de difusion, no de lenguaje) |
-| Tipos de cuantizacion | No disponible; el autor documenta el uso con checkpoint `darkbeast3_krea2_fp8` (fp8) |
-| Idiomas soportados | zh, en (idiomas de las etiquetas de prompt) |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (archivo unico, `CollegemaleV1--v3209387.safetensors`) |
+| Arquitectura | LoRA (adaptador de rango bajo) para modelo base de difusión Krea 2; inferencia vía `diffusion-single-file` |
+| Parámetros totales | No disponible (el repositorio contiene 228,6 MB de pesos en safetensors; el autor no declara número de parámetros ni rango) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de imagen); sin datos de resolución nativa |
+| Tipos de cuantización | No disponible; se ofrece un único archivo safetensors. El ejemplo documentado usa el checkpoint `darkbeast3_krea2_fp8` en FP8 |
+| Idiomas soportados | Chino (zh) e inglés (en) en las indicaciones de texto |
+| Licencia | MITNC-1.0 (nombre de licencia `mitnc-1.0`, enlace a LICENSE en el repositorio) |
+| Formato de pesos | safetensors (archivo único) |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un LoRA, esto es, un conjunto de matrices de bajo rango que se inyectan en las capas de atencion y proyeccion de un modelo de difusion preentrenado. El modelo base declarado es Krea 2, y el formato de distribucion es un archivo safetensors unico compatible con ComfyUI y con la libreria `diffusion-single-file`. El tamano del repositorio (0,2 GB) es coherente con un adaptador LoRA y no con un checkpoint completo.
+Se trata de un LoRA, no de un modelo completo: un adaptador de rango bajo que se aplica sobre el modelo base de difusión Krea 2 para la generación texto-a-imagen. No es un LoRA de personaje fijo, sino una herramienta composicional de estilo y tipología de sujeto. La inferencia se realiza con librería `diffusion-single-file`, con integración declarada para ComfyUI y publicación paralela en Civitai.
 
-No se publican datos sobre el numero de imagenes de entrenamiento, la composicion del dataset, el rango del LoRA, la tasa de aprendizaje ni el esquema de regularizacion. La model card describe el objetivo como un "kit de estilo" combinable y no como un LoRA de personaje fijo: las etiquetas de activacion seleccionan categoria deportiva (`basketballstudent`, `soccerstudent`, `trackstudent`), tipo de calcetines (`basketballsocks`, `soccersocks`), enfasis en la suela (`socksolefocus`) y un control experimental de suciedad (`sockdirt0` a `sockdirt4`). El autor indica que este control de suciedad es un añadido temprano y que planea reentrenarlo como un deslizador independiente y mas general.
+El autor no publica detalles del entrenamiento: no hay datos sobre número de imágenes, composición del dataset, número de pasos, rango del LoRA, ni si se aplicó algún tipo de ajuste por preferencias. Sí enumera los tokens de activación: `collegemale` como token general, `casual college style` para la variante de diario, `basketballstudent`, `soccerstudent` y `trackstudent` para las tres disciplinas, más `basketballsocks`, `soccersocks`, `socksolefocus` y la serie experimental `sockdirt0` a `sockdirt4`. Recomienda usar una sola categoría deportiva a la vez. Los ajustes de imagen de referencia publicados son: checkpoint `darkbeast3_krea2_fp8`, fuerza de LoRA 0,78, 22 pasos, CFG 1,5 y muestreador Euler con planificador simple, con otros LoRA cargados en paralelo en esos ejemplos.
 
 ## Capacidades
 
-- Generacion de imagen texto-a-imagen fotorrealista de tematica de campus universitario chino, mediante el modelo base Krea 2.
-- Activacion por etiquetas de estilo: `collegemale` (activador principal), `casual college style`, `basketballstudent`, `soccerstudent`, `trackstudent`.
-- Control de indumentaria deportiva: `basketballsocks`, `soccersocks`, `socksolefocus`.
-- Escala experimental de suciedad en la suela del calcetin: `sockdirt0` (limpia) a `sockdirt4` (barro humedo).
-- Composicion de prompts en chino e ingles.
-- Integracion con ComfyUI como LoRA descargable, y combinacion con otros LoRA segun los ejemplos del autor.
-- No dispone de tool calling, razonamiento multi-paso, capacidades de agente, audio ni vision. No es un modelo de lenguaje.
+- Generación fotorrealista de personas de estilo universitario chino, con edades declaradas de 18 a 25 años.
+- Control de apariencia y vestuario mediante tokens: estilo casual de campus, uniformes de baloncesto, fútbol y atletismo.
+- Control de calcetines deportivos: `basketballsocks`, `soccersocks` y `socksolefocus` para enfatizar la planta del calcetín.
+- Efecto experimental de suciedad graduada en la planta del calcetín con cinco niveles (`sockdirt0` a `sockdirt4`), desde limpio hasta barro húmedo.
+- Composición de escena dependiente de la indicación textual: el autor indica que se describan movimiento y entorno (pista, cancha, campo) en el prompt, no como tokens dedicados.
+- Indicaciones en chino e inglés.
+- Compatibilidad con ComfyUI y con el resto de LoRA del ecosistema Krea 2 (los ejemplos combinan varios).
+- No dispone de funciones de texto, código, tool calling, razonamiento multi-paso ni visión: es un adaptador de generación de imagen.
 
 ## Casos de uso
 
-- Generacion de ilustraciones de catalogo deportivo: con la etiqueta de categoria (`basketballstudent`, `soccerstudent` o `trackstudent`) y un prompt que describa la equipacion, se obtienen imagenes consistentes con una misma estetica de campus para fichas de producto o material promocional.
-- Creacion de banners y carteles de eventos universitarios: la combinacion de `collegemale` con descripciones de instalaciones (pista, gimnasio, campo) permite generar fondos tematicos sin sesion fotografica.
-- Prototipado visual en ComfyUI: el adaptador se carga como nodo LoRA sobre el checkpoint Krea 2 y se ajusta su intensidad; los ejemplos del autor usan intensidad 0,78, 22 pasos, CFG 1,5 y muestreador Euler con planificador simple, lo que sirve como punto de partida reproducible.
-- Exploracion estilistica combinada: el autor documenta ejemplos con otros LoRA cargados en paralelo, de modo que el adaptador puede actuar como capa de estilo base sobre la que superponer variaciones de iluminacion o composicion.
-- Generacion de variantes de vestuario y accesorios deportivos: las etiquetas de calcetines y de enfoque en la suela permiten generar variaciones controladas de un mismo motivo para estudios comparativos de merchandising.
-- Evaluacion de control condicional en investigacion de difusion: el rango `sockdirt0`-`sockdirt4` es un caso documentado de control discreto de atributo, util para medir la separabilidad de niveles adyacentes en LoRA de bajo presupuesto de entrenamiento.
+- Generación de imágenes fotorrealistas de deportistas universitarios para bancos de imágenes: con `collegemale` más el token de disciplina se obtienen escenas de baloncesto, fútbol o atletismo en entornos de campus; sirve para prototipado rápido de material gráfico editorial.
+- Ilustración de contenido deportivo en chino: al soportar indicaciones en chino y mostrar estética de campus chino, es adecuado para artículos o publicaciones sobre deporte universitario en ese mercado.
+- Pruebas de diseño de vestuario deportivo: los tokens de calcetines y uniformes permiten explorar variantes de equipación antes de una producción fotográfica real.
+- Producción de fondos y retratos de atmósfera escolar para proyectos de diseño editorial o presentaciones: el token `casual college style` fija una estética limpia y consistente entre imágenes.
+- Composición con otros LoRA en ComfyUI: al ser un adaptador de estilo y no un personaje fijo, se combina con LoRA de ropa, iluminación o cámara para afinar el resultado, tal como documentan los ejemplos publicados.
+- Experimentación académica sobre control fino de atributos mediante etiquetas: la serie `sockdirt` es un caso documentado de control graduado de textura y suciedad, útil para estudiar la fiabilidad de controles discretos en LoRA.
+- Generación de material para catálogos de calzado o calcetines deportivos: `socksolefocus` enfatiza la planta, aunque el control de suciedad aún no es estable.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas cuantitativas (FID, CLIP score, evaluaciones humanas) ni comparaciones numericas con otros LoRA.
+No se han publicado resultados de benchmarks en la información disponible. El autor no facilita métricas cuantitativas (FID, CLIP score, evaluaciones de preferencia) ni comparaciones numéricas con otros LoRA; únicamente muestra imágenes de ejemplo generadas con los ajustes indicados en la sección de arquitectura.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma especifica para el LoRA. Depende del checkpoint base Krea 2; el autor documenta el uso con una variante fp8 (`darkbeast3_krea2_fp8`), lo que reduce el requisito respecto a un checkpoint en fp16.
-- GPU recomendadas: no disponibles en la informacion proporcionada.
-- Encaje en GPU de consumo: no confirmado; el ejemplo del autor emplea un checkpoint en fp8, habitual en GPU de gama alta de consumo, pero no se indica el hardware exacto.
-- Opciones de despliegue: ComfyUI (soporte nativo de LoRA), y cualquier runtime compatible con archivos safetensors de difusion de archivo unico (`diffusion-single-file`). No se documentan vLLM, llama.cpp ni Ollama, que no aplican a un modelo de difusion.
-- Latencia y throughput: no disponibles. Los unicos parametros de inferencia publicados son 22 pasos, CFG 1,5, muestreador Euler y planificador simple.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. El adaptador pesa 228,6 MB en safetensors; el consumo real lo determina el modelo base Krea 2, no el LoRA. El ejemplo documentado usa el checkpoint `darkbeast3_krea2_fp8`, es decir, pesos del base en FP8.
+- GPU recomendadas: no disponible. No hay datos del autor sobre VRAM mínima ni sobre si el modelo base cabe en tarjetas de consumo.
+- Cabe en GPU de consumo: no disponible; depende del modelo base Krea 2, no del LoRA.
+- Opciones de despliegue: ComfyUI (etiqueta explícita), librería `diffusion-single-file`, y por extensión cualquier interfaz que cargue safetensors y el modelo base compatible. No se mencionan vLLM, llama.cpp ni Ollama, que no aplican a un adaptador de difusión.
+- Latencia y throughput: no disponible. Solo se conoce el coste de muestreo configurado en los ejemplos: 22 pasos con CFG 1,5, muestreador Euler y planificador simple.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Base | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Tipo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| Naidan-CollegeMale-Multifunction (Krea 2) | LoRA de estilo | Krea 2 | No disponible | No aplica | No disponible | Hugging Face y Civitai |
-| Naidan AsianAthMan | LoRA de estilo | Krea 2 | No disponible | No aplica | No disponible | Coleccion Krea2-MOSS-LoRA-Collection |
-| Naidan RealSportsMale | LoRA de estilo | Krea 2 | No disponible | No aplica | No disponible | Coleccion Krea2-MOSS-LoRA-Collection |
-| Naidan US Campus sportmale | LoRA de estilo | Krea 2 | No disponible | No aplica | No disponible | Coleccion Krea2-MOSS-LoRA-Collection |
+| Naidan-CollegeMale-Multifunction | LoRA para Krea 2 (imagen) | No disponible (228,6 MB) | No aplica | Sin benchmarks publicados | MITNC-1.0 | Hugging Face y Civitai |
+| Versión posterior del mismo autor (Civitai, modelVersionId 3004112 / 3408191) | LoRA para Krea 2 (imagen) | No disponible | No aplica | Sin benchmarks; el autor la señala como mejor, con dataset distinto | No disponible | Civitai |
+| LoRA de personaje fijo equivalentes de la comunidad Krea 2 | LoRA para Krea 2 (imagen) | No disponible | No aplica | No disponible | Variables | No disponible |
 
-Los tres modelos comparables pertenecen al mismo autor y a la misma coleccion, por lo que comparten formato y flujo de uso; las diferencias se limitan a la tematica (atletas asiaticos, deporte masculino realista y campus estadounidense). El propio autor remite a una version posterior de Collegemale (entrada de Civitai 3004112, version 3408191) que declara mejor rendimiento, aunque no es comparable en sentido estricto porque se entreno con un conjunto de datos distinto. No hay datos de rendimiento que permitan ordenar estas alternativas.
+La comparación cuantitativa no es posible con la información suministrada: no hay benchmarks ni especificaciones de parámetros de los adaptadores. El único punto de comparación explícito es la advertencia del propio autor de que esta versión está en beta temprana y de que existe un LoRA posterior, entrenado con otro conjunto de datos, que recomienda usar en su lugar.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se puede asumir uso comercial. El autor remite a los terminos de uso publicados en Civitai, que deben consultarse antes de cualquier despliegue.
-- Version "Early Beta" segun las notas del autor, con una advertencia explicita de que existe una version posterior con mejor rendimiento.
-- El control de suciedad (`sockdirt0`-`sockdirt4`) es experimental: el autor reconoce que los niveles adyacentes no se separan de forma consistente y que el color del calcetin, la iluminacion, la pose y el angulo de camara alteran el resultado.
-- Riesgo de mezcla de categorias: el autor advierte de que combinar varias etiquetas de deporte en un mismo prompt produce uniformes incoherentes. Debe usarse una sola categoria por generacion.
-- No es un LoRA de personaje fijo: no garantiza identidad consistente entre generaciones, por lo que no es adecuado para series con un mismo sujeto.
-- Sesgos: el adaptador esta entrenado para representar un perfil demografico muy concreto (hombres chinos de 18 a 25 anos en contexto universitario), por lo que no generaliza a otras edades, etnias o entornos.
-- Riesgo de alucinacion visual: como cualquier modelo de difusion, puede generar anatomias defectuosas, texto ilegible en la imagen e instalaciones deportivas incoherentes.
-- Idiomas: la model card esta en chino e ingles; no hay documentacion en castellano.
-- Repositorio sin descargas ni valoraciones en el momento de la consulta (0 descargas, 0 likes), lo que implica ausencia de validacion comunitaria independiente.
-- La mayoria de parametros tecnicos del adaptador (rango, epocas, dataset) no se publican, lo que dificulta reproducir el entrenamiento o auditar su procedencia.
+- Versión beta temprana: el autor la describe así y recomienda migrar a la versión posterior publicada en Civitai.
+- El control de suciedad (`sockdirt0` a `sockdirt4`) es experimental: los niveles adyacentes a veces no se distinguen, y el color del calcetín, la iluminación y el ángulo de cámara interfieren en el resultado.
+- Los tokens están acoplados a una pose y a una tipología concreta de sujeto (hombre chino universitario adulto); las indicaciones no van a representar personas fuera de ese perfil.
+- Se desaconseja combinar varios tokens deportivos o varias etiquetas `sockdirt` a la vez; hacerlo degrada el resultado.
+- No es un LoRA de personaje fijo: no mantiene identidad entre imágenes, solo estilo y tipo de sujeto.
+- Riesgo de sesgo: el conjunto está centrado exclusivamente en hombres desde una única perspectiva estética y nacional; su uso para retratos generales introducirá sesgo de representación.
+- Licencia MITNC-1.0 personalizada: las condiciones de uso comercial no se detallan en la información disponible; hay que revisar el archivo LICENSE del repositorio antes de producción.
+- Solo admite indicaciones en chino e inglés.
+- Requisitos de hardware y rendimiento no documentados; cualquier estimación depende del modelo base Krea 2, que tampoco se especifica aquí.
+- Uso muy bajo (16 descargas, 1 me gusta) y sin evaluación externa: no hay evidencia pública de estabilidad en producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Rupert-Griffin12/Naidan-CollegeMale-Multifunction
-- Archivo de pesos (Krea 2): https://huggingface.co/Rupert-Griffin12/Naidan-CollegeMale-Multifunction/resolve/main/CollegemaleV1--v3209387.safetensors?download=true
-- Portafolio del autor (Naidan's Art Portfolio): https://rupert-griffin12-naidan-portfolio.static.hf.space/
-- Serie People: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/series/people
-- Guia de uso: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/guide
-- Version Krea 2 en el portafolio: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/v/3209387
-- Entrada en Civitai (modelo 2842845, version 3209387): https://civitai.com/models/2842845?modelVersionId=3209387
-- Terminos de uso en Civitai: https://civitai.com/models/2842845
-- Version posterior recomendada por el autor: https://civitai.com/models/3004112?modelVersionId=3408191
-- Coleccion Krea2-MOSS-LoRA-Collection: https://huggingface.co/Rupert-Griffin12/Krea2-MOSS-LoRA-Collection
-- Relacionado, AsianAthMan: https://huggingface.co/Rupert-Griffin12/Krea2-MOSS-LoRA-Collection/blob/main/guides/2839911.md
-- Relacionado, RealSportsMale: https://huggingface.co/Rupert-Griffin12/Krea2-MOSS-LoRA-Collection/blob/main/guides/2900592.md
-- Relacionado, US Campus sportmale: https://huggingface.co/Rupert-Griffin12/Krea2-MOSS-LoRA-Collection/blob/main/guides/2876698.md
-- Relacionado, HotNerd-CollegeEngineeringmale: https://huggingface.co/Rupert-Griffin12/Krea2-MOSS-LoRA-Collection/blob/main/guides/2854402.md
+- Archivo de pesos: https://huggingface.co/Rupert-Griffin12/Naidan-CollegeMale-Multifunction/resolve/main/CollegemaleV1--v3209387.safetensors?download=true
+- Licencia: https://huggingface.co/Rupert-Griffin12/Naidan-CollegeMale-Multifunction/blob/main/LICENSE
+- Sumas SHA-256: https://huggingface.co/Rupert-Griffin12/Naidan-CollegeMale-Multifunction/blob/main/SHA256SUMS.txt
+- Portafolio serie People & Wardrobe: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/series/people
+- Portafolio serie Campus & Sport: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/series/people/people-sport
+- Guía de uso: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/guide
+- Estadísticas: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/stats?work=2842845
+- Ficha de versión en Civitai: https://civitai.com/models/2842845?modelVersionId=3209387
+- Versión posterior recomendada: https://civitai.com/models/3004112?modelVersionId=3408191
+- Imágenes de ejemplo en Civitai: https://civitai.com/images/139761628 , https://civitai.com/images/139756032 , https://civitai.com/images/139761627 , https://civitai.com/images/139759434 , https://civitai.com/images/139760162

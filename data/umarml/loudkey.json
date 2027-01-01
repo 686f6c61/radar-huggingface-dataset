@@ -9,17 +9,17 @@
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
-  "library": null,
+  "library": "tinyasr",
   "languages": [
     "en"
   ],
   "tags": [
+    "tinyasr",
     "speech-to-text",
     "dictation",
     "push-to-talk",
     "rust",
     "windows",
-    "tinyasr",
     "en",
     "license:apache-2.0",
     "region:us"

@@ -2,102 +2,109 @@
 
 ## Resumen
 
-Deixis pointer multilingual es un modelo de vision-lenguaje especializado en grounding visual para robotica, desarrollado por jinzijie-bupt y publicado en Hugging Face. Se trata de un fine-tune completo de Qwen3-VL-4B-Instruct de aproximadamente 4.437 millones de parametros, entrenado para localizar en imagen el punto de agarre (pick) y el punto de destino (place) a partir de instrucciones en lenguaje natural, devolviendo coordenadas normalizadas en una rejilla de 0 a 1000.
+Deixis Pointer Multilingual es un modelo de vision-lenguaje especializado en localizacion visual (visual grounding) para robótica, publicado por el usuario jinzijie-bupt. Es un ajuste fino completo (full fine-tune) del modelo base Qwen3-VL-4B-Instruct, de arquitectura Qwen3-VL (transformer multimodal), con 4.437.815.808 parametros. Su tarea es concreta: dada una imagen RGB frontal de una escena de manipulacion robótica tipo LIBERO y una instruccion en ingles, chino, espanol o aleman, devuelve un punto (x, y) en coordenadas normalizadas 0-1000 que indica donde coger o donde colocar un objeto.
 
-El modelo resuelve un problema concreto en manipulación robotica: traducir instrucciones como "pick up the ramekin and place it on the plate" en dos coordenadas de imagen que una politica independiente (X-VLA, π0.5) convierte en acciones robot. Su relevancia actual radica en que soporta instrucciones multilingues (ingles, chino, español y aleman) y que se publica bajo licencia Apache 2.0 con pesos en safetensors, lo que facilita su integracion en pipelines abiertos.
+El modelo resuelve el problema de seguir instrucciones contrafactuales y multilingues en robótica: no ejecuta acciones directamente, sino que actua como "pointer" que localiza el objetivo, y una politica LIBERO separada (X-VLA, pi0.5 u otras) traduce ese punto en acciones del robot. Es relevante porque mejora sustancialmente la precision de localizacion en chino y aleman frente a la version anterior solo en ingles (hasta 24,6 y 24,0 puntos porcentuales en configuraciones concretas), lo que permite instrucciones multilingues en entornos simulados de pick-and-place.
 
-La arquitectura sigue el diseño de Qwen3-VL (transformer multimodal con codificador visual), y el entrenamiento se realizo sobre un pool de 572.157 consultas etiquetadas, con un 82 % en ingles y un 6 % por cada uno de los otros tres idiomas mediante traduccion automatica.
+El modelo se publica con licencia Apache 2.0, se distribuye en formato safetensors para Transformers y ocupa 8,9 GB en el repositorio del Hub. Fue creado en diciembre de 2026 y actualizado un dia despues; su articulo asociado es arXiv:2612.46275.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal Qwen3-VL (vision-lenguaje) |
-| Parametros totales | 4.437.815.808 (4,4B) |
-| Parametros activos | No disponible (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Ingles, chino, español, aleman |
+| Arquitectura | Qwen3-VL (transformer multimodal vision-lenguaje) |
+| Parametros totales | 4.437.815.808 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no especificados en la model card; disponible safetensors a 16 bits y cuantizacion estandar de Transformers no documentada |
+| Idiomas soportados | ingles (en), chino (zh), espanol (es), aleman (de) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (transformers) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura multimodal de Qwen3-VL-4B-Instruct, con un codificador de vision y un transformer de lenguaje acopladas para aceptar una imagen de 512 x 512 junto con texto en un unico mensaje de usuario y generar texto. La salida esperada es un par de enteros `(x, y)` en la rejilla 0-1000, codificados como texto, lo que permite decodificacion greedy con un limite de 24 tokens nuevos por rol.
+El modelo parte de Qwen/Qwen3-VL-4B-Instruct y aplica un ajuste fino completo de los 4,4 B parametros durante 3.659 pasos con AdamW (beta 0,9 y 0,95), tamano de lote 32, computo en bf16 con pesos maestros en fp32. El learning rate hace warmup durante 100 pasos hasta 1e-5 y sigue un schedule coseno hasta cero; el encoder de vision usa 0,2 veces ese learning rate. El procesador recibe una imagen de 512 x 512 antes del texto en un unico mensaje de usuario, y la inferencia usa decodificacion greedy con un limite de 24 tokens nuevos por rol.
 
-El entrenamiento es un fine-tune completo de los 4,4B parametros durante 3.659 pasos con AdamW (β = 0.9, 0.95), batch size 32, calculo en bf16 con pesos maestros en fp32, learning rate con warmup de 100 pasos hasta 1e-5 y schedule coseno hasta cero; el codificador visual usa 0,2 veces ese learning rate. El conjunto de entrenamiento suma 572.157 consultas etiquetadas: un 82 % de ejemplos en ingles (incluida negacion antes de reformular) y un 6 % por idioma para chino, español y aleman, manteniendo imagen, rol y punto en cada traduccion. Las etiquetas de LIBERO se generan a partir de los centroides de las mascaras del simulador, desplazandolos al interior de la mascara si es necesario.
+El conjunto de entrenamiento contiene 572.157 consultas etiquetadas. El 82 % de la mezcla se asigna a ejemplos en ingles, incluidos ejemplos con negacion antes de reformular, y un 6 % a cada una de las traducciones automaticas a chino, espanol y aleman; cada traduccion conserva imagen, rol (pick o place) y punto. Las etiquetas de LIBERO se obtienen de centroides de mascaras del simulador, desplazadas sobre la mascara si es necesario. No se documentan etapas de RLHF ni DPO en la informacion disponible.
 
 ## Capacidades
 
-- Localizacion de puntos de agarre (pick) y de destino (place) en imagenes de escenas simuladas, devolviendo coordenadas normalizadas en rejilla 0-1000.
-- Comprension de instrucciones en ingles, chino, español y aleman (el texto de la pregunta se mantiene en ingles y la instruccion en su idioma original).
-- Razonamiento visual para grounding de objetos en escenas robotica del benchmark LIBERO.
-- Generacion de salida estructurada como par de enteros `(x, y)` consumible por un modulo de conversion a pixel: `n / 1000 * lado - 0.5`.
-- Integracion en bucles cerrados con politicas robotica (X-VLA, π0.5), aportando el punto objetivo por paso.
-- Manejo de negacion en instrucciones en ingles (categoria presente en el conjunto de entrenamiento).
-- Ejecucion con decodificacion greedy y limite de 24 tokens nuevos por rol.
+- Localizacion visual de puntos para acciones de pick y place en escenas de manipulacion: devuelve un par de enteros (x, y) en la rejilla 0-1000, con x creciente a la derecha e y creciente hacia abajo.
+- Comprension de instrucciones en cuatro idiomas (ingles, chino, espanol, aleman), con la pregunta de formato siempre en ingles y la instruccion en su idioma original.
+- Manejo de instrucciones con negacion en ingles (se menciona explicitamente el entrenamiento con "negation before rewording").
+- Salida conversacional en formato de texto para el pipeline image-text-to-text.
+- Coordinacion con politicas robóticas LIBERO: el punto generado se pasa a una politica separada (X-VLA, pi0.5) que produce las acciones del robot.
+- No es un modelo de accion robótica: no posee capacidades de tool calling, agentes ni ejecucion de acciones documentadas en la informacion disponible.
+- El punto pair no describe angulo de agarre ni secuencia de movimiento (limitacion explicita del autor).
 
 ## Casos de uso
 
-- Manipulacion robotica en simulacion LIBERO: el modelo localiza pick y place en la primera imagen de un episodio y la politica (X-VLA o π0.5) ejecuta la accion; adecuado por su entrenamiento directo sobre centroides de LIBERO.
-- Automatizacion de tareas pick-and-place con instrucciones multilingues: operarios que emiten ordenes en español, chino o aleman obtienen el punto objetivo sin traducir previamente la instruccion.
-- Integracion en pipelines de investigacion en robotica: reemplaza la capa de grounding de referencia por un modelo ligero (4,4B) Apache 2.0 con inferencia en transformers sobre CUDA.
-- Gestion de escenas con negacion: instrucciones del tipo "no cojas X, coge Y" aprovechan los ejemplos de negacion del entrenamiento en ingles.
-- Generacion de overlays de depuracion: el script oficial `scripts/point.py` dibuja los puntos sobre la imagen, util para inspeccionar predicciones antes de pasarlas a una politica.
-- Evaluacion comparativa de politicas: el modelo se mantiene fijo para medir precisión de politicas como X-VLA y π0.5 en episodios CF-Spatial por idioma.
-- Prototipado de asistentes visuales de bajo coste en entornos simulados con escenas de cocina (ramekin, plato) y orientacion de camara controlada.
+- Localizacion de objetivos en entornos roboticos simulados LIBERO: dada una imagen de camara y una instruccion en ingles, chino, espanol o aleman, el modelo devuelve el punto de pick sobre el objeto indicado, que se pasa a una politica LIBERO para ejecutar la accion.
+- Automatizacion de pick-and-place con instrucciones multilingues: el modelo permite que un mismo pipeline roboticamente entienda ordenes en espanol o aleman (con traduccion automatica durante el entrenamiento) y localice el objeto, reduciendo la necesidad de entrenar por idioma.
+- Evaluacion de politicas roboticas (X-VLA, pi0.5) con interfaces de localizacion: el pointer se fija como modulo de localizacion y se comparan politicas bajo distintos seeds y escenarios CF-Spatial, como en los experimentos reportados (600 episodios por idioma).
+- Prototipado de interfaces de voz/vision en robotica: transcribir una orden hablada en un idioma soportado, traducirla, y usar el pointer para obtener coordenadas sobre la imagen antes de invocar una politica.
+- Investigacion sobre grounding multilingue: el modelo sirve como base para estudiar como se comporta el grounding visual de un Qwen3-VL-4B frente a instrucciones traducidas y con negacion.
+- Generacion de overlays de depuracion: con `--overlay points.png` en el script de ejemplo, se puede inspeccionar visualmente el punto predicho antes de pasarlo a la politica, util en validacion manual.
+- Dataset y benchmarking: junto al dataset jinzijie-bupt/Deixis, permite reproducir las cifras de validacion CF-Spatial y las comparativas con X-VLA y pi0.5.
 
 ## Benchmarks y rendimiento
 
-| Prueba | Resultado |
-|---|---|
-| Pick accuracy CF-Spatial, ingles | 100,0 % |
-| Pick accuracy CF-Spatial, español | 100,0 % |
-| Pick accuracy CF-Spatial, chino | 93,3 % |
-| Pick accuracy CF-Spatial, aleman | 93,7 % |
-| X-VLA, chino (seed 0) | 289/600 (48,2 %) |
-| X-VLA, aleman (seed 0) | 313/600 (52,2 %) |
-| π0.5, chino (seed 0) | 356/600 (59,3 %) |
-| π0.5, aleman (seed 0) | 364/600 (60,7 %) |
+Datos publicados por el autor en la model card, sobre los primeros fotogramas de 600 episodios de validacion CF-Spatial por idioma:
 
-Las metricas de pick accuracy se calcularon sobre los primeros fotogramas de 600 episodios de validacion CF-Spatial por idioma. Las filas de X-VLA y π0.5 corresponden a exito de episodio en bucle cerrado con la seed 0 de politica; en el pool de tres seeds por politica los resultados chinos y alemanes fueron 567/1.200 (47,3 %), 606/1.200 (50,5 %), 692/1.200 (57,7 %) y 730/1.200 (60,8 %) respectivamente. La ganancia frente al pointer de referencia en ingles es de 24,6 y 17,3 puntos porcentuales (chino) y 24,0 y 15,4 puntos (aleman) para X-VLA y π0.5.
+| Prueba | Precision pick | Notas |
+|---|---:|---|
+| Pick, ingles | 100,0 % | sobre 600 episodios |
+| Pick, espanol | 100,0 % | sobre 600 episodios |
+| Pick, chino | 93,3 % | sobre 600 episodios |
+| Pick, aleman | 93,7 % | sobre 600 episodios |
+
+Rendimiento en bucle cerrado con politicas robóticas (ambos seeds, y pool combinado):
+
+| Test | Seed emparejado con policy seed 0 | Pooled |
+|---|---:|---:|
+| X-VLA, chino | 289/600 (48,2 %) | 567/1.200 (47,3 %) |
+| X-VLA, aleman | 313/600 (52,2 %) | 606/1.200 (50,5 %) |
+| pi0.5, chino | 356/600 (59,3 %) | 692/1.200 (57,7 %) |
+| pi0.5, aleman | 364/600 (60,7 %) | 730/1.200 (60,8 %) |
+
+Segun la model card, frente al pointer en ingles con negacion se obtienen ganancias de 24,6 y 17,3 puntos porcentuales en chino, y de 24,0 y 15,4 puntos en aleman, para X-VLA y pi0.5 respectivamente. No se han publicado resultados de MMLU, HumanEval ni GSM8K en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: alrededor de 9-10 GB en bf16 para los 4,4B parametros; cuantizaciones inferiores (4-bit) reducirian el consumo aproximadamente a 3-4 GB, aunque el autor no documenta formatos ni cuantizaciones.
-- GPU recomendadas: A100, H100 o L40S para inferencia en bf16; RTX 4090 y RTX A6000 son suficientes en bf16.
-- Compatible con GPU de consumo de gama alta (RTX 3090/4090, 24 GB) para inferencia en bf16; no se documenta soporte de modelos cuantizados en el repo.
-- Opciones de despliegue: transformers con CUDA (script oficial `scripts/point.py`); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
-- Tamano del repo: 8,9 GB.
+- VRAM estimada para inferencia: con 4,4 B parametros en bf16, aproximadamente 9-10 GB de VRAM (pesos) mas el coste de activaciones y del encoder de vision; no hay cifras oficiales en la model card.
+- GPU recomendadas: no disponibles; por tamano, una GPU de 24 GB como la RTX 4090 permite ejecutar el modelo a 16 bits con margen, y una A100/H100 de 40 u 80 GB permite mayor batch y throughput.
+- Cabe en GPU consumer: si, en GPUs de 24 GB o superiores (RTX 4090, RTX 3090) a bf16; con cuantizacion de 8 bits el requisito baja a unos 5-6 GB, aunque la model card no documenta cuantizaciones especificas.
+- Opciones de despliegue: Transformers con CUDA (el script oficial `scripts/point.py` instala `requirements/pointer.txt`); no se documentan vLLM, llama.cpp, Ollama ni TGI para este modelo.
+- Latencia y throughput estimados: no disponibles. El ejemplo oficial usa decodificacion greedy con limite de 24 tokens nuevos, lo que indica respuestas muy cortas (un par de enteros) y, por tanto, baja carga de generacion, pero no se publican medidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Capacidad clave | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Deixis pointer multilingual | 4,4B | No disponible | Grounding pick/place multilingue en LIBERO | Apache 2.0 | Hugging Face |
-| Qwen3-VL-4B-Instruct (base) | 4,4B | No disponible | Vision-lenguaje general | No disponible | Hugging Face |
-| X-VLA | No disponible | No disponible | Politica robotica que consume el pointer | No disponible | No disponible |
-| π0.5 | No disponible | No disponible | Politica robotica que consume el pointer | No disponible | No disponible |
+No se ha proporcionado informacion sobre modelos comparables en la misma categoria (pointers de grounding robótico multilingues) mas alla de las referencias a X-VLA y pi0.5 como politicas consumidoras del punto, no como modelos equivalentes.
 
-Las politicas X-VLA y π0.5 se citan en la model card como consumidoras del pointer, no como alternativas de grounding equivalentes. No se dispone de datos comparativos con otros modelos de grounding especificos.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Deixis Pointer Multilingual | 4,4 B | no disponible | 93,3-100 % pick en 4 idiomas (CF-Spatial) | Apache 2.0 | Hugging Face, Transformers |
+| Base: Qwen3-VL-4B-Instruct | 4,4 B | no disponible en esta ficha | no evaluado como pointer | no disponible en esta ficha | Hugging Face |
+| X-VLA (politica) | no disponible | no disponible | 47,3-52,2 % pooled en chino/aleman | no disponible | no disponible |
+| pi0.5 (politica) | no disponible | no disponible | 57,7-60,8 % pooled en chino/aleman | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Evaluacion sobre traducciones con plantilla: las ganancias en chino y aleman pueden estar dominadas por unas pocas instrucciones.
-- La precision puede bajar con nombres de productos de supermercado en ingles.
-- Los experimentos cubren exclusivamente escenas simuladas de pick-and-place (LIBERO / CF-Spatial); no hay validacion en robot fisico.
-- La salida es un par de puntos: no describe angulo de agarre, orientacion ni secuencia de movimiento.
-- La imagen debe rotarse 180 grados respecto a la imagen cruda del simulador antes de la inferencia; un preprocesado incorrecto invalida las coordenadas.
-- La pregunta textual debe permanecer en ingles aunque la instruccion este en otro idioma.
-- Requiere inspeccionar el overlay antes de pasar los puntos a una politica, segun indique el autor.
-- El modelo esta publicado el 29 de diciembre de 2026 con 0 descargas y 0 likes: no existe validacion externa por la comunidad.
-- Licencia Apache 2.0: uso comercial permitido, pero el dataset Deixis y los activos del simulador y demostraciones originales se distribuyen por separado.
+- La evaluacion usa traducciones de plantilla; segun el autor, unas pocas instrucciones concentran gran parte de la ganancia, por lo que la generalizacion a instrucciones libres en chino, espanol o aleman no esta garantizada.
+- La precision puede caer con nombres de productos de supermercado en ingles (limitacion explicita).
+- Los experimentos se realizan sobre escenas simuladas de pick-and-place LIBERO; no se ha validado en robots fisicos segun la informacion disponible.
+- El punto devuelto no describe angulo de agarre ni secuencia de movimiento; es solo un par (x, y).
+- Requiere preprocesado especifico: rotar la imagen cruda del simulador 180 grados en LIBERO y mantener la pregunta en ingles con la instruccion en su idioma original.
+- Riesgo de alucinacion de coordenadas en imagenes fuera de distribucion no cuantificado; el autor recomienda inspeccionar el overlay antes de pasar el punto a una politica.
+- Sesgos no documentados en la model card; el entrenamiento esta desbalanceado (82 % ingles, 6 % por cada otro idioma), lo que puede penalizar la cobertura en chino, espanol y aleman.
+- Licencia Apache 2.0: permite uso comercial, pero los assets del simulador y las demostraciones roboticas originales se distribuyen por separado y pueden tener sus propias condiciones.
+- El modelo es un componente de un sistema mayor (pointer + politica); no ejecuta acciones roboticas por si mismo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/jinzijie-bupt/deixis-pointer-multilingual
+- Hugging Face: https://huggingface.co/jinzijie-bupt/deixis-pointer-multilingual
 - Modelo base: https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct
-- Dataset: https://huggingface.co/datasets/jinzijie-bupt/Deixis
-- Repositorio de codigo: https://github.com/jinzijie-bupt/Deixis
-- Articulo (referencia bibtex, arXiv 2026): "Deixis: Following Counterfactual Robot Instructions through Two Points", Jin, Zhao, Huang, Tao, Xu, Shi, Zhang y Qiu.
+- Dataset Deixis: https://huggingface.co/datasets/jinzijie-bupt/Deixis
+- Repositorio GitHub: https://github.com/jinzijie-bupt/Deixis
+- Articulo: https://arxiv.org/abs/2612.46275
+- Imagen de ejemplo del script: https://github.com/jinzijie-bupt/Deixis/blob/main/docs/static/images/ramekin.webp

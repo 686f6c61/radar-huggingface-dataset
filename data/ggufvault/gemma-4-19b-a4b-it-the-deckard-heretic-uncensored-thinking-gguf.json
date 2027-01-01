@@ -5,7 +5,7 @@
   "author": "ggufvault",
   "url": "https://huggingface.co/ggufvault/gemma-4-19B-A4B-it-The-DECKARD-Heretic-Uncensored-Thinking-GGUF",
   "created_at": "2026-12-30T18:03:34.000Z",
-  "updated_at": "2026-12-30T18:15:11.000Z",
+  "updated_at": "2027-01-01T07:08:31.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -40,7 +40,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 0,
+  "downloads_30d": 377,
   "trending_score": 0,
   "parameters": 18449903786,
   "parameters_human": "18.45B",

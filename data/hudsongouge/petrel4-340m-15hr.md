@@ -2,53 +2,57 @@
 
 ## Resumen
 
-Petrel4-340M-15hr es un modelo de lenguaje de tipo base, entrenado desde cero por el desarrollador hudsongouge como parte de un proyecto personal para medir la calidad maxima alcanzable con un presupuesto de computo muy limitado: una unica GPU RTX 5090 y 14,9 horas de entrenamiento. El objetivo no es competir con modelos de frontera, sino servir como banco de pruebas reproducible de tecnicas de preentrenamiento eficientes en modelos pequenos.
+Petrel4-340M-15hr es un modelo de lenguaje base en inglés de 341,7 millones de parámetros (403,1 millones contando embeddings de bigramas con hash) desarrollado por el usuario hudsongouge como parte de un proyecto personal para medir la mejor calidad alcanzable con recursos muy limitados: un único RTX 5090 durante 14,9 horas (equivalente a unos 6 dólares a tarifas de Vast AI en el momento de la publicación). Es el cuarto "landmark" del proyecto Petrel, entrenado desde cero.
 
-El modelo tiene 341,7 millones de parametros de red (403,1 millones contando las embedding de bigramas hasheadas), una ventana de contexto de 2.048 tokens y un vocabulario de 32.000 tokens. Usa una arquitectura Transformer decoder-only con GQA, QK RMSNorm, RoPE, SwiGLU, residuales de valor y embedding de bigramas hasheadas, y se entrena en dos fases: primero con Token Superposition Training y despues con prediccion estandar del siguiente token, empleando un hibrido de optimizadores NorMuon–Aurora.
-
-Su relevancia practica es doble: por un lado, demuestra que un modelo de ~340M puede entrenarse en menos de un dia con una sola GPU consumer de ultima generacion; por otro, publica una evaluacion comparativa con modelos similares (SmolLM2, LFM2.5, Olmicro) bajo un mismo arnes, lo que permite evaluar el impacto de la Token Superposition Training frente a recetas convencionales.
+El modelo es un transformer decoder-only con atención agrupada (GQA), QK RMSNorm, RoPE, activaciones SwiGLU, residuales de valor y una innovación central: embeddings de bigramas con hash que añaden unos 60 millones de parámetros efectivos. Se entrenó con Token Superposition Training (arXiv:2605.06546) seguido de predicción estándar del siguiente token, acumulando 23,84 mil millones de tokens. Su relevancia actual radica en que demuestra que un modelo competitivo con alternativas como SmolLM2-360M o LFM2.5-350M puede entrenarse desde cero en un solo día y con un presupuesto mínimo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only con GQA, QK RMSNorm, RoPE, SwiGLU, residuales de valor y embedding de bigramas hasheadas |
-| Parametros totales | 341,7M (403,1M incluyendo embedding de bigramas hasheadas) |
-| Parametros activos | No aplica (modelo denso) |
+| Arquitectura | Transformer decoder-only con GQA, QK RMSNorm, RoPE, SwiGLU, residuales de valor y embeddings de bigramas con hash |
+| Parametros totales | 341,7M (403,1M incluyendo embeddings de bigramas con hash) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 2.048 tokens |
-| Tipos de cuantizacion | No se especifican cuantizaciones publicadas; los pesos se publican en BF16 y el entrenamiento uso NVFP4 seguido de FP8 |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (repo de 0,8 GB) |
+| Tipos de cuantizacion | no disponible (pesos publicados en BF16; el entrenamiento usó NVFP4 → FP8) |
+| Idiomas soportados | inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (librería transformers, requiere `trust_remote_code=True`) |
+| Capas / ancho | 13 / 1.152 |
+| Cabezas de atención | 18 query / 6 KV |
+| Vocabulario | 32.000 |
+| Tiempo de entrenamiento | 14,9 horas en una RTX 5090 |
+| Tokens de entrenamiento | 23,84B (5,92B en fases estándar de siguiente token; el resto mediante superposición de tokens) |
 
 ## Arquitectura y entrenamiento
 
-Petrel4 dispone de 13 capas con una anchura de 1.152, 18 cabezas de query y 6 cabezas KV (atencion agrupada por consultas). Ademas de los componentes estandar (RoPE para posiciones, RMSNorm sobre Q y K, SwiGLU en la FFN), incorpora dos innovaciones: residuales de valor, que pasan la proyeccion de valor por multiples capas para mejorar la propagacion de informacion, y embedding de bigramas hasheadas, unos ~60M de parametros adicionales que codifican pares de tokens mediante hashing y aportan informacion local de corto alcance sin aumentar de forma significativa el coste de atencion.
+Se trata de un transformer decoder-only de 13 capas y ancho 1.152, con 18 cabezas de consulta y 6 de clave-valor (atención agrupada), QK RMSNorm, codificación posicional rotatoria (RoPE) y activaciones SwiGLU. Incorpora dos elementos distintivos: residuales de valor en la atención y embeddings de bigramas con hash de aproximadamente 60 millones de parámetros adicionales que se añaden al modelo base. El vocabulario es de 32.000 tokens.
 
-El entrenamiento se realizo integramente desde cero en una sola RTX 5090 en 14,9 horas, procesando un total de 23,84B de tokens. De ellos, 5,92B corresponden a fases estandar de prediccion del siguiente token y el resto se incorporan mediante Token Superposition Training (paper arXiv:2605.06546), una tecnica que agrega varios tokens objetivo por posicion para aumentar la senal de aprendizaje por paso. La precision de entrenamiento paso de NVFP4 a FP8, y el modelo se publica finalmente en BF16. El optimizador es un hibrido NorMuon–Aurora.
+El entrenamiento se realizó desde cero en una única RTX 5090 durante 14,9 horas, procesando 23,84 mil millones de tokens, de los cuales solo 5,92 mil millones se usaron en fases estándar de predicción del siguiente token y el resto mediante Token Superposition Training (enlace al paper arXiv:2605.06546), una técnica que superpone varios tokens para mejorar la eficiencia de entrenamiento. Como optimizador se empleó un híbrido NorMuon–Aurora. La precisión durante el entrenamiento pasó de NVFP4 a FP8, y los pesos finales se publican en BF16. No se menciona uso de RLHF ni DPO; es un modelo estrictamente base, sin ajuste de instrucciones.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en ingles, orientada a continuacion de texto y no a instrucciones (es un modelo base, no fine-tuned).
-- Razonamiento basico de sentido comun a traves de tareas de multiple opcion (HellaSwag, ARC, PIQA, OpenBookQA).
-- Conocimiento grammatical de nivel bajo-medio en ingles (BLiMP macro-average de 83,3).
-- Aritmetica elemental descrita por el autor solo en el sentido de que reporta GSM8K Platinum como parte de su evaluacion, pero con puntuacion muy baja (5,9% 5-shot CoT), por lo que no debe considerarse una capacidad real.
-- No dispone de entrenamiento para tool calling, function calling, agentes ni razonamiento multi-paso.
-- No dispone de modalidad de vision, audio ni modo de pensamiento explicito.
-- Soporte multilingue: solo ingles.
+- Generación de texto en inglés: modelo base entrenado para continuación de secuencia, no para seguir instrucciones.
+- Razonamiento básico de sentido común y comprensión lectora, evaluado en HellaSwag, ARC, PIQA y OpenBookQA con resultados comparables a modelos de su tamaño.
+- Conocimiento gramatical y probabilístico del inglés, con 83,3 de macro-promedio en BLiMP (67 paradigmas).
+- Aritmética elemental y resolución de problemas con cadena de pensamiento en formato few-shot (GSM8K Platinum en modo 5-shot CoT).
+- No soporta tool calling ni function calling (modelo base sin ajuste).
+- No soporta agentes ni razonamiento multi-paso.
+- Capacidades multilingües limitadas al inglés.
+- Sin capacidades de visión, audio, ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Investigacion de tecnicas de preentrenamiento eficiente: replicar o comparar la Token Superposition Training frente a recetas clasicas con un presupuesto de una GPU. La disponibilidad de resultados detallados por benchmark y el codigo de evaluacion permiten usar Petrel4 como linea base reproducible.
-- Fine-tuning educativo sobre modelos pequenos: su tamano (~403M parametros en BF16, ~0,8 GB en el repo) permite fine-tunear con LoRA en GPUs consumer para tareas especificas de generacion de texto en ingles, sin necesidad de infraestructura en la nube.
-- Generacion de texto corto en aplicaciones embebidas o de bajo presupuesto: con 2.048 tokens de contexto y pesos muy ligeros, puede servir como base para tareas de completado en documentacion tecnica o chats muy acotados, una vez fine-tuneado para instrucciones.
-- Evaluacion de cuantizacion y despliegue: al publicarse en BF16 y usar una arquitectura con `trust_remote_code`, puede usarse como banco de pruebas para probar cuantizaciones personalizadas (por ejemplo, NVFP4 o FP8) y medir su impacto en calidad y latencia.
-- Benchmarking interno de arneses: al emplear el arnes `urm.benchmarks` con conjuntos completos de test/validacion, puede integrarse en una pipeline de evaluacion propia para validar que nuevas mejoras del proceso de entrenamiento producen ganancias reales en HellaSwag, ARC, PIQA, BLiMP o GSM8K Platinum.
-- Estudio de arquitecturas hibridas con embedding de bigramas: los ~60M de parametros adicionales dedicados a bigramas hasheadas permiten estudiar el efecto de representaciones locales de n-gramas sobre el rendimiento en tareas gramaticales (BLiMP) frente a tareas semanticas.
+- **Fine-tuning para dominios específicos**: al ser un base model pequeño y de licencia Apache 2.0, es adecuado como punto de partida para ajustar a tareas de clasificación de texto, generación de titulares o extracción de información con datasets pequeños. Su tamaño permite iterar en una sola GPU consumer.
+- **Prototipado rápido de pipelines de NLP**: sirve para validar arquitecturas de aplicación (por ejemplo, resumen extractivo o filtrar oraciones) antes de pasar a modelos más grandes, gracias a su inferencia rápida y bajo coste de despliegue.
+- **Investigación en entrenamiento eficiente**: con solo 15 horas en una RTX 5090, reproduce el pipeline completo de entrenamiento desde cero, incluyendo Token Superposition Training, lo que lo convierte en un banco de pruebas accesible para experimentos de investigación sobre optimizadores y arquitecturas.
+- **Generación de texto de baja latencia en edge**: con unos 340M de parámetros en BF16 o cuantizado en int8, puede ejecutarse en portátiles con GPU modestas o incluso CPU, sirviendo para autocompletar o continuar texto con 2.048 tokens de contexto.
+- **Evaluación de técnicas de eficiencia**: su combinación de embeddings de bigramas con hash y residuales de valor permite estudiar el impacto de estas componentes en métricas de lenguaje, comparándolo con SmolLM2 o LFM2.5 bajo el mismo harness.
+- **Aplicaciones educativas de NLP**: por su licencia permisiva y pequeño tamaño, es idóneo para cursos o talleres donde los alumnos entrenan o ajustan modelos en hardware propio.
 
 ## Benchmarks y rendimiento
 
-Todos los resultados declarados por el autor, arnes `urm.benchmarks` (`standard_v1`), prompts identicos, inferencia en FP32 y conjuntos completos de test o validacion. Las puntuaciones de multiple opcion usan log-likelihood normalizada por longitud; GSM8K Platinum usa exactitud de respuesta final con hasta 256 tokens generados. Porcentajes.
+Los resultados son los declarados por el autor, evaluados con el mismo harness, prompts e inferencia FP32; las puntuaciones múltiple-choice usan log-verosimilitud normalizada por longitud y GSM8K Platinum usa precisión de respuesta final con hasta 256 tokens generados.
 
 | Benchmark | Setting | Petrel4-340M-15hr | SmolLM2-135M | SmolLM2-360M | LFM2.5-230M-Base | LFM2.5-350M-Base | Olmicro-275M-base | Olmicro-450M-base |
 |---|---|---:|---:|---:|---:|---:|---:|---:|
@@ -57,50 +61,38 @@ Todos los resultados declarados por el autor, arnes `urm.benchmarks` (`standard_
 | ARC-Challenge | 0-shot, acc_norm | 32,6 | 29,0 | 36,9 | 35,4 | 41,3 | 30,4 | 32,6 |
 | PIQA | 0-shot, acc_norm | 70,8 | 68,8 | 72,4 | 63,3 | 67,2 | 66,2 | 69,5 |
 | OpenBookQA | 0-shot, acc_norm | 34,2 | 33,4 | 36,6 | 33,4 | 35,2 | 31,0 | 32,8 |
-| BLiMP | macro-average, 67 paradigmas | 83,3 | 80,4 | 81,4 | 77,5 | 79,5 | 81,2 | 81,9 |
+| BLiMP | Macro-avg, 67 paradigmas | 83,3 | 80,4 | 81,4 | 77,5 | 79,5 | 81,2 | 81,9 |
 | GSM8K Platinum | 5-shot CoT, greedy | 5,9 | 1,6 | 4,0 | 21,3 | 23,1 | 3,7 | 26,6 |
-| **Media** | | **47,0** | **45,0** | **50,8** | **47,2** | **51,6** | **44,4** | **50,9** |
-
-Lectura de los datos: Petrel4 supera a SmolLM2-135M en media (47,0 frente a 45,0), a LFM2.5-230M (47,2) de forma marginal en PIQA y OpenBookQA, y a Olmicro-275M (44,4); sin embargo, queda por detras de SmolLM2-360M, LFM2.5-350M y Olmicro-450M. Destaca en PIQA (70,8) y BLiMP (83,3), y muestra debilidad clara en GSM8K Platinum (5,9), muy por debajo de LFM2.5-230M/350M y Olmicro-450M.
+| **Promedio** | | **47,0** | **45,0** | **50,8** | **47,2** | **51,6** | **44,4** | **50,9** |
 
 ## Requisitos de hardware
 
-- Entrenamiento original: una unica RTX 5090 durante 14,9 horas, con precision NVFP4 seguido de FP8. No se publican hiperparametros detallados ni uso de memoria pico.
-- Inferencia en BF16: ~0,8 GB de pesos (403,1M parametros incluyendo bigramas), por lo que cabe holgadamente en cualquier GPU consumer con 8 GB o mas (RTX 3060, 4060, 4070, 4080, 4090), en GPUs de datacenter (A100, H100) y tambien en CPU con suficiente RAM.
-- Inferencia cuantizada: al no publicarse cuantizaciones oficiales, el modelo puede cuantizarse a 8 o 4 bits con herramientas de la comunidad; no se dispone de datos de calidad ni de latencia para esas configuraciones.
-- Opciones de despliegue: el modelo requiere `transformers>=5` y `trust_remote_code=True` para cargar la arquitectura personalizada, lo que en la practica limita el uso directo a Hugging Face Transformers y, potencialmente, a vLLM o TGI si soportan ese codigo remoto. No se confirma soporte para llama.cpp, Ollama ni otros motores que requieran conversion a GGUF.
-- Latencia y throughput: no disponibles. El autor no reporta numeros de tokens por segundo ni latencia para ninguna configuracion.
-- Contexto operativo: 2.048 tokens, que limita el tamaÃ±o maximo de prompt y de generacion en aplicaciones reales.
+- **VRAM para inferencia**: unos 808 MB en BF16 (403,1M parámetros × 2 bytes), aproximadamente 404 MB en int8 y unos 202 MB en int4.
+- **GPU recomendadas**: entrenado en una RTX 5090, pero para inferencia basta cualquier GPU con más de 1 GB de VRAM; una RTX 4090, A100 o H100 no son necesarias.
+- **Cabe en GPU consumer**: sí, en cualquier GPU consumer moderna (RTX 3060, 4060, 4090) y también en CPU, dado el reducido tamaño.
+- **Opciones de despliegue**: transformers (>= 5) con `trust_remote_code=True`; el formato safetensors y la arquitectura personalizada no garantizan compatibilidad directa con llama.cpp, Ollama o vLLM, por lo que su conversión requeriría trabajo adicional (no disponible en la información).
+- **Latencia y throughput estimados**: no disponibles en la model card.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Puntuacion media (arnes `urm.benchmarks`) | Disponibilidad |
-|---|---|---|---:|---|---|
-| Petrel4-340M-15hr | 341,7M (403,1M con bigramas) | 2.048 | Apache-2.0 | 47,0 | Hugging Face, `trust_remote_code=True` |
-| SmolLM2-135M | 135M | 2.048 | Apache-2.0 | 45,0 | Hugging Face, Transformers |
-| SmolLM2-360M | 360M | 2.048 | Apache-2.0 | 50,8 | Hugging Face, Transformers |
-| LFM2.5-230M-Base | 230M | no disponible en la informacion | no disponible en la informacion | 47,2 | no disponible en la informacion |
-| LFM2.5-350M-Base | 350M | no disponible en la informacion | no disponible en la informacion | 51,6 | no disponible en la informacion |
-| Olmicro-275M-base | 275M | no disponible en la informacion | no disponible en la informacion | 44,4 | no disponible en la informacion |
-| Olmicro-450M-base | 450M | no disponible en la informacion | no disponible en la informacion | 50,9 | no disponible en la informacion |
-
-Salvo que se indique lo contrario, los datos de contexto, licencia y disponibilidad de los modelos comparados no aparecen en la informacion proporcionada y se marcan como no disponibles.
+| Modelo | Parámetros | Contexto | Promedio benchmarks | Licencia | Disponibilidad |
+|---|---:|---:|---:|---|---|
+| Petrel4-340M-15hr | 341,7M (403,1M con bigramas) | 2.048 | 47,0 | Apache 2.0 | Hugging Face |
+| SmolLM2-360M | 360M | no disponible en la información | 50,8 | no disponible en la información | Hugging Face (referenciado por el autor) |
+| LFM2.5-230M-Base | 230M | no disponible en la información | 47,2 | no disponible en la información | no disponible en la información |
+| Olmicro-450M-base | 450M | no disponible en la información | 50,9 | no disponible en la información | no disponible en la información |
 
 ## Limitaciones y advertencias
 
-- Modelo base, no ajustado para instrucciones ni chat: no responde preguntas en formato conversacional y no debe usarse directamente como asistente.
-- Solo ingles: no tiene capacidad multilingue y su uso en castellano u otros idiomas produce resultados degradados.
-- Contexto muy corto (2.048 tokens): insuficiente para aplicaciones que requieran documentos largos o conversaciones extensas.
-- Sin ajuste de seguridad ni filtrado de salida: puede generar contenido danino y reproducir texto de entrenamiento.
-- Riesgo de alucinacion alto en tareas de conocimiento factual y aritmetica, coherente con su tamano y con el resultado de 5,9 en GSM8K Platinum.
-- Rendimiento global inferior a modelos contemporaneos de tamano similar (SmolLM2-360M, LFM2.5-350M, Olmicro-450M) en el mismo arnes.
-- Alcance investigador: el propio autor lo describe como un modelo para investigacion y fine-tuning, no para produccion.
-- Requiere `transformers>=5` y `trust_remote_code=True` para cargar la arquitectura, lo que anade dependencia de codigo remoto y puede complicar despliegues en infraestructuras restringidas.
-- Licencia Apache-2.0: permite uso comercial con atribucion y sin garantias; el codigo remoto debe revisarse antes de llevarlo a produccion.
-- No se han publicado cuantizaciones oficiales ni pruebas de despliegue en motores de inferencia distintos de Transformers.
+- Modelo base en inglés sin ajuste de instrucciones ni de chat: no debe usarse directamente como asistente ni en conversación multi-turno sin fine-tuning.
+- No dispone de entrenamiento de seguridad ni de filtrado de salidas; puede generar contenido dañino o reproducir texto de los datos de entrenamiento.
+- Contexto corto (2.048 tokens), insuficiente para tareas con documentos largos o diálogos extensos.
+- Rendimiento en razonamiento matemático (GSM8K Platinum 5,9%) muy por debajo de alternativas como Olmicro-450M-base (26,6) o LFM2.5-350M-Base (23,1).
+- Licencia Apache 2.0 permisiva para uso comercial, pero el código personalizado (`trust_remote_code=True`) exige auditar el código remoto antes de ejecutarlo en producción.
+- Los benchmarks proceden del propio autor con su harness; pueden no ser estrictamente comparables con evaluaciones de otros frameworks.
+- Sesgos del corpus de entrenamiento no documentados en la model card.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/hudsongouge/Petrel4-340M-15hr
-- Paper de Token Superposition Training: https://arxiv.org/abs/2605.06546
-- Perfil del autor en Hugging Face: https://huggingface.co/hudsongouge
+- Hugging Face: https://huggingface.co/hudsongouge/Petrel4-340M-15hr
+- Paper Token Superposition Training: https://arxiv.org/abs/2605.06546

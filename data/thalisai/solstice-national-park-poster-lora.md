@@ -2,51 +2,50 @@
 
 ## Resumen
 
-Solstice National Park Poster LoRA es un adaptador de bajo rango (LoRA) de tipo estilo para el modelo de generacion de imagenes Solstice 62M, desarrollado por ThalisAI (thalismind). Su funcion es transformar cualquier caption en una escena de poster de parque nacional de estilo serigrafia vintage: montanas planas por capas, canones, lagos o secuoyas en unos pocos colores terrosos que llenan el tile completo de 32x32, manteniendo el sujeto centrado con su forma y colores originales.
+Solstice National Park Poster LoRA es un adaptador de estilo (LoRA) de rango 4 desarrollado por ThalisAI para el modelo de generacion de imagenes Solstice 62M, un difusor de pixel art de 62 millones de parametros que genera tiles de 32x32 pixeles. El adaptador anade un estilo visual concreto: carteles de parques nacionales de estilo serigrafico de los anos treinta, con montanas, canones, lagos y bosques en capas planas de colores terrosos que ocupan todo el tile.
 
-El adaptador se activa anteponiendo la frase `national park poster` al caption. Esta disenado especificamente para los pesos d62-1211 de Solstice 62M (modelo Regular, tambien compatible con las variantes Turbo) y se distribuye en safetensors con rango 16 y 2,5 millones de parametros. Su relevancia radica en que demuestra un flujo de entrenamiento de estilos muy controlado sobre un modelo pequeno (62M), con un dataset sintetico generado por un modelo de imagen (Krea 2) y una receta reproducible documentada paso a paso.
+El problema que resuelve es la incorporacion de un estilo de fondo escenico coherente sin reentrenar el modelo base: basta anteponer la frase "national park poster" a cualquier caption para que el sujeto se mantenga centrado con su forma y colores originales mientras se dibuja detras un paisaje completo. Es relevante como ejemplo de adaptacion ligera y de bajo coste (0,63M de parametros, 0,0 GB en el repositorio, licencia Apache 2.0) para modelos pequenos de generacion de sprites y activos de videojuego.
 
-La ficha se basa unicamente en la informacion publicada en la model card y los metadatos de Hugging Face; los datos no disponibles se indican como tales.
+La version publicada es la d62-1224 (27 de diciembre de 2026), compatible con Solstice 62M 1.0 (d62-1224) y con los modelos Turbo de esa familia. El idioma de los prompts no esta declarado; los ejemplos de la model card estan en ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre el modelo de difusion Solstice 62M |
-| Parametros totales | 2,5 millones (adaptador); modelo base: 62 millones |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo text-to-image; el texto se procesa como caption) |
-| Tipos de cuantizacion | fp32 y bf16 (dos ficheros safetensors) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
+| Arquitectura | LoRA de difusion (adaptador de bajo rango) sobre el modelo base Solstice 62M de pixel art |
+| Parametros totales | 0,63M (solo el adaptador LoRA); parametros del modelo base: no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica / no disponible (modelo text-to-image) |
+| Tipos de cuantizacion | No se documentan cuantizaciones; pesos en fp32 y bf16 |
+| Idiomas soportados | no disponible (prompts de ejemplo en ingles) |
+| Licencia | Apache License 2.0 |
 | Formato de pesos | safetensors (`national-park-poster.safetensors` en fp32 y `national-park-poster.bf16.safetensors` en bf16) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 16 aplicado a todas las capas lineales de atencion y MLP del modelo base, ademas de las capas de pixel. El modelo base, Solstice 62M (release d62-1211), es un modelo text-to-image de 62 millones de parametros que genera sprites de pixel art de 32x32. El LoRA se entrena con AdamW a tasa 2e-4, batch de 16, 1.500 pasos y espejado (mirroring) activado. La mitad de cada batch corresponde al conjunto previo (prior set): los sprites planos originales sin el trigger, lo que actua como regularizacion para limitar el drift.
+El adaptador es un LoRA de rango 4 con 0,63 millones de parametros en fp32 (version bf16 a la mitad de tamano) disenado para inyectarse en el modelo base Solstice 62M, un generador text-to-image de pixel art con salida de tiles de 32x32 pixeles. La arquitectura interna del modelo base no se detalla en la informacion disponible.
 
-Los datos de entrenamiento son sprites del propio modelo base redibujados por un modelo de imagen: cada sprite plano se genero a partir de un caption plano, se amplio y se redibujo con Krea 2 usando el LoRA de pixel art del autor (image-to-image a fuerza 0,9), con un prompt que anadia una de varias opciones de escena de poster de parque nacional de los anos 30 (picos nevados sobre bosque de pinos, canon profundo con paredes de roca roja, lago tranquilo bajo montanas altas, secuoyas gigantes con luz de manana), en pocos colores planos terrosos y sin texto. Despues se releia a 32x32. El LoRA se entreno con el sprite redibujado de cada par bajo el caption plano (incluidas las palabras de color) con el trigger delante. Un 10% de los pares se reservo para validacion y ningun sujeto de las imagenes aparece en el conjunto. Segun la model card, la save de 750 pasos ya llena el tile con una escena completa a fuerza 1,0 y en la mayoria de sujetos a 0,75 con el menor drift; la de 1.500 pasos anade poco.
+Los datos de entrenamiento son los sprites del propio modelo base redibujados por un modelo de imagen: para la version 1.0 se usaron todos los sprites del conjunto publico prior de d62-1224 (`ThalisAI/solstice-prior-d62-1224-dataset`, generados por d62-1224) y se descartaron a mano los redibujados que perdian o alteraban el sujeto. Cada imagen se amplio y redibujo con Krea 2 usando el LoRA de pixel art del autor (`ThalisAI/Krea-2-Pixel-Art-LoRAs`) en image-to-image con strength 0,9, con el caption delante de la indicacion de poster de parque nacional serigrafico de los anos treinta. Existe una version beta en `d62-1211/` entrenada sobre el modelo beta d62-1211. El checkpoint publicado corresponde al guardado de 2.000 pasos sobre el conjunto previo.
 
 ## Capacidades
 
-- Generacion de imagenes text-to-image de 32x32 en estilo pixel art con estetica de poster de parque nacional (serigrafia plana por capas).
-- Aplicacion de estilo mediante trigger textual: anteponer `national park poster` al caption.
-- Control de intensidad del estilo mediante `--lora-strength` (rango recomendado 0,75 a 1,0).
-- Preservacion del sujeto: el sujeto del caption permanece centrado, con su tamano y colores originales, delante de la escena de fondo.
-- Variacion de fondo segun el sujeto: picos nevados sobre lagos, bosques de pinos y secuoyas, canones de roca roja.
-- Compatibilidad con las variantes Regular y Turbo del modelo base (en Turbo el efecto puede ser mas fuerte y conviene bajar la fuerza).
-- Sin trigger, el comportamiento queda cerca del modelo base (sprites transparentes).
-- No dispone de tool calling, razonamiento multi-paso, capacidades de agente ni multilingues: es un adaptador de estilo para generacion de imagenes.
+- Generacion de sprites pixel art de 32x32 con un paisaje de parque nacional de fondo (picos nevados sobre lagos, bosques de pinos y secuoyas, canones de roca roja) en colores planos y en capas tipo serigrafia.
+- Estilo controlable mediante la fuerza del LoRA: 0,75 a 1,0 produce una escena completa en todos los sujetos; 0,5 llena casi todos los tiles con una escena mas ligera.
+- El sujeto principal se mantiene centrado, con su forma y colores originales, delante del fondo escenico.
+- El resultado es un tile opaco completo (sin fondo transparente a partir de 0,5 en la mayoria de sujetos), util como tarjeta de escena o icono con fondo.
+- Los prompts sin la frase activadora ("national park poster") permanecen cercanos al modelo base y conservan el fondo transparente.
+- Compatible con los modelos Turbo de Solstice 62M, donde el efecto puede ser mas fuerte y conviene reducir la fuerza.
+- No soporta tool calling, agentes, vision, audio ni razonamiento multi-paso: es exclusivamente text-to-image.
+- Carga en ComfyUI mediante el nodo LoRA de Pixel Art Nodes (`comfyui-pixel-art-nodes`).
 
 ## Casos de uso
 
-- Generacion de iconos y tarjetas de escena para videojuegos indie: el LoRA produce tiles opacos de 32x32 con fondo de paisaje completo, utiles como scene cards o iconos con fondo en lugar de sprites recortados.
-- Creacion de avatares y retratos pixel art con ambientacion: anteponiendo el trigger a un caption de personaje (por ejemplo, un anciano con barba blanca) se obtiene el personaje centrado sobre un paisaje de parque nacional, adecuado para perfiles o fichas de personaje.
-- Ilustraciones para merchandising tematico de parques: la estetica de serigrafia vintage de los anos 30 encaja con posters, postales y camisetas, y el modelo es lo bastante ligero para generar lotes grandes en una GPU consumer.
-- Prototipado rapido de fondos para escenas 2D: tiles de 32x32 con montanas, lagos o secuoyas sirven como fondos repetibles o placeholders en prototipos de juegos y aplicaciones.
-- Generacion de assets para demos y pruebas de pipelines: al requerir solo 1,0 a 1,4 GB de VRAM con el text encoder Prism 60M, es viable ejecutarlo en CI o en portatiles para validar flujos de generacion con LoRA.
-- Integracion en ComfyUI: mediante el nodo LoRA de Pixel Art Nodes se puede encadenar con otros LoRAs de Solstice 62M para combinar estilos en un flujo visual.
-- Experimentacion academica con LoRA y datasets sinteticos: la receta completa (dataset generado por Krea 2, prior set al 50%, 750 frente a 1.500 pasos) sirve como caso de estudio reproducible de entrenamiento de estilo con bajo drift.
+- Activos para videojuegos pixel art: generar iconos de objetos, personajes y criaturas (gato, seta, mago) ya enmarcados en una escena de paisaje, utiles como tarjetas de inventario, sellos o cartas coleccionables a 32x32.
+- Decoracion de interfaz y fondos de menu: producir tiles opacos con motivos naturales como fondos de boton, cabeceras de tienda o separadores de UI sin trabajo adicional de composicion.
+- Prototipado de estetica retro para proyectos indie: validar rapidamente una direccion visual de cartel serigrafico antes de invertir en ilustracion manual, ajustando la fuerza entre 0,75 (sujeto mas limpio) y 1,0 (aspecto de poster mas marcado).
+- Generacion masiva de variantes de escena: con un modelo pequeno (62M) y un LoRA de 0,63M, es viable ejecutar lotes grandes de sprites con la misma consigna de estilo para un catalogo o una hoja de sprites tematica.
+- Educacion y demostraciones de adaptacion de modelos: sirve como caso practico para explicar LoRA, ajuste de fuerza, prompts activadores y el efecto del entrenamiento sintetico sobre modelos pequenos.
+- Edicion y redibujado de sprites existentes: encadenar el flujo image-to-image (como en el entrenamiento, con strength 0,9) para convertir bocetos o sprites simples en versiones con fondo de parque nacional coherente.
 
 ## Benchmarks y rendimiento
 
@@ -54,44 +53,46 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 1,0 a 1,4 GB de GPU usando el text encoder Prism 60M (`--text-encoder prism-60m`); con el text encoder por defecto (gated) el requisito es mayor y no se detalla en la model card.
-- GPU recomendadas: no se especifican modelos concretos; por el consumo de VRAM, cabe en cualquier GPU consumer moderna (por ejemplo, RTX 3060, RTX 4060, RTX 4090) y en GPUs de datacenter (A100, H100) sin problema.
-- Cabe en GPU consumer: si, con 1,0 a 1,4 GB de VRAM.
-- Opciones de despliegue: script `generate.py` del repositorio de Solstice 62M; nodo LoRA de Pixel Art Nodes para ComfyUI. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
-- Latencia y throughput estimados: no disponibles.
+- El repositorio del LoRA ocupa 0,0 GB: dos ficheros safetensors (fp32 de 0,63M de parametros y su version bf16 de la mitad de tamano).
+- Con el codificador de texto Prism 60M sin acceso restringido, el quickstart indica que la inferencia completa (modelo base 62M mas LoRA) cabe en 1,0 a 1,4 GB de memoria de GPU.
+- El codificador de texto por defecto del modelo base esta restringido; para evitarlo hay que anadir `--text-encoder prism-60m` (Solstice Prism 60M).
+- Cabe en cualquier GPU de consumo moderna (RTX 3060, RTX 4060, RTX 4090) y probablemente en GPU integrada o CPU, aunque no se han publicado cifras de latencia ni throughput.
+- Opciones de despliegue: script `generate.py` del modelo base (con flags `--lora`, `--lora-strength`, `--prompt`, `--seed`, `--output`) y ComfyUI mediante `comfyui-pixel-art-nodes`.
+- No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplica a este tipo de modelo).
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de especificaciones de alternativas comparables en la informacion proporcionada. Como referencia estructural, el propio ecosistema del autor incluye otros LoRAs para el mismo modelo base (listados en Hugging Face bajo `base_model:adapter:ThalisAI/solstice-62m-pixel-art`) y el LoRA de pixel art para Krea 2 usado en la generacion del dataset, pero no hay cifras comparativas publicadas.
+No se dispone de datos numericos suficientes para una comparativa de rendimiento con otros adaptadores de estilo. Comparativa estructural con alternativas de la misma categoria (LoRA para modelos de difusion pequenos):
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros del adaptador | Modelo base | Licencia | Resultado |
 |---|---|---|---|---|---|
-| Solstice National Park Poster LoRA | 2,5M (adaptador) sobre base de 62M | no disponible | no disponible | Apache 2.0 | Hugging Face |
-| Otros LoRAs de Solstice 62M | no disponible | no disponible | no disponible | no disponible | Hugging Face |
-| Krea 2 Pixel Art LoRAs | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| Solstice National Park Poster LoRA | LoRA de estilo | 0,63M (rango 4) | Solstice 62M | Apache 2.0 | Tile pixel art 32x32 con escena de parque nacional |
+| Otros LoRA de Solstice 62M (catalogo del autor) | LoRA de estilo | no disponible | Solstice 62M | Apache 2.0 (segun repositorio) | Estilos alternativos; disponibles en el LoRA Atlas |
+| Krea-2-Pixel-Art-LoRAs | LoRA de estilo pixel art | no disponible | Krea 2 | no disponible en la informacion dada | Estilo pixel art usado para redibujar el dataset de entrenamiento |
+| LoRA genericos para Stable Diffusion (SD 1.5 / SDXL) | LoRA de estilo | decenas de millones | SD 1.5 / SDXL | diversas | Requieren modelos base mucho mayores, con mayor coste de memoria |
 
 ## Limitaciones y advertencias
 
-- El LoRA solo encaja con los pesos d62-1211 de Solstice 62M; no es compatible con otras versiones del modelo base.
-- A fuerza 0,75 algunos tiles quedan parcialmente transparentes; para una escena completa en todos los sujetos hay que usar fuerza 1,0.
-- A partir de 0,75 el sprite es un tile opaco completo: no sirve como sprite recortado con fondo transparente.
-- En las variantes Turbo el efecto puede ser mas fuerte de lo esperado; conviene reducir la fuerza.
-- Sin el trigger `national park poster`, el efecto es minimo y el resultado queda cerca del modelo base.
-- El text encoder por defecto esta gated; para evitar la descarga restringida hay que usar Prism 60M.
-- Resolucion fija de 32x32: no apta para imagenes de alta resolucion sin postprocesado.
-- Dataset de entrenamiento sintetico (redibujado por Krea 2): puede heredar sesgos del modelo de imagen utilizado y de los captions planos de origen.
-- Riesgo de alucinacion visual: el fondo se genera de forma estilizada y no representa escenas reales; no debe usarse para contenido factual o cartografico.
-- La model card no detalla sesgos conocidos, idiomas soportados ni evaluaciones de seguridad.
-- Licencia Apache 2.0: permite uso comercial con las obligaciones habituales de atribucion y aviso de licencia.
+- El tile generado es opaco a partir de fuerza 0,5 en la mayoria de sujetos: no sirve como sprite recortado con fondo transparente.
+- A fuerza 1,0 los fondos se recargan y los sujetos delgados (espada, arquero) se mezclan con la escena; 0,75 ofrece un sujeto mas claro.
+- Los prompts sin el activador "national park poster" quedan cerca del modelo base, aunque en algunos casos el activador sin LoRA puede introducir un marco o papel de fondo; sin activador ni LoRA el resultado depende del comportamiento del modelo base.
+- Al trabajar sobre los modelos Turbo el efecto puede excederse: hay que bajar la fuerza.
+- Los ficheros de este repositorio solo son compatibles con los pesos d62-1224 (1.0); para el modelo beta hay que usar la carpeta `d62-1211/`.
+- Los sujetos se mantienen centrados y con su forma original, lo que limita composiciones fuera de ese esquema; el LoRA no controla encuadres arbitrarios.
+- Modelo de 62M de parametros: la calidad de detalle fino, anatomias complejas y texto en la imagen es limitada por el tamano del modelo base (no se documenta con datos).
+- No se declaran sesgos demograficos ni evaluaciones de seguridad; como en todo modelo generativo existe riesgo de outputs no deseados y de sobreajuste al dataset sintetico del autor.
+- El codificador de texto por defecto del modelo base esta restringido; esto puede afectar la reproducibilidad si no se documenta el entorno exacto.
+- Licencia Apache 2.0: permite uso comercial y modificacion, pero conviene revisar la licencia del modelo base y de los datos (el LoRA incluye redibujados producidos con Krea 2) antes de usarlo en produccion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ThalisAI/solstice-national-park-poster-lora
-- Modelo base Solstice 62M: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
-- Solstice Prism 60M (text encoder alternativo): https://huggingface.co/ThalisAI/solstice-prism-60m-t5gemma2b
-- LoRA de pixel art para Krea 2: https://huggingface.co/ThalisAI/Krea-2-Pixel-Art-LoRAs
-- Listado de LoRAs para Solstice 62M: https://huggingface.co/models?other=base_model:adapter:ThalisAI/solstice-62m-pixel-art
-- Solstice LoRA Atlas: https://thalismind.github.io/solstice-lora-atlas/#lora=national-park-poster
-- Solstice Embedding Atlas: https://thalismind.github.io/solstice-embedding-atlas/
-- Repositorio ComfyUI Pixel Art Nodes: https://github.com/thalismind/comfyui-pixel-art-nodes
-- Perfil del autor en GitHub: https://github.com/thalismind
+- Hugging Face del LoRA: https://huggingface.co/ThalisAI/solstice-national-park-poster-lora
+- Modelo base: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
+- LoRA Atlas de Solstice (variantes): https://thalismind.github.io/solstice-lora-atlas/#lora=national-park-poster
+- Embedding Atlas de Solstice: https://thalismind.github.io/solstice-embedding-atlas/
+- Repositorio del autor: https://github.com/thalismind
+- Nodos de ComfyUI: https://github.com/thalismind/comfyui-pixel-art-nodes
+- Conjunto de datos de entrenamiento (prior set): https://huggingface.co/datasets/ThalisAI/solstice-prior-d62-1224-dataset
+- Krea-2 Pixel Art LoRAs: https://huggingface.co/ThalisAI/Krea-2-Pixel-Art-LoRAs
+- Codificador de texto alternativo: https://huggingface.co/ThalisAI/solstice-prism-60m-t5gemma2b
+- Listado de LoRA para Solstice 62M: https://huggingface.co/models?other=base_model:adapter:ThalisAI/solstice-62m-pixel-art

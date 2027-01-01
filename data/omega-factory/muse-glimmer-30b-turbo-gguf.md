@@ -2,101 +2,114 @@
 
 ## Resumen
 
-Muse-Glimmer-30B-Turbo-GGUF es una compilación cuantizada y estructuralmente podada del modelo denso multimodal Muse-Glimmer-30B (meta-models), publicada por Omega-Factory. El modelo original es un transformer denso de 52 capas que procesa texto e imagen (pipeline image-text-to-text), con una ventana de contexto declarada de 131.072 tokens. Esta versión Turbo reduce el peso en disco de 55,73 GB (BF16) a 17,66 GB en su cuantización recomendada Q4_K_M, es decir, un 68,3 % menos, manteniendo según el autor una precisión prácticamente idéntica en ARC-MC y MATH-500 y una caída de 2 puntos porcentuales en GSM8K.
+Muse-Glimmer-30B-Turbo-GGUF es una colección de pesos cuantizados en formato GGUF del modelo multimodal `meta-models/Muse-Glimmer-30B`, distribuida por Omega-Factory bajo licencia Apache 2.0. El paquete incluye tres niveles de cuantización (`Q8_0`, `Q4_K_M` y `Q2_K`) más un codificador visual auxiliar (`Muse-Glimmer-30B-Turbo-mmproj-BF16.gguf`), lo que permite ejecutar inferencia de texto e imagen en `llama.cpp`, `llama-server` y Ollama.
 
-La relevancia de esta ficha radica en que combina tres operaciones que conviene distinguir: poda estructural de las capas feed-forward (el ancho FFN pasa de 19.968 a 17.152), cuantización GGUF en tres variantes (Q8_0, Q4_K_M y Q3_K_M) y empaquetado para llama.cpp/Ollama con un proyector multimodal separado en BF16. El resultado es un modelo de ~25.000 millones de parámetros que cabe en GPUs de consumo alto y en GPUs de datacenter con amplio margen, algo poco habitual en modelos multimodales de este tamaño.
+El modelo original es un transformer denso de 52 capas con 27.854.794.240 parámetros según los metadatos del Hub (la model card cita 29.776.626.688) y una ventana de contexto de 131.072 tokens. La cuantización recomendada, `Q4_K_M`, ocupa 15,79 GB en disco frente a los 55,73 GB del baseline en BF16, es decir, una reducción del 71,7 %, sin pérdidas apreciables en las evaluaciones realizadas por el autor.
 
-La licencia es Apache 2.0, lo que permite uso comercial sin restricciones adicionales, y el autor publica hashes SHA-256 por archivo junto con evaluaciones pareadas McNemar frente al BF16 de referencia, un nivel de trazabilidad poco frecuente en repositorios GGUF de terceros.
+Su relevancia práctica reside en que hace viable un modelo multimodal de ~30.000 millones de parámetros en GPU de gama alta con memoria moderada, manteniendo capacidades de generación de texto, visión y razonamiento matemático con degradación mínima frente al modelo original.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (no MoE), 52 capas, FFN 19.968 → 17.152 tras poda |
-| Parametros totales | 24.930.840.064 (~24,9 B) según metadatos del Hub; la model card cita 26.852.672.512 para el base |
+| Arquitectura | Transformer denso, 52 capas, ancho de FFN 19968 (sin recortar) |
+| Parametros totales | 27.854.794.240 (metadatos del Hub); 29.776.626.688 (model card) |
 | Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | 131.072 tokens |
-| Tipos de cuantizacion | Q8_0, Q4_K_M (recomendada), Q3_K_M; proyector multimodal en BF16 |
-| Idiomas soportados | Inglés (`en`); no se declaran otros idiomas |
+| Tipos de cuantizacion | Q8_0, Q4_K_M, Q2_K (imatrix); mmproj en BF16 |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); proyector `mmproj` en GGUF BF16 |
+| Formato de pesos | GGUF (con archivo mmproj GGUF para visión) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer denso de 52 capas con atención estándar y FFN de anchura 19.968, que esta compilación reduce a 17.152 mediante poda estructural de las capas feed-forward. No es un modelo MoE: todos los parámetros participan en cada token generado, lo que simplifica el despliegue pero encarece la inferencia frente a alternativas dispersas del mismo tamaño nominal. La componente multimodal se resuelve con un proyector separado (`Muse-Glimmer-30B-Turbo-mmproj-BF16.gguf`) que se carga junto al modelo principal en `llama-mtmd-cli`, de modo que el texto y la imagen comparten el mismo decodificador.
+El modelo base es un transformer denso de 52 capas con un FFN de ancho 19968 y una ventana de contexto de 131.072 tokens. La modalidad visual se resuelve mediante un componente `mmproj` separado, que en este repositorio se distribuye en BF16 y se carga junto con los pesos cuantizados mediante `llama-mtmd-cli` o `llama-server`.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo RLHF, DPO o ajuste por preferencias; la model card del repositorio cuantizado no los detalla y no se ha localizado la ficha del modelo base en la información proporcionada. La innovación técnica documentada es la propia cadena de compresión: poda de FFN seguida de cuantización, con verificación mediante hashes SHA-256 por archivo y evaluación pareada ítem a ítem (McNemar) contra el BF16 de referencia, reportando tanto los aciertos que se rompen como los que se arreglan. El autor advierte explícitamente que las pequeñas ganancias en muestras de 200 preguntas son varianza de evaluación y no una mejora real sobre BF16.
+Omega-Factory no entrena el modelo: produce cuantizaciones verificadas del base. Cada archivo está vinculado a un SHA-256, y el proceso de cuantización emplea una matriz de importancia (imatrix), técnica que reduce el error de cuantización preservando las activaciones más sensibles. La model card documenta paridad del chat template y evaluaciones emparejadas de precisión frente al baseline BF16 y frente a la cuantización alternativa de Unsloth. No se publican detalles del corpus de entrenamiento, volumen de tokens, dataset ni si hubo RLHF o DPO en la información disponible.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en inglés.
-- Comprensión de imágenes (image-text-to-text): descripción, respuesta a preguntas visuales y razonamiento sobre el contenido de una imagen, mediante el proyector `mmproj` en BF16.
-- Razonamiento matemático y aritmético de varios pasos (GSM8K, MATH-500 evaluados).
-- Razonamiento de sentido común y conocimiento general (ARC-Challenge evaluado).
-- Contexto largo de hasta 131.072 tokens, adecuado para documentos extensos o conversaciones prolongadas.
-- Compatibilidad con endpoints de inferencia (`endpoints_compatible` en los tags del Hub).
-- No se documenta soporte de tool calling, function calling, modo thinking explícito, audio ni agentes multi-paso en la información disponible.
+- Generación de texto conversacional en inglés con plantilla de chat (tag `conversational`).
+- Comprensión de imagen (pipeline `image-text-to-text`) mediante el `mmproj` companion; admite peticiones con texto e imagen combinados.
+- Razonamiento matemático y aritmético: el autor publica resultados en GSM8K y MATH-500 con el base.
+- Razonamiento de sentido común y pregunta-respuesta de opción múltiple (evaluado en ARC-MC).
+- Inferencia en `llama.cpp`, `llama-server` y Ollama, con compatibilidad con endpoints estándar.
+- Soporte de offload completo a GPU (`-ngl 99`) y Flash Attention (`-fa on`).
+- No se documentan capacidades de tool calling, function calling, uso de agentes o modo de razonamiento extendido en la información disponible.
 
 ## Casos de uso
 
-- Descripción y etiquetado de imágenes a escala: el modelo puede procesar lotes de imágenes con el proyector multimodal y generar descripciones o metadatos estructurados, aprovechando que el Q4_K_M ocupa 17,66 GB en disco y cabe en una sola GPU de 24 GB.
-- Asistencia documental con contexto largo: con 131.072 tokens de ventana se pueden ingerir contratos, informes o expedientes completos y formular preguntas sobre ellos sin trocear el documento.
-- Tutoría y resolución de problemas matemáticos: los resultados en GSM8K (90,5 % en Q4_K_M) y MATH-500 (48,5 %) lo hacen utilizable para explicar pasos intermedios en problemas de nivel escolar y preuniversitario, con verificación humana en los de mayor dificultad.
-- Chat de atención al cliente en inglés: conversaciones multi-turno con historial largo y adjuntos de imagen (capturas de pantalla, fotos de producto) gracias a la entrada multimodal y a la ventana de contexto.
-- Despliegue en estaciones de trabajo con una sola GPU: al caber en 24 GB en Q4_K_M, sirve para prototipado local y demos internas con `llama-server` u Ollama, sin depender de infraestructura de datacenter.
-- Extracción de información de documentos escaneados combinando OCR externo y razonamiento visual: el modelo interpreta el layout y responde preguntas sobre formularios o recibos.
-- Evaluación comparativa de cuantizaciones en pipelines de CI: los hashes SHA-256 y las tablas McNemar permiten reproducir la comparación Q8_0/Q4_K_M/Q3_K_M frente a BF16 como control de regresión.
+- Atención al cliente multimodáil en inglés: el modelo puede atender conversaciones que incluyen capturas, fotos de producto o documentos escaneados, procesándolos en una ventana de 131.072 tokens que permite mantener historial largo sin truncar.
+- Descripción y moderación de contenido visual: mediante `llama-mtmd-cli` o `llama-server` con `--mmproj` se puede clasificar o describir imágenes en lote dentro de un pipeline de revisión de contenido.
+- Asistente de documentación técnica: dada una imagen de diagrama de arquitectura o un esquema, el modelo puede generar explicaciones en inglés combinando el contenido visual con preguntas del usuario.
+- Despliegue en servidores modestos con `Q2_K`: con 11,10 GB en disco y pérdida documentada de 1,2 puntos en MATH-500 y GSM8K, resulta adecuado para entornos con presupuesto de VRAM estricto donde la exactitud matemática no sea crítica.
+- Evaluación académica reproducible: los archivos incluyen SHA-256 y configuración de muestreo determinista (`temperature = 0.0`, `seed = 42`), lo que permite reproducir los resultados de ARC-MC, GSM8K y MATH-500 en experimentos comparativos.
+- Servicio de inferencia local con Ollama: `ollama run hf.co/Omega-Factory/Muse-Glimmer-30B-Turbo-GGUF:Q4_K_M` permite levantar un endpoint conversacional sin infraestructura adicional para prototipos y pruebas internas.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor en la model card, sobre muestras pareadas de 200 ítems por benchmark:
+Resultados publicados por el autor (evaluación emparejada, contexto 49152, N=500 por benchmark, `temperature = 0.0`, `seed = 42`, hardware 1× NVIDIA H200):
 
-| Variante | Tamano en disco | Compresion | ARC-MC | GSM8K | MATH-500 |
-|---|---:|---:|---:|---:|---:|
-| Base BF16 | 55,73 GB | 1,00x | 97,00 % | 92,50 % | 48,50 % |
-| Q8_0 | 26,51 GB | 2,10x | 97,50 % (+0,50 pp) | 91,00 % (-1,50 pp) | 48,50 % (+0,00 pp) |
-| Q4_K_M | 17,66 GB | 3,16x | 97,00 % (+0,00 pp) | 90,50 % (-2,00 pp) | 48,50 % (+0,00 pp) |
-| Q3_K_M | 13,16 GB | 4,23x | 96,50 % (-0,50 pp) | 91,50 % (-1,00 pp) | 48,50 % (+0,00 pp) |
+| Variante | Tamaño en disco | Compresión | ARC-MC | GSM8K | MATH-500 | Estado |
+|---|---:|---:|---:|---:|---:|---|
+| Base BF16 | 55,73 GB | 1,00x | 96,20 % | 96,80 % | 84,60 % | Línea base |
+| Q8_0 | 29,61 GB | 1,88x | 96,40 % (+0,20 pp) | 96,40 % (-0,40 pp) | 84,80 % (+0,20 pp) | Casi sin pérdida |
+| Q4_K_M (recomendado) | 15,79 GB | 3,53x | 96,40 % (+0,20 pp) | 96,40 % (-0,40 pp) | 84,80 % (+0,20 pp) | Recomendado |
+| Q2_K | 11,10 GB | 5,02x | 95,60 % (-0,60 pp) | 95,60 % (-1,20 pp) | 83,40 % (-1,20 pp) | Edge restringido |
 
-Intervalos de confianza al 95 % reportados para Q4_K_M: GSM8K -2,00 pp [-3,95, -0,05]; ARC-MC +0,00 pp [-2,41, 2,41]; MATH-500 +0,00 pp [-4,81, 4,81]. En el desglose McNemar de Q4_K_M, GSM8K rompe 4 ítems y arregla 0; MATH-500 rompe 12 y arregla 12; ARC-Challenge rompe 3 y arregla 3. No se han publicado resultados de benchmarks comparativos con otros modelos en la información disponible.
+Comparativa emparejada frente a Unsloth Muse-Glimmer-30B (UD-Q4_K_XL), 1500 ítems totales:
+
+| Benchmark | Omega Factory | Unsloth | Delta | IC 95 % |
+|---|---:|---:|---:|---:|
+| ARC-MC | 96,40 % | 96,60 % | -0,20 pp | [-1,62, +1,17] |
+| GSM8K | 96,40 % | 97,20 % | -0,80 pp | [-2,04, -0,03] |
+| MATH-500 | 84,80 % | 83,80 % | +1,00 pp | [-1,25, +3,34] |
+| Agregado | 92,53 % | 92,53 % | +0,00 pp | — |
+
+Velocidad medida por el autor en una única máquina (NVIDIA H200, prompt fijo, 128 tokens generados, 5 ensayos):
+
+| Archivo | Tokens/s medidos |
+|---|---:|
+| Q4_K_M | 107,2 |
+| Q8_0 | 84,9 |
+| Q2_K | 129,0 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el tamaño en disco no equivale a VRAM; como referencia, Q4_K_M son 17,66 GB de pesos, a los que hay que sumar la caché KV, que con 131.072 tokens de contexto y 52 capas puede ser muy elevada. El autor recomienda hacer perfilado de memoria pico antes de desplegar.
-- GPU validadas por el autor: NVIDIA H200 (entorno de evaluación declarado).
-- GPU recomendadas: H100/H200 para contexto completo; A100 80 GB para contextos largos; RTX 4090 (24 GB) para Q4_K_M con contexto moderado y Flash Attention activada.
-- Cabe en GPU de consumo: sí, Q4_K_M (17,66 GB) y Q3_K_M (13,16 GB) caben en RTX 4090, RTX 3090 y tarjetas de 16-24 GB; Q8_0 (26,51 GB) requiere 32 GB o más o descarga parcial a CPU.
-- Opciones de despliegue: `llama-cli`, `llama-server`, `llama-mtmd-cli` (multimodal), Ollama (`ollama run hf.co/...`), y cualquier backend compatible con GGUF. El autor no documenta vLLM ni TGI para este artefacto.
-- Parámetros de muestreo recomendados: temperatura 0,0 y semilla 42 para evaluación determinista; temperatura 0,6-0,7 con `min_p = 0,01` para chat interactivo; `-ngl 99 -fa on` para descargar todas las capas en GPU con Flash Attention.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM medida por el autor para `Q4_K_M`: 16.457 MiB (aproximadamente 16,1 GB) en NVIDIA H200 con Flash Attention y offload completo.
+- Tamaño en disco: 15,79 GB (`Q4_K_M`), 29,61 GB (`Q8_0`), 11,10 GB (`Q2_K`); el `mmproj` en BF16 añade peso adicional no cuantificado.
+- GPU recomendadas: NVIDIA H200 o A100/H100 de 80 GB para contexto completo de 131.072 tokens y `Q8_0`; para `Q4_K_M` con contexto moderado bastan GPU de 24 GB o superiores siempre que la caché KV encaje.
+- Cabida en GPU de consumo: `Q4_K_M` (16,1 GB de VRAM medidos con contexto 49152) no entra en una RTX 4090 de 24 GB con margen amplio; encajaría en una RTX 4090 solo con contexto reducido y cuantizaciones más agresivas como `Q2_K` (11,10 GB). Una RTX 3090/4090 de 24 GB es la opción realista de consumo más segura.
+- Opciones de despliegue: `llama.cpp` (`llama-cli`), `llama-server`, `llama-mtmd-cli` para multimodal, y Ollama (`ollama run hf.co/...`). No se documenta soporte de vLLM ni TGI en este repositorio GGUF.
+- Throughput medido en H200: 107,1 tokens/s de decodificación y 501,6 tokens/s de prompt con `Q4_K_M`; 129,0 tokens/s de decodificación con `Q2_K`.
+- Latencia: no disponible como dato explícito; el throughput mostrado es por petición aislada, no bajo carga concurrente.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks de modelos alternativos en la información proporcionada, por lo que la comparación se limita a características estructurales verificables.
+| Modelo | Parámetros | Contexto | Licencia | Precisión agregada (ARC-MC, GSM8K, MATH-500) | Disponibilidad |
+|---|---:|---:|---|---|---|
+| Omega-Factory Muse-Glimmer-30B-Turbo GGUF Q4_K_M | 27,85 B (metadatos Hub) | 131.072 | Apache 2.0 | 92,53 % (1500 ítems) | GGUF en Hugging Face |
+| Unsloth Muse-Glimmer-30B UD-Q4_K_XL | 27,85 B (base) | 131.072 | Apache 2.0 (base) | 92,53 % (1500 ítems) | GGUF en Hugging Face |
+| Base BF16 Muse-Glimmer-30B | 27,85 B (metadatos Hub) | 131.072 | Apache 2.0 | 92,53 % calculado (96,20 / 96,80 / 84,60) | Safetensors en Hugging Face |
 
-| Modelo | Parametros | Contexto | Multimodal | Licencia | Formato |
-|---|---|---|---|---|---|
-| Muse-Glimmer-30B-Turbo Q4_K_M (este) | ~24,9 B (denso, podado) | 131.072 | Sí (texto + imagen) | Apache 2.0 | GGUF |
-| Muse-Glimmer-30B base BF16 | ~26,9 B (denso) | 131.072 | Sí | Apache 2.0 | safetensors/BF16 |
-| Alternativas densas ~30 B | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-La comparación con modelos de la misma categoría (densos multimodales de 25-35 B) no puede completarse con los datos disponibles; se indica "no disponible" para evitar cifras no verificadas.
+La comparativa con otros modelos de ~30 B fuera de la familia Muse-Glimmer no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo se declara inglés como idioma soportado; el rendimiento en castellano no está evaluado y probablemente sea inferior.
-- El modelo ha sufrido poda estructural de las capas FFN además de cuantización: no es una simple conversión a GGUF, y el autor reconoce que el campo `base_model_relation` del Hub no tiene un valor adecuado para "pruned".
-- Caída medible en GSM8K de 2,00 pp en Q4_K_M, con 4 ítems rotos y 0 arreglados en la muestra de 200; en tareas aritméticas de producción conviene validar con el propio conjunto de datos.
-- Las evaluaciones se basan en 200 ítems por benchmark, con intervalos de confianza que cruzan cero en ARC-MC y MATH-500: no demuestran equivalencia exacta con BF16, solo que no se detectan diferencias a ese tamaño de muestra.
-- Riesgo de alucinación inherente a modelos generativos; no se documentan mitigaciones específicas ni datos de calibración.
-- No se documentan sesgos conocidos ni evaluaciones de seguridad o toxicidad.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base y el proyector multimodal deben verificarse por separado en sus respectivas fichas.
-- El tamaño en disco no es la VRAM necesaria: la caché KV con 131.072 tokens puede exceder la memoria de GPUs de consumo y provocar errores de OOM si no se ajusta el contexto.
-- El repositorio no registra likes y tiene 1.793 descargas; es un artefacto de terceros, no una publicación oficial de meta-models, por lo que la reproducibilidad depende de los hashes publicados.
+- Solo se reporta soporte de inglés; no se documentan capacidades multilingües.
+- La model card no detalla sesgos conocidos ni composición del dataset de entrenamiento del modelo base.
+- Riesgo de alucinación no cuantificado; el autor no publica evaluación de factibilidad en tareas factuales abiertas.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base original (`meta-models/Muse-Glimmer-30B`).
+- Existe discrepancia entre el número de parámetros de los metadatos del Hub (27.854.794.240) y el citado en la model card (29.776.626.688), lo que puede afectar a estimaciones de memoria.
+- Las mediciones de velocidad corresponden a una única máquina (H200), petición aislada y prompt fijo; no representan latencia bajo concurrencia ni en GPU de consumo.
+- El tamaño de disco no equivale a VRAM necesaria: la caché KV escala con la longitud de contexto y el tamaño de lote, por lo que con 131.072 tokens el consumo de memoria puede superar ampliamente el tamaño del archivo.
+- `Q2_K` degrada 1,2 puntos en GSM8K y MATH-500 frente al BF16; use `Q4_K_M` o superior si la exactitud matemática es crítica.
+- El repositorio ocupa 176,8 GB, lo que obliga a descargar únicamente los archivos necesarios si el ancho de banda es limitado.
+- En la comparativa frente a Unsloth, la diferencia en GSM8K (-0,80 pp) tiene intervalo de confianza estadísticamente significativo en contra de este build.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Omega-Factory/Muse-Glimmer-30B-Turbo-GGUF
-- Página de release y benchmarks del autor: https://omega-factory.ai/models/muse-glimmer-30b-turbo-gguf-v1
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-30B
+- Página de release y benchmarks: https://omega-factory.ai/models/muse-glimmer-30b-turbo-gguf-v1
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

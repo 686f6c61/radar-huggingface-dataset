@@ -2,98 +2,115 @@
 
 ## Resumen
 
-Granite-4.2-30B-Turbo-GGUF es una compilación cuantizada y estructuralmente podada del modelo denso ibm-granite/granite-4.2-30b, publicada por Omega-Factory bajo licencia Apache 2.0. El modelo base es un transformer denso de IBM con 25.451.565.056 parámetros y una longitud de contexto declarada de 131.072 tokens, orientado a generación de texto y razonamiento. Esta versión Turbo reduce el peso en disco de 58,56 GB (BF16) a 16,25 GB en la variante recomendada Q4_K_M, un 72,3 % menos, mediante poda de las capas feed-forward y cuantización posterior.
+Granite-4.2-30B-Turbo-GGUF es una recuantizacion en formato GGUF del modelo denso ibm-granite/granite-4.2-30b (29.276.770.304 parametros), publicada por Omega-Factory. El repositorio distribuye tres variantes comprimidas con llama.cpp: Q8_0 (31,11 GB), Q4_K_M (17,63 GB, recomendada) y Q2_K (11,79 GB), todas derivadas de los pesos BF16 originales de 58,56 GB. El modelo base es un transformer denso de 64 capas con anchura FFN de 32.768, ventana de contexto de 131.072 tokens y licencia Apache 2.0.
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo de ~25 000 millones de parámetros en hardware de gama alta de consumo o en una única GPU profesional, manteniendo métricas de razonamiento cercanas al original. Omega-Factory publica una matriz de precisión con comparativas pareadas (ARC-MC, GSM8K y MATH-500) y pruebas de McNemar para documentar el impacto de la compresión, algo poco habitual en repositorios GGUF.
-
-El repositorio incluye tres cuantizaciones (Q8_0, Q4_K_M e IQ2_M), todas con hashes SHA-256 verificables, y está pensado para su uso con llama.cpp, llama-server y Ollama. La model card advierte explícitamente de que los tamaños indicados son de disco y no de VRAM, por lo que el consumo real en inferencia depende del backend, del batch y de la longitud de contexto.
+La propuesta de valor es reducir la huella de 58,56 GB a 17,63 GB (-69,9 %) manteniendo la precision: la variante Q4_K_M obtiene 92,40 % en ARC-MC, 92,00 % en GSM8K y 77,00 % en MATH-500, frente a 93,40 %, 92,20 % y 75,60 % del BF16. En la comparativa pareada contra el GGUF oficial de IBM (Q4_K_M), la version de Omega-Factory gana +1,27 pp en el agregado de 1.500 items. Es relevante para despliegues locales y en servidor con llama.cpp, Ollama o llama-server, donde el modelo completo en BF16 no cabe en GPUs de consumo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (dense), 64 capas, FFN 32768 → 27904 |
-| Parametros totales | 25.451.565.056 |
+| Arquitectura | Transformer denso (dense), 64 capas, FFN de 32.768 |
+| Parametros totales | 29.276.770.304 (~29,28 B) |
 | Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 131.072 tokens (según la model card) |
-| Tipos de cuantizacion | Q8_0, Q4_K_M (recomendada), IQ2_M |
-| Idiomas soportados | Inglés (en) |
+| Longitud de contexto | 131.072 tokens |
+| Tipos de cuantizacion | Q8_0, Q4_K_M (recomendada), Q2_K; generacion con imatrix |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer denso de IBM con 64 capas y una anchura de FFN reducida de 32.768 a 27.904 en esta compilación Turbo. La derivación declarada por Omega-Factory consiste en una poda estructural de las capas feed-forward del modelo denso original, seguida de cuantización a GGUF. Esta poda explica la reducción de tamaño más allá de la propia cuantización: el artefacto Q4_K_M ocupa 16.247.354.304 bytes exactos (16,25 GB), frente a los 58,56 GB del BF16 de referencia.
+El modelo es la recuantizacion de ibm-granite/granite-4.2-30b (revision `9e668ce1c538`), un transformer denso de 29,28 B de parametros con 64 capas y FFN de anchura 32.768, sin recorte de dimensiones segun la model card del repositorio. El contexto nativo es de 131.072 tokens. Omega-Factory no ha entrenado el modelo: ha aplicado cuantizacion con llama.cpp (con matrices de importancia, imatrix) sobre los pesos BF16 publicados por IBM, verificando la paridad de la plantilla de chat (`chat_template.jinja`, SHA-256 `f0ba43f7...`) entre el formato Hugging Face y la plantilla embebida en el GGUF.
 
-No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en el modelo base. La model card tampoco describe innovaciones de decodificación especulativa ni mecanismos de atención lineal. El proceso de compresión sí incorpora una validación pareada con intervalos de confianza al 95 % y recuento de flips de McNemar (aciertos que se rompen y se arreglan respecto al BF16), lo que permite acotar el ruido de evaluación en muestras de 200 preguntas.
+No se dispone de informacion sobre el dataset de entrenamiento original, el numero de tokens vistos, la composicion de datos ni si hubo fases de RLHF o DPO; esos detalles pertenecen a la documentacion del modelo base y no se incluyen en este repositorio. Cada archivo GGUF esta vinculado por SHA-256 a su evaluacion pareada correspondiente en la pagina de release de Omega Factory, con N=500 items por benchmark (1.500 en total), temperatura 0 y semilla 42.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, con soporte multi-turno.
-- Razonamiento matemático: GSM8K y MATH-500 evaluados en la model card.
-- Razonamiento de sentido común y conocimiento general (ARC-MC).
-- Formato GGUF compatible con llama.cpp, llama-server y Ollama.
-- Compatible con endpoints (tag `endpoints_compatible` del Hub).
-- Capacidad de ejecución con offload completo a GPU (`-ngl 99`) y Flash Attention (`-fa on`).
-- No se documentan en la información disponible capacidades de visión, audio, tool calling ni modo de razonamiento extendido.
+- Generacion de texto conversacional en ingles (`conversational`, pipeline `text-generation`).
+- Razonamiento matematico y aritmetico: GSM8K 92,00 % y MATH-500 77,00 % en Q4_K_M.
+- Razonamiento de conocimiento general: ARC-MC 92,40 % en Q4_K_M.
+- Contexto largo de hasta 131.072 tokens, util para documentos extensos y conversaciones multi-turno.
+- Plantilla de chat embebida en el GGUF con paridad verificada respecto al modelo base (PASS).
+- Compatibilidad con endpoints y `llama-server`, lo que habilita uso como API local.
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito (etiquetas think) en la informacion disponible.
 
 ## Casos de uso
 
-- Despliegue de razonamiento matemático en local: con Q4_K_M (16,25 GB) y 93,50 % en GSM8K, el modelo es adecuado para asistentes de resolución de problemas paso a paso en una estación de trabajo con una sola GPU de 24 GB, sin depender de APIs externas.
-- Evaluación comparativa de cuantizaciones: la matriz de precisión y los hashes SHA-256 permiten reproducir las pruebas pareadas y medir el impacto real de cada nivel de compresión antes de fijar una variante en producción.
-- Servicio de generación de texto con llama-server: el comando `llama-server -hf ... -ngl 99 --port 8080` expone una API HTTP compatible con clientes OpenAI, útil para prototipos internos de chat o resumen documental.
-- Ejecución en Ollama para equipos de desarrollo: la variante `ollama run hf.co/Omega-Factory/Granite-4.2-30B-Turbo-GGUF` facilita pruebas rápidas en portátiles con GPU de gama alta sin configurar llama.cpp manualmente.
-- Escenarios de borde con IQ2_M: la variante de 10,56 GB permite desplegar el modelo en GPUs de 12-16 GB asumiendo una caída de 4-5,5 puntos porcentuales en ARC-MC y GSM8K, aceptable cuando prima la disponibilidad sobre la precisión.
-- Investigación sobre poda de capas FFN: el repositorio documenta la derivación (poda + cuantización) y los flips de McNemar, lo que lo convierte en un punto de partida para estudiar la robustez de modelos densos frente a compresión agresiva.
-- Generación de texto en inglés con contexto largo: los 131.072 tokens declarados permiten tareas de resumen o análisis de documentos extensos, siempre que la VRAM y el KV cache lo permitan.
+- Atencion al cliente automatizada en ingles: con 131.072 tokens de contexto, el modelo puede mantener conversaciones multi-turno con historial extenso y documentacion de producto adjunta sin truncar.
+- Asistente de resolucion de problemas matematicos: los resultados de GSM8K (92 %) y MATH-500 (77 %) lo hacen adecuado para tutoria y verificacion de ejercicios en ingles, desplegado con `llama-server` y temperatura 0,0 para respuestas deterministas.
+- Generacion aumentada por recuperacion (RAG) sobre documentacion larga: el contexto de 131.072 tokens permite insertar muchos fragmentos recuperados, y la cuantizacion Q4_K_M reduce el coste de memoria a 17,63 GB en disco.
+- Evaluacion y prototipado en estaciones de trabajo con una sola GPU: la variante Q4_K_M ocupa 17,63 GB en disco y exige unos 25.345 MiB de VRAM segun la medicion del autor en H200, viable en GPUs de 24 GB con offload parcial o en GPUs de 48 GB.
+- Servicio de inferencia local self-hosted: `llama-server -hf Omega-Factory/Granite-4.2-30B-Turbo-GGUF:Q4_K_M -ngl 99 --port 8080` expone una API compatible con endpoints sin depender de servicios en la nube.
+- Despliegue con restricciones de memoria muy estrictas: la variante Q2_K de 11,79 GB permite ejecutar el modelo en hardware donde Q4_K_M no cabe, a costa de una caida de -5,80 pp en MATH-500.
+- Experimentacion con Ollama: el repo es consumible directamente con `ollama run hf.co/Omega-Factory/Granite-4.2-30B-Turbo-GGUF:Q4_K_M`, util para pruebas rapidas en portatiles y equipos de desarrollo.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por Omega-Factory sobre 200 preguntas por tarea (evaluación pareada, decodificación greedy con `temperature = 0.0`, `seed = 42`):
+Precision por variante sobre el modelo base BF16 (datos del autor):
 
-| Variante | Tamano disco | ARC-MC | GSM8K | MATH-500 |
-|---|---:|---:|---:|---:|
-| Base-BF16 | 58,56 GB | 95,50 % | 92,00 % | 40,50 % |
-| Q8_0 | 27,05 GB | 92,50 % (-3,00 pp) | 91,50 % (-0,50 pp) | 41,00 % (+0,50 pp) |
-| Q4_K_M (recomendada) | 16,25 GB | 94,50 % (-1,00 pp) | 93,50 % (+1,50 pp) | 40,00 % (-0,50 pp) |
-| IQ2_M | 10,56 GB | 91,50 % (-4,00 pp) | 86,50 % (-5,50 pp) | 38,50 % (-2,00 pp) |
+| Variante | Tamano en disco | Compresion | ARC-MC | GSM8K | MATH-500 | Estado |
+|---|---:|---:|---:|---:|---:|---|
+| Base-BF16 | 58,56 GB | 1,00x | 93,40 % | 92,20 % | 75,60 % | Referencia |
+| Q8_0 | 31,11 GB | 1,88x | 93,00 % (-0,40 pp) | 92,60 % (+0,40 pp) | 77,60 % (+2,00 pp) | Casi sin perdida |
+| Q4_K_M | 17,63 GB | 3,32x | 92,40 % (-1,00 pp) | 92,00 % (-0,20 pp) | 77,00 % (+1,40 pp) | Recomendada |
+| Q2_K | 11,79 GB | 4,97x | 92,00 % (-1,40 pp) | 90,80 % (-1,40 pp) | 69,80 % (-5,80 pp) | No recomendada |
 
-Intervalos de confianza al 95 % para Q4_K_M: ARC-MC [-3,78, 1,78], GSM8K [-2,30, 5,30], MATH-500 [-5,79, 4,79]. Al cruzar cero, la model card concluye que la variante Q4_K_M no se separa estadísticamente del BF16 en esta muestra. Los flips de McNemar para Q4_K_M son: ARC-MC 5 rotos / 3 arreglados; GSM8K 6 rotos / 9 arreglados; MATH-500 15 rotos / 14 arreglados.
+Comparativa pareada frente al GGUF oficial de IBM (Q4_K_M, N=500 por benchmark, temp=0, seed=42, ctx=32768, llama.cpp `1e03720e2f07`, 1x NVIDIA H200):
+
+| Benchmark | Omega Factory | IBM GGUF oficial | Delta | IC 95 % | Resultado |
+|---|---:|---:|---:|---:|---|
+| ARC-MC | 92,40 % | 92,60 % | -0,20 pp | [-2,15, +1,73] | Gana el peer |
+| GSM8K | 92,00 % | 90,60 % | +1,40 pp | [-0,52, +3,49] | Gana Omega Factory |
+| MATH-500 | 77,00 % | 74,40 % | +2,60 pp | [-0,15, +5,48] | Gana Omega Factory |
+| Pooled (1.500 items) | 87,13 % | 85,87 % | +1,27 pp | no disponible | Gana Omega Factory |
+
+Velocidad medida en un unico host (NVIDIA H200, una peticion a la vez, prompt fijo, 128 tokens, 5 ensayos, llama.cpp):
+
+| Archivo | Tokens/s medianos |
+|---|---:|
+| Q4_K_M | 91,9 (91,6 en el benchmark pareado) |
+| Q8_0 | 78,7 |
+| Q2_K | 135,6 |
+
+Throughput de prompt reportado para Q4_K_M: 924,3 tok/s; decodificacion 91,6 tok/s en H200.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no hay medición oficial de VRAM; los tamaños indicados son de disco. Como referencia, Q4_K_M ocupa 16,25 GB de pesos, a los que hay que sumar el KV cache según contexto y batch.
-- GPU recomendadas: NVIDIA H200 (host de evaluación declarado por el autor) para la variante Q4_K_M con offload completo; GPU profesionales tipo A100 o H100 para contexto largo.
-- GPU de consumo: Q4_K_M (16,25 GB) puede caber en RTX 4090 (24 GB) y en GPUs de 24 GB en general, dejando margen para KV cache moderado. IQ2_M (10,56 GB) es la opción para GPUs de 12-16 GB.
-- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`), Ollama y cualquier backend compatible con GGUF; el tag `endpoints_compatible` sugiere integración con endpoints del Hub.
-- Parámetros de ejecución recomendados: `-ngl 99 -fa on` para offload total con Flash Attention; `temperature = 0.6-0.7` y `min_p = 0.01` para chat interactivo; `temperature = 0.0` y `seed = 42` para evaluación determinista.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM medida por el autor para Q4_K_M: 25.345 MiB (24,75 GiB) en NVIDIA H200; el peer oficial de IBM consume 26.177 MiB.
+- Tamano en disco por variante: Q2_K 11,79 GB, Q4_K_M 17,63 GB, Q8_0 31,11 GB. El tamano en disco no equivale a VRAM: la cache KV depende de backend, batch y longitud de contexto.
+- GPUs recomendadas para Q4_K_M: H200 o H100 (medicion oficial). En GPUs de 24 GB (RTX 4090, A10G) cabe con offload parcial de capas o cuantizaciones mas baja; en GPUs de 48 GB o A6000/RTX 6000 Ada cabe con mayor holgura.
+- Q2_K (11,79 GB) es la opcion para GPUs de 16 GB con offload minimo o CPU+GPU mixta, con penalizacion de precision en MATH-500 (-5,80 pp).
+- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`), Ollama y cualquier runtime compatible con GGUF; no se documentan recetas para vLLM o TGI.
+- Flags recomendados: `-ngl 99 -fa on` (offload completo con Flash Attention).
+- Latencia y throughput medidos: 91,9 tok/s de decodificacion y ~924 tok/s de prompt con Q4_K_M en H200, a una peticion concurrente; los valores para otros equipos no estan disponibles.
+- Parametros de muestreo: temperatura 0,0 y seed 42 para evaluacion determinista; temperatura 1,0 y top_p 0,95 para chat interactivo (valores por defecto del modelo base).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---:|---:|---|---|---|
-| Granite-4.2-30B-Turbo (Q4_K_M) | 25,45 B (podado) | 131.072 | Apache 2.0 | GGUF | Poda FFN + cuantización; validación pareada publicada |
-| ibm-granite/granite-4.2-30b (base BF16) | 25,45 B | 131.072 | Apache 2.0 | safetensors | Referencia sin comprimir; 58,56 GB |
-| Alternativas de ~30B densos cuantizados | no disponible | no disponible | no disponible | GGUF | No se dispone de datos verificados en la información proporcionada |
+| Modelo | Parametros | Contexto | Rendimiento (Q4_K_M, pooled) | Licencia | Formato |
+|---|---|---:|---:|---|---|
+| Omega-Factory Granite-4.2-30B-Turbo-GGUF | 29,28 B | 131.072 | 87,13 % (ARC-MC/GSM8K/MATH-500) | Apache 2.0 | GGUF |
+| ibm-granite granite-4.2-30b-GGUF (oficial) | 29,28 B | 131.072 | 85,87 % (mismo pool) | Apache 2.0 | GGUF |
+| ibm-granite/granite-4.2-30b (BF16) | 29,28 B | 131.072 | 93,40 / 92,20 / 75,60 % | Apache 2.0 | safetensors |
 
-La comparativa con otras familias de modelos del mismo tamaño no puede completarse con datos verificados a partir de la información disponible; se indica como no disponible para no introducir cifras sin respaldo.
+Diferencia clave entre las dos versiones GGUF: Omega-Factory ocupa 92,9 MB menos en disco, consume 832 MiB menos de VRAM en la medicion pareada, decodifica 3,6 tok/s mas rapido y gana 1,27 pp en el promedio de los tres benchmarks; en ARC-MC el resultado es indistinguible dentro del intervalo de confianza. No se dispone de comparativas con otros modelos de tamano similar en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La poda de capas FFN altera el modelo respecto al base; aunque las métricas agregadas se mantienen dentro del error de medición, pueden existir diferencias a nivel de prompt no capturadas por la muestra de 200 ítems.
-- Los benchmarks publicados usan 200 preguntas por tarea, un tamaño muestral pequeño; los intervalos de confianza cruzan cero en las tres métricas para Q4_K_M, lo que impide afirmar equivalencia exacta con BF16.
-- Los tamaños de artefacto son de disco, no de VRAM; el consumo real depende del backend, batch y longitud de contexto y debe perfilarse antes de desplegar.
-- El modelo está etiquetado únicamente en inglés; no se documenta soporte multilingüe.
-- Riesgo de alucinación inherente a modelos generativos de este tamaño; no se han publicado evaluaciones específicas de factualidad en la información disponible.
-- No se documentan sesgos conocidos ni evaluaciones de seguridad en la model card proporcionada.
-- El campo `base_model_relation` del Hub figura como `quantized` por limitación del esquema, aunque la derivación real incluye poda; conviene revisar la procedencia antes de asumir equivalencia con el base.
-- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar la licencia del modelo base de IBM y las condiciones de la model card original para el despliegue en producción.
+- Solo se declara soporte para ingles (`language: en`); el rendimiento en castellano u otros idiomas no esta documentado.
+- Riesgo de alucinacion inherente a un modelo de 29 B en tareas abiertas; los benchmarks son de opcion multiple y matematicas, no de generacion libre verificable.
+- La variante Q2_K pierde 5,80 pp en MATH-500 respecto a BF16 y el propio autor la marca como "Below target band (Not Recommended)".
+- El throughput medido corresponde a una unica maquina (H200), un unico prompt y una peticion concurrente; no es extrapolable a otros backends, batches o contextos.
+- La cache KV a 131.072 tokens puede disparar el consumo de VRAM muy por encima de los 25.345 MiB medidos con contexto de 32.768; hay que perfilado el pico de memoria en el despliegue real.
+- El repositorio ocupa 168,2 GB en total porque aloja tres variantes y artefactos asociados; descargar solo el archivo cuantizado requerido.
+- No se documenta soporte de tool calling, agentes ni modo de razonamiento explicito; no asumir estas capacidades a partir del modelo base.
+- Aunque la licencia es Apache 2.0 (permite uso comercial), la responsabilidad de validar el comportamiento en produccion recae en el integrador; no hay garantias de precision del proceso de cuantizacion por parte de IBM.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Omega-Factory/Granite-4.2-30B-Turbo-GGUF
+- Repositorio GGUF: https://huggingface.co/Omega-Factory/Granite-4.2-30B-Turbo-GGUF
 - Modelo base: https://huggingface.co/ibm-granite/granite-4.2-30b
-- Página de release con benchmarks y recibos: https://omega-factory.ai/models/granite-4-2-30b-turbo-gguf-v1
 - Model card verificada: https://omega-factory.ai/models/granite-4-2-30b-turbo-gguf-v1
+- Benchmarks y recibos: https://omega-factory.ai/models/granite-4-2-30b-turbo-gguf-v1
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

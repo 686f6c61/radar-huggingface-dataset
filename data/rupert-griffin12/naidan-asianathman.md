@@ -2,124 +2,121 @@
 
 ## Resumen
 
-Naidan-AsianAthMan es un LoRA de generación de imagen texto-a-imagen desarrollado por Rupert-Griffin12 (bajo el alias de portafolio "Naidan") y publicado en Hugging Face el 29 de diciembre de 2026. No es un modelo base completo, sino un adaptador de bajo rango (LoRA) pensado para instalarse sobre checkpoints de difusión concretos —Krea 2 y MOSS Image— con el objetivo de sesgar la generación hacia retratos y cuerpos completos de hombres jóvenes de Asia Oriental de aspecto atlético y natural. El repositorio pesa 0,4 GB e incluye dos ficheros `.safetensors` de distinto tamaño (228,6 MB y 148,7 MB), uno por cada checkpoint objetivo.
+Naidan-AsianAthMan es un LoRA de generación de imagen texto-a-imagen orientado a la representación de hombres jóvenes de Asia Oriental (18–25 años) con estética natural y contextos deportivos y ocupacionales. Lo publica el usuario Rupert-Griffin12 dentro de su serie "Naidan" de adaptadores de personajes y vestuario, y se distribuye como archivos de pesos únicos (diffusion-single-file) compatibles con ComfyUI y con dos checkpoints base distintos: Krea 2 y MOSS Image.
 
-El problema que resuelve es de nicho y estético: la model card del autor justifica el LoRA frente a la "cara de influencer" sobreprocesada que producen otros modelos, buscando un aspecto limpio y verosímil de personajes de 18 a 25 años. El conjunto de entrenamiento descrito abarca deportistas, universitarios, repartidores, bomberos y policías, tanto en plano cercano como en cuerpo entero. La relevancia para desarrolladores e investigadores es limitada: se trata de un recurso creativo para pipelines de imagen con ComfyUI, no de un modelo de razonamiento o de NLP.
+El modelo resuelve un problema concreto de los pipelines de difusión: la deriva hacia rostros "de influencer" excesivamente pulidos y homogéneos cuando se generan retratos asiáticos. El autor indica que el conjunto de entrenamiento prioriza apariencias deportivas, universitarias y profesionales (bomberos, policías, repartidores), e incluye tanto primeros planos como cuerpos completos.
 
-Los datos disponibles son escasos: no se especifica arquitectura del modelo base, número de parámetros ni licencia. La model card remite a los términos de uso de Civitai para las condiciones legales.
+Es relevante ahora por su formato de despliegue ligero (228,6 MB y 148,7 MB según la versión), su integración directa en ComfyUI y una licencia personalizada MITNC-1.0 que conviene revisar antes de uso comercial. No es un modelo de lenguaje ni un transformer de texto: es un adaptador LoRA para modelos de difusión, por lo que las métricas habituales de LLM no aplican.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre modelos de difusión; arquitectura del modelo base no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (no aplica: modelo texto-a-imagen) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | chino (zh), ingles (en) |
-| Licencia | no disponible (la model card remite a los terminos de uso de Civitai) |
-| Formato de pesos | safetensors (dos ficheros, uno por checkpoint objetivo) |
-
-Detalles adicionales del repositorio:
-
-| Aspecto | Valor |
-|---|---|
-| Pipeline | text-to-image |
-| Libreria | diffusion-single-file |
+| Arquitectura | LoRA sobre modelos de difusion texto-a-imagen (checkpoints base Krea 2 y MOSS Image) |
+| Parametros totales | no disponible (el autor solo publica el tamano de los ficheros de pesos: 228,6 MB para Krea 2 y 148,7 MB para MOSS Image) |
+| Parametros activos | no aplica (no es un modelo MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (se distribuye en safetensors; el checkpoint base de Krea 2 usado en los ejemplos es `darkbeast3_krea2_fp8`) |
+| Idiomas soportados | zh, en (prompts en chino e ingles) |
+| Licencia | MITNC-1.0 (etiquetada como `license: other` en Hugging Face) |
+| Formato de pesos | safetensors (diffusion-single-file) |
+| Trigger word | `AsianAthMan` (Krea 2) / `asianathman` (MOSS Image) |
 | Tamano del repositorio | 0,4 GB |
-| Fichero Krea 2 | 228,6 MB, trigger word `AsianAthMan` |
-| Fichero MOSS Image | 148,7 MB, trigger word `asianathman` |
-| Descargas | 0 |
-| Likes | 0 |
-| Fecha de creacion | 2026-12-29 |
+| Pipeline | text-to-image |
 
 ## Arquitectura y entrenamiento
 
-No hay información pública sobre la arquitectura interna del adaptador más allá de que se trata de un LoRA en formato `safetensors` compatible con `diffusion-single-file` y ComfyUI. Los pesos se distribuyen como ficheros únicos, con dos variantes que deben emparejarse con sus checkpoints respectivos: `darkbeast3_krea2_fp8` para la versión Krea 2 y `pornmasterMoss_v1` para la versión MOSS Image, según los ajustes de ejemplo registrados por el autor.
+No se dispone de detalles tecnicos del entrenamiento (número de tokens, composición del dataset, resolución de entrenamiento, uso de regularización o de RLHF/DPO) en la información proporcionada. Lo que sí consta es que se trata de un LoRA, es decir, un adaptador de bajo rango que se aplica sobre un checkpoint de difusión preentrenado sin modificar sus pesos completos. El nombre de fichero de la versión de Krea 2 (`AsianAthMan_-_Natural_Athletic_East_Asian_Men_epoch_10_1--v3205617.safetensors`) sugiere un entrenamiento de 10 épocas.
 
-Tampoco se documentan el número de tokens ni la composición cuantitativa del dataset de entrenamiento. La model card describe cualitativamente el conjunto: hombres del este asiático de 18 a 25 años en contextos deportivos y ocupacionales (estudiantes, repartidores, bomberos, policías), con planos cercanos y de cuerpo completo. El autor indica además que existe una versión mejorada con otro identificador en Civitai (modelVersionId 3408191) entrenada sobre un dataset distinto. No se menciona uso de RLHF, DPO ni técnicas de ajuste posteriores, lo cual es esperable en un LoRA de difusión.
+El autor documenta dos versiones alojadas en el mismo repositorio, cada una pensada para un checkpoint base distinto: Krea 2 (trigger `AsianAthMan`) y MOSS Image (trigger `asianathman`). El conjunto de entrenamiento se describe cualitativamente como centrado en personajes atléticos de 18–25 años de Asia Oriental, con figuras de estudiantes universitarios, bomberos, policías y repartidores, y con cobertura tanto de retratos en primer plano como de cuerpo entero. El objetivo declarado es evitar el rostro "de influencer" hiperprocesado y producir una apariencia limpia y natural.
+
+Un detalle relevante para la reproducibilidad: las notas de la versión de Krea 2 remiten a una versión posterior alojada en otra entrada de Civitai (modelVersionId 3408191) que, según el autor, es mejor pero no se publica aquí porque no se entrenó con el mismo dataset.
 
 ## Capacidades
 
-- Generación de imagen texto-a-imagen sobre checkpoints Krea 2 y MOSS Image mediante el adaptador LoRA.
-- Sesgo estilístico hacia hombres jóvenes de Asia Oriental con apariencia atlética y aspecto natural, evitando rasgos de "influencer".
-- Cobertura de planos variados: retrato en primer plano, plano medio y cuerpo entero.
-- Cobertura de contextos ocupacionales y deportivos: universitarios, repartidores, bomberos, policías, deportistas.
-- Control por prompt en chino e inglés, con instrucciones de la model card para especificar adultos, deporte, ubicación, peinado y rasgos faciales diferenciados.
-- Compatibilidad declarada con ComfyUI y con flujos de `diffusion-single-file`.
-- Soporte de combinación con otros LoRA: la model card indica que algunos ejemplos se generaron apilando LoRA adicionales (marcados con ＋).
-- Integración con checkpoints cuantizados en FP8 (`darkbeast3_krea2_fp8`).
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión, audio ni pensamiento extendido.
+- Generación de imágenes texto-a-imagen de hombres jóvenes de Asia Oriental de 18–25 años, con rasgos faciales diferenciados.
+- Retratos en primer plano y planos de cuerpo entero, según se documenta en el conjunto de entrenamiento.
+- Representación de contextos deportivos y ocupacionales: atletismo, campus universitario, bomberos, policía, reparto.
+- Variación de peinados y rasgos faciales mediante instrucciones explícitas en el prompt.
+- Condicionamiento por trigger word: `AsianAthMan` en Krea 2 y `asianathman` en MOSS Image.
+- Compatible con ComfyUI y con el formato diffusion-single-file.
+- Prompts en chino e inglés (idiomas declarados: zh, en).
+- Control de intensidad del adaptador mediante el peso de LoRA (los ejemplos registrados usan 0,8 y 0,6).
+- No soporta tool calling, razonamiento multi-paso ni capacidades de agente: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Ilustración de personajes para cómics y novelas: el LoRA fuerza una caracterización coherente de hombres asiáticos jóvenes de aspecto natural, útil en equipos que necesitan consistencia de rostro en decenas de viñetas con prompts que especifiquen deporte, peinado y rasgos.
-- Prototipado de conceptos para videojuegos: generación rápida de retratos y modelos de referencia para personajes secundarios ambientados en campus, gimnasios o entornos urbanos chinos.
-- Creación de carteles y material de campaña para clubes deportivos o campus universitarios: combinando el trigger word con descripciones de deporte y ubicación se obtinen imágenes de catálogo sin necesidad de sesión fotográfica.
-- Producción de contenido editorial sobre cultura asiática contemporánea: el sesgo ocupacional del dataset (repartidores, bomberos, policías) permite ilustrar artículos sobre empleos juveniles, aunque con las cautelas de licencia descritas más abajo.
-- Flujos de ComfyUI para artistas que necesitan un adaptador ligero (148–228 MB) sobre checkpoints cuantizados FP8: al cargar el LoRA sobre `darkbeast3_krea2_fp8` con 22 pasos, CFG 1.5 y muestreador Euler simple, el coste de memoria adicional es pequeño respecto al checkpoint base.
-- Exploración de estilos en investigación creativa: permite estudiar el efecto de LoRA con fuerza 0.6 y 30 pasos sobre modelos de difusión tipo MOSS, comparando configuraciones con un único fichero de pesos.
-- Uso como referencia para construir adaptadores similares: el repositorio incluye parámetros de ejemplo documentados (checkpoint, fuerza de LoRA, pasos, CFG, sampler), lo que sirve como plantilla reproducible para experimentos con LoRA de personajes.
+- Ilustración editorial y de prensa: generar retratos de deportistas o estudiantes universitarios asiáticos con apariencia creíble para acompañar artículos, gracias al sesgo del entrenamiento hacia figuras atléticas y de campus.
+- Creación de personajes consistentes para cómic o novela gráfica: el trigger word permite invocar un estilo de personaje reproducible entre viñetas, alternando primeros planos y cuerpo entero.
+- Prototipado de vestuario deportivo: generar figuras con ropa de entrenamiento en contextos de gimnasio o pista para validar conceptos de diseño antes de producir muestras físicas.
+- Storyboards y previsualización audiovisual: obtener planos de referencia de personajes con ocupaciones concretas (bombero, repartidor, policía) para equipos de dirección de arte.
+- Composición de escenas con múltiples personajes diferenciados: el autor recomienda especificar a cada adulto su deporte, ubicación, peinado y rasgos faciales, lo que encaja con la generación de plantillas de casting o fichas de personaje.
+- Integración en pipelines de ComfyUI: el formato diffusion-single-file y los ficheros de 148–229 MB permiten cargarlo como nodo LoRA en flujos de generación por lotes sin añadir un checkpoint completo.
+- Ajuste fino de modelo base: como adaptador LoRA sobre Krea 2 o MOSS Image, sirve de punto de partida para derivar variantes con datasets propios.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor solo documenta parámetros de inferencia de las imágenes de muestra, no métricas cuantitativas de calidad (FID, CLIP score, evaluaciones humanas, etc.).
+
+Parámetros de muestra registrados por el autor:
+
+| Version | Checkpoint base | Peso LoRA | Steps | CFG | Sampler · Schedule |
+|---|---|---|---|---|---|
+| Krea 2 | `darkbeast3_krea2_fp8` | 0,8 | 22 | 1,5 | Euler · simple |
+| MOSS Image | `pornmasterMoss_v1` | 0,6 | 30 | 3 | Euler · simple |
+
+En ambos casos las muestras cargan además otros LoRA junto al adaptador principal (marcados con "＋" en la model card).
 
 ## Requisitos de hardware
 
-- No se dispone de datos oficiales de VRAM en la información proporcionada; el consumo dependerá principalmente del checkpoint base (Krea 2 o MOSS Image) y de su cuantización.
-- El adaptador en sí ocupa 228,6 MB (Krea 2) o 148,7 MB (MOSS Image) en disco, un coste de memoria adicional pequeño frente al checkpoint.
-- GPU recomendadas: no disponible en la información proporcionada. Por el uso típico de modelos de difusión de esta categoría cabe esperar GPUs con al menos 8–12 GB de VRAM en cuantización FP8, pero es una estimación no confirmada por el autor.
-- Compatibilidad con GPU de consumo: no confirmada en la documentación.
-- Opciones de despliegue documentadas: ComfyUI y cargadores compatibles con `diffusion-single-file`; no se menciona vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de difusión.
-- Latencia y throughput: no disponibles. Los ejemplos del autor usan 22 pasos (Krea 2) y 30 pasos (MOSS Image), datos orientativos sobre el coste de muestreo pero sin tiempos medidos.
+- VRAM para el adaptador: los pesos pesan 228,6 MB (Krea 2) y 148,7 MB (MOSS Image), por lo que el LoRA en sí cabe en cualquier GPU; el requisito dominante es el del checkpoint base de difusión que se cargue.
+- No hay cifras de VRAM del checkpoint base ni de resolución máxima de generación en la información proporcionada.
+- GPU recomendadas: no disponible en la documentación del modelo. La carga del adaptador no exige GPU de datacenter; el límite práctico lo marca el modelo base elegido.
+- Cabe en GPU de consumo en tanto en cuanto lo haga el checkpoint base: el LoRA añade menos de un cuarto de gigabyte a los pesos.
+- Opciones de despliegue: ComfyUI es el entorno previsto (etiqueta `comfyui`), con soporte de ficheros `diffusion-single-file`. El autor referencia una guía de uso y los ficheros de verificación SHA-256.
+- Latencia y throughput: no disponible. Los únicos datos de cómputo publicados son los pasos y el CFG de las muestras (22 pasos con CFG 1,5 en Krea 2; 30 pasos con CFG 3 en MOSS Image).
 
 ## Comparativa con modelos similares
 
-No se dispone de datos publicados de benchmarks ni de fichas técnicas de los modelos comparados en la información proporcionada. La model card del autor enlaza otros LoRA del mismo creador dentro de la colección "Krea2-MOSS-LoRA-Collection"; sin embargo, no se aportan parámetros, contexto ni rendimiento cuantificado de ellos.
+| Modelo | Categoria | Base | Tamano del adaptador | Trigger word | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Naidan-AsianAthMan | LoRA de personaje (Krea 2 / MOSS Image) | Krea 2 y MOSS Image | 228,6 MB y 148,7 MB | `AsianAthMan` / `asianathman` | MITNC-1.0 | Hugging Face y Civitai |
+| Naidan-RealSportsMale | LoRA de personaje | no disponible | no disponible | no disponible | no disponible en esta ficha | Hugging Face |
+| Naidan-US-Campus-sportmale | LoRA de personaje | no disponible | no disponible | no disponible | no disponible en esta ficha | Hugging Face |
+| Naidan-CollegeMale-Multifunction | LoRA de personaje | no disponible | no disponible | no disponible | no disponible en esta ficha | Hugging Face |
+| Naidan-HotNerd-CollegeEngineeringmale | LoRA de personaje | no disponible | no disponible | no disponible | no disponible en esta ficha | Hugging Face |
+| Naidan-Tracksuit | LoRA de vestuario | no disponible | no disponible | no disponible | no disponible en esta ficha | Hugging Face |
 
-| Modelo | Tipo | Checkpoint objetivo | Trigger word | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Naidan-AsianAthMan (Krea 2) | LoRA | `darkbeast3_krea2_fp8` | `AsianAthMan` | no disponible | Hugging Face, Civitai |
-| Naidan-AsianAthMan (MOSS Image) | LoRA | `pornmasterMoss_v1` | `asianathman` | no disponible | Hugging Face, Civitai |
-| RealSportsMale | LoRA | no disponible | no disponible | no disponible | Hugging Face (coleccion) |
-| US Campus sportmale | LoRA | no disponible | no disponible | no disponible | Hugging Face (coleccion) |
-| CollegeMale Multifunction | LoRA | no disponible | no disponible | no disponible | Hugging Face (coleccion) |
+Los cinco modelos de la tabla pertenecen a la misma serie del mismo autor y se listan como "obras relacionadas" en la model card; sus datos técnicos no están incluidos en la información disponible. No se dispone de comparación cuantitativa de rendimiento frente a terceros.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: la model card no define términos de uso y remite a la página de Civitai del modelo. Antes de cualquier uso comercial es imprescindible revisar esos términos y, en su caso, contactar con el autor.
-- Dataset y sesgos: el conjunto de entrenamiento se centra en un rango de edad muy estrecho (18–25 años) y en un grupo demográfico concreto, lo que puede provocar sesgos de representación en rostros, edades, complexiones corporales y contextos.
-- Riesgo de duplicación de rostros: el LoRA está entrenado sobre un conjunto limitado de identidades, por lo que puede tender a reproducir rasgos faciales similares en generaciones distintas (surface de alucinación de identidad y riesgo de parecido con personas reales).
-- Falsos positivos de "adulto": aunque la model card insiste en especificar adultos, no hay garantía técnica de que el modelo base y el LoRA respeten siempre esa indicación; conviene añadir cláusulas de edad y revisar resultados.
-- El autor advierte de una versión mejorada publicada en otro identificador de Civitai (modelVersionId 3408191), entrenada con dataset distinto; el fichero de este repositorio no es la versión recomendada.
-- Restricciones de checkpoints: los ficheros están pensados para `darkbeast3_krea2_fp8` y `pornmasterMoss_v1`; usarlos sobre otro checkpoint puede degradar el resultado. Además, el checkpoint MOSS citado pertenece a un modelo de contenido para adultos, lo que condiciona el entorno de despliegue.
-- Idiomas: la model card solo declara soporte de prompts en chino e inglés; el uso en castellano no está documentado.
-- Evaluación nula: 0 descargas y 0 likes en el momento de esta ficha; no hay evidencia comunitaria de calidad ni más ejemplos que los publicados por el propio autor.
-- Sin información de cuantización ni requisitos de memoria: a la hora de desplegar en producción habrá que medir la VRAM real del checkpoint base, que es la que domina el coste.
-- El repositorio indica tamaño de 0,4 GB, pero la suma de los ficheros listados (≈377 MB) sugiere que el resto corresponde a metadatos y ficheros auxiliares no detallados.
+- Licencia MITNC-1.0 (etiquetada como `license: other` en Hugging Face): no se documenta el texto de la licencia en la información disponible; hay que leerla antes de cualquier uso comercial.
+- Las notas de la versión de Krea 2 recomiendan explícitamente usar otra entrada más reciente (civitai.com/models/3004112?modelVersionId=3408191) por ser mejor, aunque el autor no la publica como versión de esta ficha por haber cambiado el dataset de entrenamiento.
+- Sesgos conocidos: el dataset se centra en un rango de edad (18–25) y un conjunto acotado de ocupaciones (atletas, universitarios, bomberos, policías, repartidores), lo que restringe la variedad de contextos y tipos corporales reproducibles.
+- La model card enfatiza que todos los sujetos son adultos claramente identificados; conviene no relajar esa condición en los prompts.
+- Riesgo de alucinación visual y de deriva estilística: los ejemplos registrados combinan otros LoRA, por lo que parte del resultado de las muestras no es atribuible solo a este adaptador.
+- Reposo de temperatura de calidad: no se han publicado métricas objetivas ni eval uaciones humanas, de modo que la calidad relativa frente a otros LoRA de personaje no está documentada.
+- El adaptador está acoplado a checkpoints concretos (Krea 2 y MOSS Image); usarlo sobre otras bases no está soportado por el autor.
+- La model card menciona en los parámetros de ejemplo un checkpoint base con nombre explícito de contenido para adultos; el uso debe evaluarse en consecuencia.
+- Uso en producción: sin garantías de consistencia de identidad entre generaciones ni de cumplimiento normativo en jurisdicciones concretas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Rupert-Griffin12/Naidan-AsianAthMan
+- Licencia (MITNC-1.0): https://huggingface.co/Rupert-Griffin12/Naidan-AsianAthMan/blob/main/LICENSE
+- Checksums SHA-256: https://huggingface.co/Rupert-Griffin12/Naidan-AsianAthMan/blob/main/SHA256SUMS.txt
+- Peso Krea 2 (228,6 MB): https://huggingface.co/Rupert-Griffin12/Naidan-AsianAthMan/resolve/main/AsianAthMan_-_Natural_Athletic_East_Asian_Men_epoch_10_1--v3205617.safetensors
+- Peso MOSS Image (148,7 MB): https://huggingface.co/Rupert-Griffin12/Naidan-AsianAthMan/resolve/main/asianathman--v3417167.safetensors
+- Guía de uso: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/guide
+- Estadísticas de descargas: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/stats?work=2839911
 - Portafolio del autor: https://rupert-griffin12-naidan-portfolio.static.hf.space/
-- Guía de uso del portafolio: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/guide
-- Serie "People": https://rupert-griffin12-naidan-portfolio.static.hf.space/#/series/people
-- Página del modelo en Civitai: https://civitai.com/models/2839911
+- Serie "People & Wardrobe": https://rupert-griffin12-naidan-portfolio.static.hf.space/#/series/people
+- Serie "Campus & sport": https://rupert-griffin12-naidan-portfolio.static.hf.space/#/series/people/people-sport
+- Collección en Hugging Face: https://huggingface.co/collections/Rupert-Griffin12/naidan-07-people-and-wardrobe-6b339d4abcea3e87479c06fe
+- Ficha original en Civitai: https://civitai.com/models/2839911
 - Versión Krea 2 en Civitai: https://civitai.com/models/2839911?modelVersionId=3205617
 - Versión MOSS Image en Civitai: https://civitai.com/models/2839911?modelVersionId=3417167
-- Versión mejorada recomendada por el autor: https://civitai.com/models/3004112?modelVersionId=3408191
-- Ejemplo de muestra en Civitai: https://civitai.com/images/146219997
-- Fichero Krea 2: https://huggingface.co/Rupert-Griffin12/Naidan-AsianAthMan/resolve/main/AsianAthMan_-_Natural_Athletic_East_Asian_Men_epoch_10_1--v3205617.safetensors
-- Fichero MOSS Image: https://huggingface.co/Rupert-Griffin12/Naidan-AsianAthMan/resolve/main/asianathman--v3417167.safetensors
-- Colección Krea2-MOSS-LoRA-Collection: https://huggingface.co/Rupert-Griffin12/Krea2-MOSS-LoRA-Collection
-- Guía RealSportsMale: https://huggingface.co/Rupert-Griffin12/Krea2-MOSS-LoRA-Collection/blob/main/guides/2900592.md
-- Guía US Campus sportmale: https://huggingface.co/Rupert-Griffin12/Krea2-MOSS-LoRA-Collection/blob/main/guides/2876698.md
-- Guía CollegeMale Multifunction: https://huggingface.co/Rupert-Griffin12/Krea2-MOSS-LoRA-Collection/blob/main/guides/2842845.md
-- Guía HotNerd-CollegeEngineeringmale: https://huggingface.co/Rupert-Griffin12/Krea2-MOSS-LoRA-Collection/blob/main/guides/2854402.md
-- Guía Tracksuit: https://huggingface.co/Rupert-Griffin12/Krea2-MOSS-LoRA-Collection/blob/main/guides/3055927.md
-- Serie "People & Wardrobe": https://huggingface.co/Rupert-Griffin12/Krea2-MOSS-LoRA-Collection/blob/main/series/people.md
-- Serie "Campus & sport": https://huggingface.co/Rupert-Griffin12/Krea2-MOSS-LoRA-Collection/blob/main/series/people-sport.md
-- Paper: no disponible
-- Repositorio de código: no disponible
+- Versión posterior recomendada por el autor: https://civitai.com/models/3004112?modelVersionId=3408191
+- Muestras en Civitai: https://civitai.com/images/146219997 · https://civitai.com/images/146219999 · https://civitai.com/images/146219977 · https://civitai.com/images/139759006 · https://civitai.com/images/138995609
+- Obras relacionadas: https://huggingface.co/Rupert-Griffin12/Naidan-RealSportsMale · https://huggingface.co/Rupert-Griffin12/Naidan-US-Campus-sportmale · https://huggingface.co/Rupert-Griffin12/Naidan-CollegeMale-Multifunction · https://huggingface.co/Rupert-Griffin12/Naidan-HotNerd-CollegeEngineeringmale · https://huggingface.co/Rupert-Griffin12/Naidan-Tracksuit

@@ -43,8 +43,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "FabrykaAI/slayer-tokenizer-v10-128k-pathpiece",
+  "renamed_at": "2027-01-01T06:22:40.925Z",
   "benchmarks": [],
   "sources": []
 }

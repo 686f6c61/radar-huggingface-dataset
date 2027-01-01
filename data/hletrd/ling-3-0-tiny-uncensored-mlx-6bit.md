@@ -1,105 +1,90 @@
 # hletrd/Ling-3.0-tiny-Uncensored-MLX-6bit
 
 ## Resumen
-Ling-3.0-tiny-Uncensored-MLX-6bit es una cuantización de 6 bits en formato MLX del modelo hletrd/Ling-3.0-tiny-Uncensored, una variante "abliterated" (sin censura) del modelo base inclusionAI/Ling-3.0-tiny. Lo publica el usuario hletrd en Hugging Face y está pensado para su uso con la librería mlx-lm en hardware Apple Silicon. La arquitectura declarada en las etiquetas es `bailing_hybrid` con mezcla de expertos (MoE), y el repositorio ocupa 6,7 GB.
 
-El modelo resuelve el problema de ejecutar en local, con memoria limitada, una variante sin restricciones de contenido de un modelo MoE híbrido, manteniendo una fidelidad alta respecto al checkpoint BF16 del que parte. Es relevante porque la cuantización de 6 bits con `group_size=64` logra una divergencia KL media de 0,011992 frente al modelo sin cuantizar, muy inferior a la de las variantes de 4 y 3 bits, con un tamaño que cabe en equipos de consumo con memoria unificada.
+Ling-3.0-tiny-Uncensored-MLX-6bit es una derivacion cuantizada de Ling-3.0-tiny, el modelo de lenguaje de inclusionAI que emplea una arquitectura hibrida combinando capas de estado espacial y mezcla de expertos (MoE). Esta variante, publicada por el usuario hletrd, aplica una cuantizacion de 6 bits en formato MLX, el formato nativo de Apple Silicon, y ha sido sometida a un proceso de "abliteration" para eliminar o reducir los mecanismos de rechazo y censura del modelo original.
 
-La ficha se centra en la build MLX de 6 bits; los datos de entrenamiento, longitud de contexto y número de parámetros del modelo base no se detallan en la información disponible.
+El modelo esta pensado para inferencia local en equipos con chip Apple Silicon (serie M), donde MLX ofrece un rendimiento optimizado respecto a otros backends. La ficha tiene un enfoque practico: desarrolladores que desean ejecutar un modelo conversacional sin restricciones de contenido en Macs, integrable como libreria Python.
 
-## Especificaciones técnicas
+El repositorio tiene un tamano de 6,7 GB y la licencia MIT del modelo base se mantiene. El acceso es restringido (gated), de modo que es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | MoE híbrida (`bailing_hybrid`), según etiquetas del repositorio |
-| Parámetros totales | No disponible |
-| Parámetros activos | No disponible (arquitectura MoE declarada) |
+| Arquitectura | Bailing hybrid con MoE (bailing_hybrid, moe) |
+| Parametros totales | No disponible (el recuento del repositorio no esta verificado) |
+| Parametros activos | No disponible |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | 6 bits (`group_size=64`, afin de grupo) en expertos enrutados y atención; 8 bits (`group_size=64`) en expertos compartidos, capa 0, embeddings y `lm_head` |
+| Tipos de cuantizacion | 6-bit MLX (safetensors) |
 | Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (formato MLX) |
-| Librería | mlx-lm |
-| Tamaño del repositorio | 6,7 GB (6,67 GB) |
-| Pipeline | text-generation |
-| Modelo base | hletrd/Ling-3.0-tiny-Uncensored |
+| Formato de pesos | MLX safetensors (cuantizacion de 6 bits) |
+
+Notas: la libreria de inferencia es `mlx` y el pipeline es `text-generation`. El modelo requiere codigo personalizado (`custom_code`) por su arquitectura `bailing_hybrid`. Los pesos ocupan 6,7 GB en el repositorio.
 
 ## Arquitectura y entrenamiento
-La model card identifica el modelo como una cuantización MLX de 6 bits del checkpoint hletrd/Ling-3.0-tiny-Uncensored, que a su vez deriva de inclusionAI/Ling-3.0-tiny. Las etiquetas indican una arquitectura `bailing_hybrid` con mezcla de expertos (MoE), aunque la información disponible no detalla la proporción de capas, el número de expertos ni la dimensión del modelo.
 
-El esquema de cuantización aplica 6 bits con `group_size=64` en afin de grupo a los expertos enrutados y a las capas de atención, y 8 bits con `group_size=64` a los expertos compartidos, la capa 0, los embeddings y `lm_head`. Según la model card, el checkpoint derivado se evaluó frente al BF16 del modelo abliterated; no se especifican los datos de entrenamiento originales (tokens, composición del dataset ni si hubo RLHF o DPO) ni los detalles del proceso de abliteración.
+El modelo base inclusionAI/Ling-3.0-tiny emplea una arquitectura hibrida etiquetada como `bailing_hybrid` con componentes de mezcla de expertos (MoE). No se ha publicado informacion detallada en esta ficha sobre el numero de capas, la dimension de los expertos, la ventana de contexto efectiva ni la composicion del dataset de entrenamiento. Tampoco hay datos sobre si el modelo base paso por fases de RLHF, DPO o similares.
+
+La variante aqui descrita anade dos modificaciones sobre el modelo base: (1) una cuantizacion post-entrenamiento a 6 bits en formato MLX, orientada a reducir el uso de memoria en Apple Silicon manteniendo una precision mayor que la de 4 bits; y (2) un proceso de abliteration (modificacion de los pesos para neutralizar las direcciones responsables del rechazo) que da lugar a la version "Uncensored". No hay informacion disponible sobre el metodo exacto de abliteration aplicado, el calibrado de la cuantizacion ni las metricas de perdida o degradacion de calidad resultantes.
 
 ## Capacidades
-- Generación de texto y conversación multi-turno (`pipeline_tag: text-generation`, etiqueta `conversational`).
-- Razonamiento y matemáticas evaluados en benchmarks: MMLU, GSM8K, ARC-Challenge, HellaSwag y IFEval (según la model card).
-- Variante "uncensored/abliterated": reduce los rechazos del modelo base, con un impacto medido de -0,12 pp en MMLU y -4,78 pp en GSM8K estricto.
-- Ejecución local con mlx-lm en Apple Silicon mediante `mlx_lm.generate`.
-- Seguimiento de instrucciones evaluado con IFEval (prompt/inst strict 76,16 % / 83,09 % en el checkpoint uncensored BF16).
-- Soporte de tool calling, agentes o visión: no disponible en la información proporcionada.
+
+- Generacion de texto conversacional multi-turno.
+- Razonamiento y respuesta a instrucciones en modo chat.
+- Generacion y analisis de codigo (heredado del modelo base; sin evaluacion publicada en esta ficha).
+- Capacidades multilingues: no disponibles (no se especifican los idiomas soportados).
+- Comportamiento sin filtros de rechazo ("uncensored"): el modelo tiende a responder ante peticiones que otros modelos alineados rechazarian.
+- Soporte de tool calling / function calling: no confirmado en la informacion disponible.
+- Modo de razonamiento explicito (thinking): no disponible.
+- Vision ni audio: no disponible.
 
 ## Casos de uso
-- Inferencia local en Mac con memoria unificada: el build de 6 bits ocupa 6,67 GB y se ejecuta con `mlx_lm.generate`, por lo que permite desplegar un MoE híbrido sin GPU dedicada.
-- Prototipado de asistentes conversacionales sin filtros: el modelo uncensored evita rechazos en dominios sensibles (seguridad, análisis de contenido), útil para investigación interna.
-- Evaluación de cuantización: sirve para comparar fidelidad frente al BF16 con las métricas de KL publicadas (WikiText-2, Chat y Held-out) y elegir entre builds de 3, 4, 6 y 8 bits.
-- Clasificación y puntuación de texto con peticiones MMLU/ARC: el checkpoint uncensored mantiene e incluso mejora ligeramente ARC-Challenge (+0,94 pp) respecto al base.
-- Generación y resumen de documentos en pipelines de investigación: se puede integrar en scripts locales de mlx-lm con prompts largos, aunque el contexto real no está documentado.
-- Agentes de código en local: la model card incluye un "Slowstart for humans" y un prompt para agentes de programación que lanzan el modelo directamente en mlx-lm; útil para pruebas de tooling y automatización en macOS.
+
+- Prototipado local en Mac: ejecutar el modelo via MLX en un portatil con Apple Silicon (por ejemplo, M2/M3 con 16 GB o mas de memoria unificada) para pruebas de conversacion offline sin dependencia de la nube.
+- Investigacion sobre alineacion y abliteration: usar la variante "uncensored" como objeto de estudio para comparar el comportamiento del modelo base frente a la version sin rechazos.
+- Generacion creativa sin restricciones editoriales: escribir ficcion, dialogos o guiones donde el modelo base aplicaria filtros de contenido, usando la ventana de contexto que permita la arquitectura base (no especificada en la ficha).
+- Herramientas internas de asistente personal: integracion en scripts Python con `mlx` o `mlx-lm` para tareas de resumen, redaccion y Q&A en local, sin enviar datos a terceros.
+- Evaluacion comparativa de cuantizaciones: medir la degradacion de calidad de 6-bit MLX frente al modelo base en tareas de generacion y razonamiento.
+- Docencia y demostraciones tecnicas: mostrar en un aula o taller como compilar e inferir modelos MoE hibridos en Apple Silicon.
 
 ## Benchmarks y rendimiento
-Fidelidad de cuantización frente al checkpoint BF16 abliterated (medida en `mlx-lm 0.32.2`, WikiText-2 80×512, Chat 37×512, Held-out 40×512):
 
-| Build | Tamaño | WikiText-2 KL (top-1) | Chat KL (top-1) | Held-out KL (top-1) | Mean KL |
-|---|---:|---:|---:|---:|---:|
-| MLX 8-bit | 8,40 GB | 0,011413 (95,60 %) | 0,005645 (96,87 %) | 0,008291 (95,41 %) | 0,008450 |
-| **MLX 6-bit** | 6,67 GB | 0,016500 (94,57 %) | 0,008454 (96,27 %) | 0,011021 (94,92 %) | 0,011992 |
-| MLX 4-bit | 4,93 GB | 0,072991 (88,75 %) | 0,032449 (92,34 %) | 0,047182 (89,97 %) | 0,050874 |
-| MLX 3-bit | 4,06 GB | 0,199801 (81,86 %) | 0,097943 (87,61 %) | 0,137134 (83,28 %) | 0,144959 |
-
-Capacidad frente al modelo base `inclusionAI/Ling-3.0-tiny` (lm-evaluation-harness, vLLM, greedy, "thinking off", max_len=8192, checkpoints BF16):
-
-| Tarea | Métrica | Base | Uncensored | Delta |
-|---|---|---:|---:|---:|
-| MMLU (5-shot) | Accuracy | 67,70 % | 67,58 % | -0,12 pp |
-| GSM8K (5-shot) | Strict / Flex | 66,34 % / 81,65 % | 61,56 % / 80,06 % | -4,78 / -1,59 pp |
-| ARC-Challenge (25-shot) | Acc (norm) | 60,92 % | 61,86 % | +0,94 pp |
-| HellaSwag (10-shot) | Acc (norm) | 67,51 % | 67,28 % | -0,23 pp |
-| IFEval (0-shot) | Prompt / Inst strict | 75,05 % / 82,73 % | 76,16 % / 83,09 % | +1,11 / +0,36 pp |
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM/memoria unificada estimada: 6,67 GB de pesos en 6 bits, a los que hay que sumar la caché KV y el overhead de mlx-lm; el tamaño total depende del contexto, no disponible.
-- Hardware recomendado: Apple Silicon con al menos 16 GB de memoria unificada para el build de 6 bits; las builds de 4 bits (4,93 GB) y 3 bits (4,06 GB) están pensadas para equipos con menos memoria, según la model card.
-- GPU dedicadas (NVIDIA A100, H100, RTX 4090): no aplica directamente, el formato MLX está orientado a mlx-lm; para su uso en vLLM u otros servidores habría que partir del checkpoint BF16 del modelo base.
-- Opciones de despliegue: `mlx-lm` (`mlx_lm.generate`), con cuantizaciones alternativas del mismo autor en 3, 4 y 8 bits; Ollama/llama.cpp no ofrecen este formato.
-- Latencia y throughput: no disponibles.
+
+- VRAM/memoria unificada: el repositorio ocupa 6,7 GB, por lo que la inferencia en 6 bits requiere aproximadamente 7 GB de memoria mas overhead de MLX; se recomienda al menos 16 GB de memoria unificada en Apple Silicon.
+- GPU recomendadas: chips de Apple Silicon (M1, M2, M3, M4 y derivados Pro/Max/Ultra). No es compatible de forma nativa con NVIDIA (MLX es un framework de Apple).
+- GPU de consumo: si cabe en Macs base con 16 GB o mas; no aplicable a RTX 4090 ni similares sin conversion a GGUF.
+- Opciones de despliegue: `mlx-lm` en Python, integracion con LM Studio (si soporta MLX), y conversiones a GGUF/llama.cpp por la comunidad (no incluidas en el repo).
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Cuantización | Tamaño | Fidelidad (Mean KL) | Licencia | Disponibilidad |
-|---|---|---:|---:|---|---|
-| Ling-3.0-tiny-Uncensored-MLX-6bit | 6 bits g64 | 6,67 GB | 0,011992 | MIT | Hugging Face, mlx-lm |
-| Ling-3.0-tiny-Uncensored-MLX-8bit | 8 bits g64 | 8,40 GB | 0,008450 | MIT | Hugging Face, mlx-lm |
-| Ling-3.0-tiny-Uncensored-MLX-4bit | 4 bits g64 | 4,93 GB | 0,050874 | MIT | Hugging Face, mlx-lm |
-| Ling-3.0-tiny-Uncensored (BF16) | BF16 | No disponible | Referencia | MIT | Hugging Face, vLLM |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| hletrd/Ling-3.0-tiny-Uncensored-MLX-6bit | No disponible | No disponible | MIT | Gated en HF | 6-bit MLX, uncensored, Apple Silicon |
+| inclusionAI/Ling-3.0-tiny | No disponible | No disponible | no disponible | Base model | Version original alineada |
+| Otros 6-bit MLX uncensored | No disponible | No disponible | Variable | Comunidad | Sin datos especificos |
 
-No se han identificado en la información proporcionada modelos comparables de otros desarrolladores de la misma categoría.
+No se dispone de modelos comparables concretos con datos publicados en esta informacion. Los datos marcados como "no disponible" reflejan la falta de informacion en la ficha.
 
 ## Limitaciones y advertencias
-- Es una cuantización: introduce divergencia respecto al BF16 (Mean KL 0,011992 en 6 bits; 94,57 % de acierto top-1 en WikiText-2).
-- Variante "abliterated/uncensored": elimina filtros de seguridad del modelo base, por lo que puede generar contenido sensible sin restricciones; requiere supervisión en producción.
-- Pérdida de rendimiento en matemáticas frente al base: -4,78 pp en GSM8K estricto.
-- Contexto, número de parámetros, idiomas y datos de entrenamiento no documentados en la información disponible.
-- Formato y librería limitados a MLX/mlx-lm, orientado a Apple Silicon; no es directamente portable a servidores NVIDIA.
-- Las builds de 4 y 3 bits están por debajo de 4,5 bpw y solo se recomiendan para entornos con memoria limitada.
-- Licencia MIT: permite uso comercial con atribución, pero conviene revisar el archivo NOTICE del repositorio.
-- Los recuentos de descargas (426) y likes (0) son bajos, lo que reduce la evidencia comunitaria sobre su estabilidad.
+
+- Modelo "uncensored": la abliteration puede reducir los filtros de seguridad y aumentar la probabilidad de generar contenido danino, ofensivo o inapropiado; no se recomienda su uso en productos publicos sin una capa de moderacion adicional.
+- Sesgos: no hay informacion sobre la composicion del dataset ni evaluaciones de sesgo; es probable que hereden los del modelo base.
+- Riesgo de alucinacion: como cualquier modelo generativo de este tamano, puede inventar hechos; no se han publicado evaluaciones especificas.
+- Rendimiento multilingue: no confirmado, dado que no se especifican los idiomas soportados.
+- Licencia MIT: permite uso comercial, pero el acceso esta restringido (gated) y puede requerir aceptar condiciones adicionales en Hugging Face; verificar los terminos exactos antes de desplegar.
+- Compatibilidad: MLX solo funciona en Apple Silicon; no se puede ejecutar en NVIDIA de forma directa sin conversion.
+- Calidad de cuantizacion: 6 bits es mas preciso que 4 bits, pero sigue siendo una aproximacion; no hay metricas publicadas de perdida frente al modelo original.
+- No usar en entornos criticos (medico, legal, financiero) sin validacion humana.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/hletrd/Ling-3.0-tiny-Uncensored-MLX-6bit
-- Modelo base: https://huggingface.co/hletrd/Ling-3.0-tiny-Uncensored
-- Variante 8 bits: https://huggingface.co/hletrd/Ling-3.0-tiny-Uncensored-MLX-8bit
-- Variante 4 bits: https://huggingface.co/hletrd/Ling-3.0-tiny-Uncensored-MLX-4bit
-- Variante 3 bits: https://huggingface.co/hletrd/Ling-3.0-tiny-Uncensored-MLX-3bit
-- Benchmarks de cuantización: https://huggingface.co/hletrd/Ling-3.0-tiny-Uncensored-MLX-6bit/blob/main/BENCHMARKS.md
-- Licencia: https://huggingface.co/hletrd/Ling-3.0-tiny-Uncensored-MLX-6bit/blob/main/LICENSE
-- Aviso legal: https://huggingface.co/hletrd/Ling-3.0-tiny-Uncensored-MLX-6bit/blob/main/NOTICE
-- Modelo original: https://huggingface.co/inclusionAI/Ling-3.0-tiny
+- Modelo base: https://huggingface.co/inclusionAI/Ling-3.0-tiny
+- Documentacion de MLX: https://github.com/ml-explore/mlx
+- `mlx-lm`: https://github.com/ml-explore/mlx-lm

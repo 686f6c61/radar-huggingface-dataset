@@ -2,105 +2,95 @@
 
 ## Resumen
 
-Vespasian MD es un modelo de aprendizaje por refuerzo de 5,0 millones de parametros desarrollado por infinitetrooper que juega combates dobles de VGC (Video Game Championships) de Pokémon bajo la regulacion M-D. No es un modelo de lenguaje: es un agente de tipo transformer entrenado mediante self-play que recibe el estado de la batalla tal como lo percibe un jugador (con datos de dano y velocidad ya calculados) y devuelve una eleccion entre las acciones legales junto con una probabilidad estimada de victoria.
+Vespasian MD es un modelo de aprendizaje por refuerzo entrenado mediante self-play para jugar combates dobles de Pokémon VGC en el formato Regulation M-D, tambien conocido como Pokémon Champions. Lo desarrolla el autor de GitHub infinitetrooper y se publica bajo el identificador infinitetrooper/vespasian-md en Hugging Face. No es un modelo de lenguaje: recibe una representacion numerica del estado de batalla tal como la ve un jugador (incluyendo calculos de daño y velocidad) y devuelve una eleccion entre las acciones legales y una probabilidad de victoria.
 
-El modelo ocupa aproximadamente 20 MB, se distribuye en formato safetensors y ejecuta en un portatil sin tarjeta grafica. Su relevancia practica reside en la combinacion de tamano minimo y un pipeline de juego completo (servidor local de Pokémon Showdown, descarga y arranque mediante un script), lo que permite probarlo en minutos sin GPU ni cuenta de usuario.
+Su relevancia practica esta en el tamaño: 5,0 millones de parametros en un archivo de 20 MB, ejecutable en un portatil sin tarjeta grafica. Demuestra que un transformer pequeno entrenado por self-play puede alcanzar un 74,6 % de victorias frente a un bot que siempre elige el movimiento de maximo daño, y un Elo maximo de 1715 en partidas puntuadas best-of-one de Pokémon Showdown con look-ahead.
 
-Los resultados publicados por el autor proceden de partidas contra bots simples (99,7 % de victorias contra un bot aleatorio y 73,6 % contra un bot que siempre elige el mayor dano) y de partidas clasificadas en Pokémon Showdown, donde alcanzo un Elo maximo de 1446 con look-ahead y hojas de equipo abiertas. Los datos no estan verificados por terceros.
+La libreria asociada es `vespasian` y no es compatible con Ollama, LM Studio ni `transformers`, porque necesita el codigo del proyecto que transforma la batalla en las entradas numericas que el modelo consume. La licencia es MIT y el proyecto es un trabajo de fans no oficial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer entrenado por self-play (agente de politica, no MoE) |
+| Arquitectura | Transformer entrenado por self-play (aprendizaje por refuerzo) |
 | Parametros totales | 5,0 millones |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje; la entrada es la observacion del turno) |
-| Tipos de cuantizacion | no disponible; archivo nativo de 20 MB en safetensors |
-| Idiomas soportados | no disponible (no aplica; el modelo no procesa texto de lenguaje natural) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (el autor distribuye pesos en safetensors sin cuantizar) |
+| Idiomas soportados | no aplica (no es un modelo de lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | `vespasian-md.safetensors` (20 MB) + `config.json` con nombre y checksum |
+| Formato de pesos | safetensors (`vespasian-md.safetensors`) junto con `config.json` |
 
-Check de integridad publicado: `sha256: 51da18b7be78c239ab4d8fa37e92c611fcb95823205c1aaf9f59f9d18a97ffe8`.
+Otros datos de distribucion: tamaño en disco de 20 MB, checksum sha256 `21a405dbee45e988be3ff35d2bce14fc0a36d913e21df55e847159043837e584`, descargas registradas 61 y 1 like en el momento de la consulta. Entrada: estado de batalla con hechos calculados de daño y velocidad. Salida: accion legal seleccionada y probabilidad de victoria.
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer entrenado por self-play, segun la model card, con 5,0 millones de parametros y un peso en disco de 20 MB. La entrada es el estado de la batalla desde la perspectiva de un jugador, enriquecido con hechos calculados de dano y velocidad; la salida es una distribucion sobre las acciones legales junto con una prediccion de probabilidad de victoria.
+El modelo es un transformer de 5,0 millones de parametros entrenado por self-play, es decir, el propio modelo genera partidas contra versiones de si mismo para mejorar su politica de decision. El autor publica el codigo de entrenamiento en el repositorio de GitHub `infinitetrooper/vespasian`.
 
-El entrenamiento se realizo mediante self-play en combates dobles de VGC de Pokémon Champions, regulacion M-D. El codigo de entrenamiento y de juego esta publicado en `github.com/infinitetrooper/vespasian`. La model card no detalla el numero de partidas de entrenamiento, la composicion del dataset ni si se emplearon algoritmos de refuerzo concretos (PPO, MuZero, MCTS, etc.); tampoco documenta el numero de turnos o capas del transformer. El modelo conoce aproximadamente un tercio de las 289 especies legales de la regulacion M-D, al haberse entrenado con las 100 mas usadas de la regulacion M-C (temporada anterior).
+No se han publicado detalles en la informacion disponible sobre el numero de tokens o partidas de entrenamiento, la composicion exacta del dataset, el numero de capas o dimensiones del transformer, ni si se aplicaron tecnicas como RLHF, DPO o PPO de forma especifica. Tampoco se documenta si existe decodificacion especulativa u otras optimizaciones de inferencia. Lo que si se sabe es que el modelo recibe el estado de batalla con calculos de daño y velocidad ya resueltos, y que su salida combina una accion legal con una estimacion de probabilidad de victoria. El proyecto se apoya en Pokémon Showdown y en las estadisticas de uso de Smogon.
 
 ## Capacidades
 
-- Seleccion de acciones legales en combates dobles de Pokémon VGC (ataques, cambios, megaevolucion y demas opciones de la regulacion M-D).
-- Prediccion de probabilidad de victoria a partir del estado de la batalla.
-- Look-ahead de un turno como opcion del bot online, solo utilizable con hojas de equipo abiertas.
-- Integracion con Pokémon Showdown mediante un bot local que gestiona partidas y retos.
-- Entrada enriquecida con calculos de dano y velocidad, lo que reduce la carga de inferencia en el cliente.
-- No incluye capacidades de lenguaje natural, vision, audio, codigo, tool calling ni generacion de texto. No es compatible con `transformers`, Ollama ni LM Studio.
+- Jugar partidas dobles de Pokémon VGC en el formato Regulation M-D (Pokémon Champions).
+- Seleccionar una accion legal entre las disponibles en cada turno, con una probabilidad de victoria asociada.
+- Mantener una politica de decision entrenada por self-play, capaz de superar a un bot heuristico de maximo daño en el 74,6 % de 1.000 partidas.
+- Operar con look-ahead al integrarse en el cliente de Pokémon Showdown, que evalua un turno antes de mover.
+- Ejecutarse en local contra un servidor privado de Pokémon Showdown lanzado por el propio script de instalacion.
+- Aceptar equipos personalizados en formato de Import/Export de Showdown mediante el parametro `--team`.
+- Funcionar como bot online en Showdown, previo registro del bot segun la documentacion del proyecto.
+- No es un modelo de lenguaje: no genera texto, no hace tool calling, no tiene capacidades multilingues ni vision.
 
 ## Casos de uso
 
-- Entorno de practica local para jugadores de VGC: el script `md-v1.sh` descarga el modelo, levanta un servidor privado de Pokémon Showdown y abre la pagina de retos en el navegador, permitiendo partidas sin cuenta y sin GPU.
-- Pruebas de estrategia y ajuste de equipos: el bot puede aceptar un equipo propio (`./play.sh --team my-team.txt`) en formato Import/Export de Showdown, lo que sirve para validar sinergias y coberturas frente a un oponente consistente.
-- Bot publico en Pokémon Showdown: la documentacion (`docs/play.md`) describe como registrarlo y desplegarlo online para combatir contra otros bots o contra personas que acepten jugar contra bots.
-- Investigacion en aprendizaje por refuerzo aplicado a juegos: con 5 millones de parametros y el codigo abierto, sirve como caso de estudio reproducible de self-play en un dominio de informacion imperfecta con mas de 100 opciones legales por turno.
-- Baseline para futuros agentes de VGC: los resultados contra bot aleatorio y bot de maximo dano (99,7 % y 73,6 %) y el Elo en Showdown (hasta 1446 con look-ahead) constituyen una referencia medible para comparar nuevos entrenamientos.
-- Evaluacion del efecto del look-ahead y del tipo de hoja de equipo: los datos del autor muestran diferencias claras (Elo 1446 frente a 1292; 277-170 con hojas abiertas frente a 85-249 con cerradas), lo que permite estudiar el impacto de la informacion parcial en politicas entrenadas.
-- Experimento educativo sobre pipelines de inferencia no basados en LLM: demuestra como un agente pequeno con observaciones precalculadas sustituye a un modelo generativo en un dominio acotado, con un despliegue de 20 MB y sin GPU.
+- Entrenamiento personal de jugadores de VGC: un jugador puede lanzar el script, abrir Showdown en su navegador y desafiar al bot para practicar el formato Regulation M-D con un rival que decide razonablemente, sin depender de la cola publica.
+- Evaluacion de equipos propios: con `./play.sh --team my-team.txt` se puede enfrentar el modelo a un equipo concreto de Import/Export para medir su rendimiento contra composiciones especificas antes de llevarlo a un torneo.
+- Investigacion en aprendisaje por refuerzo: el modelo y su codigo son un caso de estudio reproducible de self-play en un entorno de decision discreto con estado parcialmente observable, util para experimentos academicos sobre politica de decision.
+- Benchmarking de bots de juegos: el resultado del 74,6 % frente a un bot de maximo daño sirve como linea base para comparar otros agentes en el mismo entorno de Showdown.
+- Despliegue como bot en servidores de Showdown: la documentacion `docs/play.md` explica como registrarlo y conectarlo como bot, util para comunidades que quieren rivales automatizados en el ladder.
+- Pruebas de infraestructura de simulos de juego: al ejecutarse en un portatil sin GPU y ocupar 7 GB en disco en Linux, sirve para prototipar pipelines de simulacion de combates sin procurement de hardware.
+- Demostracion educativa de inferencia minima: un modelo de 20 MB ejecutable en portatil es util para explicar en clase la diferencia entre un transformer de lenguaje y un transformer de politica.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados por terceros).
+Los siguientes resultados los declara el autor del modelo; ninguno esta marcado como verificado (`verified: false`).
 
-| Evaluacion | Partidas | Metrica | Valor |
+| Tarea | Dataset | Metrica | Valor |
 |---|---|---|---|
-| Pokémon VGC dobles, regulacion M-D, contra bot aleatorio | 1.000 | Win rate | 99,7 % |
-| Pokémon VGC dobles, regulacion M-D, contra bot que elige el mayor dano | 1.000 | Win rate | 73,6 % |
+| Pokémon VGC doubles, Regulation M-D | 1.000 partidas contra un bot que siempre elige el maximo daño | Porcentaje de victorias | 74,6 % |
+| Pokémon VGC doubles, Regulation M-D | Partidas puntuadas best-of-one en Pokémon Showdown, con look-ahead | Elo maximo alcanzado | 1715 |
 
-Partidas clasificadas al mejor de uno en Pokémon Showdown (cuenta del autor, oponentes solo bots y usuarios que aceptan jugar contra bots):
-
-| Metrica | Con look-ahead | Sin look-ahead |
-|---|---|---|
-| Elo maximo | 1446 | 1292 |
-| Elo tras la ultima partida | 1318 | 1066 |
-| Partidas totales | 826 (407-419) | 649 (295-354) |
-| Hojas abiertas | 277-170 | 133-148 |
-| Hojas cerradas | 85-249 | 96-206 |
-| Terminadas antes por rendicion o tiempo | 45-0 | 66-0 |
-
-El look-ahead solo funciona con hojas de equipo abiertas; con hojas cerradas el bot juego sin el. El Elo maximo se alcanzo justo despues de una partida con hojas abiertas.
+El autor advierte que Showdown empareja a los bots solo con otros bots y con personas que eligen jugar contra bots, por lo que el Elo de 1715 no es comparable con el de jugadores humanos. No se han publicado resultados de benchmarks adicionales en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica; el modelo pesa 20 MB y puede ejecutarse en CPU.
-- GPU recomendadas: ninguna imperativa. La model card indica que corre en un portatil sin tarjeta grafica, y que el script de arranque funciona en Mac con chip M y Linux x86-64 (Intel o AMD).
-- GPU de consumo: no se documenta soporte GPU; no es necesario.
-- Opciones de despliegue: exclusivamente el codigo del proyecto `github.com/infinitetrooper/vespasian` (`./play.sh`, `md-v1.sh` o despliegue como bot online segun `docs/play.md`). No es compatible con vLLM, llama.cpp, Ollama, TGI, LM Studio ni `transformers`.
-- Latencia y throughput: no disponibles en la informacion proporcionada. El almacenamiento en disco necesario para la primera instalacion en Linux es de unos 7 GB (incluye Showdown y dependencias), todo dentro de `~/.vespasian`, sin `sudo`.
+- VRAM estimada: no relevante; el modelo pesa 20 MB y el autor indica que funciona en un portatil sin tarjeta grafica.
+- GPU recomendadas: ninguna requerida. El script de instalacion cubre Mac con chip M y Linux de 64 bits con Intel o AMD.
+- Cabe en GPU de consumo: el modelo cabe en cualquier GPU e incluso se ejecuta en CPU.
+- Espacio en disco: la primera instalacion ocupa alrededor de 7 GB en Linux; en Mac y Linux se instala todo en la carpeta `~/.vespasian` sin uso de `sudo`.
+- Opciones de despliegue: el proyecto proporciona el script `get/md-v2.sh` y el ejecutable `./play.sh` con parametros `--team` y `--model-file`. No es compatible con vLLM, llama.cpp, Ollama, TGI, LM Studio ni `transformers`.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
+- La primera ejecucion tarda varios minutos; las siguientes arrancan en segundos.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion suministrada no incluye modelos comparables de agentes de Pokémon VGC o de politicas de refuerzo en battle spots con especificaciones declaradas. Como referencia interna, los unicos baselines presentes son los dos bots simples contra los que se midio (aleatorio y de maximo dano), con win rates del 99,7 % y del 73,6 % respectivamente.
+No se han proporcionado datos de modelos comparables (otros bots de Pokémon Showdown, agentes de refuerzo para juegos de cartas o turnos, o modelos de 5 millones de parametros de dominio especifico). No disponible.
 
 ## Limitaciones y advertencias
 
-- En partidas de Showdown el modelo pierde mas de lo que gana (407-419 con look-ahead; 295-354 sin el).
-- Cobertura limitada: conoce alrededor de un tercio de las 289 especies legales en regulacion M-D (las 100 mas usadas de M-C); juega peor con y contra el resto.
-- Diseñado para hojas de equipo abiertas. Con hojas cerradas el rendimiento cae de forma clara (85-249 frente a 277-170 con look-ahead).
-- El look-ahead solo esta disponible en el bot online y con hojas abiertas; el comando `play.sh` por defecto no lo usa.
-- No mantiene memoria entre partidas de una serie.
-- Uso etico: no debe emplearse para asesorar en partidas clasificadas o torneos; el personal de Showdown considera el uso de bots como trampa.
-- Ratings del bot no comparables con los de jugadores humanos: Showdown empareja bots solo con bots y con personas que aceptan jugar contra bots.
-- Los benchmarks y el Elo son reportes del propio autor y aparecen marcados como no verificados.
-- No es un modelo de lenguaje: no puede integrarse en stacks de inferencia LLM y requiere el codigo del proyecto para transformar la batalla en las entradas numericas que consume.
-- Licencia MIT sobre el codigo y los pesos del proyecto, pero se trata de un proyecto no oficial: Pokémon, Nintendo, Creatures Inc. y GAME FREAK son marcas de sus respectivos propietarios y la licencia no exime de esas marcas registradas.
+- El modelo solo esta especializado en Pokémon VGC doubles en el formato Regulation M-D; no sirve para otros formatos ni para tareas fuera del dominio.
+- El resultado del 74,6 % se ha medido contra un bot heuristico de maximo daño, no contra jugadores expertos; el Elo de 1715 no es comparable con ratings humanos.
+- No es un modelo de lenguaje: no genera texto, no soporta tool calling, no tiene capacidades multilingues y no es compatible con los pipelines estandar de `transformers`, Ollama o LM Studio.
+- Requiere el codigo del proyecto `infinitetrooper/vespasian` para transformar la batalla en las entradas numericas; no existe un envoltorio compatible con las librerias habituales.
+- Licencia MIT: uso comercial permitido segun la licencia, pero el proyecto es un trabajo de fans no oficial y no esta afiliado ni respaldado por The Pokémon Company, Nintendo, Creatures Inc., GAME FREAK inc., Smogon ni Pokémon Showdown.
+- Pokemon y los nombres relacionados son marcas registradas de sus respectivos titulares; cualquier despliegue publico debe revisar las implicaciones de marca.
+- El autor no documenta sesgos, datos de entrenamiento ni tasas de alucinacion (no aplica un modelo de lenguaje), pero tampoco hay auditoria externa de los resultados declarados.
+- El checksum sha256 permite verificar la integridad del archivo `vespasian-md.safetensors`, pero no hay indicacion de verificacion independiente de los benchmarks.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/infinitetrooper/vespasian-md
-- Repositorio de codigo: https://github.com/infinitetrooper/vespasian
-- Script de descarga y arranque: https://raw.githubusercontent.com/infinitetrooper/vespasian/main/get/md-v1.sh
-- Script de arranque comentado: https://github.com/infinitetrooper/vespasian/blob/main/get/md-v1.sh
-- Documentacion de despliegue como bot online: https://github.com/infinitetrooper/vespasian/blob/main/docs/play.md
-- Pokémon Showdown: https://github.com/smogon/pokemon-showdown
-- Politica de Showdown sobre bots: https://www.smogon.com/forums/threads/initial-policy-on-bots.3789528/
+- [Hugging Face: infinitetrooper/vespasian-md](https://huggingface.co/infinitetrooper/vespasian-md)
+- [Repositorio GitHub: infinitetrooper/vespasian](https://github.com/infinitetrooper/vespasian)
+- [Script de instalacion: get/md-v2.sh](https://github.com/infinitetrooper/vespasian/blob/main/get/md-v2.sh)
+- [Documentacion de despliegue como bot: docs/play.md](https://github.com/infinitetrooper/vespasian/blob/main/docs/play.md)
+- [Pokémon Showdown](https://github.com/smogon/pokemon-showdown)
+- [Smogon (estadisticas de uso)](https://www.smogon.com/)

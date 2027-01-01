@@ -1,97 +1,84 @@
 # hakuturu583/Halos-Safety-Reasoner-CARLA-Town10-LoRA
 
 ## Resumen
-Halos-Safety-Reasoner-CARLA-Town10-LoRA es un adapter LoRA no oficial para el modelo multimodal nvidia/Halos-Safety-Reasoner, publicado por el usuario hakuturu583. Su funcion es afinar la primera pasada del razonador de seguridad vial (la pasada de clasificacion, no la de explicacion) para que, a partir de imagenes intercaladas de camara frontal y vista BEV junto con contexto de escena, complete una plantilla de prefill con etiquetas `confirmed` / `uncertain` / `not_observed` para dos eventos: `at_fault_collision` y `offroad`.
+Halos-Safety-Reasoner-CARLA-Town10-LoRA es un adaptador LoRA no oficial para el modelo base nvidia/Halos-Safety-Reasoner, publicado por el usuario hakuturu583 en Hugging Face. El adaptador ajusta únicamente la primera pasada del razonador, la de clasificación (plantilla `decision_first.yaml`), que completa un prefill en formato JSON con etiquetas `confirmed`, `uncertain` o `not_observed` para dos categorías de seguridad vial: colisión con culpa del ego (`at_fault_collision`) y salida de la vía (`offroad`).
 
-El adapter se ha entrenado exclusivamente con datos simulados en CARLA Town10 generados con autoware_carla_scenario (ACS), sin datos del mundo real. La utilidad practica es acotada pero concreta: sirve como ejemplo reproducible de ajuste supervisado con etiquetas derivadas de reglas para evaluar sistemas de seguridad en conduccion autonoma simulada, y permite inspeccionar como un modelo multimodal base de NVIDIA puede especializarse en tareas de clasificacion de riesgo vial con muy pocos parametros entrenables (40,1 M sobre un base de tipo Qwen3.5-9B).
+Se ha entrenado con escenas de conducción simuladas en CARLA Town10 mediante el simulador de escenarios autoware_carla_scenario. Concretamente, 660 ejecuciones repartidas en 7 tipos de escenario (frenada brusca del líder, cut-in, peatón que cruza, vehículo trasero que ignora a su líder, regla de tráfico, tráfico naturalista y salida de curva fuera de la calzada) y 5 tipos de conductor ego. La versión v2 añadió 150 ejecuciones adicionales de brake-check y cut-in con ego gestionado por el autopiloto de Traffic Manager a distancias cortas y velocidades altas. El resultado son 670 escenas de halos-safe.
 
-Es relevante ahora porque el pipeline image-text-to-text aplicado a conduccion autonoma y safety reasoning esta emergiendo como area de investigacion, y este adapter documenta de forma transparente el procedimiento de etiquetado por reglas, los datos de entrenamiento y la evaluacion, algo poco frecuente en adapters de este tipo.
+La relevancia radica en su objetivo: la evaluación de seguridad en conducción autónoma basada en razonamiento multimodal sobre frames BEV e imágenes de cámara frontal. El adaptador pesa aproximadamente 0,5 GB y solo entrena la pasada de clasificación; la pasada explicativa no fue entrenada ni evaluada. No emplea datos reales, sino exclusivamente simulados, y las etiquetas se generan mediante reglas geométricas y cinemáticas, no por revisión humana.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre modelo multimodal base nvidia/Halos-Safety-Reasoner (fine-tune de Qwen/Qwen3.5-9B) |
-| Parametros totales | No disponible (adapter: 40,1 M parametros entrenables; base no especificado en la informacion) |
-| Parametros activos | No aplica (no es MoE segun la informacion disponible) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el ejemplo de uso emplea bfloat16) |
+| Arquitectura | LoRA sobre el modelo base nvidia/Halos-Safety-Reasoner (visual-language; el tipo exacto del modelo base no se indica en la información disponible) |
+| Parámetros totales | No disponible (adaptador LoRA; el modelo base no indica el número de parámetros) |
+| Parámetros activos | No disponible (no es MoE según la información disponible) |
+| Longitud de contexto | No disponible como número fijo; se menciona un consumo mediano de 15.400 tokens por escena con cámara frontal y 13.100 sin ella |
+| Tipos de cuantización | No disponible |
 | Idiomas soportados | No disponible |
-| Licencia | OpenMDW-1.1 (base bajo OpenMDW-1.1, derivada de Qwen/Qwen3.5-9B bajo Apache-2.0) |
-| Formato de pesos | safetensors (via PEFT) |
-| Tamano del repositorio | 0,2 GB |
-| Rango LoRA | r=16, alpha=32, dropout 0,05 |
-| Modulos objetivo | q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj, in_proj_qkv, in_proj_z, out_proj (416 lineales) |
-| Pipeline | image-text-to-text |
+| Licencia | OpenMDW-1.1 |
+| Formato de pesos | Safetensors (librería PEFT) |
 
 ## Arquitectura y entrenamiento
-El adapter aplica LoRA (r=16, alpha=32, dropout 0,05) unicamente sobre el modelo de lenguaje del base nvidia/Halos-Safety-Reasoner, que a su vez es un fine-tune de Qwen/Qwen3.5-9B. Se entrenan 416 capas lineales (q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj, in_proj_qkv, in_proj_z, out_proj), lo que suma 40,1 M de parametros entrenables. El adapter afecta solo a la primera pasada del prompt del razonador (la pasada de clasificacion, `configs/reasoner_prompt/decision_first.yaml` en halos-safe); la pasada de explicacion no se entrena ni se evalua.
+El adaptador es un conjunto de pesos LoRA sobre nvidia/Halos-Safety-Reasoner, cargable con `PeftModel.from_pretrained` sobre `AutoModelForMultimodalLM` en precisión bfloat16. El modelo base combina imágenes BEV (denominadas `Gxx`) e imágenes de cámara frontal (denominadas `Fxx`) intercaladas en cada timestamp, junto con un contexto textual de escena que incluye definiciones y una lista de elementos no disponibles o no verificados.
 
-Los datos de entrenamiento proceden integramente de simulacion con autoware_carla_scenario (ACS) en CARLA Town10: 510 ejecuciones sobre 7 tipos de escenario (frenada brusca del vehiculo lider, cut-in, peaton en jaywalking, vehiculo trasero que ignora a su lider, reglas de trafico, trafico naturalista y salida de curva offroad) con 5 conductores ego distintos (seguidor de ruta, autopiloto de Traffic Manager con y sin conciencia de vehiculos/peatones, velocidad constante). Se convirtieron en 518 escenas de halos-safe (ventanas de evento, pre-evento y sin evento), de las cuales 414 se usaron para entrenamiento con positivos y negativos en proporciones iguales.
-
-Las etiquetas no proceden de revision humana sino de una regla determinista. Para `at_fault_collision`, en cada contacto del ego se toman posiciones y velocidades 0,3 s antes: el ego es culpable cuando su velocidad de cierre hacia el otro usuario excede 0,5 m/s y es al menos la velocidad de cierre del otro hacia el ego; se etiqueta `uncertain` si falta algun estado. Para `offroad`, se marca cuando una esquina de la caja del ego sale de los carriles de conduccion (estilo AlpaSim). El entrenamiento duro 2 epocas (828 pasos), con acumulacion de gradiente 8, AdamW con lr 1e-4, warmup + cosine, bf16 y gradient checkpointing. La perdida se calcula solo sobre el sufijo de respuesta y `<|im_end|>`.
+El entrenamiento se realizó sobre 670 escenas derivadas de 660 ejecuciones de autoware_carla_scenario en CARLA Town10. Las etiquetas se asignan mediante reglas: para `at_fault_collision`, se toman posiciones y velocidades 0,3 s antes de cada contacto del ego, y se considera responsable al ego cuando su velocidad de aproximación hacia el otro usuario supera 0,5 m/s y es al menos la del otro hacia el ego; se marca `uncertain` si falta algún estado. La versión v2 añadió una comprobación de evitabilidad: si frenar con un retardo de 0,5 s y hasta 6 m/s² no hubiera impedido el contacto desde el inicio del peligro, se exime al ego, salvo que se hubiera aproximado a más de 1 m/s durante al menos 1 s. Esto reetiquetó 11 escenas de v1 de `confirmed` a `not_observed`. La versión v3 corrigió un defecto en esa exención, que asumía un vehículo ya delante y excusaba contactos en los que el ego había girado a la trayectoria del otro o lo había seguido de cerca; se reetiquetaron 5 escenas. Además, v3 entrena con cámara frontal opcional, descartando los fotogramas `F` en la mitad de los pasos.
 
 ## Capacidades
-- Clasificacion de seguridad vial en escenas simuladas: completa la plantilla `{"at_fault_collision":"` con `confirmed`, `uncertain` o `not_observed` para `at_fault_collision` y `offroad` a partir de imagenes intercaladas de camara frontal y BEV y contexto de escena.
-- Procesamiento multimodal image-text-to-text (hereda la capacidad del base).
-- Razonamiento de seguridad bajo un prompt estructurado con prefill del asistente (se recomienda `continue_final_message=True` y `enable_thinking=False`).
-- Integracion con el flujo cerrado de halos-safe para evaluacion de razonadores de seguridad.
-- No soporta generacion de explicaciones utiles: la pasada de explicacion no fue entrenada ni evaluada.
-- Capacidades multilingues, tool calling, agentes o modo thinking: no disponibles en la informacion proporcionada.
+- Clasificación multimodal de seguridad en escenas de conducción: asigna `confirmed`, `uncertain` o `not_observed` a `at_fault_collision` y `offroad`.
+- Consumo de imágenes BEV nativas (`Gxx`) y, opcionalmente, de cámara frontal intercalada (`Fxx`) en la misma secuencia temporal.
+- Razonamiento sobre contexto de escena textual con definiciones, reglas y lista de elementos no verificados.
+- Completado de prefill JSON (`{"at_fault_collision":"`) mediante `apply_chat_template` con `continue_final_message=True` y `enable_thinking=False`.
+- Funcionamiento sin cámara frontal en la versión v3, con prompt adaptado (sin imágenes `F`, con texto de rubrica y definiciones reformulados y la entrada `Front camera images are not supplied.` en la lista de elementos no verificados).
+- No cubre la pasada explicativa: solo la clasificación fue entrenada y evaluada.
+- No se documentan tool calling, function calling ni capacidades de agente o razonamiento de múltiples pasos.
 
 ## Casos de uso
-- Evaluacion de sistemas de seguridad en simulacion CARLA: usar el adapter para clasificar escenas de Town10 y comprobar la tasa de acierto y de falsos positivos frente al base, como paso previo a experimentos con escenarios propios.
-- Prototipado de razonadores multimodales para conduccion autonoma: el adapter sirve de plantilla para construir un flujo de decision multimodal (imagen frontal + BEV + contexto) que emite una etiqueta de culpabilidad y de salida de carril.
-- Investigacion reproducible sobre etiquetado por reglas: al documentarse la regla exacta (0,3 s antes del contacto, umbral de 0,5 m/s), se puede reutilizar para comparar modelos en tareas de atribucion de culpa con etiquetas deterministas.
-- Auditoria de seguridad vial en escenarios sinteticos: aplicar el adapter a conjuntos de escenas generadas con ACS y detectar escenarios donde el modelo base se queda en `uncertain` o `not_observed`.
-- Generacion de conjuntos de pseudo-etiquetas para otras herramientas: las salidas del adapter pueden emplearse para etiquetar escenas simuladas adicionales y comparar con el etiquetado por reglas.
-- Base para fine-tuning adicional: al ser un LoRA pequeno (40,1 M parametros entrenables, repo de 0,2 GB) sobre un base multimodal, puede servir como punto de partida para adaptar el razonador a otros mapas o escenarios si posteriormente se dispone de datos etiquetados.
+- Análisis post-mortem de colisiones en simulación: el adaptador clasifica cada contacto del ego como atribuible o no al ego, permitiendo filtrar escenas CARLA para auditoría de seguridad sin intervención humana.
+- Evaluación de planificadores de conducción: se puede integrar en el evaluador `run_closed_loop_reasoner.py` de halos-safe para obtener una métrica de culpa por escena frente a distintos conductores ego (route follower, autopiloto TM, velocidad constante).
+- Detección de salidas de calzada: la etiqueta `offroad` permite validar escenarios de curva con salida de vía y comprobar si el planificador evita la salida.
+- Currículo de datos sintéticos: las etiquetas automáticas por regla permiten generar anotaciones masivas sobre las 670 escenas sin revisión humana, útil para iterar escenarios en autoware_carla_scenario.
+- Reducción de coste de inferencia en produccion de simulación: la rama sin cámara frontal de v3 reduce el consumo de tokens en un 15 % (mediana 15,4k → 13,1k por escena) y aproximadamente un 30 % de los parches del codificador visual.
+- Validación de reglas de atribución: al comparar v1, v2 y v3 sobre las 138 escenas retenidas se puede medir el impacto de cambios en las reglas de evitabilidad y de culpa por giro o seguimiento.
+- Integración en pipelines de investigación: el adaptador se puede fusionar con `merge_and_unload()` para servirlo en el servidor de halos-safe, que carga el modelo base.
 
 ## Benchmarks y rendimiento
-
-Evaluacion sobre 104 escenas retenidas (mismo mapa y generador de escenarios que el entrenamiento):
-
-| Metrica | Base | Este adapter |
-|---|---|---|
-| Precision `at_fault_collision` | 0,885 | 1,000 |
-| `at_fault_collision` TP / FP / FN | 23 / 0 / 10 | 33 / 0 / 0 |
-| Precision `offroad` | 0,962 | 1,000 |
-| `offroad` TP / FP / FN | 10 / 0 / 4 | 14 / 0 / 0 |
-| Media p(etiqueta correcta) `at_fault` | 0,896 | 0,996 |
-| Media p(etiqueta correcta) `offroad` | 0,961 | 0,999 |
-
-Los fallos del modelo base se concentraban en el lado conservador (`uncertain` o `not_observed` para colisiones por alcance del vehiculo lider y salidas de curva muy cortas), sin falsos positivos. No se han publicado resultados de benchmarks en la informacion disponible para MMLU, HumanEval, GSM8K u otras tareas estandar.
+No se han publicado resultados de benchmarks en la información disponible para el adaptador. La model card solo menciona que sus escenas construidas sin cámara frontal (`acs_to_halos.py --no-front-camera`) obtuvieron el mismo resultado en las 138 escenas retenidas que la columna «v3, no front», sin ofrecer cifras. No se proporcionan valores de MMLU, HumanEval, GSM8K ni métricas de precisión por clase.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; el ejemplo de uso carga el base en bfloat16 con `device_map="cuda"`. Dado que el base es un fine-tune de Qwen3.5-9B, el requisito orientativo en bf16 ronda los 18-20 GB de VRAM, aunque el dato exacto no aparece en la informacion.
-- GPU recomendadas: no disponible en la informacion; por tamano del base cabria esperar GPU con al menos 24 GB, pero no se aporta dato por parte del autor.
-- ¿Cabe en GPU consumer?: no disponible en la informacion.
-- Opciones de despliegue: la documentacion solo cubre transformers + peft (`AutoModelForMultimodalLM`, `AutoProcessor`, `PeftModel`). vLLM, llama.cpp, Ollama o TGI no aparecen en la informacion.
-- Latencia y throughput estimados: no disponibles en la informacion.
+- VRAM estimada para inferencia: no disponible de forma explícita; el adaptador ocupa 0,5 GB, pero el modelo base multimodal requiere memoria adicional no especificada en la información proporcionada.
+- GPU recomendadas: no disponibles; el código de ejemplo usa `device_map="cuda"` y precisión bfloat16, lo que apunta a GPUs con soporte BF16.
+- ¿Cabe en GPU de consumo? No disponible.
+- Opciones de despliegue: PEFT con Transformers (`AutoModelForMultimodalLM`, `AutoProcessor`, `PeftModel`), y, para el servidor de halos-safe, fusión mediante `merge_and_unload()` en los pesos del modelo base. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles. Como dato de coste, el input mediano sin cámara frontal baja de 15.400 a 13.100 tokens por escena, y aproximadamente un 30 % de parches visuales menos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Halos-Safety-Reasoner-CARLA-Town10-LoRA (este adapter) | 40,1 M entrenables sobre base Qwen3.5-9B | No disponible | 100 % de acierto en 104 escenas del mismo mapa | OpenMDW-1.1 | Hugging Face |
-| nvidia/Halos-Safety-Reasoner (base) | No disponible | No disponible | 0,885 / 0,962 en la misma evaluacion | OpenMDW-1.1 | Hugging Face |
-| Qwen/Qwen3.5-9B (origen) | 9B (aprox., segun nombre) | No disponible | No disponible | Apache-2.0 | Hugging Face |
+| Modelo | Tipo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Halos-Safety-Reasoner-CARLA-Town10-LoRA (v3) | LoRA sobre Halos-Safety-Reasoner | No disponible (peso 0,5 GB) | No disponible (mediana 13,1k–15,4k tokens/escena) | Sin benchmarks publicados | OpenMDW-1.1 | Hugging Face (hakuturu583), 40 descargas, 1 like |
+| Halos-Safety-Reasoner (base, NVIDIA) | Modelo multimodal | No disponible | No disponible | No disponible | No disponible en la información | Hugging Face (nvidia/Halos-Safety-Reasoner) |
+| Alternativas de clasificación de seguridad en CARLA | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se han identificado otros adapters comparables en la informacion proporcionada.
+No se dispone de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
-- Los resultados del 100 % miden la concordancia con la regla de etiquetado sobre el mismo mapa, ubicaciones y generador de escenarios que el entrenamiento; la perdida alcanzo ≈0, por lo que la memorizacion es posible. La generalizacion a otros mapas, escenarios o datos reales no se ha probado.
-- La regla de culpabilidad ignora las normas de trafico y la prioridad de paso, y solo mira un instante antes del contacto (0,3 s antes).
-- Solo se ha afinado la pasada de clasificacion; las explicaciones, intervalos y mediciones no se han entrenado ni evaluado.
-- El adapter es no oficial y no esta afiliado ni respaldado por NVIDIA; es un fine-tune comunitario de terceros.
-- Los datos de entrenamiento son exclusivamente simulados (CARLA Town10); no se ha utilizado ningun dato del mundo real.
-- La licencia OpenMDW-1.1 aplica al adapter y al base; el model card menciona el aviso Apache-2.0 de Qwen en la carpeta `licenses/`. Se recomienda revisar el texto exacto de la licencia antes de uso comercial.
-- Riesgo de alucinacion y sesgos: no se han documentado en la informacion proporcionada.
-- Idiomas soportados y longitud de contexto: no disponibles; las salidas estan constrenidas por la plantilla, por lo que el adapter no debe usarse como modelo generativo libre.
+- Adaptador no oficial: no está afiliado ni respaldado por NVIDIA.
+- Solo se entrena la pasada de clasificación; la pasada explicativa no fue entrenada ni evaluada, por lo que no se debe esperar razonamiento explicativo coherente.
+- Las etiquetas las produce una regla geométrica y cinemática, no revisión humana; errores en la regla se trasladan directamente al adaptador.
+- Sin datos reales: todo el entrenamiento proviene de CARLA Town10 con autoware_carla_scenario; el dominio y la distribución visual son sintéticos.
+- Limitación de las revisiones: v1 (104 escenas retenidas), v2 y v3 (138 escenas retenidas). Los cambios de regla en v2 y v3 implican que las etiquetas no son comparables entre versiones.
+- La exención por evitabilidad de v2 tenía un defecto que excusaba contactos tras giro o seguimiento pegado; v3 lo corrigió, pero es posible que existan casos límite similares.
+- Si las poses del actor están registradas con mayor densidad que la cámara, los fotogramas muestreados cerca de eventos quedan más juntos que en el entrenamiento (10 Hz), lo que introduce desajuste de distribución.
+- La rama sin cámara frontal exige reescribir manualmente las descripciones de las imágenes y la lista de elementos no verificados; un prompt mal adaptado puede degradar la clasificación.
+- El despliegue en el servidor de halos-safe obliga a fusionar el adaptador con el modelo base (`merge_and_unload()`); esa ruta y los logs de AlpaSim no fueron probados (solo los tests unitarios de la rama).
+- Licencia OpenMDW-1.1: debe revisarse sus términos antes de un uso comercial en producción.
+- Sesgos lingüísticos, de idioma y de contexto: no disponibles en la información proporcionada.
+- Riesgo de alucinación en la respuesta JSON: no documentado; al tratarse de un prefill de clasificación restringido a tres valores, el riesgo se limita a una clase incorrecta.
 
 ## Enlaces
 - Modelo en Hugging Face: https://huggingface.co/hakuturu583/Halos-Safety-Reasoner-CARLA-Town10-LoRA
 - Modelo base: https://huggingface.co/nvidia/Halos-Safety-Reasoner
-- Generador de escenarios ACS: https://github.com/autowarefoundation/autoware_carla_scenario
-- Repositorio y documentacion referenciados en la model card: `halos-safe` y `configs/reasoner_prompt/decision_first.yaml` (sin URL explicita en la informacion)
-- Modelo de origen (mencionado): https://huggingface.co/Qwen/Qwen3.5-9B (referenciado en la licencia, no cofirmado con enlace directo)
+- Repositorio halos-safe (rama con cámara frontal opcional): https://github.com/hakuturu583/halos-safe/tree/front-camera-optional
+- Simulador de escenarios CARLA: https://github.com/autowarefoundation/autoware_carla_scenario

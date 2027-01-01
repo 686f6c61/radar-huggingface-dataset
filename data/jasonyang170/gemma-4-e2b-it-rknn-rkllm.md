@@ -2,88 +2,106 @@
 
 ## Resumen
 
-Gemma-4-E2B-it-RKNN-RKLLM es un paquete de conversion del modelo multimodal Gemma 4 E2B-it de Google, preparado por el usuario JasonYANG170 para ejecutarse en placas Linux ARM64 con NPU Rockchip (RK3588 y RK3576). Incluye el codigo y los pesos convertidos a los formatos propietarios RKNN (codificador de vision y, opcionalmente, audio) y RKLLM (modelo de lenguaje), junto con un programa de ejecucion en Python (`run_rk.py`) que permite inferencia local sin GPU.
+Gemma-4-E2B-it-RKNN-RKLLM es una conversión optimizada de `google/gemma-4-E2B-it` publicada por JasonYANG170 para ejecutar el modelo multimodal sobre placas Linux ARM64 con NPU Rockchip (RK3576 y RK3588). El repositorio combina tres piezas: un codificador visual en formato RKNN, un modelo de lenguaje en formato RKLLM y un programa de inferencia en Python (`run_rk.py`) con una librería puente nativa (`rk_bridge.so`) en Linux ARM64. La variante Gemma incluye además un codificador de audio (`audio.rknn`) que admite clips de hasta 7,56 segundos en WAV PCM16 mono a 16 kHz.
 
-El modelo resuelve el problema de desplegar un modelo imagen-texto sobre hardware de bajo consumo sin CUDA, aprovechando la aceleracion NPU de los SoC Rockchip. Es relevante para desarrolladores de sistemas embebidos que necesitan capacidades multimodales en placas de menos de 20 W, como cajas de IA, robots o terminales industriales, donde no es viable usar un LLM en la nube ni un servidor con GPU.
+El paquete resuelve un problema concreto: llevar un modelo de imagen-texto a texto con más de 2 B de parámetros a placas de borde con NPU dedicada, mediante cuantización W4A16_G128 (RK3576, 2 núcleos NPU, unos 7,71 GB de ficheros) o W4A8 (RK3588, 3 núcleos NPU, unos 7,64 GB). La conversión está generada, pero el autor advierte que no se ha completado ninguna prueba de inferencia extremo a extremo en placa física, y que el exportador RKNN reportó incidencias en los encoders (ancho de bits REGTASK excedido y operadores desconocidos). Por eso la relevancia práctica es de evaluación temprana y prototipado en borde, no de producción cerrada.
 
-La arquitectura subyacente es la del Gemma 4 E2B-it de Google (no se detalla en la informacion proporcionada si es denso o MoE), con una ventana de contexto maxima configurada en 2048 tokens y soporte de imagenes y audio. El paquete ocupa 15,4 GB en el repositorio, pero los archivos necesarios por chip suman 7,71 GB (RK3576) o 7,64 GB (RK3588).
+La licencia declarada es Apache 2.0 y el modelo base es `google/gemma-4-E2B-it`; el repositorio ocupa 15,4 GB e incluye los artefactos de ambas placas más el runtime de Rockchip.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo base: google/gemma-4-E2B-it) |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible |
-| Longitud de contexto | 2048 tokens (maximo configurado en el runner) |
-| Tipos de cuantizacion | W4A16_G128 (RK3576), W4A8 (RK3588); cuantizacion del codificador de vision no disponible |
+| Arquitectura | No disponible (derivada de google/gemma-4-E2B-it; multimodal imagen-texto a texto) |
+| Parámetros totales | No disponible (el nombre del modelo base indica 2 B, sin confirmación en la ficha) |
+| Parámetros activos | No disponible |
+| Longitud de contexto | 2048 tokens (máximo por defecto en `run_rk.py`); generación máxima por defecto: 256 tokens |
+| Tipos de cuantización | Lenguaje: W4A16_G128 en RK3576 y W4A8 en RK3588 (formatos RKLLM); codificadores: RKNN (base del nombre) y ONNX fp16 opcional para encoders en CPU |
 | Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 (segun la model card del autor; el modelo base Gemma tiene su propia licencia que debe verificarse) |
-| Formato de pesos | RKLLM (LM), RKNN (vision y audio), safetensors en el modelo base |
+| Licencia | Apache 2.0 (incluye `LICENSE.rockchip` con avisos de terceros) |
+| Formato de pesos | RKNN (encoders visual y audio), RKLLM (modelo de lenguaje), ONNX fp16 alternativo para encoders; runtime C/C++ en `rk_bridge.so` |
+| Pipeline declarada | image-text-to-text |
+| Librería | rkllm |
+| Tamaño del repositorio | 15,4 GB |
+| Entrada de audio | WAV PCM16 mono a 16 kHz, máximo 7,56 s |
+| Entrada de imagen | Preprocesado con relleno proporcional a 480 × 480; una imagen por consulta |
+| Toolchains de conversión | RKLLM-Toolkit 2.0.0 y RKNN-Toolkit2 2.5.0 |
+| Dependencias en placa | libstdc++6 y libgomp1; Python con Pillow >= 9.1 y NumPy (opcionalmente onnxruntime) |
 
 ## Arquitectura y entrenamiento
 
-La ficha describe un paquete de despliegue, no un entrenamiento. El modelo base es `google/gemma-4-E2B-it`, del que no se aportan en la informacion disponible detalles sobre arquitectura (transformer denso, MoE o hibrida), numero de parametros ni datos de entrenamiento. El paquete sirve los pesos del LLM en formato RKLLM cuantizado a 4 bits de peso (W4A16_G128 para RK3576 con 128 de granularidad; W4A8 para RK3588) y un codificador de vision separado en formato RKNN, lo que indica un diseno modular vision-language donde la informacion visual se codifica en la NPU y se inyecta al LLM.
+El repositorio no documenta la arquitectura interna del modelo base: no se detallan tipo de transformer, atención, número de capas ni composición del dataset. Lo que sí describen los artefactos es la descomposición del pipeline: un codificador visual en RKNN (con preprocesado a 480 × 480 y relleno proporcional), un codificador de audio RKNN con ventana máxima de 7,56 s, y un decodificador de lenguaje en formato RKLLM cuantizado en W4A16_G128 para RK3576 y W4A8 para RK3588. La variante de audio solo existe para esta familia Gemma y se invoca con `--audio clip.wav`.
 
-La conversion se realizo con RKLLM-Toolkit 2.0.0 y RKNN-Toolkit2 2.5.0, y el runtime proviene de `airockchip/rknn-llm` (commit fb810a5e). El preprocesado escala las imagenes manteniendo la relacion de aspecto con relleno hasta 480 x 480. Se incluye un `audio.rknn` opcional que acepta clips WAV PCM16 mono a 16 kHz de hasta 7,56 segundos via `--audio`. Los archivos convertidos existen, pero no se han ejecutado inferencias end-to-end en placa fisica real.
+No se indica que haya habido ajuste fino específico, RLHF, DPO ni entrenamiento adicional: el modelo se etiqueta como finetune del base `google/gemma-4-E2B-it`, lo que en este contexto refleja la conversión a formatos de RK. Tampoco se describe ninguna innovación técnica de inferencia (decodificación especulativa, atención lineal, etc.); la única optimización documentada es la cuantización de pesos y la delegación de encoders a la NPU, con opción de ejecutarlos en CPU vía ONNX Runtime si la NPU falla.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multiturno (modo solo texto si se omite la imagen).
-- Descripcion y comprension de imagenes (pipeline `image-text-to-text`), con entrada de una imagen a la vez.
-- Entrada de audio de hasta 7,56 s (WAV PCM16 mono, 16 kHz) mediante el codificador `audio.rknn` y el parametro `--audio`.
-- Instrucciones personalizadas con `--prompt`.
-- Generacion controlada: por defecto hasta 256 tokens y un maximo de 2048 tokens de contexto.
-- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso ni modo thinking.
+- Generación de texto a partir de una imagen (pipeline image-text-to-text): descripción de contenido, respuesta a preguntas sobre la imagen.
+- Diálogo en modo solo texto: si se omite el fichero de imagen, el modelo funciona como chat textual.
+- Procesamiento de audio: transcripción o pregunta sobre clips WAV de hasta 7,56 s (16 kHz, PCM16, mono), mediante `--audio clip.wav`.
+- Instrucciones personalizables por `--prompt` en la interfaz de línea de comandos.
+- Ejecución en placa ARM64 con NPU Rockchip, sin GPU discreta.
+- Lectura de una única imagen por consulta con preprocesado interno a 480 × 480.
+- Arquitectura multi-turno: no disponible; la ficha no documenta gestión de historial de conversación.
+- Tool calling y function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Modo de pensamiento explícito: no disponible.
 
 ## Casos de uso
 
-- Terminal de describcion visual en fábrica: una placa RK3588 con camara envia una imagen al codificador RKNN y una pregunta con `--prompt` para verificar piezas o leer etiquetas; se ejecuta localmente en NPU sin conexion a internet.
-- Caja de atencion al usuario en vehiculo o quiosco: permite conversacion manual (solo texto) o consulta de una imagen del entorno y la responde con un LLM de 4 bits en NPU, acotada a 2048 tokens por sesion.
-- Robot o dron de bajo consumo: el flujo imagen mas prompt cabe en las NPU de RK3576 o RK3588 con 7,6-7,7 GB de pesos en disco y permite clasificar escenas o responder preguntas de navegacion en el borde.
-- Clasificacion y anotacion de imagenes en entornos industriales: el preprocesado a 480 x 480 y la generacion corta (256 tokens por defecto) son adecuados para salidas estructuradas o etiquetas de activos en lotes offline.
-- Asistente de accesibilidad en placa: descripcion de objetos, billetes o textos de la via publica usando imagen y audio corto (hasta 7,56 s), todo sin nube.
-- Prompting de audio para monitorizacion acustica: deteccion descrita en lenguaje natural de eventos cortos en audio de 16 kHz monofonico, combinable con imagen para confirmar la escena.
-- Validacion y prototipado de pipelines multimodales en embebido: el repositorio aporta el runner y la libreria ARM64 que permiten montar el flujo antes de migrar a un producto.
+- Evaluación de modelos multimodales en borde: prototipar un asistente de visión a texto en placas RK3576/RK3588 antes de cerrar el diseño de hardware, aprovechando que ya están los artefactos RKNN, RKLLM y el script de inferencia.
+- Análisis de imagen en dispositivos de campo sin conectividad: inspección visual con etiquetado o descripción automática a partir de capturas de cámara, usando el codificador visual RKNN en la NPU y el LLM en la NPU con W4A16/W4A8.
+- Asistente accesible local con voz: transcripción de fragmentos cortos de audio (hasta 7,56 s) y respuesta oral mediante un TTS externo, con la transcripción a cargo del codificador de audio embebido.
+- Educación e I+D sobre dispositivos embebidos: material de referencia para convertir modelos Gemma a RKLLM y RKNN siguiendo una receta concreta con RKLLM-Toolkit 2.0.0 y RKNN-Toolkit2 2.5.0.
+- Demostraciones offline en ferias o laboratorios: ejecuciones con `--prompt` sobre imágenes estáticas y clips de audio previamente descargados, sin necesidad de red.
+- Integración como base para aplicaciones de robótica o drones con NPU Rockchip: el script y la librería `rk_bridge.so` actúan como referencia para enganchar el modelo a un proceso Python en la propia placa.
+- Desarrollo de canalizaciones alternativas: uso de los encoders ONNX fp16 del repositorio hermano `Gemma-4-E2B-it-ONNX` como respaldo si la NPU RKNN falla, manteniendo el decodificador RKLLM.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Placas objetivo: RK3588 (3 nucleos NPU, cuantizacion W4A8, 7,64 GB de archivos) y RK3576 (2 nucleos NPU, cuantizacion W4A16_G128, 7,71 GB de archivos).
-- Memoria: el autor advierte que los tamanos de archivo no equivalen a la memoria en uso; hay que sumar sistema operativo, cache KV y librerias. No se da una cifra exacta de RAM o de memoria NPU requerida.
-- No cabe en GPU de consumo: el runtime y los formatos son especificos de NPU Rockchip (RKNN/RKLLM) para Linux ARM64, no de CUDA.
-- Dependencias en placa: Python con Pillow >= 9.1 y NumPy, libstdc++6 y libgomp1, y libreria puente ARM64 incluida en el repositorio (con su codigo fuente).
-- Despliegue: runner propio `run_rk.py` (`python3 run_rk.py --platform rk3588 input.png --prompt "..."`). No se ofrece compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. El autor indica que no se ha realizado inferencia end-to-end en placa fisica.
-- Descarga: descargar solo el directorio de la chip objetivo, los archivos de la raiz y `runtime`; no mezclar archivos entre RK3588 y RK3576.
+- Plataformas objetivo: RK3576 (NPU de 2 núcleos, cuantización W4A16_G128, 7,71 GB de ficheros) y RK3588 (NPU de 3 núcleos, cuantización W4A8, 7,64 GB de ficheros). No se debe mezclar el material convertido de una placa con el de la otra.
+- Entorno mínimo: Linux ARM64, libstdc++6 y libgomp1; Python con Pillow >= 9.1 y NumPy.
+- Memoria: los 7,6-7,7 GB de ficheros no equivalen al consumo en ejecución; hacen falta además sistema operativo, KV cache, runtime y, si se opta por ONNX, memoria extra para el CPU.
+- VRAM en GPU discreta: no aplica; no hay variantes para GPU. Si se quiere probar el modelo base `google/gemma-4-E2B-it` en GPU, los requisitos no están en esta ficha.
+- GPU recomendadas: no aplica (dispositivo de borde con NPU Rockchip). Alternativa documentada: ejecutar los encoders en CPU con ONNX Runtime si el RKNN falla.
+- Despliegue: `run_rk.py` con `--platform rk3588` o `--platform rk3576`; opción `--encoder-onnx encoders` para encoders ONNX; el modelo de lenguaje en formato RKLLM no se sirve con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. El autor indica explícitamente que no ha medido el rendimiento ni los resultados de precisión en placa.
+- Almacenamiento: 15,4 GB de repositorio completo; conviene descargar solo el directorio de la chip destino, los ficheros raíz y el directorio `runtime`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Entorno | Contexto | Licencia | Estado |
-|---|---|---|---|---|
-| Gemma-4-E2B-it-RKNN-RKLLM (este) | NPU Rockchip RK3588/RK3576 | 2048 tokens | Apache 2.0 (segun el autor) | Convertido, sin prueba en placa |
-| google/gemma-4-E2B-it | GPU/CPU (modelo base) | No disponible | Licencia Gemma 4 | Publicado por Google |
-| Otras conversiones RKLLM de Gemma/LLM (p. ej. del repositorio airockchip/rknn-llm) | NPU Rockchip | Variable segun modelo | Segun modelo base | Disponibles pero no detalladas en la informacion |
+| Modelo | Parámetros | Contexto | Renderizado multimodal | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `JasonYANG170/Gemma-4-E2B-it-RKNN-RKLLM` | no disponible (base E2B) | 2048 tokens por defecto | imagen (RKNN) y audio WAV (RKNN) | Apache 2.0 | Hugging Face, 15,4 GB, 32 descargas y 1 like a fecha de creación |
+| `google/gemma-4-E2B-it` (base) | no disponible (E2B) | no disponible en esta ficha | no disponible en esta ficha | heredada del modelo base | referenciada como `base_model` |
+| `JasonYANG170/Gemma-4-E2B-it-ONNX` | no disponible | no disponible | encoders visual y audio en ONNX fp16 | no disponible en esta ficha | Hugging Face, enlazada como alternativa de encoders |
+| runtime `rknn-llm` de Rockchip | no aplica | no aplica | librería y ficheros de compatibilidad | licencia de terceros (`LICENSE.rockchip`) | GitHub (commit `fb810a5e1233222602a9e54611b9897cfb98de5b`) |
 
-El modelo base y las conversiones de Rockchip del repositorio `rknn-llm` son los unicos terminos de comparacion encontrados; no hay datos de otros armados equivalentes de Gemma 4 E2B-it para RKNPU en la informacion disponible.
+No se han publicado resultados de benchmarks comparativos en la información disponible, ni se dispone de modelos alternativos comparables para la misma placa con datos medidos.
 
 ## Limitaciones y advertencias
 
-- No se ha validado la inferencia end-to-end en placa fisica; el propio autor lo indica. Apto solo como punto de partida.
-- No se ofrecen datos de parametros, arquitectura, idiomas ni benchmarks, lo que dificulta evaluar calidad.
-- Los archivos convertidos son especificos de cada chip (RK3576 y RK3588); mezclarlos produce errores o fallos, y no hay version para otras NPU.
-- Contexto maximo de 2048 tokens y generacion por defecto de 256, lo que limita conversaciones largas y respuestas extensas.
-- Entrada de una sola imagen por consulta, reescalada a 480 x 480; audio limitado a 7,56 s.
-- Licencia Apache 2.0 declarada por el autor, pero el modelo base Gemma tiene su propia licencia; debe comprobarse el cumplimiento de la licencia de Gemma antes de uso comercial.
-- Riesgo de alucinacion y sesgos del modelo base no cuantificado en la informacion disponible.
-- El repositorio (15,4 GB) incluye archivos para ambos chips; se debe descargar selectivamente para no cargar la placa con datos innecesarios.
-- La conversion usa versiones concretas (RKLLM-Toolkit 2.0.0, RKNN-Toolkit2 2.5.0); cambiar de version puede romper la compatibilidad binaria.
+- No se ha completado ninguna prueba de inferencia extremo a extremo en placa física: los artefactos están generados, pero el autor declara explícitamente que la validación on-device está pendiente.
+- El exportador RKNN registró incidencias: ancho REGTASK excedido y operadores desconocidos en el codificador visual de RK3588, y operadores desconocidos en los codificadores de audio de ambas placas. Esto puede traducirse en errores o salidas anómalas en la NPU.
+- Los ficheros convertidos no son intercambiables entre RK3576 y RK3588; mezclarlos puede romper la ejecución.
+- El contexto está limitado a 2048 tokens y la longitud de generación por defecto a 256 tokens; para respuestas más largas hay que ajustar los parámetros del script.
+- Se procesa una sola imagen por consulta, reescalada a 480 × 480 con relleno proporcional; las imágenes de alta resolución o múltiples imágenes no están soportadas de forma nativa.
+- La entrada de audio se limita a clips WAV PCM16 mono a 16 kHz de hasta 7,56 s; no es un modelo de audio en streaming.
+- El autor señala que el tamaño en disco no refleja el consumo real en ejecución; hay que planificar sistema operativo, KV cache y runtime.
+- La ruta de respaldo `--encoder-onnx` usa CPU y memoria adicional, pero no tiene mediciones de rendimiento ni de precisión.
+- El autor indica que, al actualizar, se deben sustituir también `run_rk.py` y `rk_bridge.so`; no basta con actualizar los ficheros de modelo.
+- Idiomas soportados y comportamiento multilingüe: no disponible; no se puede asumir cobertura idiomática a partir del modelo base.
+- Riesgo de alucinación y sesgos: no hay evaluaciones publicadas para esta conversión.
+- La licencia declarada es Apache 2.0, pero el runtime incluido procede de Rockchip y se rige por `LICENSE.rockchip`; para uso comercial conviene revisar ambos documentos.
+- El repositorio se creó el 29-12-2026 y se actualizó el mismo día: es un release reciente, con 32 descargas y 1 like, por lo que no hay trayectoria de uso estabilizada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/JasonYANG170/Gemma-4-E2B-it-RKNN-RKLLM
+- Repositorio en Hugging Face: https://huggingface.co/JasonYANG170/Gemma-4-E2B-it-RKNN-RKLLM
 - Modelo base: https://huggingface.co/google/gemma-4-E2B-it
-- Runtime Rockchip rknn-llm (commit fb810a5, en el que se basa el paquete): https://github.com/airockchip/rknn-llm/tree/fb810a5e1233222602a9e54611b9897cfb98de5b
+- Encoders ONNX alternativos: https://huggingface.co/JasonYANG170/Gemma-4-E2B-it-ONNX
+- Runtime RKNN-LLM de Rockchip (commit `fb810a5e1233222602a9e54611b9897cfb98de5b`): https://github.com/airockchip/rknn-llm/tree/fb810a5e1233222602a9e54611b9897cfb98de5b

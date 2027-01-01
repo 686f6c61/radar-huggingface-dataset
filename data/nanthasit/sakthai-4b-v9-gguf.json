@@ -5,7 +5,7 @@
   "author": "Nanthasit",
   "url": "https://huggingface.co/Nanthasit/SakThai-4B-V9-GGUF",
   "created_at": "2026-12-30T22:41:39.000Z",
-  "updated_at": "2026-12-31T00:03:29.000Z",
+  "updated_at": "2026-12-31T12:23:03.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -36,7 +36,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 0,
+  "downloads_30d": 1,
   "trending_score": 0,
   "parameters": 4022468096,
   "parameters_human": "4.02B",

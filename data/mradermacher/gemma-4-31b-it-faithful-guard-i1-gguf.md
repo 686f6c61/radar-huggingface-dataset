@@ -2,53 +2,49 @@
 
 ## Resumen
 
-`mradermacher/gemma-4-31B-it-faithful-guard-i1-GGUF` es una colección de cuantizaciones GGUF generadas por mradermacher a partir del modelo `abacusai/gemma-4-31B-it-faithful-guard`, un checkpoint de 30.697.345.596 parámetros (aproximadamente 31B) derivado de la familia Gemma 4 en su variante instruct (`-it`) y ajustado específicamente con un mecanismo de "faithful guard". El resultado es una familia de ficheros listos para ejecutarse con motores de inferencia basados en GGUF, incluyendo llama.cpp, Ollama y servidores compatibles con la API de endpoints.
+`mradermacher/gemma-4-31B-it-faithful-guard-i1-GGUF` es un conjunto de cuantizaciones en formato GGUF generadas por mradermacher a partir del modelo base `abacusai/Smaug-gemma-4-31B-it-faithful-guard`. El modelo subyacente es un `gemma-4-31B-it` ajustado por Abacus.AI para tareas de fidelidad en resúmenes, mitigación de alucinaciones, resistencia a inyección de prompts y uso en agentes con tool calling.
 
-La relevancia de este repositorio radica en que pone a disposición del ecosistema open source un modelo de ~31B parámetros con una batería amplia de niveles de cuantización (desde 1 bit hasta 6 bits, más cuantizaciones de 4 bits heredadas), lo que permite desplegar el modelo en hardware muy distinto: desde GPUs de consumo con cuantizaciones agresivas hasta servidores con capacidad para cuantizaciones Q5/Q6. El proceso de cuantización se ha realizado con imatrix (importance matrix), lo que suele preservar mejor las capacidades del modelo que las cuantizaciones sin ponderar, especialmente en niveles bajos.
+El paquete incluye cuantizaciones con calibración imatrix (en la nomenclatura del autor, quants `i1-*`) en un rango que va desde IQ1_S (7,3 GB) hasta Q6_K (25,3 GB), lo que permite desplegar un modelo de aproximadamente 30.700 millones de parámetros en hardware de consumo o en GPUs de centro de datos según el compromiso tamaño/calidad elegido. El repositorio ocupa 334,8 GB en total y está orientado a inferencia local con llama.cpp y herramientas compatibles con GGUF.
 
-Es importante señalar que la model card de este repositorio es mínima: no se documenta la arquitectura interna del modelo base, la composición del dataset de entrenamiento, los idiomas soportados ni la licencia aplicable. Toda la información disponible se limita a los metadatos del Hub, al tamaño de pesos y a la lista de cuantizaciones generadas, por lo que los campos no documentados se marcan como "no disponible".
+La relevancia práctica del paquete está en que el modelo base combina tres requisitos muy demandados en producción: fidelidad estricta al contexto aportado (reducción de alucinación), robustez frente a inyección de prompts y soporte de agentes y tool use. Las etiquetas del Hub también indican capacidades de visión (`this is a vision model`), aunque los mmproj se distribuyen en el repositorio estático del autor.
 
 ## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo base Gemma 4; arquitectura interna no documentada en la model card) |
-| Parametros totales | 30.697.345.596 (~31B) |
-| Parametros activos | No aplica / no disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q2_K, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ1_S, IQ1_M, Q3_K_S, Q3_K_M, Q3_K_L, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, IQ3_XXS, Q4_0, Q4_1, Q4_K_S, Q4_K_M, IQ4_NL (small-IQ4_NL), IQ4_XS, Q5_K_S, Q5_K_M, Q6_K |
-| Idiomas soportados | No disponibles |
-| Licencia | No disponible |
-| Formato de pesos | GGUF (generado a partir del checkpoint HF original, `convert_type: hf`, con imatrix) |
-
-Otros metadatos del repositorio: tamaño total 44,1 GB, tags `gguf`, `endpoints_compatible`, `region:us`, `imatrix`, `conversational`, `nicoboss`; creado el 2026-12-29, con 0 descargas y 0 likes en el momento de la consulta.
+| Arquitectura | no disponible (modelo base `gemma-4-31B-it`, familia Gemma 4) |
+| Parámetros totales | 30.697.345.596 (metadatos del Hub) |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, IQ3_S, Q3_K_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K (todas con imatrix `i1`) |
+| Idiomas soportados | inglés (`en` en la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (transformers/llama.cpp); pesos originales en el repositorio base |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información técnica sobre la arquitectura del modelo base en la model card proporcionada. Por el nombre y el linaje (`abacusai/gemma-4-31B-it-faithful-guard`), se trata de un checkpoint de la familia Gemma 4 en su variante instruct, con un ajuste adicional orientado a "faithful guard" (alerta frente a desviaciones de instrucciones o comportamiento), pero no se documenta en el repositorio ni el número de tokens de entrenamiento, ni la mezcla del dataset, ni si se emplearon métodos de RLHF/DPO.
+La información disponible corresponde a la cuantización, no al entrenamiento del modelo base. El autor indica que los quants se han generado con el método `i1` de mradermacher (cuantización ponderada con imatrix, `quantize_version: 2`, `output_tensor_quantised: 1`, `convert_type: hf`), aplicado sobre `abacusai/Smaug-gemma-4-31B-it-faithful-guard`.
 
-En cuanto al proceso de cuantización, los comentarios de la model card indican que las cuantizaciones se han generado con imatrix (importance-weighted), con `quantize_version: 2`, `output_tensor_quantised: 1` y conversión desde un checkpoint en formato HF. La lista de variantes cubre desde 1 bit (IQ1_S, IQ1_M) hasta 6 bits (Q6_K), incluyendo las cuantizaciones "legacy" Q4_0 y Q4_1. El autor aplica el sufijo `i1` para identificar esta generación concreta de cuantizaciones ponderadas.
+Del modelo base solo se conocen las etiquetas de la model card: `gemma4`, `prompt-injection`, `agents`, `tool-use`, `summarization`, `faithfulness`, `hallucination` y `dial`. Estas sugieren un ajuste fino orientado a fidelidad de resumen y robustez frente a inyección de prompts, además de uso en agentes con herramientas. No se proporcionan detalles sobre volumen de tokens de entrenamiento, composición del dataset, uso de RLHF/DPO ni innovaciones arquitectónicas concretas.
 
 ## Capacidades
 
-- Generación de texto conversacional en modo instruct, según el tag `conversational` del Hub.
-- Razonamiento y respuesta a instrucciones complejas, heredado del checkpoint instruct de Gemma 4 (no documentado en detalle en la model card).
-- Generación de código y matemáticas: presumiblemente, por la familia Gemma, pero no verificado en la información disponible.
-- Tool calling / function calling: no documentado.
-- Soporte para agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingües: no documentadas (idiomas no disponibles).
-- Capacidades de visión, audio o modo "thinking": no documentadas.
-- Compatibilidad con endpoints compatibles con OpenAI, según el tag `endpoints_compatible`.
+- Generación de texto conversacional en inglés (pipeline declarado: `summarization`).
+- Resúmenes con control de fidelidad al documento fuente y mitigación de alucinaciones (según las etiquetas del modelo).
+- Resistencia frente a inyección de prompts, relevante para aplicaciones que procesan contenido externo no confiable.
+- Soporte de agentes y `tool use` / function calling (etiqueta `tool-use`, `agents`).
+- Capacidad multimodal declarada: el autor indica que es un modelo de visión y que los ficheros `mmproj` se publican en el repositorio estático.
+- Modo conversacional (`conversational`), con etiquetado de chat acorde a Gemma.
 
 ## Casos de uso
 
-- Despliegue en GPU de consumo vía llama.cpp: usando cuantizaciones Q3_K_M o IQ3_M, el modelo puede cargarse en GPUs con 12–16 GB de VRAM y servir chat interactivo con latencias razonables para un modelo de ~31B.
-- Inferencia en servidores con Ollama: cualquiera de los ficheros GGUF del repo puede importarse en Ollama para servir conversaciones multi-turno con el patrón de chat instruct de Gemma 4, aprovechando la integración con Modelfile.
-- Servicio de chat con API compatible con OpenAI: el tag `endpoints_compatible` permite exponer el modelo a través de herramientas como vLLM (con backend GGUF experimental), llama.cpp server o text-generation-inference, integrándolo en aplicaciones existentes sin reescribir el cliente.
-- Desarrollo local en portátiles con GPU limitada: las cuantizaciones IQ2_XXS, IQ2_XS o IQ2_M permiten ejecutar el modelo con unos 10–14 GB de VRAM, útil para prototipar agentes o pipelines de evaluación sin depender de la nube.
-- Evaluación de robustez de asistentes conversacionales: al tratarse de un checkpoint con "faithful guard", puede utilizarse como referencia para estudiar comportamientos de fidelidad a instrucciones frente a otros modelos instruct de tamaño similar.
-- Pipelines de generación de código asistida en entornos con restricciones de privacidad: si se confirma que el modelo mantiene las capacidades de código de Gemma 4 (no verificado en la info disponible), puede ejecutarse on-premise vía llama.cpp u Ollama para autocompletado y explicación de código sin salida a la nube.
-- Investiga estudios de cuantización: el repositorio ofrece una matriz completa de cuantizaciones imatrix del mismo checkpoint, lo que permite comparar degradación de calidad entre niveles IQ1, IQ2, IQ3, Q4, Q5 y Q6 en tareas conversacionales.
+- Resumen fiable de documentación extensa: el modelo está ajustado específicamente para resúmenes fieles al contexto y con menor tasa de invención, lo que lo hace adecuado para informes legales, actas o documentación técnica donde la fidelidad del resumen es el criterio principal de calidad.
+- Enmascarado y saneado de contenido no confiable: al estar entrenado frente a inyección de prompts, encaja en pipelines que procesan HTML, correos o tickets de usuario externos antes de pasarlos a otro modelo.
+- Agentes con herramientas en entornos controlados: las etiquetas `agents` y `tool-use` indican soporte de llamadas a funciones; combinado con cuantización Q4_K_M (18,8 GB) se puede desplegar en una única GPU de 24 GB con margen para contexto.
+- Clasificación y filtrado de contenido sensible o manipulado: en tareas tipo "guard" o moderación, la combinación de etiquetas de robustez y fidelidad permite construir un clasificador de entrada que examine prompts y detecte intentos de desvío.
+- Asistente local de documentación técnica en estaciones de trabajo: la versión IQ4_XS (16,8 GB) cabe en GPUs de consumo tipo RTX 4080/4090 con cuantización de 4 bits y permite uso offline.
+- Servicio de resumen o respuesta sobre corpus internos sin salida a la nube: la licencia Apache 2.0 y el formato GGUF facilitan despliegues autoalojados con llama.cpp u Ollama.
+- Evaluación de calidad de resúmenes en pipelines de datos: usado como modelo "juez" o generador de referencia para medir fidelidad frente a modelos generalistas.
 
 ## Benchmarks y rendimiento
 
@@ -56,47 +52,44 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, según tamaño de fichero de cada cuantización y overhead del runtime):
-  - Q6_K: ~24–26 GB.
-  - Q5_K_M: ~21–23 GB.
-  - Q4_K_M: ~18–20 GB.
-  - Q4_K_S / IQ4_XS: ~17–19 GB.
-  - Q3_K_M: ~15–17 GB.
-  - IQ2_M / Q2_K: ~11–13 GB.
-  - IQ1_S / IQ1_M: ~7–9 GB (calidad muy degradada en modelos de este tamaño).
-- GPU recomendadas:
-  - Servidores: A100 40/80 GB, H100, H200, L40S, RTX 6000 Ada (cualquiera de estas admite Q6_K sin partición).
-  - Estaciones de trabajo: RTX 4090 / 5090 (24/32 GB) admiten Q4_K_M y Q5_K_M con holgura, y Q6_K en el caso de 32 GB.
-  - Consumidor: RTX 4080/5080 (16–24 GB) admiten hasta Q4_K_M; RTX 3080/4070 (10–12 GB) requieren IQ2/IQ3.
-- ¿Cabe en consumer GPU? Sí, en el rango IQ2–Q4_K_M dependiendo de la VRAM; en GPUs con 24 GB (RTX 4090) es posible Q4_K_M y Q5_K_M con `offload` parcial si fuese necesario.
-- Opciones de despliegue: llama.cpp (principal, es el formato nativo), Ollama (importando el GGUF con un Modelfile), llama.cpp server con API compatible con OpenAI, y vLLM con backend GGUF en modo experimental. También puede servirse con LM Studio o `llama-cpp-python`.
-- Latencia y throughput: no disponibles (no se han publicado mediciones).
+- VRAM estimada para inferencia (según tamaño del fichero GGUF, sin contar contexto ni overhead de runtime):
+  - IQ1_S: ~7,3 GB
+  - IQ2_M: ~11,0 GB
+  - IQ3_S: ~13,9 GB
+  - Q4_K_S: ~17,9 GB
+  - Q4_K_M (recomendado por el autor): ~18,8 GB
+  - Q5_K_M: ~21,9 GB
+  - Q6_K: ~25,3 GB
+- GPUs recomendadas: por tamaño, Q4_K_M cabe en RTX 4090 (24 GB) o L4; Q5_K_M y Q6_K requieren 24-32 GB (A10G/A100 40 GB o RTX 5090/3090 según presupuesto). Las cuantizaciones IQ1-IQ3 (7,3-14,5 GB) son las únicas viables en GPUs de 12-16 GB.
+- ¿Cabe en GPU de consumo? Sí, en el rango IQ1_S a Q4_K_S (7,3-17,9 GB) para RTX 3090/4080/4090; Q4_K_M (18,8 GB) entra en 24 GB con contexto moderado; Q5/Q6 requieren al menos 24 GB y margen escaso o modelos de 32 GB.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, KoboldCpp, text-generation-webui y servidores compatibles GGUF. `endpoints_compatible` figura en las etiquetas del Hub. Para los ficheros `mmproj` de visión, consultar el repositorio estático del autor.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| mradermacher/gemma-4-31B-it-faithful-guard-i1-GGUF | ~31B | No disponible | No disponible | Hugging Face (este repo) |
-| abacusai/gemma-4-31B-it-faithful-guard | ~31B | No disponible | No disponible | Hugging Face (checkpoint base en safetensors) |
-| Cuantizaciones GGUF de la familia Gemma 4 de terceros (p. ej. bartowski, lmstudio-community) | ~31B | No disponible | No disponible | Hugging Face |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| mradermacher/gemma-4-31B-it-faithful-guard-i1-GGUF (este) | 30.697.345.596 | no disponible | Apache 2.0 | GGUF | Cuantizaciones i1 (imatrix) de 7,3 a 25,3 GB |
+| mradermacher/gemma-4-31B-it-faithful-guard-GGUF | 30.697.345.596 | no disponible | Apache 2.0 | GGUF | Quants estáticos del mismo modelo base; incluye `mmproj` |
+| abacusai/Smaug-gemma-4-31B-it-faithful-guard | 30.697.345.596 | no disponible | Apache 2.0 | safetensors | Modelo base en precisión original; requiere hardware mayor |
 
-Las alternativas directas a este repositorio son las cuantizaciones GGUF del mismo checkpoint base de abacusai publicadas por otros autores, y las variantes GGUF de la familia Gemma 4 producidas por el propio mradermacher u otros cuantizadores. No se dispone de datos comparativos de rendimiento en la información proporcionada.
+No se han identificado en la información disponible otros modelos comparables de ajuste específico para fidelidad de resumen e inyección de prompts.
 
 ## Limitaciones y advertencias
 
-- La model card del repositorio no documenta la licencia del modelo base; es imprescindible verificar la licencia de `abacusai/gemma-4-31B-it-faithful-guard` y de la familia Gemma 4 antes de cualquier uso comercial.
-- No hay información sobre idiomas soportados; si el despliegue requiere español u otros idiomas, debe validarse empíricamente.
-- Las cuantizaciones IQ1_S, IQ1_M e IQ2_XXS, aunque reduzcan drásticamente los requisitos de memoria, suelen producir degradaciones notables en modelos de ~31B; no se recomiendan para tareas de razonamiento o código.
-- No se han publicado benchmarks en la información disponible; no hay evidencia cuantitativa de calidad frente al checkpoint original en safetensors.
-- El nombre "faithful-guard" sugiere un ajuste orientado a fidelidad a instrucciones, pero su comportamiento exacto (falsos positivos de rechazo, sobre-cautela, etc.) no está documentado.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta: es un artefacto recién publicado sin validación comunitaria.
-- La conversión GGUF a partir de safetensors con imatrix es una operación técnica bien entendida, pero no hay verificación pública de que los ficheros carguen correctamente en todas las versiones de llama.cpp.
-- No hay información sobre context length; si el modelo base soporta ventanas largas (p. ej. 128K), el despliegue GGUF puede requerir configuración explícita de `n_ctx` y suficiente memoria.
-- Riesgo de alucinación típico de modelos ~31B cuanto más agresiva es la cuantización; las variantes Q2/IQ2 son las más expuestas.
+- La model card no especifica sesgos conocidos; al tratarse de un ajuste sobre Gemma 4, caben sesgos heredados del modelo base, no documentados aquí.
+- Riesgo de alucinación reducido por diseño (etiqueta `hallucination` / `faithfulness`), pero no eliminado; el modelo puede seguir inventando datos en contextos ambiguos.
+- Idiomas: solo inglés según la model card; no se garantiza comportamiento correcto en castellano ni en otros idiomas.
+- Longitud de contexto no documentada: no se puede planificar despliegue que dependa de una ventana concreta sin comprobarla empíricamente.
+- Las cuantizaciones IQ1/Q2 (7,3-12 GB) degradan notablemente la calidad; el propio autor anota "for the desperate" o "very low quality" en algunas.
+- El repositorio ocupa 334,8 GB por incluir todas las variantes; descargar solo el fichero GGUF necesario.
+- Licencia Apache 2.0: uso comercial permitido con atribución, pero conviene revisar los términos del modelo base `abacusai/Smaug-gemma-4-31B-it-faithful-guard` por si añaden condiciones adicionales (no documentadas aquí).
+- Los mmproj de visión no se incluyen en este repositorio; están en el repositorio estático del autor. Las capacidades de visión requieren su descarga adicional y un runtime compatible.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/gemma-4-31B-it-faithful-guard-i1-GGUF
-- Checkpoint base: https://huggingface.co/abacusai/gemma-4-31B-it-faithful-guard
-- Perfil del autor de la cuantización: https://huggingface.co/mradermacher
-- Familia Gemma (Google): https://ai.google.dev/gemma
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/gemma-4-31B-it-faithful-guard-i1-GGUF
+- Modelo base: https://huggingface.co/abacusai/Smaug-gemma-4-31B-it-faithful-guard
+- Repositorio de quants estáticos (incluye `mmproj`): https://huggingface.co/mradermacher/gemma-4-31B-it-faithful-guard-GGUF
+- Página de overview de quants del autor: https://hf.tst.eu/model#gemma-4-31B-it-faithful-guard-i1-GGUF
+- Referencia de uso de GGUF (README de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF

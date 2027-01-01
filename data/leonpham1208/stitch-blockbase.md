@@ -2,89 +2,98 @@
 
 ## Resumen
 
-STITCH (Shortest-path Transplantation of Interchangeable Time-series blocks with Calibrated Hedging) es un sistema de forecasting de series temporales de caracter modular desarrollado por el autor leonpham1208. En lugar de entrenar un unico modelo monolitico, STITCH compone un predictor a partir de segmentos contiguos de bloques residuales preentrenados (los llamados "donor blocks") mediante una busqueda exacta del camino mas corto de orden k sobre un grafo de segmentos.
+STITCH (Shared-anchor Transfer of Interchangeable Time-series blocks with Continual calibration across Heterogeneous domains) es un modelo de prediccion de series temporales multimodales desarrollado por el usuario leonpham1208. Combina series numericas con textos asociados (noticias, informes) para generar pronosticos calibrados, incorporando una "ancla" explicita que proporciona un centro y una banda de incertidumbre para cada prediccion. Se construye sobre un backbone congelado derivado de mistralai/Timestral-5M y utiliza sentence-transformers/all-MiniLM-L6-v2 como codificador de texto.
 
-Este repositorio aloja el pool de bloques preentrenados: 435 modelos de forecasting cuyos bloques residuales comparten una interfaz comun, de modo que cualquier bloque puede trasplantarse a cualquier otro modelo de la misma forma. El pool cubre arquitecturas MLP (2,1 M de parametros), LSTM (2,5 M) y Attention (2,5 M), con contextos de 64 a 2048 pasos y horizontes de prediccion de 96 a 720.
+El modelo destaca por su enfoque de "model stitching": en lugar de entrenar un unico modelo monolitico, compone bloques intercambiables especificos de dominio sobre un backbone compartido, con adaptadores LoRA por dominio. Ademas incorpora calibracion continua sobre el flujo de test, lo que permite adaptarse a cambios de distribucion sin reentrenamiento completo. No realiza llamadas a LLM en inferencia.
 
-Su relevancia actual reside en el enfoque de aprendizaje continuo: STITCH recalibra solo cuando una cola virtual presupuestada detecta un aumento de la perdida (drift trigger) y alterna entre una red adaptada y una red de reserva mediante hedging calibrado. Esto lo hace adecuado para escenarios donde la distribucion de la serie cambia con el tiempo y no es viable reentrenar el modelo completo.
+Es relevante porque aborda la prediccion de series temporales con contexto textual de forma modular y ligera, con soporte para multiples dominios (economia, energia, clima, salud, trafico, seguridad) y frecuencias (horaria, diaria, semanal, mensual), y con pesos publicados para varios datasets de referencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Bloque residual con dos capas LSTM (cuerpo LSTM de STITCH); el pool incluye tambien MLP y Attention |
-| Parametros totales | 2,5 M (LSTM, cuerpo usado por STITCH); 2,1 M (MLP); 2,5 M (Attention) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 64, 128, 256, 512, 1024 y 2048 pasos |
+| Arquitectura | Transformer con backbone congelado (base mistralai/Timestral-5M), adaptadores LoRA por dominio, bloques intercambiables (stitching), cabeza de ancla y calibracion continua |
+| Parametros totales | No disponible (el tamano del repo es de 5,7 GB; el backbone base Timestral-5M tiene 5M de parametros, el total del sistema no se detalla) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No aplica (modelo numerico de series temporales); no disponible como dato de idioma |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (`model.pt`, state dict) acompanado de `record.json` |
+| Formato de pesos | No disponible (repo en PyTorch, 5,7 GB) |
 
 ## Arquitectura y entrenamiento
 
-Cada modelo del pool tiene 6 bloques residuales que operan sobre un flujo compartido de 512 pasos. El bloque l muestrea el flujo con stride 2^(6-l), lo trocea en parches de longitud 16, los embebe a anchura 64, aplica una LSTM de dos capas con dropout 0,1 y escribe el resultado de forma residual. La cabeza de prediccion es lineal. El tratamiento de canales es independiente por variate: un variate por pasada forward.
+STITCH se apoya en un backbone congelado compartido entre dominios. Cada dominio anade adaptadores LoRA y un codificador de frases (basado en all-MiniLM-L6-v2) que proyecta los textos asociados en tokens de memoria. En los ultimos bloques, un estado oculto atiende conjuntamente a los tokens de la serie y a los tokens de memoria, con logits de texto escalados y desplazados por parametros aprendidos gamma y nu. La prediccion se realiza mediante cuantiles entrenados con pinball loss mas un termino de frecuencia.
 
-El proceso de entrenamiento tiene dos fases. En la fase de preentrenamiento se entrenan modelos de bloques y se anaden al pool congelado. En linea, la red servida predice cada periodo, la perdida y las ventanas etiquetadas entran en un reservoir, y el disparador de drift se activa cuando el incremento de perdida supera el umbral de la cola. Una calibracion ajusta los bloques, el block stitching devuelve la red sobre el camino mas corto del grafo de segmentos y el hedge sirve la trayectoria con menor perdida suavizada. El pool contiene 360 modelos del grupo ett-weather (ETTh1, ETTh2, ETTm1, ETTm2, Weather), 75 del grupo time-mmd (Economy, Energy, Security, SocialGood, Traffic) y 24 del grupo time-mmd-fm (Timestral-5M + MiniLM, STITCH FM con calibracion por ancla).
+El mecanismo de stitching permite trazar un camino (pi) a traves de los bloques de distintos pronosticadores de dominio sobre el backbone congelado. Sobre esa salida actua una cabeza de ancla que produce centro y banda de incertidumbre, y un estado de calibracion Sigma que se actualiza de forma continua con los objetivos ya madurados del flujo de test (calibracion continua en linea). Los valores se estandarizan con estadisticas de entrenamiento y se transforman con asinh antes de medir errores en el espacio original.
+
+Los datos de entrenamiento provienen de cuatro familias de datasets multimodales de series temporales: Time-MMD (8 dominios, frecuencia semanal y mensual), TimesX (precios de materias primas, divisas, tendencias de busqueda; diaria y semanal), TTC (clima y medico; diaria) y FNF (noticias a pronostico; horaria). No se detalla el numero total de tokens ni si se empleo RLHF o DPO.
 
 ## Capacidades
 
-- Forecasting de series temporales univariantes y multivariantes con tratamiento channel-independent.
-- Horizontes de prediccion de 96, 192, 336 y 720 pasos en ETT y Weather; horizontes de 6 a 48 en Time-MMD.
-- Contextos de entrada de 64 a 2048 pasos segun la configuracion del modelo.
-- Aprendizaje continuo en linea con deteccion de drift mediante cola virtual presupuestada.
-- Recalibracion selectiva de bloques y hedging entre red adaptada y red de reserva.
-- Transplantabilidad de bloques entre modelos de la misma forma (interfaz comun de bloques residuales).
-- Tareas de imputacion y deteccion de outliers en los datasets SMD, MSL, SMAP y SWaT.
-- Soporte de dominios multiples: energia, transporte, naturaleza, cloud ops, finanzas, web y social good.
+- Prediccion de series temporales multimodales: combina la serie numerica con textos asociados (noticias, informes) para generar pronosticos.
+- Pronostico calibrado con banda de incertidumbre explicita mediante cabeza de ancla (centro, limite inferior y limite superior).
+- Prediccion por cuantiles con pinball loss y termino de frecuencia.
+- Calibracion continua en linea sobre el flujo de test (adaptacion a deriva de distribucion sin reentrenamiento completo).
+- Composicion modular de bloques especificos de dominio sobre backbone congelado (model stitching).
+- Soporte para multiples horizontes de prediccion (por ejemplo, 12 y 24 pasos) configurables.
+- Soporte para multiples dominios y frecuencias (horaria, diaria, semanal, mensual).
+- No realiza llamadas a LLM en inferencia.
+- Preprocesado de datasets personalizados mediante la utilidad `preprocess`.
 
 ## Casos de uso
 
-- Prediccion de demanda energetica en redes electricas: el modelo puede operar con contextos de hasta 2048 pasos sobre datos de 15 minutos a 1 hora (ETT, Electricity, Solar, London Smart Meters) y adaptarse cuando cambia el regimen estacional mediante el disparador de drift.
-- Monitorizacion de infraestructura cloud: con los modelos entrenados sobre Azure VM Traces, Borg Cluster Data y Alibaba Cluster Trace se pueden predecir metricas de carga y detectar anomalias en series de 5 minutos y 1 hora.
-- Prediccion de trafico y movilidad: los modelos de Time-MMD (dominio Traffic) y los datasets de transporte (Taxi, Uber TLC, Q-Traffic, Mexico City Bikes) permiten forecasting a horizontes cortos con lookback de 36 o 96 pasos.
-- Deteccion de anomalias en sistemas industriales: los modelos del pool cubren SMD, MSL, SMAP y SWaT para tareas de outlier detection, utiles en mantenimiento predictivo y seguridad de plantas.
-- Forecasting financiero con datos de alta frecuencia: MTBench Finance (2993 series a 5 minutos y 1 hora) y Time-MMD Economy permiten construir predictores por variate sin compartir parametros entre canales.
-- Aprendizaje continuo en produccion: el mecanismo de reservoir, cola virtual y hedging esta disenado para servir un modelo fijo en test y actualizarlo con flujos de 100 periodos (20 en Time-MMD, 40 en Energy) donde las etiquetas llegan H pasos despues.
-- Investigacion en modular deep learning: el pool de 435 modelos con interfaz comun sirve como banco de pruebas para experimentos de composicion de bloques, busqueda de caminos y estrategias de recalibracion.
+- Pronostico de indicadores economicos con contexto de noticias: el modelo fusiona series mensuales de economia con textos asociados para predecir horizontes de 12 a 24 pasos con banda de incertidumbre, util para planificacion financiera.
+- Gestion de energia y demanda electrica: serie de consumo horaria/mensual combinada con informes del sector para pronosticar demanda y picos, con calibracion continua que se adapta a cambios estacionales.
+- Prediccion de trafico y movilidad: series de trafico con textos de incidencias para anticipar congestion, aprovechando el dominio Traffic de Time-MMD.
+- Vigilancia climatica: prediccion de variables climaticas diarias con contexto textual en el dominio Climate de TTC, con cuantiles para cuantificar riesgo.
+- Monitorizacion de salud publica: series de Health_US o Medical con informes textuales para anticipar tendencias sanitarias.
+- Analisis de mercados financieros: precios de materias primas y divisas en TimesX con noticias asociadas para pronosticos diarios y semanales.
+- Investigacion en aprendizaje continuo: el mecanismo de calibracion en linea y stitching de bloques sirve como banco de pruebas para metodos de adaptacion sin reentrenamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card describe el setup de evaluacion (horizontes H en {96, 192, 336, 720} para ETT/Weather; lookback 36 con H en {6, 12, 18} para dominios mensuales de Time-MMD y lookback 96 con H en {12, 24, 48} para Energy; inferencia con modelo compuesto una vez y fijo en test; modelo continuo actualizado con flujos de 100 periodos, 20 en Time-MMD y 40 en Energy) pero no incluye cifras de MASE, MSE, MAE ni comparaciones numericas.
+No se han publicado resultados numericos de benchmarks en la informacion disponible. La model card menciona evaluacion mediante MSE y MAE promediados sobre horizontes, con media y desviacion tipica sobre 3 semillas, pero no incluye cifras concretas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al tratarse de modelos de 2,1 a 2,5 M de parametros, la huella en precision completa es de aproximadamente 10 MB por modelo; el repositorio completo ocupa 4,6 GB por alojar los 435 modelos.
-- GPU recomendadas: cualquier GPU consumer es suficiente para un modelo individual; para servir el pool completo o ejecutar la busqueda de caminos sobre muchos modelos conviene una GPU con al menos 16 GB (RTX 4090, A100, H100) o incluso CPU.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna e incluso en CPU para inferencia de un unico modelo.
-- Opciones de despliegue: PyTorch nativo (los pesos son `model.pt` en state dict); no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible; el tamano del repo es de 5,7 GB, lo que da una cota inferior orientativa del peso en disco, pero no se especifica memoria de GPU.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: el modelo se distribuye como codigo PyTorch con repositorio propio (github.com/LeonStandford/STITCH); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Horizontes | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| STITCH (este repo) | 2,1-2,5 M por modelo, pool de 435 | 64-2048 | 96-720 (ETT/Weather), 6-48 (Time-MMD) | MIT | Hugging Face + GitHub |
-| Timestral-5M + MiniLM (incluido en time-mmd-fm) | No disponible | 36, 96 | 6-48 | No disponible | Dentro del mismo repo |
-| TimeBlocks (referencia para deteccion de outliers) | No disponible | No disponible | No disponible | No disponible | No disponible |
+| STITCH (leonpham1208/stitch-blockbase) | No disponible (backbone Timestral-5M de 5M) | No disponible | No publicado | MIT | Hugging Face y GitHub |
+| mistralai/Timestral-5M | 5M | No disponible | No disponible | No disponible | Hugging Face (modelo base) |
+| sentence-transformers/all-MiniLM-L6-v2 | No disponible | No disponible | No disponible | No disponible | Hugging Face (codificador de texto base) |
 
-No se dispone de datos suficientes en la informacion proporcionada para comparar STITCH con alternativas externas de la misma categoria (por ejemplo, modelos fundacionales de series temporales como TimesFM, Chronos o Moirai); no se han incluido cifras de rendimiento ni especificaciones de esos modelos en la model card.
+No se dispone de datos comparativos de rendimiento frente a alternativas de prediccion de series temporales multimodales en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No se han publicado resultados de benchmarks, por lo que el rendimiento real frente a alternativas no puede verificarse con datos.
-- El modelo es channel-independent: procesa un variate por pasada forward, lo que puede limitar la captura de dependencias cruzadas entre canales.
-- Los horizontes y contextos estan fijados por configuracion; usar un horizonte distinto a los entrenados (96, 192, 336, 720 o 6-48) requiere reentrenamiento o recalibracion.
-- El mecanismo de aprendizaje continuo asume que las etiquetas llegan H pasos despues de cada ventana; en escenarios con retraso de etiquetado mayor el disparador de drift puede no funcionar como se espera.
-- El pool esta orientado a los datasets incluidos (ETT, Weather, Time-MMD y los de deteccion de outliers); el rendimiento en dominios no representados no esta documentado.
-- La licencia MIT permite uso comercial sin restricciones, pero el autor no ofrece garantias ni soporte.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica que es un proyecto reciente y poco validado por la comunidad.
-- No se especifican tecnicas de cuantizacion ni formatos alternativos a PyTorch, lo que limita el despliegue en entornos que no usen PyTorch.
+- Sesgos conocidos: no disponibles; no se documentan analisis de sesgo.
+- Riesgo de alucinacion: no aplica como generacion de texto libre, pero los pronosticos pueden ser inexactos si el contexto textual no es representativo.
+- Limitaciones de contexto o idioma: no se especifican idiomas soportados ni longitud de contexto; la cobertura se limita a los dominios y frecuencias de los datasets de entrenamiento (Time-MMD, TimesX, TTC, FNF).
+- Restricciones de licencia: licencia MIT, que permite uso comercial con atribucion; no obstante, deben verificarse las licencias de los modelos base (mistralai/Timestral-5M y all-MiniLM-L6-v2).
+- Caveats para produccion: el modelo tiene 0 descargas y 1 like en el momento de la consulta, lo que indica adopcion minima y ausencia de validacion comunitaria; no hay benchmarks publicados que respalden el rendimiento; la calibracion continua requiere acceso a los objetivos madurados del flujo de test, lo que implica gestion de datos en produccion.
+- El estado de calibracion se actualiza secuencialmente, por lo que la reproducibilidad exacta puede depender del orden del flujo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/leonpham1208/stitch-blockbase
-- Repositorio GitHub: https://github.com/LeonStandford/STITCH
-- Carpeta ett-weather: https://huggingface.co/leonpham1208/stitch/tree/main/ett-weather
-- Carpeta time-mmd: https://huggingface.co/leonpham1208/stitch/tree/main/time-mmd
-- Carpeta time-mmd-fm: https://huggingface.co/leonpham1208/stitch/tree/main/time-mmd-fm
+- Modelo en Hugging Face: https://huggingface.co/leonpham1208/stitch-blockbase
+- Repositorio de codigo: https://github.com/LeonStandford/STITCH
+- Modelos base y resultados: https://huggingface.co/leonpham1208/stitch/blob/main/foundation-models/README.md
+- Pesos Time-MMD: https://huggingface.co/leonpham1208/stitch/tree/main/foundation-models/time-mmd
+- Pesos TimesX: https://huggingface.co/leonpham1208/stitch/tree/main/foundation-models/timesx
+- Pesos TTC: https://huggingface.co/leonpham1208/stitch/tree/main/foundation-models/ttc
+- Pesos FNF: https://huggingface.co/leonpham1208/stitch/tree/main/foundation-models/fnf
+- Dataset Time-MMD: https://github.com/AdityaLab/Time-MMD
+- Dataset TimesX: https://github.com/haoxin1998/TimesX-project
+- Dataset TTC: https://github.com/Rose-STL-Lab/Multimodal_Forecasting
+- Dataset FNF: https://huggingface.co/datasets/lamblamb/from_news_to_forecast
+- Modelo base: https://huggingface.co/mistralai/Timestral-5M
+- Codificador de texto base: https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2

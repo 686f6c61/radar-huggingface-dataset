@@ -5,7 +5,7 @@
   "author": "ewin-reg",
   "url": "https://huggingface.co/ewin-reg/LFM3-1.7B-math-lora",
   "created_at": "2026-12-31T15:03:32.000Z",
-  "updated_at": "2026-12-31T15:03:36.000Z",
+  "updated_at": "2026-12-31T15:43:14.000Z",
   "license": "lfm1.0",
   "license_family": "unknown",
   "pipeline_tag": "text-generation",

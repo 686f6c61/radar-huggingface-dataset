@@ -2,97 +2,92 @@
 
 ## Resumen
 
-`Younicorn/ast-finetuned-audioset-10-10-0.4593-ONNX` es un repositorio de grafos ONNX cuantizados del modelo Audio Spectrogram Transformer (AST) `onnx-community/ast-finetuned-audioset-10-10-0.4593-ONNX`, afinado sobre AudioSet (10.10, mAP 0.4593) para clasificación de eventos sonoros. Lo publica el usuario Younicorn y su valor principal es reunir en un único repositorio todas las precisiones de cuantización (fp16, q8f16, fp8, int16, q8 y una variante propia llamada `yd-q4mf16`), de modo que cualquier programa de ONNX Runtime pueda cargarlas directamente.
+Repositorio de grafos ONNX cuantizados del modelo Audio Spectrogram Transformer (AST) `ast-finetuned-audioset-10-10-0.4593`, derivado de `onnx-community/ast-finetuned-audioset-10-10-0.4593-ONNX` y publicado por el usuario Younicorn. El modelo original es un transformer de visión aplicado a espectrogramas de audio, afinado sobre AudioSet para clasificación de eventos sonoros (527 clases), y aquí se distribuye en múltiples precisiones (fp16, q8f16, fp8, int16, q8 y una cuantización dinámica propia de 4 bits) dentro de un único repositorio.
 
-El modelo resuelve la tarea de audio classification (etiquetado de eventos acústicos a partir de espectrogramas) con un tamaño muy reducido: los grafos publicados ocupan entre 60 MB y 173 MB, frente a los 0,7 GB del repositorio completo. La variante `yd-q4mf16` comprime a 4,85 bits de media manteniendo 58,00 % de top-1 en ESC-50, muy cerca del 58,67 % de la referencia fp16.
-
-Es relevante ahora porque la cuantización está medida y documentada por el autor sobre hardware concreto (RTX 4070 Ti de 12 GB e Intel i7-8700K con ONNX Runtime 1.29), e incluye rutas de despliegue en navegador mediante WebGPU y WASM, lo que habilita clasificación de audio en cliente sin servidor.
+La relevancia práctica está en que permite ejecutar clasificación de audio en CPU, GPU, NPU, WebGPU y WASM con ONNX Runtime, sin dependencias de PyTorch. El repositorio ocupa 0,7 GB y cada variante individual pesa entre 60 MB y 173 MB, lo que lo hace apto para despliegue en navegador y en dispositivos con recursos limitados. No se declaran idiomas soportados ni datos de parámetros en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Audio Spectrogram Transformer (AST), transformer de visión aplicado a espectrogramas de audio |
+| Arquitectura | Audio Spectrogram Transformer (AST), transformer sobre espectrogramas de audio |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | no disponible (ventana de audio de entrada no especificada en la información) |
-| Tipos de cuantizacion | fp16, q8f16, fp8 (E4M3, W8A8), int16 (A16W8), q8 (int8 dinámico), yd-q4mf16 (4,85 bits de media, cómputo fp16) |
-| Idiomas soportados | no disponible (clasificación de audio, no depende de idioma) |
-| Licencia | other, `base-model-licence` (remite a la licencia del modelo base) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | fp16, q8f16, fp8 (E4M3, W8A8), int16 (A16W8), q8 (int8 dinamico), yd-q4mf16 (4,85 bits de media) |
+| Idiomas soportados | no disponible |
+| Licencia | other (base-model-licence, la del modelo base) |
 | Formato de pesos | ONNX con pesos externos (`*.onnx_data`) |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un Audio Spectrogram Transformer: un transformer de tipo ViT que opera sobre espectrogramas de audio convertidos en parches, afinado sobre AudioSet para clasificación multi-etiqueta de eventos sonoros. El identificador `10-10-0.4593` hace referencia a la configuración de parches (10x10) y al mAP obtenido en AudioSet.
+El modelo es un Audio Spectrogram Transformer: un transformer de tipo ViT que opera sobre espectrogramas de audio en lugar de imágenes, afinado sobre AudioSet (527 clases de eventos sonoros). Los detalles concretos de entrenamiento (número de tokens, composición del dataset, uso de RLHF o DPO, hiperparámetros) no están disponibles en la información proporcionada.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicó RLHF o DPO; el autor del repositorio no documenta el entrenamiento, solo la conversión a ONNX y las mediciones de cuantización. La innovación técnica destacable es la publicación de múltiples precisiones comparadas con métricas de fidelidad (similitud coseno frente al grafo float32), rendimiento y memoria, además de la variante propietaria `yd-q4mf16` ("Youni Dynamic"), que promedia 4,85 bits con cómputo en float16. Los grafos en float32 son la referencia de construcción y no se publican.
+La innovación de este repositorio es de despliegue, no de arquitectura: se publican grafos ONNX en seis precisiones medidas sobre una NVIDIA RTX 4070 Ti (12 GB) e Intel i7-8700K con ONNX Runtime 1.29. Las variantes `q8f16`, `int16`, `q8`, `fp8` y `yd-q4mf16` mantienen una fidelidad de 1,000 (similitud coseno frente al grafo float32) y solo `yd-q4mf16` pierde 0,67 puntos de precisión top-1 en ESC-50 (58,00 % frente a 58,67 %). Los grafos float32 de referencia no se publican, y las variantes que perdían calidad o no aportaban ganancia fueron eliminadas.
 
 ## Capacidades
 
-- Clasificación de eventos sonoros (audio classification) sobre AudioSet, con etiquetas multi-clase.
-- Inferencia en GPU, CPU, WebGPU y WASM mediante ONNX Runtime (Python, C++, C#, transformers.js).
-- Ejecución en navegador con `onnxruntime-web` 1.30 o superior (importación `onnxruntime-web/webgpu` para el proveedor WebGPU).
-- Soporte de aceleración en NPU y WebNN con la variante `int16`.
-- Soporte de TensorRT y CUDA con la variante `fp8`.
-- No se documentan capacidades de generación de texto, tool calling, agentes ni razonamiento multi-paso: es un modelo discriminativo de clasificación.
+- Clasificación de eventos sonoros en 527 clases de AudioSet (pipeline `audio-classification`).
+- Inferencia en ONNX Runtime desde Python, C++, C# y `transformers.js`.
+- Ejecución en navegador mediante `onnxruntime-web` 1.30 o superior con el proveedor WebGPU (`onnxruntime-web/webgpu`), y también en WASM.
+- Ejecución en NPU con la variante `int16` (A16W8) y en TensorRT/CUDA con `fp8`.
+- No se declaran capacidades de generación de texto, tool calling, agentes ni multilingüismo; el modelo es exclusivamente de clasificación de audio.
 
 ## Casos de uso
 
-- Monitorización acústica ambiental en dispositivos de borde: la variante `q8` (90 MB, 292 MB de memoria, 1,6 clips/s en CPU) permite clasificar eventos sonoros en un i7-8700K sin GPU, adecuada para sensores de ciudad o edificios.
-- Detección de eventos en navegador: con `fp16` o `q8f16` y el proveedor WebGPU de ONNX Runtime 1.30, se puede clasificar audio en cliente sin enviar datos a un servidor, útil para aplicaciones de privacidad.
-- Procesamiento por lotes en servidor con GPU: `fp16` alcanza 93,7 clips/s en una RTX 4070 Ti con 641 MB de memoria, lo que sirve para etiquetar archivos de audio a escala en pipelines de datos.
-- Integración en aplicaciones .NET o C++: al ser grafos ONNX con pesos externos, cualquier programa ONNX Runtime los carga directamente, sin dependencias de Python.
-- Despliegue con TensorRT en producción: la variante `fp8` (88 MB, 86,3 clips/s) ofrece el mayor ahorro de memoria (440 MB) con una pérdida de 1 punto de top-1 en ESC-50 (57,67 % frente a 58,67 %).
-- Sistemas de vigilancia o seguridad acústica: clasificación de sonidos de alarma o eventos anómalos con la variante `int16` en NPU, pensada para hardware de bajo consumo.
-- Prototipado y evaluación rápida: el repositorio reúne todas las precisiones, lo que permite comparar calidad, velocidad y memoria con el mismo código de carga.
+- **Detección de eventos sonoros en tiempo real en el navegador**: la variante `q8` (90 MB, 292 MB de memoria) o `q8f16` (94 MB, 535 MB) pueden ejecutarse con `onnxruntime-web` en WebGPU sin backend, útil para aplicaciones web que etiquetan audio del micrófono.
+- **Monitorización acústica en dispositivos embebidos**: `int16` (91 MB) está pensado para NPU y WebNN, adecuado para clasificar sonidos ambientales en hardware de bajo consumo.
+- **Servicio de clasificación por lotes en CPU**: `q8` corre a 1,6 clips/s en un i7-8700K con 292 MB de memoria, suficiente para procesado offline de archivos de audio en servidores sin GPU.
+- **Procesado masivo en GPU**: `fp16` alcanza 93,7 clips/s en una RTX 4070 Ti con 641 MB de memoria, apto para indexar grandes catálogos de audio.
+- **Despliegue de alta eficiencia con TensorRT**: `fp8` (88 MB) ofrece 86,3 clips/s con 440 MB de memoria en TensorRT/CUDA, con fidelidad 1,000 frente a float32.
+- **Aplicaciones de accesibilidad**: etiquetado de sonidos ambientales para subtitulado o alertas en tiempo real en dispositivos de usuario final, apoyándose en la variante más ligera (`yd-q4mf16`, 60 MB).
 
 ## Benchmarks y rendimiento
 
-El autor publica mediciones de calidad (top-1 en ESC-50, %), velocidad y memoria por precisión, realizadas en una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29:
+Los únicos datos publicados son mediciones de precisión en ESC-50 (top-1, %) y métricas de despliegue sobre RTX 4070 Ti e i7-8700K:
 
-| Precision | Tamano | Ejecuta en | Calidad (ESC-50 top-1, %) | Velocidad | Memoria |
+| Precision | Tamano | Calidad (ESC-50 top-1, %) | Fidelidad a float32 | Velocidad | Memoria |
 |---|---|---|---|---|---|
-| fp16 | 173 MB | GPU, CPU, WebGPU, WASM | 58,67 | 93,7 clips/s (GPU) | 641 MB |
-| q8f16 | 94 MB | GPU, CPU, WebGPU, WASM | 58,67 | 90,9 clips/s (GPU) | 535 MB |
-| fp8 | 88 MB | TensorRT, CUDA | 57,67 | 86,3 clips/s | 440 MB |
-| int16 | 91 MB | NPU, CPU, WebNN, WASM | 58,67 | no disponible | no disponible |
-| q8 | 90 MB | CPU, WASM | 58,67 | 1,6 clips/s (CPU) | 292 MB |
-| yd-q4mf16 | 60 MB | GPU, CPU, WebGPU, WASM | 58,00 | 89,9 clips/s (GPU) | 461 MB |
+| fp16 | 173 MB | 58,67 | 1,000 | 93,7 clips/s (GPU) | 641 MB |
+| q8f16 | 94 MB | 58,67 | 1,000 | 90,9 clips/s (GPU) | 535 MB |
+| fp8 | 88 MB | 57,67 | 1,000 | 86,3 clips/s | 440 MB |
+| int16 | 91 MB | 58,67 | 1,000 | no disponible | no disponible |
+| q8 | 90 MB | 58,67 | 1,000 | 1,6 clips/s (CPU) | 292 MB |
+| yd-q4mf16 | 60 MB | 58,00 | 1,000 | 89,9 clips/s (GPU) | 461 MB |
 
-Notas del autor: la fidelidad se mide como similitud coseno frente al grafo float32; la velocidad y memoria de `fp8` son su ganancia sobre `fp16` en TensorRT aplicada a la fila de `fp16`. Las celdas vacías no se midieron en las condiciones de esa precisión.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible, al tratarse de un modelo de audio.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: entre 292 MB (`q8`) y 641 MB (`fp16`) en carga ligera, según las mediciones del autor; lotes mayores o el pool de memoria por defecto de ONNX Runtime consumen más.
-- GPU recomendadas: RTX 4070 Ti (12 GB) es la referencia medida; cualquier GPU con CUDA sirve para `fp16`, `q8f16`, `yd-q4mf16` y `fp8` (esta última con TensorRT o CUDA).
-- Cabe en GPU de consumo: sí, con un consumo de memoria inferior a 700 MB en todas las variantes medidas.
-- CPU: `q8` funciona en CPU a 1,6 clips/s en un i7-8700K; `fp16`, `q8f16`, `yd-q4mf16` e `int16` también declaran soporte de CPU.
-- Navegador: WebGPU requiere `onnxruntime-web` 1.30 o superior con `executionProviders: ["webgpu"]`; WASM funciona desde cualquiera de las dos importaciones. Con la importación antigua `onnxruntime-web`, las capas de 8 bits (`q8f16`, `yd-q4mf16`) no cargan y algunos grafos `fp16` dan salidas incorrectas.
-- Despliegue: ONNX Runtime (Python, C++, C#, transformers.js), TensorRT, CUDA, WebNN y WASM.
-- Throughput estimado: 86,3 a 93,7 clips/s en GPU según precisión; 1,6 clips/s en CPU con `q8`.
+- VRAM: entre 292 MB y 641 MB de memoria de proceso según la variante, en carga ligera; lotes mayores o el pool de memoria por defecto de ONNX Runtime consumen más.
+- GPU recomendadas: NVIDIA RTX 4070 Ti (12 GB) validada por el autor; cualquier GPU con CUDA para `fp16`/`q8f16`/`yd-q4mf16`, TensorRT o CUDA para `fp8`.
+- Cabe en GPU de consumo: sí, todas las variantes (60-173 MB) caben en tarjetas de gama media y en iGPU con WebGPU.
+- Opciones de despliegue: ONNX Runtime (Python, C++, C#), `onnxruntime-web` 1.30+ con WebGPU o WASM, WebNN y NPU con `int16`.
+- Latencia y throughput: 93,7 clips/s (`fp16` GPU), 90,9 clips/s (`q8f16`), 89,9 clips/s (`yd-q4mf16`), 86,3 clips/s (`fp8` en TensorRT), 1,6 clips/s (`q8` en CPU i7-8700K).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Calidad ESC-50 top-1 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Younicorn/ast-finetuned-audioset-10-10-0.4593-ONNX | no disponible | no disponible | 58,67 % top-1 ESC-50 (fp16) | other (base-model-licence) | ONNX, 6 precisiones |
-| onnx-community/ast-finetuned-audioset-10-10-0.4593-ONNX | no disponible | no disponible | no disponible | no disponible | ONNX (modelo base) |
-| AST original (MIT/ast-finetuned-audioset-10-10-0.4593) | no disponible | no disponible | no disponible | no disponible | PyTorch |
+| ast-finetuned-audioset-10-10-0.4593-ONNX (este repo) | no disponible | no disponible | 58,00-58,67 % | other (base-model-licence) | ONNX, 6 precisiones |
+| onnx-community/ast-finetuned-audioset-10-10-0.4593-ONNX (modelo base) | no disponible | no disponible | no disponible | no disponible | ONNX |
+| Otras variantes de AudioSet/AST | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada; la única referencia cuantitativa es la del propio repositorio.
+No se dispone de datos suficientes en la información proporcionada para comparar con alternativas concretas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Es un modelo de clasificación de audio, no un modelo de lenguaje: no genera texto ni responde instrucciones.
-- La licencia es `other` con nombre `base-model-licence` y remite a la licencia del modelo base; no se detallan las condiciones de uso comercial en la información disponible, por lo que hay que consultar el enlace de licencia antes de usarlo en producción.
-- La variante `fp8` pierde 1 punto de top-1 en ESC-50 (57,67 % frente a 58,67 %) y solo funciona en TensorRT y CUDA.
-- En navegador, las capas de 8 bits y algunos grafos `fp16` fallan con la importación antigua de `onnxruntime-web`; es obligatorio usar la versión 1.30 o superior.
-- Las mediciones de velocidad y memoria corresponden a un único entorno (RTX 4070 Ti, i7-8700K, ONNX Runtime 1.29) y a carga ligera; no son extrapolables sin validación.
-- No se documentan sesgos, riesgo de alucinación ni limitaciones de idioma; al ser un clasificador, el riesgo principal es la confusión entre clases de AudioSet.
-- Los grafos float32 de referencia no se publican, lo que dificulta reproducir las métricas de fidelidad.
+- El modelo solo realiza clasificación de audio; no genera texto ni admite instrucciones.
+- La licencia es `other` (base-model-licence) y remite a la del modelo base; las condiciones de uso comercial no están detalladas en la información disponible y deben consultarse en el enlace de licencia.
+- Los grafos float32 de referencia no se publican, por lo que no es posible verificar la fidelidad frente al original sin reconstruirlos.
+- En navegador, la importación simple de `onnxruntime-web` mantiene el proveedor WebGPU antiguo: las capas de 8 bits (`q8f16`, `yd-q4mf16`) no cargan y algunos grafos `fp16` producen salidas incorrectas; es necesario `onnxruntime-web/webgpu` 1.30 o superior.
+- La variante `fp8` requiere TensorRT o CUDA; no funciona en CPU ni en WebGPU.
+- La variante `q8` en CPU es muy lenta (1,6 clips/s), inadecuada para tiempo real en ese entorno.
+- No hay información sobre sesgos, riesgo de alucinación ni cobertura idiomática del modelo.
+- Las medidas de memoria corresponden a carga ligera; en producción con lotes grandes o pools por defecto el consumo aumenta.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Younicorn/ast-finetuned-audioset-10-10-0.4593-ONNX
+- Modelo en Hugging Face: https://huggingface.co/Younicorn/ast-finetuned-audioset-10-10-0.4593-ONNX
 - Modelo base: https://huggingface.co/onnx-community/ast-finetuned-audioset-10-10-0.4593-ONNX
-- Licencia (enlace declarado en la model card): https://huggingface.co/onnx-community/ast-finetuned-audioset-10-10-0.4593-ONNX
+- Licencia (enlace declarado): https://huggingface.co/onnx-community/ast-finetuned-audioset-10-10-0.4593-ONNX

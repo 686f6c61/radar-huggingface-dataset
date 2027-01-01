@@ -2,117 +2,142 @@
 
 ## Resumen
 
-Decision4Rec Kev-4B es un adaptador LoRA de tipo modelo de decisión (decision model) para sistemas de recomendación secuencial, desarrollado por Marco Polignano y colaboradores en el marco del proyecto Decision4Rec. Se construye sobre el modelo base Qwen/Qwen3.5-4B-Base, que permanece congelado, y añade adaptadores LoRA de rango 16 sobre todas las capas lineales junto con una cabeza pointer. Su función no es generar texto, sino leer los 30 mejores candidatos de un pool multiagente (con texto de ítem, sentencias del grafo de conocimiento del escenario y los agentes que encontraron cada candidato) y devolver una probabilidad por candidato en un único forward pass, siguiendo el protocolo denominado System One y la pregunta de tipo `choice`.
+Decision4Rec Kev-4B es un adaptador LoRA de reranking para recomendación secuencial, publicado por m-polignano como parte de la arquitectura Decision4Rec-Full. No es un modelo de lenguaje autónomo: actúa como "modelo de decisión" que recibe los 30 mejores candidatos generados por un pool multiagente (con texto de ítem, afirmaciones de un grafo de conocimiento del escenario y qué agente encontró cada candidato) y devuelve una probabilidad por candidato en un único forward pass.
 
-El modelo resuelve el problema del reranking final en pipelines de recomendación multiagente: dado un conjunto acotado de candidatos ya recuperados por otros componentes, estima cuál eligió realmente el usuario a continuación. Se entrenó sobre 34.667 elecciones reales de usuarios de Amazon Video Games, Amazon Musical Instruments y Steam, y su relevancia actual radica en que forma parte de la arquitectura completa Decision4Rec-Full, cuyos resultados reportados superan a referencias como SASRecF+ en NDCG@10 en varios dominios, incluyendo escenarios no vistos en entrenamiento.
+Se construye sobre Qwen/Qwen3.5-4B-Base congelado (4B parámetros) al que se añaden adaptadores LoRA de rango 16 en todas las capas lineales más una cabeza de apuntador (pointer head). El entrenamiento usa 34.667 elecciones reales de usuarios de Amazon Video Games, Amazon Musical Instruments y Steam, optimizando la verosimilitud del siguiente ítem elegido, sin datos de modelos comerciales.
 
-El modelo se distribuye como adaptador PEFT (0,2 GB de repositorio) bajo licencia Apache-2.0, mientras que el modelo base conserva su propia licencia Qwen3.5. Está marcado como vista previa privada en su model card y se publicará junto con el artículo correspondiente.
+Su relevancia actual es metodológica: documenta de forma explícita la "Evidence Gap Law" (la información añadida cae a medida que crece la evidencia previa sobre el objetivo) y valida que un reranker neural sobre un pool retrieve-and-rerank mejora NDCG@10 entre +6% y +50% frente a referencias SASRecF+ en dominios concretos, incluidos escenarios no vistos durante el entrenamiento.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3.5-4B-Base congelado) con adaptadores LoRA de rango 16 en todas las capas lineales y cabeza pointer para scoring de candidatos |
-| Parametros totales | No disponible (el adaptador LoRA y la cabeza pointer se suman a los parámetros del modelo base Qwen3.5-4B-Base, cuyo recuento exacto no se detalla) |
+| Arquitectura | Transformer decoder de Qwen3.5-4B-Base congelado + adaptadores LoRA (rango 16) y cabeza de apuntador |
+| Parametros totales | Base de 4B parámetros congelados; adaptadores LoRA + cabeza no cuantificados (repo de 0,2 GB) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Estados de hasta 1.792 tokens durante el entrenamiento |
+| Longitud de contexto | Estados de hasta 1.792 tokens durante entrenamiento |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (entrenado sobre catálogos de productos y juegos en inglés) |
-| Licencia | Apache-2.0 para adaptador y cabeza; el modelo base mantiene su licencia Qwen3.5 |
-| Formato de pesos | safetensors (adaptador PEFT) |
+| Idiomas soportados | No disponible explícitamente; catálogo entrenado en inglés |
+| Licencia | Apache-2.0 (adaptador y cabeza); modelo base Qwen3.5 con su propia licencia |
+| Formato de pesos | safetensors (adapter PEFT) |
+| Librería | peft |
+| Tarea (pipeline) | text-classification |
+| Modelo base | Qwen/Qwen3.5-4B-Base (rev. 1001bb4d826a52d1f399e183466143f4da7b741b) |
+| Punto de partida | Adapter y pointer head de jaredpalmer/kev-4b |
+| Descargas / likes | 38 descargas, 0 likes |
+| Fecha de creación / actualización | 2026-10-16 / 2026-12-28 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte del checkpoint Qwen/Qwen3.5-4B-Base en la revisión `1001bb4d826a52d1f399e183466143f4da7b741b`, que se mantiene congelado. Sobre él se entrenan adaptadores LoRA de rango 16 aplicados a todas las capas lineales, más una cabeza pointer que produce una probabilidad por cada candidato del pool. El punto de partida declarado es el adaptador y la cabeza pointer del modelo publicado `jaredpalmer/kev-4b`. La entrada es una petición construida por Decision4Rec que combina el estado con el historial del usuario y las sentencias del grafo de conocimiento, junto con una pregunta `choice` que enumera los candidatos y las líneas "found by" con los agentes que los propusieron.
+El modelo reutiliza los pesos congelados de un transformer decoder de 4B parámetros (Qwen3.5-4B-Base) y añade dos componentes entrenables: adaptadores LoRA de rango 16 insertados en todas las capas lineales y una cabeza de apuntador que produce una probabilidad por cada uno de los 30 candidatos en un único pase hacia delante (protocolo System One, pregunta de tipo "choice"). La entrada es un estado que combina historial de usuario, afirmaciones del grafo de conocimiento y líneas de "encontrado por" que atribuyen cada candidato a un agente.
 
-El entrenamiento utilizó 34.667 elecciones reales de usuarios de Amazon Video Games, Amazon Musical Instruments y Steam sobre los 30 mejores candidatos del pool (se descartaron 480 registros más largos). El objetivo es la verosimilitud del ítem que el usuario eligió realmente a continuación, sin usar salidas de ningún modelo comercial. La receta fue una época, tasa de aprendizaje 5e-5, esquema one-cycle, micro-batch 2 con 4 acumulaciones (8 registros por paso), autocast en bf16, gradient checkpointing y estados de hasta 1.792 tokens. Se empleó el entrenador Kev (`kev.train`, commit 84847f0). No se menciona RLHF ni DPO.
+El conjunto de entrenamiento son 34.667 elecciones reales de siguiente ítem sobre los 30 mejores candidatos (se descartaron 480 registros más largos) procedentes de Amazon Video Games, Amazon Musical Instruments y Steam. Se entrenó una sola época con tasa de aprendizaje 5e-5, planificación one-cycle, micro-batch de 2 con 4 pasos de acumulación (8 registros por paso), autocast bf16, gradient checkpointing y estados de hasta 1.792 tokens, con el trainer Kev `kev.train` (commit 84847f0). La función objetivo es la verosimilitud del ítem realmente elegido por el usuario; no se usaron salidas de modelos comerciales ni RLHF/DPO según la documentación disponible.
 
 ## Capacidades
 
-- Scoring de candidatos para recomendación secuencial: devuelve una probabilidad por cada uno de los 30 candidatos del pool en un único forward pass.
-- Reranking de pools multiagente: integra en la decisión la información de qué agentes encontraron cada candidato.
-- Incorporación de conocimiento estructurado: consume sentencias del grafo de conocimiento del escenario junto al texto de los ítems.
-- Condicionamiento por historial de usuario: el estado de entrada incluye el historial y las sentencias asociadas.
-- Clasificación de elección (pipeline `text-classification`): responde a la pregunta `choice` con una distribución sobre candidatos.
-- No es un modelo generativo de texto libre: no se documenta tool calling, function calling, razonamiento multi-paso ni modo thinking.
-- Capacidades multilingües: no disponibles; el entrenamiento se realizó sobre catálogos en inglés.
+- Reranking de candidatos: asigna una probabilidad por candidato en un único forward pass sobre un pool de 30 elementos.
+- Consumo de estado estructurado: historial de usuario + afirmaciones de grafo de conocimiento + etiquetas de procedencia de cada candidato.
+- Protocolo "System One" (`choice`): decisión directa sin generación de texto ni cadena de razonamiento.
+- Recomendación secuencial: modela la elección del siguiente ítem dado el historial previo.
+- Integración con Decision4Rec-Full: se sirve vía el backend Kev y se fusiona con el pool y un ranker residual.
+- Inferencia multilingüe: no disponible (no documentada).
+- Tool calling / function calling: no documentado.
+- Modos de razonamiento extendido (thinking mode): no aplica según la card actual.
+- Visión o audio: no disponibles.
 
 ## Casos de uso
 
-- Reranking final en un recomendador multiagente: Decision4Rec construye el pool de 30 candidatos con varios agentes y este modelo asigna probabilidades para seleccionar el ítem final; encaja porque fue entrenado exactamente con ese formato de petición.
-- Recomendación secuencial en comercio electrónico de videojuegos: dado el historial de compras de un usuario y los candidatos recuperados, el modelo estima la siguiente compra; es adecuado porque el dominio de Video Games es uno de los entrenados y muestra la mayor ganancia de información (0,102 nats por elección).
-- Recomendación en catálogos de instrumentos musicales: el modelo aporta 0,070 nats por elección en este dominio, por lo que sirve para desempatar candidatos en catálogos de nicho con historiales más dispersos.
-- Reranking en plataformas de distribución de videojuegos (Steam): con 0,049 nats de información añadida, se puede usar como etapa final sobre pools generados por recuperadores existentes.
-- Transferencia a dominios no vistos: en Industrial & Scientific, nunca visto en entrenamiento, el sistema completo reportó una mejora del +23,9% en NDCG@10 frente a SASRecF+, lo que respalda su uso como reranker en catálogos nuevos con estructura similar.
-- Evaluación e investigación en sistemas de recomendación: al ser un adaptador PEFT ligero (0,2 GB), permite reproducir experimentos de la arquitectura Decision4Rec con un coste de almacenamiento y despliegue reducido.
-- Integración en pipelines existentes mediante el servidor Kev: se sirve con `kev.serve` en un puerto local y Decision4Rec apunta a ese backend, lo que facilita sustituir el reranker sin reescribir el pipeline.
+- Reranking en pipelines retrieve-and-rerank de e-commerce: se introduce como etapa final que reordena los 30 candidatos devueltos por un retriever o un pool de agentes, usando el historial del usuario y el grafo del catálogo; es adecuado porque su entrenamiento replica exactamente ese esquema (30 candidatos por elección).
+- Recomendación secuencial en catálogos de videojuegos o instrumentos musicales: los dominios de entrenamiento son Video Games, Musical Instruments y Steam, por lo que el modelo está alineado con distribuciones reales del sector.
+- Sistemas de recomendación multiagente con atribución de fuente: la entrada incluye las líneas "found by" de cada candidato, de modo que el reranker puede aprovechar la procedencia del pool como señal auxiliar.
+- Evaluación de frameworks de decisión neural: útil como modelo de referencia para reproducir los resultados del paper (comportamiento de la Evidence Gap Law en distintos dominios).
+- Filtrado de candidatos poco conocidos en dominios dispersos: la model card reporta que la información añadida es mayor donde hay menos evidencia previa (Amazon Video Games: 0,102 nats por elección; ML-1M: 0,007), por lo que resulta útil en catálogos de cola larga.
+- Integración en servidores de recomendación compatibles con Kev: se puede montar con `uv run --extra serve python -m kev.serve --run m-polignano/decision4rec-kev-4b --port 8009` y apuntar Decision4Rec al puerto indicado.
+- Transferencia a dominios no vistos: el modelo generaliza razonablemente (Industrial & Scientific nunca visto en entrenamiento, con +23,9% NDCG@10 sobre SASRecF+ en la versión 2), lo que permite usarlo como punto de partida antes de fine-tuning específico.
 
 ## Benchmarks y rendimiento
 
-Información añadida por este modelo a la lista del pool, en nats por elección, sobre 2.000 usuarios de test de desarrollo por escenario (objetivo entre los 30 candidatos):
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) porque el modelo no es de propósito general. La model card reporta métricas específicas de recomendación:
 
-| | Video Games | Musical Instr. | Steam | Industrial & Sci. | ML-1M | ML-1M enr. | Media |
-|---|---|---|---|---|---|---|---|
-| Este modelo | 0,102 | 0,070 | 0,049 | 0,086 | 0,007 | 0,018 | 0,055 |
+Información añadida por el modelo sobre el pool (nats por elección, 2.000 usuarios de test por dominio, objetivo entre los 30 candidatos):
 
-Pendiente de la ley de brecha de evidencia (información añadida frente a log10(1 + compras previas del objetivo), en nats por cada diez veces, test de permutación agrupado):
+| Dominio | Nats por elección |
+|---|---|
+| Video Games | 0,102 |
+| Musical Instruments | 0,070 |
+| Steam | 0,049 |
+| Industrial & Scientific | 0,086 |
+| ML-1M | 0,007 |
+| ML-1M enr. | 0,018 |
+| Media | 0,055 |
 
-| | Video Games | Musical Instr. | Steam | Industrial & Sci. | ML-1M | ML-1M enr. | Agrupado |
-|---|---|---|---|---|---|---|---|
-| Este modelo | -0,057 | -0,013 | -0,045 | -0,128 | -0,001 | +0,019 | -0,038 (p = 0,0002) |
+Evidence Gap Law (pendiente sobre log10(1 + compras previas del objetivo), nats por década):
 
-Resultados de desarrollo (versión 1), NDCG@10 de Decision4Rec-Full sobre 2.000 usuarios de test de desarrollo por dominio (ranking sobre catálogo completo, leave-one-out):
+| Dominio | Pendiente |
+|---|---|
+| Video Games | -0,057 |
+| Musical Instruments | -0,013 |
+| Steam | -0,045 |
+| Industrial & Scientific | -0,128 |
+| ML-1M | -0,001 |
+| ML-1M enr. | +0,019 |
+| Pooled | -0,038 (p = 0,0002) |
+
+NDCG@10 en desarrollo (versión 1, 2.000 usuarios de test por dominio, ranking sobre catálogo completo, leave-one-out):
 
 | Sistema | Video Games | Musical Instr. | Steam | Industrial & Sci. |
 |---|---|---|---|---|
 | Mejor baseline entrenado | 0,0622 | 0,0370 | 0,0790 | 0,0310 |
-| Pool y ranker residual, sin modelo de decisión | 0,0730 | 0,0468 | 0,0786 | 0,0386 |
-| Con este modelo (fusionado) | 0,0780 | 0,0504 | 0,0801 | 0,0407 |
+| Pool + ranker residual, sin modelo de decisión | 0,0730 | 0,0468 | 0,0786 | 0,0386 |
+| Con este modelo (fused) | 0,0780 | 0,0504 | 0,0801 | 0,0407 |
 
-Confirmación en usuarios reservados (versión 2, con el modelo de decisión de 9B entrenado sobre los 34.667 registros, no este adaptador de 4B), NDCG@10 sobre 10.000 usuarios reservados por dominio, con p < 0,01 corregido por Holm en todas las filas:
+Validación en usuarios reservados (versión 2, con el modelo de decisión de 9B, 10.000 usuarios nunca vistos, p de Holm < 0,01 en todas las filas):
 
 | Dominio | Referencia | NDCG@10 referencia | Decision4Rec-Full | Ganancia |
 |---|---|---|---|---|
 | Video Games | SASRecF+ | 0,0478 | 0,0608 | +27,2% |
-| Musical Instr. | SASRecF+ | 0,0278 | 0,0375 | +34,8% |
+| Musical Instruments | SASRecF+ | 0,0278 | 0,0375 | +34,8% |
 | Steam | SASRecF+ | 0,0613 | 0,0649 | +6,0% |
-| Industrial & Sci. (no usado en entrenamiento) | SASRecF+ | 0,0263 | 0,0326 | +23,9% |
+| Industrial & Scientific (no visto) | SASRecF+ | 0,0263 | 0,0326 | +23,9% |
 
-En tres escenarios nunca vistos en entrenamiento las ganancias sobre la mejor referencia son +49,2% (CDs and Vinyl), +50,6% (Toys and Games) y +6,1% (Software).
+En tres escenarios no vistos en entrenamiento las ganancias sobre la mejor referencia son +49,2% (CDs and Vinyl), +50,6% (Toys and Games) y +6,1% (Software).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; al tratarse de un adaptador sobre un modelo base de aproximadamente 4B parámetros, la inferencia requiere cargar el modelo base completo, lo que sitúa el requisito en el rango típico de un modelo de 4B (varios GB según precisión).
-- GPU recomendadas: no disponibles en la información proporcionada.
-- ¿Cabe en GPU de consumo? No disponible; depende del modelo base Qwen3.5-4B-Base y de la cuantización empleada, que no se documenta.
-- Opciones de despliegue: servidor Kev (`python -m kev.serve --run m-polignano/decision4rec-kev-4b --port 8009`), con Decision4Rec apuntando a ese backend mediante un fichero de configuración. No se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el modelo base tiene 4B parámetros; en bf16 la inferencia requiere aproximadamente 8-9 GB solo para pesos, más los adaptadores LoRA (repo de 0,2 GB) y las activaciones de estados de hasta 1.792 tokens con 30 candidatos por petición. En int8 o int4 la huella baja a unos 4-2,5 GB, aunque el autor no publica cuantizaciones específicas.
+- GPU recomendadas: A100 40 GB, H100 80 GB o L40S para despliegue con batching; para inferencia individual bastan GPUs con 12-16 GB (RTX 3090, RTX 4080, RTX 4090, A6000).
+- GPUs de consumo: cabe en RTX 3090, RTX 4080, RTX 4090 y tarjetas equivalentes con 12+ GB en bf16; con cuantización int8 en algunos modelos de 8-10 GB (no disponible la matriz exacta de cuantizaciones soportadas por el serializer Kev).
+- Despliegue: el autor recomienda el servidor Kev (`uv run --extra serve python -m kev.serve --run m-polignano/decision4rec-kev-4b --port 8009`). Al ser un adapter PEFT sobre Qwen3.5-4B-Base, también puede cargarse con Transformers/peft; el soporte de llama.cpp, Ollama, vLLM o TGI para este adapter específico no está documentado.
+- Latencia y throughput: no disponible. El diseño de "un único forward pass sobre 30 candidatos" está pensado para baja latencia en reranking, pero no se publican medidas concretas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Decision4Rec Kev-4B (este modelo) | Adaptador sobre base de ~4B | Estados de hasta 1.792 tokens en entrenamiento | Reranking de pools multiagente con grafo de conocimiento | Apache-2.0 (adaptador); Qwen3.5 (base) | Hugging Face, vista previa privada |
-| `jaredpalmer/kev-4b` | Adaptador sobre base de ~4B | No disponible | Modelo de decisión Kev del que parte este adaptador | No disponible | Hugging Face |
-| SASRecF+ | No disponible | No disponible | Recomendación secuencial (referencia de los benchmarks) | No disponible | Referencia en el artículo |
-| Decision4Rec-Full con modelo de decisión de 9B | Base de ~9B | No disponible | Arquitectura completa con modelo de decisión mayor | No disponible | Resultados reportados en el artículo; no se indica publicación |
+| Modelo | Tipo | Parámetros | Contexto/entrada | Uso | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Decision4Rec Kev-4B | Reranker LoRA sobre LLM | 4B base + LoRA r16 | estados hasta 1.792 tokens, 30 candidatos | reranking secuencial en Decision4Rec | Apache-2.0 (adaptador) | Hugging Face, vía Kev |
+| jaredpalmer/kev-4b | Adapter + pointer head | 4B base + LoRA | no disponible en la card | mismo esquema de decisión | no disponible | Hugging Face |
+| SASRecF+ | Modelo secuencial (referencia) | no disponible | historial de usuario | recommendation secuencial | no disponible | referencia citada en el paper |
+| Modelo de decisión de 9B (versión 2 del paper) | Reranker LoRA de mayor tamaño | 9B base | no disponible | reranking de Decision4Rec-Full | no disponible | no disponible |
+
+No se localizan alternativas públicas directas con el mismo contrato de entrada (30 candidatos + grafo + procedencia); la comparativa se limita a las disponibles en la documentación.
 
 ## Limitaciones y advertencias
 
-- Entrenado sobre catálogos de productos y juegos en inglés; el rendimiento en otros idiomas no está documentado.
-- Los dominios densos con historiales largos (MovieLens) ganan menos: la información añadida cae a 0,007 y 0,018 nats por elección en ML-1M y ML-1M enriquecido.
-- Solo rankea los candidatos que recibe; no recupera ítems. Requiere un pipeline de recuperación previo que genere el pool.
-- Espera las peticiones construidas por Decision4Rec (estado con historial y sentencias, pregunta `choice` con candidatos y líneas "found by"); otras peticiones funcionan pero no formaron parte del entrenamiento, por lo que el comportamiento fuera de distribución no está garantizado.
-- Los resultados de desarrollo de la versión 1 provienen de los usuarios empleados para diseñar el sistema; la confirmación en usuarios reservados de la versión 2 corresponde al modelo de decisión de 9B, no a este adaptador de 4B.
-- La model card lo marca como vista previa privada pendiente de publicación con el artículo; su disponibilidad pública estable no está garantizada.
-- Los datos de entrenamiento provienen de conjuntos de investigación públicos que no se redistribuyen con el modelo.
-- El modelo base conserva su propia licencia Qwen3.5, que puede imponer condiciones adicionales al uso comercial del conjunto.
-- Riesgo de sesgos y alucinación: no documentado en la información disponible; al ser un modelo de scoring sobre candidatos cerrados, el riesgo de generar ítems inexistentes es bajo, pero los sesgos de los catálogos de entrenamiento pueden reflejarse en las probabilidades.
+- Solo rerankea: no recupera; la calidad del resultado está acotada por los candidatos que el pool le pase.
+- Sesgo de dominio: entrenado sobre catálogos en inglés de Amazon Video Games, Amazon Musical Instruments y Steam; su comportamiento en otros idiomas o sectores no está validado.
+- Menor rendimiento en dominio densos: la ganancia sobre MovieLens-1M es marginal (0,007 nats por elección), como recoge la propia Evidence Gap Law.
+- Los avisos de la sección de desarrollo de la versión 1 proceden de los usuarios usados para diseñar el sistema; la validación sobre 10.000 usuarios reservados se reporta para el modelo de decisión de 9B de la versión 2, no para este adaptador de 4B.
+- Riesgo de sobreajuste al esquema de preguntas: la card advierte explícitamente de que otras peticiones distintas a las construidas por Decision4Rec funcionan, pero no formaron parte del entrenamiento.
+- Datos de entrenamiento no redistribuidos: provienen de datasets de investigación públicos; cualquier uso en producción debe verificar los términos de esos datasets.
+- Licencia: el adaptador y la cabeza son Apache-2.0, pero el modelo base Qwen3.5 mantiene su propia licencia, que debe verificarse antes del despliegue comercial.
+- No es un modelo de lenguaje: no debería usarse para generación de texto, código o razonamiento fuera de su contrato de reranking.
+- Minimización de sesgos: no se documentan evaluaciones de sesgo, seguridad ni robustez frente a datos envenenados en el pool de candidatos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/m-polignano/decision4rec-kev-4b
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B-Base
-- Adaptador de partida: https://huggingface.co/jaredpalmer/kev-4b
+- Hugging Face: https://huggingface.co/m-polignano/decision4rec-kev-4b
 - Repositorio Decision4Rec: https://github.com/marcopoli/decision4rec
-- Entrenador Kev: https://github.com/jaredpalmer/kev
+- Trainer Kev: https://github.com/jaredpalmer/kev (commit 84847f0)
+- Adapter de partida: https://huggingface.co/jaredpalmer/kev-4b
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B-Base
+- Cita del artículo (Polignano et al., 2026): Decision4Rec: A Jev-Inspired Framework of Decision Models on Knowledge and Active Graphs for Multi-Agent Recommender Systems; no se proporciona DOI en la información disponible.

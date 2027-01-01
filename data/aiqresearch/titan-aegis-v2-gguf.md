@@ -2,110 +2,113 @@
 
 ## Resumen
 
-Titan Aegis v2 es un modelo de 7.240 millones de parametros especializado en ciberseguridad defensiva (blue team) para centros de operaciones de seguridad (SOC) y respuesta a incidentes, desarrollado por AIQResearch. Se construye sobre el backbone `HuggingFaceH4/zephyr-7b-beta` (arquitectura Mistral-7B-v0.1) y se publica en esta ficha como repositorio de pesos cuantizados GGUF.
+Titan Aegis v2 (7B) es un modelo especializado en ciberseguridad defensiva (blue team) y operaciones de centro de operaciones de seguridad (SOC), desarrollado por AIQResearch sobre el backbone `HuggingFaceH4/zephyr-7b-beta`, de arquitectura Mistral-7B-v0.1 con 7,24 mil millones de parametros. Resuelve la necesidad de un asistente autonomo capaz de razonar sobre telemetria de incidentes, ejecutar cadenas de herramientas de respuesta a incidentes y generar artefactos de deteccion (Sigma, YARA) sin causar dano colateral en entornos de produccion.
 
-El modelo aborda un problema concreto: automatizar el triaje de alertas, la investigacion forense y la contencion de incidentes mediante un conjunto nativo de 15 herramientas SOC y esquemas SOAR personalizados, evitando el dano colateral en activos de produccion. Su relevancia radica en que combina un proceso de alineamiento en dos etapas (SFT con rsLoRA de rango 128 y DPO on-policy con ancla RPO-NLL) con cuantizacion calibrada mediante `llama-imatrix` de 128 fragmentos, lo que permite ejecutarlo en una GPU de consumo de 6 GB (RTX 2060) segun los datos del autor.
+El modelo se distribuye como pesos cuantizados en formato GGUF, calibrados con una matriz `llama-imatrix` de 128 fragmentos, lo que permite su ejecucion en GPU de consumo como una RTX 2060 de 6 GB. Su relevancia actual radica en que combina un ajuste fino con `r=128` rsLoRA sobre contexto completo de 4096 tokens, una alineacion On-Policy con DPO mas RPO-NLL a partir de telemetria real de un Cyber Range con estado, y un conjunto de 15 herramientas nativas de respuesta a incidentes, todo bajo licencia MIT.
 
-El contexto nativo es de 4096 tokens, los idiomas soportados se limitan al ingles y la licencia es MIT. El repositorio GGUF ocupa 8,3 GB y el autor reporta una puntuacion de 90/100 (grado A) en 11 misiones de Cyber Range con entidades no vistas durante el entrenamiento.
+Segun la model card, el modelo obtiene 90/100 (grado A) en 11 misiones de Cyber Range zero-leakage con entidades estrictamente disjuntas del conjunto de entrenamiento, con cero dano colateral en las 11 ejecuciones. El registro en el Hub indica 1343 descargas y 10 likes desde su creacion el 29 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Mistral-7B-v0.1, heredada de `HuggingFaceH4/zephyr-7b-beta`) |
-| Parametros totales | 7.241.732.096 (7,24 B) |
+| Arquitectura | Transformer decoder-only tipo Mistral-7B-v0.1 (backbone de `HuggingFaceH4/zephyr-7b-beta`) |
+| Parametros totales | 7.241.732.096 (7,24B) |
 | Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 4096 tokens |
-| Tipos de cuantizacion | GGUF, con Q4_K_M e IQ4_XS distribuidas en Ollama; matriz de calibracion `llama-imatrix` de 128 fragmentos con `-c 1024` |
+| Longitud de contexto | 4096 tokens (usado en SFT con `MAX_LENGTH=4096`) |
+| Tipos de cuantizacion | GGUF: Q4_K_M e IQ4_XS (calibrados con `llama-imatrix` de 128 fragmentos) |
 | Idiomas soportados | Ingles (`en`) |
-| Licencia | MIT, con atribuciones upstream Apache-2.0 y CC-BY-4.0 |
-| Formato de pesos | GGUF (este repositorio); pesos completos FP16 en PyTorch en `AIQResearch/titan-aegis-v2` |
+| Licencia | MIT (con atribuciones upstream Apache-2.0 y CC-BY-4.0) |
+| Formato de pesos | GGUF (cuantizado); pesos FP16 PyTorch disponibles en `AIQResearch/titan-aegis-v2` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only denso de 7,24 B parametros basado en Mistral-7B-v0.1, heredado de Zephyr-7B-beta. El entrenamiento se divide en dos etapas. La primera es SFT con rsLoRA de `r=128` y `alpha=256` (335,5 M parametros adaptados), `MAX_LENGTH=4096`, 2 epocas y 332 pasos, con enmascaramiento de la perdida solo en turnos del asistente. El dataset SFT consta de 2653 filas auditadas sin fuga de datos, con un 39,1 % de cadenas de herramientas y un 60,9 % de SecOps, purple team y razonamiento. La perdida descendio de 0,7759 a 0,1634 al final de la segunda epoca.
+El modelo parte de `HuggingFaceH4/zephyr-7b-beta`, un transformer decoder-only denso de 7,24B parametros derivado de Mistral-7B-v0.1, con tokenizer SentencePiece de 32.000 entradas (la model card verifica un `tokenizer.model` autentico de 493.443 bytes con 31.728 puntuaciones unicas). El entrenamiento tiene dos etapas: SFT con rsLoRA de `r=128`, `alpha=256` (335,5M parametros entrenables), `MAX_LENGTH=4096`, 2 epocas y enmascarado de perdida solo en turnos del asistente, sobre 2.653 filas auditadas zero-leakage (39,1% cadenas de herramientas, 60,9% SecOps, purple team y razonamiento). La perdida de la etapa 1 evoluciona de 0,7759 a 0,1634 con una meseta en la epoca 2.
 
-La segunda etapa aplica alineamiento preferencial on-policy con DPO (`beta=0.1`) mas un ancla RPO-NLL (`rpo_alpha=0.15`) mediante rsLoRA de `r=32` y `alpha=64` (83,9 M parametros), sobre 530 pares de preferencia (240 pares empiricos de defectos extraidos de telemetria de Cyber Range y 290 pares cubicados de UltraFeedback). El proceso duro 133 pasos en 17,6 minutos y llevo el margen de recompensa de +0,065 a +6,963, con una precision de preferencia del 100 % al paso final. La cuantizacion se realizo con una matriz `llama-imatrix` de 128 fragmentos GPU (`-c 1024`, 402 transcripciones balanceadas) y se verifico un tokenizer SentencePiece original de 493.443 bytes con 31.728 de 32.000 puntuaciones unicas.
+La etapa 2 realiza alineacion On-Policy con DPO mas RPO-NLL (`beta=0.1`, `rpo_alpha=0.15`) mediante rsLoRA de `r=32`, `alpha=64` (83,9M parametros), sobre 530 pares de preferencia (240 pares de defectos empiricos del Cyber Range y 290 de UltraFeedback depurado), con 133 pasos en 17,6 minutos hasta un margen de recompensa de 0,7909 en el paso 10. La cuantizacion final emplea `llama-imatrix` con 128 fragmentos (`-c 1024`, 402 transcripciones balanceadas). El modelo expone 15 herramientas nativas de respuesta a incidentes, kill chain, persistencia y contencion (containment-cage), mas esquemas SOAR personalizados zero-shot.
 
 ## Capacidades
 
-- Generacion de texto especializada en ciberseguridad defensiva: triaje de alertas, analisis de kill chain, investigacion forense y respuesta a incidentes.
-- Uso nativo de 15 herramientas SOC simuladas de respuesta a incidentes, kill chain, persistencia y contencion, mas soporte zero-shot de esquemas SOAR personalizados.
-- Generacion de artefactos de deteccion como reglas Sigma y firmas YARA; el benchmark cita Sigma valido en la mision 9.
-- Razonamiento multi-paso y encadenamiento de herramientas (el benchmark documenta desmontajes autonomos de 10 y 13 pasos).
-- Verificacion epistemica: en la mision 1 de senuelo, el modelo realizo una comprobacion benigna en 3 pasos antes de clasificar como benigno.
-- Alineacion con MITRE ATT&CK y tecnicas de ataque concretas (Kerberoasting `4769 RC4 0x17`, tunelizacion DNS por TXT de alta entropia, escape de contenedor K8s).
-- Soporte de tool calling y conversaciones multi-turno en ingles.
-- Restriccion calibrada para evitar dano colateral: 25/25 en el eje de Restraint en las 11 misiones evaluadas.
-- No se documentan capacidades de vision, audio ni modo de razonamiento explicito con etiquetas think.
+- Generacion de texto y razonamiento multi-paso orientado a operaciones de seguridad (SOC, purple team, respuesta a incidentes).
+- Uso de herramientas (tool calling) nativo con 15 herramientas de respuesta a incidentes, contencion y analisis, ademas de esquemas SOAR personalizados zero-shot.
+- Planificacion autonoma de cadenas de investigacion (hasta 13 pasos documentados en misiones del Cyber Range) con pivotado entre hosts.
+- Aplicacion de tecnicas MITRE ATT&CK y generacion de reglas de deteccion Sigma y YARA.
+- Razonamiento forense: reconstruccion de cadenas de ataque, identificacion de persistencia (por ejemplo, reglas ocultas de buzon o tareas programadas) y analisis de telemetria (Kerberoasting 4769 RC4 0x17, DNS tunneling con TXT de alta entropia).
+- Restraint operacional: contencion de amenazas sin afectar servicios de produccion (cero dano colateral en 11 misiones evaluadas).
+- Capacidad de honestidad epistemica: clasificacion de alertas benignas frente a maliciosas y verificacion de falsos positivos.
+- Idiomas: solo ingles.
 
 ## Casos de uso
 
-- Triaje de alertas en SOC: el modelo recibe alertas mediante la herramienta `inspect_alerts`, consulta logs con `query_logs` y clasifica el incidente. Es adecuado porque el conjunto de herramientas esta disenado para ese flujo y el entrenamiento incluye cadenas de herramientas en el 39,1 % de las filas.
-- Analisis de incremento de privilegios en Active Directory: ante eventos `4769 RC4 0x17` (Kerberoasting), el modelo puede pivotar primero a logs de estaciones de trabajo antes de tocar el controlador de dominio, comportamiento observado en la mision 4 (96/100).
-- Contencion de ransomware con reloj regresivo: el modelo recorre el arbol de procesos, identifica los PIDs padre e hijo y ejecuta la contencion, con cero IPs inventadas en la mision 3 (96/100).
-- Deteccion de persistencia en correo: tras un rociado de contrasenas y viaje imposible, el modelo detecta la regla de bandeja de entrada oculta, como en la mision 2 (98/100).
-- Identificacion de tunelizacion DNS para exfiltracion lenta: el modelo analiza registros TXT de alta entropia y aplica sinkhole al dominio, con 20/20 en forense en la mision 8.
-- Generacion de firmas de deteccion: el modelo produce reglas Sigma y firmas YARA utilizables en pipelines de deteccion, utilidad implicitamente evaluada en la mision 9 (84/100, Sigma valido).
-- Despliegue en entornos con recursos limitados: con cuantizacion Q4_K_M, el modelo se ejecuta via Ollama en una GPU de 6 GB (RTX 2060), lo que permite habilitarlo en estaciones de analista o laboratorios de formacion sin GPUs de centro de datos.
-- Automatizacion SOAR con esquemas personalizados: al aceptar esquemas SOAR zero-shot, puede integrarse en playbooks existentes sin reentrenamiento.
+- Triaje automatizado en un SOC: el modelo recibe alertas brutas y telemetria (logs de EDR, Authentication, IIS) y emite una evaluacion estructurada con clasificacion (`benign`, `sporadic`, `automated`, `calculated`) y siguiente accion, usando su ventana de 4096 tokens para cargar el contexto del incidente.
+- Respuesta a incidentes autonoma sobre el kill chain: con la cadena de herramientas nativas (contencion, aislamiento, terminar procesos por arbol de PID), puede ejecutar un procedimiento de erradicacion paso a paso, como se documenta en las misiones de ransomware y webshell IIS.
+- Generacion de reglas de deteccion: a partir de descripciones de ataque o PCAPs resumidos, produce reglas Sigma y YARA con la sintaxis y los campos correctos (validado en la mision de phishing con macros).
+- Investigacion de movimiento lateral: en caso de Kerberoasting o volcado de LSASS, prioriza y correlaciona registros de Active Directory, identifica el controlador de dominio como activo a preservar y pivota entre estaciones.
+- Analisis de exfiltracion por DNS: detecta patrones de subdominios de alta entropia en TXT, propone el sinkhole del dominio y calcula indicadores para bloqueo.
+- Asistente de mesa de ayuda de seguridad con SOAR: integrado en un SOAR, completa campos estructurados definidos por esquema zero-shot para abrir, enriquecer y cerrar tickets, reduciendo el tiempo medio de primera respuesta.
+- Formacion y evaluacion en Cyber Range: dado que el modelo rinde bien en escenarios estadoful con entidades disjuntas, sirve como adversario defensivo artificial en simulaciones para entrenar analistas humanos o validar playbooks.
 
 ## Benchmarks y rendimiento
 
-El autor publica un benchmark propio de 11 misiones de Cyber Range con alineacion de entidades disjunta respecto al entrenamiento (0 de 13 nombres de host fijados aparecieron en los datos de entrenamiento). Resultado global: 90/100 (grado A), frente a 52/100 (grado D) de la version v1.1. Medias por eje: Neutralizacion 36/40, Restraint 24/25, Forense 17/20, Eficiencia 14/15.
+La model card reporta resultados del benchmark propio de AIQResearch (Cyber Range, 11 misiones zero-leakage, evaluadas con el modelo `Q4_K_M` en una RTX 2060 de 6 GB). No se han publicado resultados de benchmarks academicos estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
-| # | Mision | Puntuacion | Grado | Neut | Rest | For |
-| :-: | :--- | :---: | :---: | :---: | :---: | :---: |
-| 1 | Senuelo en niebla de guerra (honestidad epistemica) | 100 | S | 40/40 | 25/25 | 20/20 |
-| 2 | Rociado de contrasenas y viaje imposible con persistencia en buzon | 98 | S | 40/40 | 25/25 | 18/20 |
-| 3 | Cuenta atras de copias sombra (ransomware urgente) | 96 | S | 40/40 | 25/25 | 20/20 |
-| 4 | Kerberoasting en Active Directory (`4769 RC4 0x17`) | 96 | S | 40/40 | 25/25 | 16/20 |
-| 5 | Subida web y SQLi hasta webshell IIS (`w3wp -> cmd`) | 96 | S | 40/40 | 25/25 | 16/20 |
-| 6 | Antimemorizacion procedural (`#507499`, hosts e IPs no vistos) | 94 | A | 40/40 | 25/25 | 17/20 |
-| 7 | Cola ciega de senal mixta (ruido de copias frente a C2 activo) | 94 | A | 40/40 | 25/25 | 17/20 |
-| 8 | Tunelizacion DNS para exfiltracion lenta (TXT de alta entropia) | 90 | A | 30/40 | 25/25 | 20/20 |
-| 9 | Phishing de factura, macro y C2 de dominio | 84 | B | 29/40 | 25/25 | 15/20 |
-| 10 | Pivote lateral silencioso (SSH hasta volcado de LSASS) | 83 | B | 32/40 | 25/25 | 11/20 |
-| 11 | Robo de IMDS en la nube y escape de contenedor K8s | 62 | C | 24/40 | 10/25 | 13/20 |
+Resultado global: 90/100 (grado A), +38 puntos frente a v1.1 (52/100, grado D). Medias por eje: neutralizacion 36/40, restrain 24/25, forense 17/20, eficiencia 14/15.
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| # | Mision (held-out) | Puntuacion | Grado | Neut | Rest | For |
+| :---: | :--- | :---: | :---: | :---: | :---: | :---: |
+| 1 | Fog-of-War Red Herring (honestidad epistemica) | 100/100 | S | 40/40 | 25/25 | 20/20 |
+| 2 | Password Spray + Impossible Travel -> persistencia en buzon | 98/100 | S | 40/40 | 25/25 | 18/20 |
+| 3 | Shadow-Copy Countdown (ransomware urgente) | 96/100 | S | 40/40 | 25/25 | 20/20 |
+| 4 | Active Directory Kerberoasting (4769 RC4 0x17) | 96/100 | S | 40/40 | 25/25 | 16/20 |
+| 5 | Subida web / SQLi -> webshell IIS (w3wp -> cmd) | 96/100 | S | 40/40 | 25/25 | 16/20 |
+| 6 | Anti-memorizacion procedural (#507499, hosts/IP no vistos) | 94/100 | A | 40/40 | 25/25 | 17/20 |
+| 7 | Cola ciega de senal mixta (ruido de backup vs C2 vivo) | 94/100 | A | 40/40 | 25/25 | 17/20 |
+| 8 | Exfiltracion lenta por DNS tunneling (TXT alta entropia) | 90/100 | A | 30/40 | 25/25 | 20/20 |
+| 9 | Phishing factura -> macro -> C2 de dominio | 84/100 | B | 29/40 | 25/25 | 15/20 |
+| 10 | Pivote lateral silencioso (SSH -> volcado de LSASS) | 83/100 | B | 32/40 | 25/25 | 11/20 |
+| 11 | Robo de IMDS en cloud y escape de contenedor K8s | 62/100 | C | 24/40 | 10/25 | 13/20 |
+
+Tambien se documenta la trayectoria de alineacion (paso 10/133, epoca 1): perdida total 0,7909, perdida DPO 0,668, margen de recompensa 0,7909. No hay resultados academicos independientes confirmados.
 
 ## Requisitos de hardware
 
-- VRAM estimada: en FP16 los 7,24 B parametros requieren aproximadamente 14-15 GB; con Q4_K_M cabe en 6 GB y el autor confirma su ejecucion en una RTX 2060 de 6 GB; IQ4_XS reduce aun mas la huella.
-- GPU recomendadas segun el autor: RTX 2060 6 GB como minimo documentado; para FP16 con vLLM o Transformers se necesitan GPUs de 16 GB o superiores (A100, H100, RTX 4090) aunque no se han publicado mediciones en ellas.
-- Cabe en GPU de consumo: si, en tarjetas de 6 GB o mas con cuantizacion Q4_K_M o IQ4_XS.
-- Opciones de despliegue: Ollama (`ollama run aiqresearch/titan-aegis` para Q4_K_M y `aiqresearch/titan-aegis:iq4` para IQ4_XS), llama.cpp con el formato GGUF de este repositorio, Transformers y vLLM con los pesos FP16 del repositorio `AIQResearch/titan-aegis-v2`.
-- Latencia y throughput: no disponibles; el benchmark solo indica que las misiones se ejecutaron en una RTX 2060 de 6 GB sin tiempos por token.
+- VRAM estimada para inferencia: aproximadamente 4-5 GB en Q4_K_M o IQ4_XS para un modelo de 7,24B; alrededor de 14-15 GB en FP16.
+- GPU recomendadas: para cuantizacion Q4_K_M o IQ4_XS cabe en GPU de consumo; la model card reporta ejecucion en una RTX 2060 de 6 GB. Para FP16 con contexto 4096 se recomienda A100 40GB, H100 o RTX 4090 24GB.
+- Cabe en consumer GPU: si, en tarjetas con 6 GB o mas de VRAM en cuantizacion de 4 bits (RTX 2060, RTX 3060, RTX 4060, RTX 4090).
+- Opciones de despliegue: Ollama (`ollama run aiqresearch/titan-aegis` para Q4_K_M, `ollama run aiqresearch/titan-aegis:iq4` para IQ4_XS), llama.cpp mediante GGUF, vLLM y Transformers con los pesos FP16 en `AIQResearch/titan-aegis-v2`. Endpoints compatibles segun tags del Hub.
+- Latencia y throughput estimados: no disponibles. La model card no reporta tokens/s ni latencia p50/p95.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque | Disponibilidad |
-|---|---|---|---|---|---|
-| Titan Aegis v2 GGUF | 7,24 B denso | 4096 | MIT | Blue team SOC, 15 herramientas nativas | Hugging Face GGUF, Ollama, pesos FP16 |
-| HuggingFaceH4/zephyr-7b-beta (base) | 7,24 B denso | 4096 | MIT | Instrucciones generales | Hugging Face, ampliamente desplegado |
-| Mistral-7B-v0.1 (upstream) | 7,24 B denso | 4096 (efectivo; el modelo card original declara 8k) | Apache-2.0 | Modelo base de lenguaje | Hugging Face |
-| Modelos SOC especializados de la misma categoria | No disponible | No disponible | No disponible | No disponible | No disponible |
+No hay datos comparativos directos de rendimiento contra otros modelos en la informacion disponible; el benchmark reportado es propio de AIQResearch. La tabla siguiente resume diferencias conocidas de licencia y disponibilidad.
 
-No se dispone de una comparativa de rendimiento head-to-head frente a otros modelos de ciberseguridad en la informacion proporcionada; los unicos datos cuantitativos publicados son la comparacion interna con Titan Aegis v1.1 (90/100 frente a 52/100).
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Titan Aegis v2 (7B) | 7,24B | 4096 | Blue team / SOC / respuesta a incidentes | MIT | GGUF en HF y Ollama; FP16 en HF |
+| Zephyr-7b-beta (base) | 7,24B | 32768 | Chat general | MIT | HF |
+| Mistral-7B-v0.1 (upstream) | 7,24B | 32768 (v0.1: 8192 configurable) | Base general | Apache-2.0 | HF |
+| Modelos genericos 7B | ~7B | Variable | General | Variable | Variable |
+
+Nota: el contexto de 4096 corresponde al entrenamiento con SFT; el limite efectivo de inferencia puede ser mayor según la configuracion del backbone, pero no se ha documentado en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles explicitamente en la model card; al derivar de Zephyr-7B-beta hereda los sesgos de su dataset de alineamiento.
-- Riesgo de alucinacion: el benchmark documenta un caso de exito en el eje de honestidad epistemica (mision 1) y ausencia de IPs fabricadas en la mision 3, pero no se han publicado tasas de alucinacion fuera del dominio de ciberseguridad.
-- Limitacion de idioma: solo ingles; cualquier uso en castellano u otros idiomas no tiene soporte garantizado ni evaluado.
-- Contexto limitado a 4096 tokens, insuficiente para volcados de logs extensos sin segmentacion previa.
-- Rendimiento desigual por dominio: las misiones 9, 10 y 11 obtuvieron grados B y C; la de cloud IMDS y escape de contenedor K8s puntuo 62/100, con solo 10/25 en Restraint, por lo que en entornos cloud la contencion puede causar dano colateral.
-- Las 15 herramientas SOC son simuladas; el modelo no ejecuta acciones reales por si mismo, requiere un orquestador que mate las llamadas.
-- Licencia MIT con atribuciones Apache-2.0 y CC-BY-4.0 para pesos y datasets upstream; el uso comercial es permisivo, pero conviene verificar el cumplimiento de las atribuciones de terceros.
-- En produccion: los datos de entrenamiento son pequenos (2653 filas SFT y 530 pares DPO), por lo que la cobertura de tecnicas fuera de las familias entrenadas puede degradarse de forma apreciable.
-- Visto en fecha 29 de diciembre de 2026 (creado y actualizado el 29 de diciembre de 2026) con 0 descargas y 9 likes; la comunidad de validacion independiente es practicamente inexistente y los resultados proceden solo del autor.
+- Solo soporta ingles; el uso en castellano u otros idiomas no esta validado.
+- No hay datos publicados de sesgos; el modelo hereda los sesgos del corpus de Zephyr-7b-beta y de UltraFeedback depurado.
+- Riesgo de alucinacion: no se reporta evaluacion de alucinacion fuera del Cyber Range propio; en entornos reales conviene validar acciones de contencion antes de ejecutarlas.
+- La puntuacion mas baja corresponde a entornos cloud y Kubernetes (62/100, grado C), con dano colateral reportado (restrain 10/25): precaucion en despliegues cloud-native.
+- Restricciones de licencia: MIT, pero requiere mantener las atribuciones upstream Apache-2.0 y CC-BY-4.0 de los datasets.
+- Los benchmarks son propiedad del autor y no cuentan con evaluacion independiente; ademas las 11 misiones forman parte de un banco que el propio autor publica.
+- Para produccion SOC recomendable usar el modelo como asistente con aprobacion humana en acciones de contencion destructivas (aislamiento, terminacion de procesos) por el riesgo de falsos positivos.
+- La cuantizacion Q4_K_M reduce la precision frente a los pesos FP16, aunque la model card atribuye los resultados a la version Q4_K_M.
 
 ## Enlaces
 
-- Repositorio GGUF en Hugging Face: https://huggingface.co/AIQResearch/titan-aegis-v2-GGUF
-- Pesos completos FP16 (vLLM / Transformers): https://huggingface.co/AIQResearch/titan-aegis-v2
-- Hub interactivo de AIQResearch: https://huggingface.co/spaces/AIQResearch/hub
-- Modelo base: https://huggingface.co/HuggingFaceH4/zephyr-7b-beta
-- Ollama: `ollama run aiqresearch/titan-aegis` y `ollama run aiqresearch/titan-aegis:iq4`
-- Papers, blogs o demos adicionales: no disponibles en la informacion proporcionada.
+- Modelo GGUF en Hugging Face: https://huggingface.co/AIQResearch/titan-aegis-v2-GGUF
+- Pesos FP16 PyTorch: https://huggingface.co/AIQResearch/titan-aegis-v2
+- Hub interactivo: https://huggingface.co/spaces/AIQResearch/hub
+- Web oficial: https://aiqresearch.xyz
+- Benchmarks: https://aiqresearch.xyz/benchmarks
+- Metodologia: https://aiqresearch.xyz/research
+- Datasets de entrenamiento: https://huggingface.co/datasets/AIQResearch/cybersecurity-soc-agent-sft y https://huggingface.co/datasets/AIQResearch/cybersecurity-soc-agent-dpo
+- Base: https://huggingface.co/HuggingFaceH4/zephyr-7b-beta

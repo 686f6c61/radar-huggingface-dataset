@@ -5,7 +5,7 @@
   "author": "Tamarillo",
   "url": "https://huggingface.co/Tamarillo/toxicity-safety-guard-base",
   "created_at": "2026-11-22T19:54:47.000Z",
-  "updated_at": "2026-12-27T21:08:09.000Z",
+  "updated_at": "2026-12-31T11:42:08.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",

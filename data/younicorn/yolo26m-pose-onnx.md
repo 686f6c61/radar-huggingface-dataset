@@ -2,85 +2,91 @@
 
 ## Resumen
 
-Younicorn/yolo26m-pose-ONNX es un paquete de grafos ONNX exportados a partir del modelo de estimacion de pose `yolo26m-pose.pt` de Ultralytics, publicado por el usuario Younicorn en Hugging Face. El repositorio agrupa varias precisiones del mismo modelo con el objetivo de que cualquier runtime de ONNX Runtime (Python, C++, C#, transformers.js y entornos web) pueda cargarlas directamente sin depender del framework original.
+Younicorn/yolo26m-pose-ONNX es un paquete de grafos ONNX exportados a partir del modelo Ultralytics `yolo26m-pose.pt`, orientado a la deteccion de keypoints (estimacion de pose humana). Lo publica el usuario Younicorn en Hugging Face y su objetivo es ofrecer el modelo listo para ejecutarse en cualquier runtime de ONNX Runtime (Python, C++, C#, transformers.js) sin depender del ecosistema completo de Ultralytics.
 
-El modelo resuelve la tarea de deteccion de puntos clave (keypoint detection), orientada a estimacion de pose humana: localiza personas en una imagen y predice las coordenadas de sus articulaciones. El repositorio incluye los pesos en formato ONNX con pesos externos (`*.onnx_data`), lo que permite cargas mas ligeras y compatibilidad amplia en navegador mediante WebGPU y WASM.
+Es relevante porque consolida en un solo repositorio las precisiones `fp32` y `fp16` con sus pesos externos (`*.onnx_data`), facilitando el despliegue en entornos muy heterogeneos: desde servidores con GPU CUDA hasta navegadores mediante WebGPU o WASM (requiere onnxruntime-web 1.30 o superior). El tamano total del repositorio es de 0,2 GB.
 
-Su relevancia actual radica en la portabilidad: al estar exportado a ONNX y validado en GPU y CPU, se puede desplegar en entornos de produccion heterogeneos, incluidos clientes web, sin necesidad de reexportar el modelo original. El tamano del repositorio es de aproximadamente 0,2 GB y la licencia es AGPL-3.0, heredada del modelo base de Ultralytics.
+No se dispone de informacion sobre arquitectura interna, parametros o dataset de entrenamiento en la documentacion proporcionada; el modelo es una exportacion ONNX de un checkpoint preentrenado de Ultralytics, no un entrenamiento propio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base YOLO pose de Ultralytics; no se detalla en la informacion proporcionada) |
+| Arquitectura | no disponible (grafo ONNX del checkpoint `yolo26m-pose.pt` de Ultralytics) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
-| Tipos de cuantizacion | fp32 y fp16 |
-| Idiomas soportados | no disponible (no aplica) |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
+| Longitud de contexto | no disponible (modelo de vision/keypoint-detection, no es un LLM) |
+| Tipos de cuantizacion | fp32, fp16 |
+| Idiomas soportados | no disponible |
 | Licencia | AGPL-3.0 |
 | Formato de pesos | ONNX con pesos externos (`*.onnx_data`) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna del modelo en la informacion proporcionada. El modelo base es `yolo26m-pose.pt`, distribuido por Ultralytics, y el repositorio contiene sus grafos ONNX exportados en dos precisiones: `fp32` (pesos y computo en float32) y `fp16` (pesos y computo en float16). Los grafos se organizan como `onnx/{component}_{precision}.onnx`, con los pesos externos almacenados en archivos `*.onnx_data` adyacentes.
+La informacion proporcionada no describe la arquitectura interna del checkpoint original `yolo26m-pose.pt`. El repositorio contiene exclusivamente grafos ONNX exportados del modelo de Ultralytics, con dos precisiones disponibles (`fp32` y `fp16`), cada una con sus pesos externos adyacentes (`*.onnx_data`). El modelo se distribuye para inferencia, sin codigo de entrenamiento, sin dataset declarado y sin detalles sobre el procedimiento de produccion del checkpoint original.
 
-Los datos de entrenamiento, el numero de tokens o imagenes, la composicion del dataset y si hubo tecnicas de ajuste como RLHF o DPO no estan disponibles en la informacion proporcionada. Tampoco se detallan innovaciones tecnicas concretas del exportador mas alla de la propia conversion a ONNX y la verificacion de fidelidad frente al grafo float32 de referencia.
+El autor indica que las variantes que perdian calidad o no aportaban ganancias fueron eliminadas, de modo que solo se publican las dos precisiones mencionadas, ademas del grafo `fp32` de referencia a partir del cual se construyen las demas.
 
 ## Capacidades
 
-- Deteccion de puntos clave (keypoint detection) sobre imagenes, orientada a estimacion de pose humana.
-- Inferencia en GPU mediante el proveedor CUDA de ONNX Runtime.
-- Inferencia en CPU para las precisiones preparadas para ello.
-- Ejecucion en navegador mediante ONNX Runtime Web con WebGPU (requiere onnxruntime-web 1.30 o superior) y WASM.
-- Carga directa desde programas ONNX Runtime en Python, C++, C# y transformers.js.
-- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas, tool calling, agentes ni multilingues, al no tratarse de un modelo de lenguaje.
+- Deteccion de keypoints (estimacion de pose humana) sobre imagenes, con salida de clusters de keypoints segun la pipeline `keypoint-detection`.
+- Inferencia en GPU con provider CUDA de ONNX Runtime (rendimiento medido: 45,0 imagenes/s en fp32 y 40,7 imagenes/s en fp16 sobre una RTX 4070 Ti).
+- Inferencia en CPU con ONNX Runtime (precisones "hechas para ello" segun la model card; no se publican cifras de velocidad en CPU).
+- Ejecucion en navegador mediante WebGPU (usando `onnxruntime-web/webgpu` 1.30+ y `executionProviders: ["webgpu"]`) y via WASM.
+- Integracion en programas ONNX Runtime en Python, C++, C# y transformers.js.
+- No se documentan capacidades de generacion de texto, razonamiento, codigo, tool calling ni agentes, coherente con que el pipeline es de vision.
 
 ## Casos de uso
 
-- Estimacion de pose en aplicaciones web: el grafo `fp16` (44 MB) puede cargarse en el navegador con onnxruntime-web 1.30 o superior usando el proveedor WebGPU, lo que permite estimar poses en cliente sin enviar imagenes a un servidor.
-- Analisis de video deportivo: el modelo procesa imagenes a 45,0 imagenes/s en GPU (fp32) y 40,7 imagenes/s (fp16) sobre una RTX 4070 Ti, suficiente para seguimiento de pose en tiempo real en flujos de video.
-- Control de calidad ergonomico en entornos industriales: la deteccion de articulaciones permite evaluar posturas de trabajadores en cadenas de montaje; el despliegue en CPU con fp32 o fp16 evita depender de GPU en planta.
-- Aplicaciones de realidad aumentada y filtros: la inferencia en navegador con WASM o WebGPU habilita efectos que siguen el cuerpo del usuario sin backend dedicado.
-- Prototipado e integracion en pipelines existentes: al ser ONNX, el modelo se integra en servicios C++, C# o Python que ya usen ONNX Runtime, sin necesidad de instalar PyTorch ni Ultralytics.
-- Analisis de interaccion persona-objeto en investigacion: la salida de puntos clave sirve como entrada para modelos posteriores de reconocimiento de acciones o biomecanica, con la ventaja de que el grafo fp32 actua como referencia de fidelidad.
+- Analisis de video para estimacion de pose en tiempo real: con 45 imagenes/s en fp32 sobre GPU consumer, el grafo puede procesar flujos de video a 30 fps en un solo hilo de inferencia sin necesidad de frameworks adicionales.
+- Aplicaciones web de fitness o rehabilitacion: ejecutando el grafo `fp16` (44 MB) con WebGPU o WASM en el navegador, se pueden detectar poses del usuario sin enviar imagenes al servidor.
+- Integracion en pipelines de vision en produccion: al cargarse directamente en ONNX Runtime (Python o C++), se puede incrustar en servicios existentes sin dependencia del SDK de Ultralytics, reduciendo la huella del entorno.
+- Sistemas embebidos con CPU: el grafo `fp16` y el soporte WASM permiten ejecutar la deteccion en dispositivos sin GPU dedicada, siempre que ONNX Runtime tenga backend disponible.
+- Prototipado en C# o .NET: la disponibilidad de grafos ONNX permite consumir el modelo desde aplicaciones de escritorio .NET sin reentrenar ni convertir pesos.
+- Investigacion sobre keypoint detection: disponer de las versiones `fp32` y `fp16` con fidelidad medida permite comparar el impacto de la precision numerica en el rendimiento final del detector.
+- Educacion y demos en navegador: transformers.js y onnxruntime-web 1.30+ habilitan demos de estimacion de pose sin backend.
 
 ## Benchmarks y rendimiento
 
-Los datos de rendimiento publicados en la model card se resumen a continuacion. Las mediciones se realizaron en una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29. La fidelidad es la similitud coseno de las salidas frente al grafo float32 sobre entradas reales (1 = identico). El tamano es lo que carga un programa (un decoder combinado o su par dividido, no ambos).
+La informacion proporcionada no incluye resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, COCO mAP, etc.). El autor publica metricas operativas de las precisiones:
 
-| Precision | Tamano | Ejecucion | Calidad | Velocidad | Memoria |
-|---|---|---|---|---|---|
-| fp32 | 87 MB | GPU, CPU, WebGPU, WASM | fidelidad a float32: referencia | 45,0 imagenes/s (GPU) | 561 MB |
-| fp16 | 44 MB | GPU, CPU, WebGPU, WASM | vision coco-pose: fidelidad 100,00 % | 40,7 imagenes/s (GPU) | 389 MB |
+| Precision | Tamano | Plataformas | Calidad | Fidelidad a fp32 | Velocidad | Memoria |
+|---|---|---|---|---|---|---|
+| `fp32` | 87 MB | GPU, CPU, WebGPU, WASM | referencia (fidelidad a fp32) | referencia | 45,0 imagenes/s (GPU) | 561 MB |
+| `fp16` | 44 MB | GPU, CPU, WebGPU, WASM | coco-pose: fidelidad 100,00 % | 1,000 | 40,7 imagenes/s (GPU) | 389 MB |
 
-No se han publicado resultados de benchmarks adicionales (por ejemplo, mAP o precisión de keypoints) en la informacion disponible. La model card indica que las variantes que perdian calidad o no aportaban mejora fueron eliminadas y no se listan.
+Mediciones realizadas en una NVIDIA RTX 4070 Ti (12 GB) con Intel i7-8700K y ONNX Runtime 1.29. La fidelidad se define como la similitud coseno de las salidas frente al grafo `fp32` sobre entradas reales (1 = identicas). La memoria indicada corresponde al consumo en carga ligera del proceso; lotes mayores o el pool de memoria por defecto de ONNX Runtime incrementan el consumo.
+
+No se han publicado resultados de benchmarks estandar de deteccion (por ejemplo, mAP sobre COCO) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no se proporciona VRAM especifica; la model card indica memoria del proceso de 561 MB para fp32 y 389 MB para fp16 en carga ligera (un batch mayor o el pool de memoria por defecto de ONNX Runtime consume mas).
-- GPU recomendadas: las mediciones se hicieron en una NVIDIA RTX 4070 Ti (12 GB); no se listan otras GPU recomendadas.
-- Cabe en GPU de consumo: si, segun las mediciones en RTX 4070 Ti; el consumo de memoria del proceso (389-561 MB) es compatible con GPU de gama media y baja.
-- Opciones de despliegue: ONNX Runtime en Python, C++, C# y transformers.js; en navegador, onnxruntime-web 1.30 o superior con WebGPU (`executionProviders: ["webgpu"]`) o WASM. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput estimados: 45,0 imagenes/s en GPU para fp32 y 40,7 imagenes/s en GPU para fp16; no se publican cifras de CPU ni de WebGPU/WASM.
+- VRAM estimada: no se reporta VRAM dedicada, pero el consumo total del proceso es de 561 MB con `fp32` y 389 MB con `fp16` en condiciones de carga ligera.
+- GPU recomendadas: el autor midio sobre NVIDIA RTX 4070 Ti (12 GB); cualquier GPU con soporte CUDA y ONNX Runtime CUDA es compatible en principio, aunque no se publican pruebas en otros modelos.
+- Ejecucion en GPU consumer: si, el modelo cabe en la RTX 4070 Ti usada en las mediciones; el consumo de 389-561 MB sugiere que cabria en GPUs consumer con 4 GB o mas, aunque no se aportan pruebas.
+- Ejecucion en CPU: soportada por ONNX Runtime en CPU; no se publican velocidades para ese escenario.
+- Ejecucion en navegador: WebGPU con onnxruntime-web 1.30+ y WASM con cualquiera de las importaciones disponibles.
+- Opciones de despliegue: ONNX Runtime (Python, C++, C#, transformers.js), onnxruntime-web (WebGPU/WASM). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de vision de este tipo.
+- Latencia y throughput estimados: 45,0 imagenes/s en GPU con `fp32` y 40,7 imagenes/s con `fp16` (RTX 4070 Ti, ONNX Runtime 1.29).
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de modelos comparables en la informacion proporcionada. Como referencia, el propio modelo base `yolo26m-pose.pt` de Ultralytics es el origen del que se exportan estos grafos ONNX, pero no se incluyen metricas comparativas frente a otras alternativas de estimacion de pose.
+La informacion proporcionada no incluye modelos comparables de la misma categoria ni resultados de benchmarks que permitan situarlo frente a alternativas. Se indica, por tanto, **no disponible**.
 
 ## Limitaciones y advertencias
 
-- Licencia AGPL-3.0: impone obligaciones de copyleft sobre el software que use el modelo; es un caveat importante para uso comercial y para integracion en productos propietarios. La licencia se hereda del modelo base de Ultralytics.
-- Riesgo de alucinacion: no aplica en el sentido de modelos de lenguaje, pero si existe riesgo de detecciones erroneas de keypoints en imagenes con oclusion, baja resolucion o poses atipicas; no se documentan tasas de error.
-- Limitaciones de contexto o idioma: no aplica; es un modelo de vision sin capacidades linguisticas.
-- Compatibilidad web: la model card advierte de que el import `onnxruntime-web` simple mantiene el proveedor WebGPU antiguo, con el que algunos grafos `fp16` dan salidas incorrectas; es necesario onnxruntime-web 1.30 o superior importando `onnxruntime-web/webgpu`.
-- Memoria: las cifras de memoria corresponden a carga ligera; un batch mayor o el pool de memoria por defecto de ONNX Runtime incrementan el consumo.
-- Precisiones no disponibles: solo se publican fp32 y fp16; las variantes que perdian calidad o no aportaban mejora fueron eliminadas.
-- Datos incompletos: no se documentan parametros, arquitectura interna, datos de entrenamiento ni metricas de precision de keypoints, lo que dificulta evaluar el modelo frente a alternativas.
+- Licencia AGPL-3.0: hereda la licencia del `yolo26m-pose.pt` de Ultralytics. Implica obligaciones copyleft para uso en red y puede no ser adecuada para productos propietarios cerrados sin revision legal.
+- No se documenta el dataset de entrenamiento ni la composicion del mismo, lo que impide evaluar sesgos conocidos por genero, edad, tono de piel o contexto cultural.
+- Riesgo de alucinacion en keypoints: al no publicarse metricas mAP ni tasas de fallo sobre COCO u otros conjuntos, no se puede cuantificar la fiabilidad de las detecciones.
+- No hay idiomas soportados porque el modelo no es de lenguaje natural; la fila del apartado de idiomas queda como "no disponible" por ese motivo.
+- En navegador, el uso de WebGPU con `onnxruntime-web` 1.30+ es requisito: la importacion `onnxruntime-web` sin `/webgpu` usa el provider WebGPU antiguo y puede producir salidas incorrectas con algunos grafos `fp16`.
+- El repositorio solo publica las precisiones `fp32` y `fp16`; cuantizaciones como INT8 no estan disponibles.
+- El tamano del repo es de 0,2 GB pero los pesostienen un peso en disco menor por precision; conviene revisar que se descarga (grafo + `*.onnx_data` asociado).
+- No se proporcionan datos sobre latencia en CPU ni sobre comportamiento en lotes grandes.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Younicorn/yolo26m-pose-ONNX
-- Modelo base YOLO pose de Ultralytics: https://github.com/ultralytics/assets/releases/latest/download/yolo26m-pose.pt
-- Repositorio de assets de Ultralytics: https://github.com/ultralytics/assets/releases/latest/download/
-- ONNX Runtime Web (documentacion de WebGPU): no se proporciona enlace especifico en la informacion disponible.
+- Hugging Face: https://huggingface.co/Younicorn/yolo26m-pose-ONNX
+- Checkpoint original de Ultralytics: https://github.com/ultralytics/assets/releases/latest/download/yolo26m-pose.pt
+- ONNX Runtime: https://onnxruntime.ai/
+- onnxruntime-web: https://www.npmjs.com/package/onnxruntime-web

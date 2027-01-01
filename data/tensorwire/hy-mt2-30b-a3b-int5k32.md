@@ -2,82 +2,84 @@
 
 ## Resumen
 
-Hy-MT2-30B-A3B-int5k32 es una cuantización a 5 bits del modelo de traducción tencent/Hy-MT2-30B-A3B, realizada por Tensorwire y publicada en Hugging Face bajo licencia Apache-2.0. El modelo base, desarrollado por Tencent, es un modelo de traducción automática de arquitectura MoE (30B parámetros totales, 3B activos segun el nombre) con 48 capas, orientado a tareas de traducción multilingüe.
+Hy-MT2-30B-A3B-int5k32 es una cuantizacion a 5 bits del modelo de traduccion tencent/Hy-MT2-30B-A3B, realizada por tensorwire con su propio formato de numeros y de ficheros (int5k32). El modelo original lo desarrolla Tencent y esta orientado a tareas de traduccion automatica, con una arquitectura de mezcla de expertos (MoE) indicada por el sufijo A3B y por la presencia de matrices de router y expertos en el repositorio.
 
-La relevancia de esta versión radica en la reducción del peso en disco: el repositorio ocupa 21,4 GB con 18432 tensores en formato int5k32 (5,5 bits por peso) y 241 tensores en FP16. Sin embargo, esta cuantización emplea un formato propio de Tensorwire que requiere su motor de inferencia específico; no es compatible con transformers, vLLM ni llama.cpp.
+El paquete ocupa 21,42 GB y contiene 18.432 tensores en formato int5k32 y 241 tensores en FP16. El punto clave es que estos ficheros no son GGUF ni un checkpoint estandar de transformers: requieren el motor de inferencia de tensorwire. Cualquier otro runtime debe usar el repositorio original de Tencent.
 
-Es importante señalar que esta ficha describe una cuantización de terceros, no el modelo original de Tencent. Las puntuaciones de benchmarks de la model card original corresponden a los pesos originales en el software del fabricante, no a esta versión cuantizada. Tensorwire indica que Tencent no ha revisado estos cambios.
+La relevancia de esta ficha es practica: permite evaluar rapidamente una variante cuantizada de un modelo especializado en traduccion, con licencia Apache-2.0, pero con restricciones fuertes de despliegue que conviene conocer antes de integrarla en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts), 48 capas; detalles internos completos no disponibles |
-| Parametros totales | 30B segun la denominacion del modelo base (recuento sin verificar) |
-| Parametros activos | 3B segun la denominacion "A3B" (recuento sin verificar) |
+| Arquitectura | Transformer con mezcla de expertos (MoE), segun el nombre del modelo y la estructura de router y expertos del repo |
+| Parametros totales | 30B en el modelo base (segun el nombre; no verificado en este repo) |
+| Parametros activos | 3B en el modelo base (segun el nombre; no verificado en este repo) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int5k32 (5,5 bits por peso: 5 bits por peso, bloque de 32 con escala y minimo de 6 bits, factor FP16 por grupo de 256); FP16 para embedding, norms y bias del router |
+| Tipos de cuantizacion | int5k32 (5,5 bits por peso), FP16 para embeddings, norms y bias del router |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors con layout propietario de Tensorwire (un archivo por capa, `L00000.safetensors` a `L00047.safetensors`, mas `skeleton.safetensors`); no es GGUF |
+| Formato de pesos | safetensors por capas (L00000 a L00047) mas skeleton.safetensors; layout propietario de tensorwire |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con arquitectura de mezcla de expertos (MoE) de 48 capas. La cuantización int5k32 aplica una estructura de bloques similar a Q5_K de llama.cpp: cada fila de matriz se divide en grupos de 256 pesos, cada grupo en 8 bloques de 32 pesos, y cada peso se almacena como entero de 5 bits con un mínimo y una escala de 6 bits por bloque, más dos factores FP16 por grupo. Se cuantizaron capas lineales, expertos, el router y la cabeza de salida; el embedding, las normas y el bias del router (`mlp.expert_bias`, reducido de FP32 a FP16) permanecen en FP16.
+El modelo base, tencent/Hy-MT2-30B-A3B, es un modelo MoE con 30.000 millones de parametros totales y 3.000 millones activos, segun la nomenclatura del identificador. Esta especializado en traduccion, tal como indica el pipeline `translation`. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO.
 
-La model card de la cuantización no detalla los datos de entrenamiento, el número de tokens, la composición del dataset ni si hubo RLHF/DPO o decodificación especulativa. Los cambios de la cuantización incluyen renombrar `mlp.router.gate.weight` a `mlp.gate.weight` y reorganizar los tensores en un archivo por capa. El origen exacto del modelo base es `tencent/Hy-MT2-30B-A3B` en la revisión `64a60e8cdeb00ac3e836a1dde56f6c44f4be3752`.
+Esta version concreta no reentrena el modelo: aplica una cuantizacion int5k32 sobre capas lineales, expertos, router y cabeza de salida. Cada fila de una matriz de pesos se divide en grupos de 256 pesos, cada grupo en 8 bloques de 32 pesos; cada peso es un entero de 5 bits y cada bloque tiene una escala de 6 bits y un minimo de 6 bits, con dos factores FP16 por grupo. Es la misma estructura de bloques de Q5_K de llama.cpp, pero con un orden de bytes propio de tensorwire. Ademas, los tensores originales en BF16 se recortan a FP16, el bias del router pasa de FP32 a FP16 y la matriz del router se renombra de `mlp.router.gate.weight` a `mlp.gate.weight`.
 
 ## Capacidades
 
-- Traducción automática: pipeline declarado `translation`.
-- Generación de texto dentro de tareas de traducción.
-- Arquitectura MoE con 3B parámetros activos (denominación del modelo base) para inferencia más económica.
-- Los detalles de tool calling, razonamiento multietapa, capacidades multilingües o modos especiales del modelo base no están disponibles en la información proporcionada.
-- No se documentan capacidades de visión ni audio.
+- Traduccion automatica de texto, tarea principal del pipeline declarado.
+- Generacion de texto en contexto de traduccion y post-edicion.
+- Soporte de tool calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: el modelo esta orientado a traduccion, pero no hay lista de idiomas soportados publicada.
+- Modo de pensamiento o vision o audio: no disponible.
 
 ## Casos de uso
 
-- Traducción de documentación técnica en pipelines de CI/CD: el modelo se integraría como servicio de inferencia con el motor Tensorwire, traduciendo ficheros Markdown y cadenas de recursos antes de empaquetar una release.
-- Traducción de sitios web o catálogos de producto: se procesarían por lotes los textos de los gestores de contenido, pudiendo la arquitectura MoE reducir el coste de inferencia al activar solo una fracción de parámetros por token.
-- Traducción de mensajes en atención al cliente: con 3B parámetros activos, el modelo puede desplegarse en infraestructura moderada para traducir conversaciones multi-turno, aunque sin datos de longitud de contexto disponibles no se puede confirmar el tamaño de la ventana soportada.
-- Localización de contenido generado por usuarios (reseñas, foros): el modelo puede encajar en entornos de moderación que requieran traducción al castellano antes de analizar el sentimiento o filtrar contenido.
-- Traducción de artículos técnicos y papers: el modelo se usaría para preprocesar y traducir documentos extensos por lotes, aunque la calidad debe validarse por la propia cuantización de 5 bits.
-- Base para evaluar el impacto de la cuantización int5k32: los equipos de investigación pueden comparar salidas de esta versión frente al original de Tencent para medir la degradación por pérdida de precisión.
+- Traduccion de documentacion tecnica en pipelines de contenidos: el modelo puede generar traducciones de fragmentos de Markdown o HTML siempre que se ejecute sobre el motor de tensorwire; la cuantizacion a 5,5 bits reduce el peso en disco y en memoria.
+- Localizacion de productos y fichas de e-commerce: procesar lotes de descripciones cortas con un modelo especializado evita prompts genericos de traduccion y reduce deriva terminologica.
+- Traduccion de documentacion interna en entornos con requisitos de soberania del dato: al poder ejecutarse en infraestructura propia, no requiere enviar textos a APIs de terceros.
+- Post-edicion de traducciones automaticas: usar el modelo para reescribir segmentos ya traducidos y ajustar estilo o registro, con coste por token bajo gracias a los 3B parametros activos del MoE.
+- Generacion de subtitulos multilingues: traducir transcripciones segmentadas por lotes en un servidor con GPU unica.
+- Evaluacion comparativa de cuantizaciones: como referencia para medir la perdida de calidad de int5k32 frente al modelo original en tareas de traduccion, usando el mismo prompt y temperaturas controladas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card de la cuantización advierte explícitamente de que las puntuaciones del modelo original pertenecen a los pesos originales en el software de Tencent y no a esta versión cuantizada.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Tamaño en disco: 21,42 GB (21,4 GB según el tamaño del repo).
-- VRAM estimada: aproximadamente 21,5 GB para los pesos más el overhead del motor Tensorwire (activaciones, caché KV); no se especifica en la información disponible.
-- No cabe en GPUs de consumo de 16 GB; encajaría en GPUs con 24 GB o más (por ejemplo RTX 3090, RTX 4090) y en GPUs de datacenter (A100, H100) si el motor Tensorwire es compatible con ellas.
-- Opciones de despliegue: exclusivamente el motor Tensorwire. llama.cpp, vLLM y transformers no pueden cargar este layout según la propia model card.
-- Latencia y throughput: no disponibles.
+- El repo pesa 21,42 GB en disco; esta cifra es un limite inferior aproximado de memoria necesaria para cargar los pesos.
+- VRAM estimada: al menos 22-24 GB para pesos y overhead de ejecucion, sin contar cache KV; con contexto largo el requisito crece.
+- GPU recomendadas: A100 40 GB o H100 para produccion con contexto amplio; RTX 3090 o 4090 de 24 GB como minimo ajustado.
+- Cabe en GPU de consumo de 24 GB, con margen limitado y probablemente sin contextos muy largos.
+- Opciones de despliegue: unicamente el motor de tensorwire; no es compatible con vLLM, llama.cpp, Ollama ni TGI en este layout.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Compatibilidad |
-|---|---|---|---|---|
-| tensorwire/Hy-MT2-30B-A3B-int5k32 | 30B (3B activos), cuantizado a 5,5 bits | no disponible | Apache-2.0 | Solo motor Tensorwire |
-| tencent/Hy-MT2-30B-A3B (original) | 30B (3B activos) | no disponible | Apache-2.0 | transformers, vLLM |
-| Otras cuantizaciones GGUF del modelo base | 30B (3B activos) | no disponible | Apache-2.0 | llama.cpp, Ollama |
-
-No hay datos de rendimiento comparativos disponibles en la información proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Runtime compatible | Notas |
+|---|---|---|---|---|---|
+| tensorwire/Hy-MT2-30B-A3B-int5k32 | 30B totales, 3B activos (segun nombre) | no disponible | Apache-2.0 | Solo tensorwire | Vista cuantizada, 21,42 GB |
+| tencent/Hy-MT2-30B-A3B | 30B totales, 3B activos (segun nombre) | no disponible | Apache-2.0 | Transformers, vLLM y otros | Modelo original, pesos completos |
+| Alternativas de traduccion de 30B MoE | no disponible | no disponible | no disponible | no disponible | No se aportan datos comparables |
 
 ## Limitaciones y advertencias
 
-- Los pesos de 5 bits se aproximan pero no igualan a los originales; las respuestas pueden diferir de las del modelo base.
-- Los tensores FP16 proceden de BF16 truncado, por lo que los valores muy pequeños pierden precisión.
-- El bias del router se redujo de FP32 a FP16; sus valores cambian ligeramente.
-- La cuantización requiere el motor Tensorwire; no es directamente usable con transformers, vLLM ni llama.cpp.
-- Las puntuaciones de benchmarks de la model card original no aplican a esta versión.
-- Los límites, sesgos y riesgos del modelo original siguen siendo aplicables, pero no están detallados en la información disponible.
-- No hay datos sobre idiomas soportados ni longitud de contexto.
-- La cuantización la realizó Tensorwire y Tencent no la ha revisado.
+- Los pesos de 5 bits se aproximan a los originales pero no son iguales; las respuestas pueden diferir del modelo base.
+- Las puntuaciones de benchmarks de la model card original pertenecen a los pesos originales y no a esta version cuantizada.
+- Los ficheros no son GGUF ni un checkpoint de transformers: requieren el motor de tensorwire, lo que limita portabilidad y despliegue.
+- El recorte de BF16 a FP16 y de FP32 a FP16 en el bias del router introduce pequenas perdidas numericas.
+- La cuantizacion puede afectar especialmente a terminos poco frecuentes o nombres propios en traduccion.
+- No hay informacion publicada sobre sesgos, idiomas soportados ni rendimiento real de esta variante.
+- La licencia Apache-2.0 permite uso comercial, pero tensorwire no ha sido revisada por Tencent y el mantenimiento del formato depende del autor de la cuantizacion.
+- Proyecto con muy poca traccion: 17 descargas y 1 like en la fecha de consulta, lo que reduce la probabilidad de soporte o correcciones.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/tensorwire/Hy-MT2-30B-A3B-int5k32
 - Modelo base: https://huggingface.co/tencent/Hy-MT2-30B-A3B
+- Repositorio original, revision citada: 64a60e8cdeb00ac3e836a1dde56f6c44f4be3752
+- Licencia: LICENSE en el repositorio de Hugging Face

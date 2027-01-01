@@ -1,109 +1,86 @@
 # YuvrajSingh9886/mathy-gemma-sft-k1
 
 ## Resumen
+`mathy-gemma-sft-k1` es un ajuste fino supervisado (SFT) de Gemma 3 270M en su variante de instrucciones (`google/gemma-3-270m-it`), publicado por el usuario YuvrajSingh9886 en Hugging Face. El objetivo del autor es especializar un modelo de 268 M de parámetros en la resolución de problemas aritméticos de tipo GSM8K mediante entrenamiento de un solo turno («single-turn») con ejemplos con `train-k=1` y semilla de few-shot 7, usando Unsloth y el `SFTTrainer` de TRL.
 
-`mathy-gemma-sft-k1` es un ajuste fino completo (full fine-tune) del modelo instructivo `google/gemma-3-270m-it`, desarrollado por el usuario YuvrajSingh9886 dentro del proyecto Mathy. El objetivo es especializar un modelo pequeno (268 millones de parametros) en la resolucion de problemas matematicos de tipo escolar, concretamente los del conjunto de datos GSM8K, forzando una salida estructurada con etiquetas `reasoning` y `answer`.
+Es relevante como ejemplo reproducible de un experimento pequeño de terapia de especialización matemática: el propio autor informa de un `pass@1` de 0,0986 en GSM8K test (n = 1.319), una señal modesta que conviene interpretar con prudencia. El repositorio ocupa 0,6 GB y se distribuye con licencia Apache 2.0, lo que facilita inspeccionar pesos y reproducir la evaluación.
 
-El modelo se entrena con un ejemplo few-shot incluido en las instrucciones de entrenamiento (`k=1`) y se evalua en precision `bfloat16` sobre Apple Silicon (MPS). Con 1.319 ejemplos de test de GSM8K, alcanza un 10,64 % de exactitud estricta, lo que lo convierte en una referencia interesante para estudiar los limites del ajuste supervisado en modelos de menos de 300 millones de parametros.
-
-Su relevancia radica en que documenta de forma reproducible el proceso completo (dataset, hiperparametros, evaluacion y comparacion con variantes LoRA y con la familia SmolLM2) para modelos muy pequenos que pueden ejecutarse en hardware de consumo.
+La ficha se basa en los metadatos del Hub y en la model card; cualquier dato ausente se marca explícitamente como «no disponible».
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Gemma 3, variante text) |
-| Parametros totales | 268.098.176 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (el entrenamiento usa `max_length=1024`) |
-| Tipos de cuantizacion | no disponible (pesos en `bfloat16`/`safetensors`; el autor advierte que `fp16` produce NaN en Gemma-3) |
-| Idiomas soportados | ingles (`en`) |
+| Arquitectura | `gemma3_text` (transformer de Gemma 3; detalles internos no disponibles) |
+| Parametros totales | 268.098.176 (≈ 268 M) |
+| Parametros activos | no disponible (no es MoE según los metadatos) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible en la model card (los pesos están en `bfloat16`/safetensors; cuantizaciones GGUF no publicadas) |
+| Idiomas soportados | `en` (según la model card y los tags) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (repo de 0,6 GB) |
 
 ## Arquitectura y entrenamiento
+El modelo parte de `google/gemma-3-270m-it`, un transformer de texto de 268 M de parámetros de la familia Gemma 3. La model card no documenta innovaciones arquitectónicas adicionales; el ajuste se realizó con full fine-tuning usando Unsloth + TRL `SFTTrainer` en precisión `bf16` con `packing=true`, `train-k=1`, `fewshot_seed=7`, batch efectivo 4×4 = 16 y `lr=4.7329942350547225e-05` (valor original de Optuna). La configuración LoRA se indica como `r=16, alpha=128` «si se aplica LoRA», lo que deja ambigüedad sobre si el checkpoint final es full-FT o LoRA fusionado. El dataset de entrenamiento es `openai/gsm8k` con particiones `train=6.726`, `val=747` y `test=1.319` reservado para evaluación.
 
-El modelo parte de `google/gemma-3-270m-it`, un transformer decoder-only de la familia Gemma 3 en su variante solo texto. El ajuste es de parametros completos (full-FT) mediante `SFTTrainer` de TRL sobre MPS en `bfloat16`, sin checkpoints intermedios: solo se conserva el estado final de la ejecucion.
-
-Los datos de entrenamiento son los 7.473 ejemplos de `train` de `openai/gsm8k`, con un ejemplo few-shot (semilla 7) incrustado en cada prompt. La configuracion usa una tasa de aprendizaje de 2,051e-5 (seleccionada con Optuna), tamano de lote efectivo de 2 (`bs=1, ga=2`), 4 epocas y seleccion del mejor checkpoint por `eval_loss`. No se aplica packing y la longitud maxima es de 1024 tokens. El formato de salida impuesto durante el entrenamiento es `<reasoning>...</reasoning>` seguido de `<answer>...</answer>`.
+No se informa de RLHF, DPO ni otros pasos de alineamiento posteriores al SFT. El autor deja constancia de un experimento adicional con salida estructurada: la métrica `strict_tag` (etiqueta `<answer>`) y el porcentaje de etiquetas exactas (14,63 %).
 
 ## Capacidades
-
-- Generacion de texto y resolucion de problemas matematicos de aritmetica escolar (GSM8K).
-- Razonamiento paso a paso en ingles dentro de etiquetas `reasoning`.
-- Salida estructurada con numero final dentro de etiquetas `answer`.
-- Aprendizaje con un ejemplo few-shot incrustado en el prompt (protocolo `k=1`).
-- Soporte de chat mediante `apply_chat_template` de la familia Gemma 3.
-- Capacidades multilingues: limitadas al ingles segun la model card.
-- Tool calling, agentes, vision y audio: no disponible.
+- Generación de texto en inglés en formato de pregunta y respuesta de un solo turno («single-turn»).
+- Resolución de problemas aritméticos de enunciado (GSM8K), con `pass@1` de 0,0986 medido por el autor.
+- Salida con etiqueta `<answer>`: el 12,9 % de las respuestas cumplen el formato estricto y el 14,63 % contienen etiquetas exactas.
+- No hay evidencia en la información disponible de soporte de tool calling, function calling, uso de agentes o razonamiento multi-paso.
+- No se documentan capacidades multimodales, de visión, audio ni modo de razonamiento («thinking»); el backbone es `gemma3_text`, solo texto.
+- Multilingüismo: limitado al inglés según la model card.
 
 ## Casos de uso
-
-- Investigacion sobre ajuste supervisado en modelos pequenos: el modelo sirve como punto de comparacion reproducible para medir el efecto de `k=0/1/3` y full-FT frente a LoRA sobre GSM8K.
-- Evaluacion de formatos estructurados: permite estudiar hasta que punto un modelo de 270 M aprende a emitir etiquetas `reasoning` y `answer` cerradas correctamente.
-- Prototipado educativo de tutoria matematica en ingles: puede integrarse en un cuaderno o demo local para mostrar cadenas de razonamiento sobre problemas aritmeticos sencillos.
-- Pruebas de inferencia en Apple Silicon: su tamano reducido permite validar pipelines en MPS con `bfloat16` sin GPU dedicada.
-- Generacion de datos sinteticos de razonamiento matematico: util para filtrar y ampliar conjuntos de entrenamiento con soluciones etiquetadas.
-- Benchmarking de cuantizacion y despliegue ligero: sirve para medir latencia y calidad de modelos de menos de 300 M en entornos de consumo.
-- Docencia sobre post-entrenamiento: el repositorio incluye logs y curvas de Trackio, utiles para explicar el flujo completo de SFT.
+- Evaluación de recetas de SFT: usar el checkpoint como referencia para comparar configuraciones de `train-k`, LR y empaquetado en GSM8K; el autor publica la configuración exacta y los logs.
+- Docencia y experimentación académica: un modelo de 268 M es entrenable en una sola GPU consumer y sirve para explicar el flujo Unsloth + TRL `SFTTrainer` de extremo a extremo.
+- Generación de respuestas con formato controlado: el campo `strict_tag` permite probar parsers de etiquetas `<answer>` en pipelines de evaluación de matemáticas.
+- Tests de regresión en pipelines de evaluación (Inspect AI): el autor usa el backend `hf/` en `bfloat16` con decodificación greedy (`eval-k=0`), lo que facilita reproducir curvas y comparar checkpoints.
+- Prototipado de asistentes de aritmética elemental en entornos sin GPU de gran memoria: el modelo cabe en VRAM muy reducida y puede servir como línea base de calidad antes de escalar a modelos mayores.
+- Investigación sobre límites de capacidad: un 270M con `pass@1` ≈ 0,10 es útil como cota inferior para estudiar el efecto del tamaño y de los datos en el razonamiento aritmético.
 
 ## Benchmarks y rendimiento
 
-Evaluacion en GSM8K test (`n=1319`, greedy, 3 semillas `{7, 42, 1234}`, `bfloat16` en MPS):
+| Benchmark | Metrica | Valor | Notas |
+|---|---|---|---|
+| GSM8K test (n = 1.319) | `pass@1` con `math-verify` | 0,0986 | Decodificación greedy, `bfloat16`, backend `hf/` de Inspect AI |
+| GSM8K test | `strict_tag` (`<answer>`) | 0,0129 | Formato estricto de etiqueta |
+| GSM8K test | Exact tags | 14,63 % | Porcentaje de etiquetas exactas |
+| GSM8K val | `eval_loss` | 0,5217 | Pérdida de validación |
 
-| Metrica | Resultado |
-|---|---|
-| Exact match estricto (dentro de `answer`) | 0,1064 ± 0,0063 |
-| Exact match flexible (cualquier numero) | 0,1066 ± 0,0064 |
-| Etiquetas correctas | no disponible |
-| `eval_loss` | 0,3053 |
-
-Comparativa dentro de la familia Gemma-3-270m-it del proyecto Mathy:
-
-| Modelo | Metodo | k | Estricto | Flexible |
-|---|---|---:|---:|---:|
-| `mathy-gemma-sft-k0` | Full-FT | 0 | 0,0660 | 0,0667 |
-| `mathy-gemma-sft-k1` (este) | Full-FT | 1 | 0,1064 | 0,1066 |
-| `mathy-gemma-sft-k3` | Full-FT | 3 | 0,0983 | 0,0983 |
-| `mathy-gemma-sft-lora-k0` | LoRA | 0 | 0,0462 | 0,0288 |
-| `mathy-gemma-sft-lora-k1` | LoRA | 1 | 0,1112 | 0,0662 |
-| `mathy-gemma-sft-lora-k3` | LoRA | 3 | 0,1001 | 0,0200 |
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, etc.) en la información disponible. Tampoco hay comparación con modelos similares en la model card.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: aproximadamente 0,5-0,6 GB en `bfloat16` (268 M de parametros), y menos de 0,3 GB en cuantizacion de 8 bits o 4 bits.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; tambien funciona en CPU y en Apple Silicon via MPS.
-- Cabe en GPU de consumo: si, en practicamente cualquier RTX o tarjeta integrada moderna, y en Macs con chip Apple.
-- Opciones de despliegue: `transformers` con `device_map="auto"`; no se documentan configuraciones para vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: no disponible. El autor advierte que la evaluacion debe hacerse en `bfloat16` sobre MPS porque `fp16` genera logits NaN en Gemma-3.
+- VRAM estimada para inferencia en `bfloat16`: en torno a 0,6-1 GB de pesos más memoria de activaciones; un presupuesto conservador de 1-2 GB cubre inferencia con contextos cortos.
+- GPU recomendadas: cualquier GPU con ≥ 4 GB puede ejecutar el modelo; en el rango profesional, A100, H100, L40S o RTX 4090 ofrecen amplio margen. El propio autor no documenta requisitos concretos.
+- Cabe en GPU consumer: sí, incluidas RTX 3060 6 GB, RTX 4060 y superiores; también es viable en CPU con cuantización.
+- Opciones de despliegue: al publicarse solo en safetensors, la vía directa es `transformers`; el resto de opciones (vLLM, llama.cpp, Ollama, TGI) no están documentadas por el autor y requerirían conversión previa.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | GSM8K estricto | Licencia | Disponibilidad |
-|---|---:|---|---:|---|---|
-| `mathy-gemma-sft-k1` | 268 M | no disponible | 0,1064 | Apache 2.0 | Hugging Face |
-| `mathy-smollm2-sft-k1` | no disponible (familia SmolLM2-360M) | no disponible | 0,1825 | no disponible | Hugging Face |
-| `mathy-gemma-sft-lora-k1` | 268 M | no disponible | 0,1112 | Apache 2.0 | Hugging Face |
-| `google/gemma-3-270m-it` (base) | 268 M | no disponible | no disponible | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `mathy-gemma-sft-k1` (este modelo) | 268 M | no disponible | GSM8K test `pass@1` = 0,0986 | Apache 2.0 | Hugging Face |
+| `google/gemma-3-270m-it` (base) | 268 M | no disponible | no disponible | Gemma Terms (no Apache 2.0) | Hugging Face |
+| Alternativas de 270M para matemáticas | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-El modelo de la familia SmolLM2 obtiene mejores resultados en GSM8K que el ajuste sobre Gemma-3-270m-it, aunque la model card no detalla la configuracion completa de esa comparacion.
+La única comparación defendible es con su propio modelo base: este checkpoint es una especialización sobre `google/gemma-3-270m-it`, pero la model card no incluye el rendimiento del base en GSM8K, por lo que no se puede cuantificar la mejora.
 
 ## Limitaciones y advertencias
-
-- Exactitud muy baja en GSM8K (en torno al 10 %), insuficiente para uso en produccion como resolutor matematico.
-- El modelo solo esta entrenado y evaluado en ingles; no hay evidencia de comportamiento en castellano.
-- Riesgo alto de alucinacion en problemas fuera de la distribucion de GSM8K, dado el tamano reducido y el ajuste especifico.
-- La evaluacion se realizo en MPS con `bfloat16`; usar `fp16` produce NaN en Gemma-3, lo que limita el despliegue en algunas GPUs.
-- No se documentan resultados de etiquetas correctas ni de sesgos; la informacion disponible es escasa.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base Gemma 3 tiene sus propios terminos que conviene revisar antes de redistribuir.
-- No se ofrecen pesos cuantizados ni integracion con motores de inferencia de alto rendimiento.
+- Rendimiento bajo en GSM8K: `pass@1` = 0,0986 significa que aproximadamente 9 de cada 10 problemas quedan sin respuesta correcta según `math-verify`.
+- Formato estricto muy frágil: solo el 1,29 % de las salidas cumple el `strict_tag` (`<answer>`), lo que complica el uso en pipelines que dependan de un formato exacto.
+- Riesgo de alucinación elevado: al ser un modelo de 268 M, el razonamiento aritmético y la coherencia en enunciados largos son limitados; conviene no usarlo en producción sin verificación externa.
+- Idiomas: el autor declara únicamente inglés; el rendimiento en castellano no está evaluado ni documentado.
+- Licencia: el modelo se publica como Apache 2.0, pero hereda la procedencia de `gemma-3-270m-it`; conviene comprobar las condiciones de Gemma Terms antes de un uso comercial.
+- Ambigüedad en el método de ajuste: la model card indica full-FT y, a la vez, «`LoRA r=16, alpha=128` (if LoRA)», por lo que no queda claro si el checkpoint publicado está fusionado o si se trata de LoRA.
+- Single-turn: el entrenamiento está orientado a una sola interacción; riesgos de degradación en conversaciones multi-turno.
+- Repositorio recién creado (0 descargas, 0 likes en la fecha de los metadatos): no hay evidencia de comunidad, validación independiente ni mantenimiento continuado.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/YuvrajSingh9886/mathy-gemma-sft-k1
 - Modelo base: https://huggingface.co/google/gemma-3-270m-it
-- Dataset GSM8K: https://huggingface.co/datasets/openai/gsm8k
-- Dataset y logs del proyecto Mathy: https://huggingface.co/datasets/YuvrajSingh9886/Mathy
-- Graficas Trackio: https://huggingface.co/datasets/YuvrajSingh9886/Mathy/tree/main/trackio/mathy-gemma-sft
-- Coleccion Mathy: https://huggingface.co/collections/YuvrajSingh9886/mathy-6b1ffb436ee1c7bb16e4cfb1
-- Codigo y WORKLOG: https://github.com/YuvrajSingh-mist/Paper-Replications-and-Experiments/tree/smollm-gsm8k/Post-Training/math/posttrain
+- Dataset de entrenamiento: https://huggingface.co/datasets/openai/gsm8k
+- Logs del entrenamiento: https://huggingface.co/datasets/YuvrajSingh9886/Mathy/tree/main/sft/gemma-full-k1

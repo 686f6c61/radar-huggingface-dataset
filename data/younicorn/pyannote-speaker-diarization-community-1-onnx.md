@@ -1,98 +1,91 @@
 # Younicorn/pyannote-speaker-diarization-community-1-ONNX
 
 ## Resumen
+Repositorio de exportación a ONNX del pipeline `pyannote/speaker-diarization-community-1`, publicado por el usuario Younicorn. Incluye grafos ONNX de todos los componentes del pipeline de diarización de hablantes (detección de voz, cambio de hablante, modelo de embedding y decodificador combinado) en cinco precisiones: `fp32`, `fp16`, `int16`, `int8` y `q8`. El objetivo es permitir la ejecución del pipeline sin dependencias de PyTorch, directamente con ONNX Runtime en Python, C++, C#, WebGPU o WASM.
 
-Repositorio de grafos ONNX derivado de `pyannote/speaker-diarization-community-1`, el pipeline de diarizacion de hablantes (segmentacion de quien habla y cuando) en audio de pyannote. Lo publica el usuario Younicorn como conversion comunitaria cuantizada del modelo original, con todas las precisiones del pipeline en un unico repositorio de 0,2 GB bajo la ruta `onnx/{componente}_{precision}.onnx`.
+El pipeline original resuelve la segmentación de audio en turnos de habla anotados con etiquetas de hablante, una tarea previa y complementaria al reconocimiento automático del habla. Con un repositorio de 0,2 GB y pesos cuantizados de 6 a 32 MB por componente, el modelo está pensado para despliegues ligeros en CPU, en el navegador o en dispositivos con aceleración NPU. La precisión `int8` reduce el tamaño de 32 MB a 6 MB manteniendo una fidelidad de 0,991 (similitud coseno respecto al grafo `fp32`) y alcanza 37,2 ejecuciones por segundo en una CPU Intel i7-8700K.
 
-El valor pratico es la portabilidad: al ser grafos ONNX con pesos externos (`*.onnx_data`), cualquier runtime de ONNX Runtime (Python, C++, C#, transformers.js, WebGPU y WASM en navegador) puede cargarlos sin depender del stack de PyTorch ni de la libreria `pyannote-audio`. La precision de salida respecto al grafo float32 de referencia se mantiene en 0,991 de similitud coseno para fp16, int16 e int8, y 0,977 para q8.
-
-Es relevante ahora porque permite integrar diarizacion en aplicaciones cliente y edge (navegador, NPU, TensorRT) con un consumo de memoria de entre 28 MB y 413 MB segun la precision, y porque la precision int8 mide 37,2 ejecuciones por segundo en CPU sobre un Intel i7-8700K. La licencia es cc-by-4.0, la misma que el modelo base.
+El repositorio se actualizó el 31 de diciembre de 2026 y acumula 286 descargas. La licencia es CC-BY-4.0, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (pipeline de diarizacion de hablantes de pyannote exportado a ONNX; incluye componentes de segmentacion, VAD y deteccion de cambio de hablante) |
+| Arquitectura | Pipeline pyannote-audio (componentes de VAD, cambio de hablante, embedding y decodificador) exportado a grafos ONNX |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | fp32, fp16, int16 (A16W8), int8 (W8A8), q8 (int8 dinamico) |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | fp32, fp16, int16 (A16W8), int8 estatico (W8A8), q8 dinamico |
+| Idiomas soportados | no disponible (el pipeline es independiente del idioma del audio) |
 | Licencia | cc-by-4.0 |
 | Formato de pesos | ONNX con pesos externos (`*.onnx_data`) |
 
-Variantes y metricas medidas por el autor (RTX 4070 Ti de 12 GB con CUDA y Intel i7-8700K, ONNX Runtime 1.29):
-
-| Precision | Tamano | Ejecucion | Fidelidad al fp32 | Velocidad | Memoria |
-|---|---|---|---|---|---|
-| fp32 | 32 MB | GPU, CPU, WebGPU, WASM | referencia | 8,3 runs/s (GPU) | 413 MB |
-| fp16 | 16 MB | GPU, CPU, WebGPU, WASM | 0,991 | 6,8 runs/s (GPU) | 363 MB |
-| int16 | 13 MB | NPU, CPU, WebNN, WASM | 0,991 | no disponible | no disponible |
-| int8 | 6 MB | NPU, TensorRT, CPU, WebNN, WASM | 0,991 | 37,2 runs/s (CPU) | 28 MB |
-| q8 | 8 MB | CPU, WASM | 0,977 | 0,6 runs/s | 121 MB |
-
 ## Arquitectura y entrenamiento
+El repositorio no reentrena el modelo: exporta a ONNX los componentes de `pyannote/speaker-diarization-community-1`, un pipeline que combina detección de actividad de voz, detección de cambio de hablante, un modelo de embedding de hablante y un decodificador que agrupa los segmentos en hablantes. Cada componente se ofrece como grafo independiente en `onnx/{componente}_{precisión}.onnx`, con los pesos externos en ficheros `*.onnx_data` adyacentes.
 
-No hay informacion en el repositorio sobre la arquitectura interna, los datos de entrenamiento ni el procedimiento de entrenamiento del modelo base; el autor solo declara que se trata de una exportacion a ONNX de `pyannote/speaker-diarization-community-1`. El pipeline incluye componentes de segmentacion de hablante, deteccion de actividad de voz (VAD), deteccion de cambio de hablante y un `embedding_model` para caracterizar a cada hablante, segun las etiquetas y las notas del repositorio.
-
-La innovacion relevante de este repositorio es la cuantizacion: variantes que perdian calidad o no aportaban mejora fueron eliminadas y no se listan. El grafo float32, referencia a partir de la cual se generan las demas precisiones, se publica tambien. La fidelidad declarada se mide como similitud coseno de las salidas frente al float32 con entradas reales.
+La cuantización se validó con ONNX Runtime 1.29 sobre una NVIDIA RTX 4070 Ti (12 GB) con CUDA y una Intel i7-8700K. Las variantes que perdían calidad o no aportaban ganancia fueron eliminadas y no se listan. La precisión `int8` es estática (W8A8); `int16` usa activaciones int16 con pesos int8 (A16W8); `q8` es int8 dinámico. El componente `embedding_model` no está disponible en `int8`, por lo que debe tomarse la versión `fp16`. No se proporcionan datos sobre tokens de entrenamiento, composición del dataset ni fases de RLHF/DPO.
 
 ## Capacidades
-
-- Diarizacion de hablantes: identifica quien habla y cuando a partir de audio.
-- Deteccion de actividad de voz (VAD).
-- Deteccion de cambio de hablante (speaker-change detection).
-- Segmentacion de audio en turnos de habla.
-- Extraccion de embeddings de hablante mediante el componente `embedding_model` (disponible en fp32, fp16, int16 y q8; no en int8).
-- Ejecucion multiplataforma mediante ONNX Runtime: Python, C++, C#, transformers.js, WebGPU y WASM.
-- Soporte de entrada de audio para pipelines de reconocimiento automatico del habla (pipeline declarado: `automatic-speech-recognition`).
-- Capacidades multilingues, tool calling y agentes: no disponibles.
+- Diarización de hablantes: segmenta audio en turnos de habla etiquetados por hablante.
+- Detección de actividad de voz (VAD).
+- Detección de cambio de hablante.
+- Generación de embeddings de hablante (salvo en la precisión `int8`, donde debe usarse `fp16`).
+- Ejecución mediante ONNX Runtime en Python, C++, C# y transformers.js.
+- Ejecución en navegador con onnxruntime-web 1.30 o posterior mediante WebGPU y WASM.
+- Ejecución en NPU con las precisiones `int16` e `int8` (WebNN en el segundo caso).
+- Salida de alta fidelidad respecto al grafo `fp32`: 0,991 para `fp16`, `int16` e `int8`; 0,992 para `q8`.
+- No se documentan capacidades de tool calling, agentes, modo de razonamiento ni multilingüismo explícito.
 
 ## Casos de uso
-
-- Transcripcion de reuniones con atribucion de hablante: el pipeline asigna turnos a cada participante antes de pasar el audio por un ASR, de modo que la transcripcion final queda etiquetada por hablante.
-- Diarizacion en el navegador: con `onnxruntime-web` 1.30 o superior y el proveedor WebGPU (o WASM), se puede ejecutar `fp16` en cliente sin backend, util para procesar audio en local y evitar subir grabaciones a un servidor.
-- Procesado de llamadas de atencion al cliente: la deteccion de cambio de hablante y el VAD permiten separar agente y cliente en grabaciones, lo que facilita el analisis de calidad y el calculo de tiempos de intervencion.
-- Analisis forense y de medios: segmentar entrevistas, ruedas de prensa o grabaciones judiciales para saber cuantas personas hablan y en que intervalos.
-- Despliegue en edge o NPU: las variantes `int16` y `int8` estan pensadas para NPU, WebNN y TensorRT, lo que permite integrar diarizacion en dispositivos con presupuesto de memoria reducido (28 MB en int8 a carga ligera).
-- Servicio de alto rendimiento en CPU: la variante `int8` con 37,2 runs/s en i7-8700K sirve para procesar lotes de grabaciones en infraestructura sin GPU.
-- Etiquetado de datasets de voz: generar anotaciones de hablante para corpus de audio antes de entrenar modelos de reconocimiento del habla o de separacion de fuentes.
+- Transcripción con etiquetas de hablante en reuniones: ejecutar el pipeline ONNX antes de un ASR para asignar cada segmento a un hablante y construir actas con intervenciones separadas.
+- Atención al cliente en servidores sin GPU: la variante `int8` ocupa 6 MB y procesa 37,2 ejecuciones por segundo en una CPU i7-8700K, adecuada para diarizar llamadas grabadas en lotes.
+- Diarización en el navegador: con onnxruntime-web 1.30 y el proveedor WebGPU se puede procesar audio localmente sin enviar grabaciones a un servidor, útil en aplicaciones de privacidad.
+- Investigación en ciencias sociales: separar intervenciones de entrevistas o grupos focales en equipos de sobremesa con una RTX 4070 Ti (8,3 ejecuciones por segundo en `fp32`).
+- Integración en pipelines C++ o C#: los grafos ONNX con pesos externos se cargan directamente en aplicaciones de escritorio sin dependencia de PyTorch.
+- Despliegue en dispositivos con NPU: las precisiones `int16` e `int8` están orientadas a NPU y WebNN, lo que permite diarización en hardware de bajo consumo.
+- Anonimización de grabaciones: etiquetar y separar voces antes de aplicar redacción o seudonimización en flujos de cumplimiento.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks en la información disponible. La model card solo aporta métricas de fidelidad y velocidad de las cuantizaciones respecto al grafo `fp32`:
 
-No se han publicado resultados de benchmarks clasicos (DER, MMLU, HumanEval, GSM8K) en la informacion disponible. El autor solo publica metricas de fidelidad frente al grafo float32 y de velocidad/memoria por precision, recogidas en la tabla de especificaciones.
+| Precision | Tamano | Ejecucion | Fidelidad (coseno vs fp32) | Velocidad | Memoria |
+|---|---|---|---|---|---|
+| `fp32` | 32 MB | GPU, CPU, WebGPU, WASM | referencia | 8,3 ejecuciones/s (GPU) | 413 MB |
+| `fp16` | 16 MB | GPU, CPU, WebGPU, WASM | 0,991 | 6,8 ejecuciones/s (GPU) | 363 MB |
+| `int16` | 13 MB | NPU, CPU, WebNN, WASM | 0,991 | no medido | no medido |
+| `int8` | 6 MB | NPU, TensorRT, CPU, WebNN, WASM | 0,991 | 37,2 ejecuciones/s (CPU) | 28 MB |
+| `q8` | 8 MB | CPU, WASM | 0,992 | 3,6 ejecuciones/s | 108 MB |
+
+Una ejecución corresponde a una llamada de todos los componentes del pipeline sobre entradas grabadas. Las mediciones se realizaron con ONNX Runtime 1.29 en una RTX 4070 Ti con CUDA y una Intel i7-8700K.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: muy reducida. La memoria del proceso a carga ligera va de 28 MB (int8) a 413 MB (fp32), segun el autor. Estas cifras corresponden a una carga ligera; lotes mayores o el pool de memoria por defecto de ONNX Runtime consumen mas.
-- GPU recomendadas: el autor midio con una NVIDIA RTX 4070 Ti de 12 GB; para CUDA se usan `fp32` y `fp16`. Cabe en cualquier GPU consumer moderna con soporte CUDA, ya que el modelo base no requiere apenas VRAM.
-- Cabe en consumer GPU: si, en cualquier GPU con CUDA; tambien en CPU y en navegador via WebGPU o WASM.
-- Opciones de despliegue: ONNX Runtime (Python, C++, C#), transformers.js, onnxruntime-web 1.30 o superior (WebGPU y WASM), TensorRT (variante int8), NPU y WebNN (int16 e int8).
-- Latencia y throughput: 8,3 runs/s en GPU con fp32 (una ejecucion equivale a una llamada de todos los componentes sobre una entrada grabada); 37,2 runs/s en CPU con int8; 0,6 runs/s con q8; 6,8 runs/s en GPU con fp16.
-- Nota de compatibilidad: la importacion `onnxruntime-web/webgpu` (1.30 o superior) con `executionProviders: ["webgpu"]` es necesaria para usar el proveedor WebGPU propio; la importacion `onnxruntime-web` clasica mantiene un proveedor WebGPU antiguo que produce salidas incorrectas en algunos grafos `fp16`.
+- VRAM estimada: el grafo `fp32` consume 413 MB de memoria de proceso en carga ligera; `fp16`, 363 MB; `q8`, 108 MB; `int8`, 28 MB. Un lote mayor o el pool de memoria por defecto de ONNX Runtime incrementan el consumo.
+- GPU recomendadas: RTX 4070 Ti (12 GB) como referencia de medición con CUDA; cualquier GPU con soporte CUDA válido para ONNX Runtime.
+- Cabe en GPU de consumo: sí, con RTX 4070 Ti se midieron 8,3 ejecuciones/s en `fp32` y 6,8 en `fp16`. No se han publicado mediciones para GPUs de gama inferior.
+- Ejecución en CPU: `int8` alcanza 37,2 ejecuciones/s y `q8` 3,6 ejecuciones/s en una Intel i7-8700K.
+- Opciones de despliegue: ONNX Runtime en Python, C++ y C#; onnxruntime-web 1.30 o posterior con `executionProviders: ["webgpu"]` para WebGPU; WASM para navegador; TensorRT mediante la variante `int8`; WebNN para NPU con `int16` e `int8`.
+- Latencia y throughput: los valores por segundo indicados corresponden a una ejecución completa del pipeline (todos los componentes) sobre entradas grabadas; no se detalla la duración de dichas entradas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Formato | Precisiones | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Younicorn/pyannote-speaker-diarization-community-1-ONNX | ONNX | fp32, fp16, int16, int8, q8 | cc-by-4.0 | Hugging Face, 214 descargas |
-| pyannote/speaker-diarization-community-1 | no disponible | no disponible | cc-by-4.0 | Hugging Face (modelo base) |
-| Otras diarizaciones ONNX de pyannote | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|
+| Younicorn/pyannote-speaker-diarization-community-1-ONNX | no disponible | no disponible | cc-by-4.0 | ONNX (fp32, fp16, int16, int8, q8) | Hugging Face, 286 descargas |
+| pyannote/speaker-diarization-community-1 | no disponible | no disponible | cc-by-4.0 | PyTorch (modelo base) | Hugging Face |
+| Otras alternativas de diarización | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento ni de tamanos de los modelos comparables en la informacion proporcionada, por lo que no se puede establecer una comparativa cuantitativa.
+El repositorio es una exportación del modelo base, por lo que comparte su licencia y sus capacidades, y añade la portabilidad a ONNX Runtime y el conjunto de cuantizaciones. No se dispone en la información proporcionada de resultados comparativos frente a otros pipelines de diarización.
 
 ## Limitaciones y advertencias
-
-- Fidelidad inferior en `q8` (0,977) que en `fp16`, `int16` e `int8` (0,991), y velocidad mucho menor en q8 (0,6 runs/s).
-- La variante `int8` no incluye el `embedding_model`; el autor recomienda usar el `fp16` para ese componente.
-- Las cifras de memoria son de carga ligera; lotes grandes o el pool de memoria por defecto de ONNX Runtime consumen mas.
-- No hay datos publicados sobre sesgos, idiomas soportados ni tasa de error (DER) del pipeline en este repositorio.
-- La cobertura del modelo base (casos con solapamiento de voz, ruido, cambio de hablante demasiado rapido) no se documenta en la informacion disponible.
-- La licencia cc-by-4.0 obliga a atribuir la autoria de pyannote en usos derivados.
-- No usar el proveedor WebGPU antiguo de `onnxruntime-web` con grafos `fp16`: puede producir salidas incorrectas.
-- Los grafos usan pesos externos (`*.onnx_data`), por lo que hay que distribuir ambos ficheros juntos.
+- La fidelidad de las cuantizaciones no es exacta: 0,991 en `fp16`, `int16` e `int8`, y 0,992 en `q8`, medidas como similitud coseno sobre entradas reales frente al grafo `fp32`.
+- El componente `embedding_model` no existe en `int8`; debe combinarse con la variante `fp16`, lo que incrementa el tamaño total del despliegue.
+- Con el import `onnxruntime-web` clásico, el proveedor WebGPU antiguo puede producir salidas erróneas en algunos grafos `fp16`; es necesario importar `onnxruntime-web/webgpu` con la versión 1.30 o posterior.
+- El repositorio no documenta idiomas soportados ni sesgos conocidos del modelo base.
+- Riesgo de alucinación: no aplica como tal al ser un pipeline de segmentación, pero los errores de asignación de hablante en audio solapado o con ruido no están cuantificados en la información disponible.
+- La licencia CC-BY-4.0 permite uso comercial con atribución; debe conservarse la atribución tanto al repositorio exportado como al modelo base `pyannote/speaker-diarization-community-1`.
+- La memoria de proceso medida corresponde a carga ligera; en producción con lotes grandes o pools por defecto de ONNX Runtime el consumo será mayor.
+- No se han publicado mediciones de rendimiento para `int16` ni comparativas de calidad de diarización (tasa de error de hablante) frente a otros sistemas.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/Younicorn/pyannote-speaker-diarization-community-1-ONNX
+- Repositorio Hugging Face: https://huggingface.co/Younicorn/pyannote-speaker-diarization-community-1-ONNX
 - Modelo base: https://huggingface.co/pyannote/speaker-diarization-community-1

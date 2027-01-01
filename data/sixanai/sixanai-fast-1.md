@@ -2,93 +2,92 @@
 
 ## Resumen
 
-SixanAI Fast 1 es un modelo de lenguaje instruido de latencia ultrabaja desarrollado por SixanAI mediante ajuste fino de Gemma 4 E2B (en su variante cuantizada y optimizada por Unsloth). El objetivo declarado por el autor es ofrecer una inferencia de alta velocidad, flujos conversacionales rápidos y una adherencia robusta a instrucciones, manteniendo un pie de despliegue pequeño gracias a los formatos cuantizados.
+SixanAI Fast 1 es un modelo de lenguaje instructivo de latencia ultrabaja desarrollado por SixanAI, afinado a partir de `unsloth/gemma-4-E2B-it-unsloth-bnb-4bit` (la variante instructiva cuantizada en 4 bits de Gemma 4 E2B de Google). El objetivo declarado es ofrecer inferencia de alta velocidad para flujos conversacionales rápidos y un cumplimiento robusto de instrucciones. Se distribuye en `transformers` (safetensors, 10,2 GB) y en GGUF cuantizado en 4 bits (3,43 GB), además de un proyector multimodal F16 para visión y audio.
 
-El modelo se distribuye en dos formatos principales: pesos completos en safetensors (10,2 GB) para Hugging Face Transformers y una cuantización GGUF de 4 bits (3,43 GB) lista para inferencia local en CPU o GPU, además de un proyector multimodal en F16 (986 MB) y un `Modelfile` para Ollama. La ficha de model card lo marca explícitamente como obsoleto y sustituido por SixanAI Fast 1.1, que mejora IFEval y WinoGrande y corrige la compatibilidad del tokenizador con vLLM.
+El modelo está marcado como **archivado y reemplazado** por SixanAI Fast 1.1, que según la model card mejora IFEval (+6,84 % en prompt strict, +5,88 % en inst strict) y WinoGrande (+0,71 %) mediante fusión lineal con `alpha = 0.85`, y corrige la compatibilidad del tokenizador con vLLM. Se mantiene público por compatibilidad hacia atrás. Licencia Apache 2.0 y soporte multilingüe.
 
-Su relevancia actual es limitada por ese estado de deprecación: sigue público por archivo y compatibilidad hacia atrás, pero cualquier despliegue nuevo debería evaluar la versión 1.1. Resulta útil como referencia de un flujo de ajuste fino rápido con Unsloth y de empaquetado dual transformers/GGUF con proyector multimodal.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer derivado de Gemma 4 E2B (etiqueta `gemma4`), ajustado sobre la variante `unsloth/gemma-4-E2B-it-unsloth-bnb-4bit` |
-| Parametros totales | no disponible (el recuento de parametros del repo esta sin verificar) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits (bnb-4bit en el modelo base; GGUF `Q4_K_M` de 3,43 GB, cuantizaciones estaticas e imatrix de la comunidad) |
-| Idiomas soportados | multilingue (etiqueta `multilingual`, sin lista detallada) |
+| Arquitectura | Transformer derivado de Gemma 4 E2B (no disponible el detalle interno) |
+| Parámetros totales | No disponible |
+| Parámetros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | 4 bits (BNB en la variante base; GGUF Q4_K_M incluida; cuantizaciones comunitarias estáticas e imatrix) |
+| Idiomas soportados | Multilingüe (lista de idiomas no disponible) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`model.safetensors`, 10,2 GB), GGUF (`Q4_K_M`, 3,43 GB), proyector multimodal GGUF F16 (`mmproj`, 986 MB), `Modelfile` para Ollama |
+| Formato de pesos | safetensors, GGUF (incluye `mmproj` F16 para multimodal) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de detalles publicados sobre la arquitectura interna mas alla de su derivacion de Gemma 4 E2B, una familia multimodal etiquetada como `image-text-to-text` en el repositorio. El pipeline declarado para el modelo es `text-generation`, aunque se incluye proyector multimodal en F16 y cuantizaciones comunitarias que incorporan vision y audio (`mmproj`), lo que indica que la base conserva capacidad multimodal.
+El modelo parte de Gemma 4 E2B en su versión instructiva cuantizada en 4 bits de Unsloth y se ha afinado con instrucciones usando Unsloth (el autor afirma un entrenamiento 2x más rápido) y TRL. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se empleó RLHF o DPO. La model card no detalla innovaciones técnicas concretas de arquitectura.
 
-El entrenamiento consistio en un ajuste fino instruido realizado con Unsloth, que el autor describe como 2x mas rapido, sobre la variante bnb-4bit de Gemma 4 E2B-it. No se especifican numero de tokens de entrenamiento, composicion del dataset, ni el uso de tecnicas como RLHF o DPO. La version 1.1 mencionada como sucesora aplica un *linear merging* con `alpha = 0.85`, pero ese dato corresponde al modelo nuevo, no a Fast 1.
+Se ofrecen artefactos multimodales: un proyector F16 (`sixanai-fast1-F16-mmproj.gguf`, 986 MB) que habilita entrada de imagen y audio en inferencia local, además de cuantizaciones GGUF estáticas e imatrix publicadas por la comunidad (`mradermacher`).
 
 ## Capacidades
 
-- Generacion de texto conversacional e instruido, con la etiqueta `conversational`.
-- Soporte multilingue (etiqueta `multilingual`; no se detallan idiomas concretos).
-- Capacidad multimodal heredada del base `image-text-to-text`, con proyector `mmproj` F16 y cuantizaciones comunitarias que cubren vision y audio.
-- Inferencia de baja latencia, unico proposito declarado por el autor.
-- Compatibilidad con `text-generation-inference` y `endpoints_compatible`.
-- Uso mediante plantilla de chat (`apply_chat_template`) en Transformers y mediante `Modelfile` en Ollama.
-- Tool calling y function calling: no disponible (no se documenta soporte).
-- Modo *thinking* / razonamiento explicito: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Generación de texto conversacional e instrucciones en modo chat.
+- Cumplimiento de instrucciones evaluado con IFEval en la model card (valores comparativos frente a la versión 1.1, sin cifras absolutas).
+- Razonamiento de sentido común evaluado con WinoGrande.
+- Capacidades multimodales (imagen-texto-a-texto) mediante el proyector `mmproj` (incluye visión y audio según los quants comunitarios).
+- Soporte multilingüe declarado.
+- Compatibilidad con endpoints y con Text Generation Inference (tags del repositorio).
+- No se documenta tool calling, function calling ni uso agéntico en la información disponible.
 
 ## Casos de uso
 
-- Asistentes conversacionales de baja latencia: el modelo esta disenado para turnos rapidos; con la cuantizacion Q4_K_M de 3,43 GB puede servir respuestas en hilos de chat locales o en entornos con presupuesto de computo reducido.
-- Despliegue local en portatiles o estaciones sin GPU dedicada: la combinacion de GGUF Q4_K_M y `Modelfile` permite ejecucion en CPU con Ollama, algo adecuado para prototipado ligero y entornos de desarrollo sin servidor.
-- Clasificacion y generacion de texto en pipelines de Transformers ya existentes: al publicar `model.safetensors` y seguir la libreria `transformers`, se integra con `AutoModelForCausalLM` sin conversores adicionales.
-- Tareas de vision-lenguaje de caracter exploratorio: el proyector multimodal en F16 y las cuantizaciones comunitarias con `mmproj` permiten procesar entradas de imagen y audio, aunque para produccion conviene migrar a la version 1.1.
-- Experimentacion con ajuste fino rápido: al estar construido sobre Unsloth, sirve como base de partida para pruebas de fine-tuning con TRL en entornos con una sola GPU de gama media.
-- Compatibilidad retroactiva de integraciones: el repositorio se mantiene publico para clientes que dependen del identificador `SixanAI/SixanAI-Fast-1` o de su tokenizador previo a la correccion aplicada en la version 1.1.
+- **Chatbots de baja latencia:** el objetivo declarado es la inferencia ultrarrápida, adecuado para interfaces conversacionales donde el tiempo de respuesta condiciona la experiencia.
+- **Asistentes embebidos en local:** el GGUF Q4_K_M (3,43 GB) permite ejecutar el modelo en equipos con GPU de consumo mediante Ollama con el `Modelfile` incluido.
+- **Aplicaciones con entrada de imagen:** el proyector F16 y las cuantizaciones con `mmproj` permiten flujos de image-text-to-text en local, como descripción o respuesta sobre imágenes.
+- **Procesamiento de audio asistido:** el soporte de audio en los quants comunitarios habilita transcripción o respuesta a entradas de audio en pipelines locales.
+- **Generación rápida de respuestas multilingües:** para tareas de texto conversational en varios idiomas donde prima el throughput.
+- **Migración desde el modelo base:** utilizable como sustituto directo de `gemma-4-E2B-it` cuantizado con la misma API de `transformers` y un pipeline de chat.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible para SixanAI Fast 1. La model card solo cita mejoras relativas de la version sucesora: IFEval (+6,84 % prompt strict, +5,88 % inst strict) y WinoGrande (+0,71 %) mediante *linear merging* con `alpha = 0.85`. No se ofrecen puntuaciones absolutas ni comparaciones con otros modelos.
+La model card no publica resultados absolutos de benchmarks; únicamente referencias comparativas con la versión 1.1:
+
+| Benchmark | SixanAI Fast 1.1 vs Fast 1 |
+|---|---|
+| IFEval (prompt strict) | +6,84 % |
+| IFEval (inst strict) | +5,88 % |
+| WinoGrande | +0,71 % |
+
+No se han publicado resultados de benchmarks en la información disponible más allá de esta comparativa.
 
 ## Requisitos de hardware
 
-- Inferencia con pesos completos en bfloat16: el `model.safetensors` ocupa 10,2 GB, por lo que se requiere VRAM suficiente para los pesos mas la cache KV; no se publica el numero de capas ni la longitud de contexto para una estimacion exacta.
-- Inferencia con GGUF Q4_K_M (3,43 GB): cabe en GPUs de consumo como RTX 3060 12 GB, RTX 4060 Ti 16 GB o RTX 4070, y tambien en CPU con memoria RAM suficiente.
-- Vision-lenguaje: requiere ademas el proyector `sixanai-fast1-F16-mmproj.gguf` (986 MB), lo que suma alrededor de 4,4 GB en el caso de la cuantizacion Q4_K_M.
-- Cuantizaciones comunitarias: `mradermacher/SixanAI-Fast-1-GGUF` (estaticas) y `mradermacher/SixanAI-Fast-1-i1-GGUF` (ponderadas/imatrix, mayor precision a pequeno tamano).
-- Opciones de despliegue documentadas: Hugging Face Transformers, Ollama (con `Modelfile` incluido), `text-generation-inference` y endpoints compatibles. vLLM presenta un problema de compatibilidad de tokenizador que solo se corrige en la version 1.1.
-- Latencia y throughput: no disponibles; el autor solo califica el modelo como de latencia ultrabaja y alto throughput, sin cifras.
+- Pesos completos en safetensors: 10,2 GB, requieren GPU con al menos ~16-24 GB de VRAM en bfloat16 con `device_map="auto"`.
+- GGUF Q4_K_M: 3,43 GB, ejecutable en CPU y en GPUs de consumo de 6-8 GB de VRAM.
+- Proyector multimodal F16: 986 MB adicionales si se usa visión o audio.
+- Opciones de despliegue: `transformers`, Ollama (con `Modelfile`), llama.cpp (vía GGUF), Text Generation Inference (etiqueta del repo) y vLLM (la 1.1 corrige compatibilidad de tokenizador).
+- Latencia y throughput estimados: no disponibles en la información.
 
 ## Comparativa con modelos similares
 
-| Modelo | Base | Parametros | Contexto | Licencia | Estado | Observaciones |
-|---|---|---|---|---|---|---|
-| SixanAI/SixanAI-Fast-1 | Gemma 4 E2B (bnb-4bit) | no disponible | no disponible | Apache 2.0 | Obsoleto, sustituido por 1.1 | Pesos safetensors 10,2 GB y GGUF Q4_K_M 3,43 GB; metricas absolutas no publicadas |
-| SixanAI/SixanAI-Fast-1.1 | Gemma 4 E2B | no disponible | no disponible | Apache 2.0 | Activo | Mejora IFEval (+6,84 % prompt strict, +5,88 % inst strict) y WinoGrande (+0,71 %) con linear merging `alpha = 0.85`; corrige tokenizador de vLLM |
-| SixanAI/SixanAI-Fast-1.1-CODE | Gemma 4 E2B | no disponible | no disponible | Apache 2.0 | Activo | Variante especializada en programacion, depuracion, SQL y explicaciones tecnicas; sustituye a `SixanAI-Fast-1-CODE` |
-| unsloth/gemma-4-E2B-it-unsloth-bnb-4bit | Gemma 4 E2B | no disponible | no disponible | Apache 2.0 | Base de partida | Modelo base cuantizado a 4 bits sobre el que se ajusta SixanAI Fast 1 |
+| Modelo | Parámetros | Contexto | Licencia | Estado |
+|---|---|---|---|---|
+| SixanAI Fast 1 | no disponible | no disponible | Apache 2.0 | Archivado (reemplazado por 1.1) |
+| SixanAI Fast 1.1 | no disponible | no disponible | no disponible | Activo, mejor sensor en IFEval y WinoGrande |
+| SixanAI Fast 1.2-CODE | no disponible | no disponible | no disponible | Especializado en código, SQL y depuración |
+| Gemma 4 E2B (base) | no disponible | no disponible | Apache 2.0 | Modelo original de Google |
 
 ## Limitaciones y advertencias
 
-- Modelo obsoleto: la propia model card lo marca como archivado y sustituido por SixanAI Fast 1.1; se conserva por compatibilidad hacia atras.
-- Problema de compatibilidad con vLLM en el tokenizador, corregido solo en la version 1.1; desplegar Fast 1 en vLLM puede requerir ajustes manuales.
-- Ausencia de datos de rendimiento: no hay benchmarks absolutos, numero de parametros verificado, longitud de contexto ni tamanos de entrenamiento publicados, lo que impide evaluar su calidad con rigor.
-- Riesgo de alucinacion: no se documentan evaluaciones de fidelidad ni tasas de alucinacion; al ser un ajuste fino sobre un modelo pequeno y cuantizado a 4 bits, debe validarse en tareas sensibles.
-- Idioma: la etiqueta es generica (`multilingual`), sin lista de idiomas ni evaluaciones por idioma; no hay garantia de calidad en castellano.
-- Sesgos: no se publican analisis de sesgos; hereda los del modelo base de Google.
-- Cuantizacion: el modelo base ya esta cuantizado a bnb-4bit y la distribucion principal en GGUF es Q4_K_M, por lo que la degradacion respecto al modelo de referencia no esta cuantificada.
-- Licencia: Apache 2.0 permite uso comercial, pero el autor pide revisar `TERMS.md` (guia de uso responsable) y el archivo `NOTICE` de atribucion a Google LLC.
-- Nombre e identidad: el repositorio incluye `NOTICE` y `TERMS.md`; cualquier redistribucion debe mantener la atribucion al modelo base.
+- Estado archivado: el propio autor recomienda usar SixanAI/SixanAI-Fast-1.1, que corrige problemas de tokenizador con vLLM y mejora IFEval y WinoGrande.
+- No se documentan tasas de alucinación ni sesgos conocidos; el modelo es un fine-tune de instrucciones sobre una base cuantizada en 4 bits de Google, por lo que hereda sus posibles sesgos.
+- No se proporciona longitud de contexto, número de parámetros ni composición del entrenamiento, lo que dificulta evaluar su idoneidad para tareas de contexto largo.
+- Licencia Apache 2.0 permite uso comercial, pero debe revisarse el archivo TERMS.md del autor y la atribución a Google LLC.
+- No hay datos publicados de throughput, latencia ni resultados absolutos en benchmarks estándar (MMLU, HumanEval, GSM8K, etc.).
+- El soporte multimodal depende del proyector y de cuantizaciones comunitarias, no incluido en los pesos `safetensors` principales.
 
 ## Enlaces
 
-- Repositorio principal: https://huggingface.co/SixanAI/SixanAI-Fast-1
-- Version sucesora: https://huggingface.co/SixanAI/SixanAI-Fast-1.1
-- Variante de codigo: https://huggingface.co/SixanAI/SixanAI-Fast-1.1-CODE
+- Modelo en Hugging Face: https://huggingface.co/SixanAI/SixanAI-Fast-1
+- Versión sucesora: https://huggingface.co/SixanAI/SixanAI-Fast-1.1
+- Modelo especializado en código: https://huggingface.co/SixanAI/SixanAI-Fast-1.2-CODE
+- Cuantizaciones GGUF comunitarias: https://huggingface.co/mradermacher/SixanAI-Fast-1-GGUF
+- Cuantizaciones imatrix comunitarias: https://huggingface.co/mradermacher/SixanAI-Fast-1-i1-GGUF
+- Unsloth (usado para el afinado): https://github.com/unslothai/unsloth
 - Modelo base: https://huggingface.co/unsloth/gemma-4-E2B-it-unsloth-bnb-4bit
-- Cuantizaciones GGUF estaticas: https://huggingface.co/mradermacher/SixanAI-Fast-1-GGUF
-- Cuantizaciones GGUF imatrix: https://huggingface.co/mradermacher/SixanAI-Fast-1-i1-GGUF
-- Unsloth: https://github.com/unslothai/unsloth
-- Archivos de licencia y atribucion: `LICENSE`, `TERMS.md` y `NOTICE` en el repositorio de Hugging Face

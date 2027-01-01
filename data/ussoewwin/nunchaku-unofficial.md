@@ -2,97 +2,93 @@
 
 ## Resumen
 
-Nunchaku-Unofficial es un repositorio de paquetes wheel precompilados (`nunchaku`) para Windows y Linux, mantenido como fork no oficial de `nunchux-ai/nunchaku` por el usuario @ussoewwin. No se trata de un modelo de lenguaje con pesos entrenados, sino de una librería de inferencia con extensiones CUDA que compila kernels optimizados (entre ellos AWQ) para acelerar modelos de difusión y redes neuronales en entornos de ComfyUI.
+Nunchaku-Unofficial es un repositorio de paquetes wheel precompilados de la librería Nunchaku, mantenido por el usuario ussoewwin como fork no oficial del proyecto original nunchux-ai/nunchaku. No se trata de un modelo de inteligencia artificial con pesos propios, sino de una distribución de software que compila kernels CUDA optimizados para inferencia cuantizada en GPUs NVIDIA, orientada al ecosistema ComfyUI.
 
-El motivo del fork es la inactividad del proyecto original: la última release oficial fue la v1.2.0 (2026-01-12) y su desarrollo no parece que vaya a retomarse. Para mantener compatibilidad con el ecosistema actual de ComfyUI (PyTorch 2.16.0, CUDA 13.5, Python 3.13 y 3.14, diffusers recientes), este fork continúa el desarrollo y publica ruedas binarias con cada release.
+El fork surge porque el repositorio original lleva casi un año sin actualizarse (última versión v1.2.0, enero de 2026) y su desarrollo parece abandonado. Este fork mantiene la compatibilidad con las versiones más recientes de PyTorch, CUDA, diffusers, Python y ComfyUI, publicando wheels precompilados con cada release. La versión actual, v1.3.1.post2 (29 de diciembre de 2026), corrige errores de la revisión de issues upstream y está dirigida exclusivamente a Python 3.13 o superior y PyTorch 2.16.0+cu135.
 
-Es relevante ahora porque la versión v1.3.1.post1 (2026-12-27) incorpora kernels compilados para 8 generaciones de GPU (sm_75 a sm_121a), cubriendo desde RTX 20xx hasta B200 y RTX 50xx, y porque el proyecto upstream no ofrece builds compatibles con las versiones actuales de PyTorch y Python. El tamaño total del repositorio es de 4,8 GB, correspondiente a las cuatro ruedas publicadas.
+El tamaño del repositorio es de 5.4 GB, correspondiente a los cuatro wheels publicados (Windows y Linux, Python 3.13 y 3.14) junto con archivos auxiliares. El autor declara explícitamente que este fork no está afiliado ni respaldado por el equipo oficial de Nunchaku, y que se fusionará de vuelta al proyecto original si este retoma su actividad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Libreria de inferencia con extension CUDA precompilada (no es un modelo neuronal con pesos) |
-| Parametros totales | No disponible (no aplica) |
-| Parametros activos | No disponible (no aplica) |
-| Longitud de contexto | No disponible (no aplica) |
-| Tipos de cuantizacion | AWQ (soporte de kernels); otros no disponibles |
-| Idiomas soportados | No disponible |
+| Arquitectura | No aplica (distribución de librería de kernels CUDA para cuantización de modelos) |
+| Parametros totales | No aplica (no se distribuyen pesos de modelo) |
+| Parametros activos | No aplica |
+| Longitud de contexto | No aplica |
+| Tipos de cuantizacion | INT4, AWQ (soporte verificado en GPU AWQ smoke test) |
+| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Ruedas wheel de Python (`.whl`); no distribuye pesos de modelo |
+| Formato de pesos | Wheels Python (`.whl`), no safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no contiene un modelo entrenado, sino artefactos binarios de compilación. Cada rueda incluye una extensión CUDA con kernels para 8 generaciones de GPU identificadas por SM: sm_75 (Turing), sm_80 (Ampere datacenter, A100), sm_86 (Ampere consumer, RTX 30xx), sm_89 (Ada, RTX 40xx), sm_90 (Hopper, H100), sm_100 (Blackwell datacenter, B200), sm_120a (Blackwell consumer, RTX 50xx) y sm_121a (Blackwell). La verificación se realizó con `cuobjdump --list-elf`, confirmando 25 entradas ELF por arquitectura, 200 en total.
+No se trata de un modelo de lenguaje, sino de una librería de software. Los wheels contienen extensiones CUDA compiladas con kernels para 8 generaciones de GPU (sm_75, sm_80, sm_86, sm_89, sm_90, sm_100, sm_120a y sm_121a), verificadas con `cuobjdump --list-elf` (25 entradas ELF por arquitectura, 200 en total). Cada wheel se compila para PyTorch 2.16.0+cu135, CUDA 13.5 y Python 3.13 o 3.14 en Windows amd64 y Linux x86_64.
 
-Las ruedas v1.3.1.post1 están construidas contra PyTorch 2.16.0+cu135 y CUDA 13.5, disponibles para Python 3.13 y 3.14 en Windows y Linux. El historial de builds incluye versiones previas sobre PyTorch 2.12.1+cu132, 2.13.0+cu132, 2.14.0+cu132 y 2.15.0+cu134. Cada rueda fue validada con 24 pruebas unitarias y una prueba de humo AWQ en GPU. No hay datos de entrenamiento ni proceso de ajuste porque no se trata de un modelo entrenado.
+El fork aplica un plan de actualización de la librería central documentado en `md/CORE_PYLIB_UPDATE_PLAN_2026-12-13.md`. La versión v1.3.1.post2 incorpora correcciones derivadas de la revisión de issues upstream: límites en `kernels::cast` (#963), interoperabilidad con tensores no contiguos (#938), gestión de errores en `rotary_emb` (#932), persistencia de `wtscale` (#862) y restricción INT4 para `sm_90` (#950). Cada wheel se ha validado con 24 pruebas unitarias y una prueba smoke de AWQ en GPU.
 
 ## Capacidades
 
-- Aceleración de inferencia de modelos de difusión y de modelos cuantizados en AWQ mediante kernels CUDA precompilados.
-- Compatibilidad con las versiones actuales de ComfyUI, PyTorch, CUDA, diffusers y Python.
-- Integración directa como librería Python (`pip install`) sin necesidad de compilar la extensión CUDA localmente.
-- Ejecución en 8 generaciones de GPU: Turing, Ampere, Ada, Hopper y Blackwell (datacenter y consumer).
-- Soporte específico para los entornos actuales: Python 3.13 y 3.14, PyTorch 2.16.0+cu135.
-- Tiradas de cuantización AWQ funcionales verificadas por prueba de humo.
-- No soporta generación de texto por sí mismo: su función es la aceleración de otras bibliotecas y modelos.
+- Aceleración de inferencia cuantizada a INT4/AWQ mediante kernels CUDA optimizados para GPUs NVIDIA.
+- Compatibilidad con las versiones más recientes de PyTorch 2.16.0+cu135 y CUDA 13.5.
+- Soporte para Python 3.13 y 3.14 en Windows y Linux.
+- Cobertura de 8 arquitecturas GPU: Turing (RTX 20xx), Ampere (A100, RTX 30xx), Ada (RTX 40xx), Hopper (H100), Blackwell datacenter (B200), Blackwell consumer (RTX 50xx) y sm_121a.
+- Integración orientada a ComfyUI y diffusers para cargar y ejecutar modelos de difusión cuantizados.
+- Publicación de checksums SHA-256 para cada wheel.
+- No soporta Python 3.12 ni versiones anteriores.
+- No soporta múltiples versiones de PyTorch simultáneamente: solo la última.
 
 ## Casos de uso
 
-- Despliegue de ComfyUI en entornos actualizados: instalar la rueda correspondiente al sistema operativo y versión de Python permite usar kernels optimizados sin compilar desde código fuente, lo que resulta adecuado cuando el proyecto original no ofrece builds compatibles con PyTorch 2.16.0.
-- Aceleración de pipelines de difusión cuantizados en AWQ: los kernels compilados para 8 generaciones permiten ejecutar modelos cuantizados en GPUs consumer (RTX 20xx, 30xx, 40xx y 50xx) y datacenter (A100, H100, B200) con la misma rueda.
-- Producción con requisitos de versión estrictos: al estar construida contra PyTorch 2.16.0+cu135, la rueda elimina el riesgo de desajuste de ABI y evita las compilaciones locales en CI/CD, reduciendo tiempos de despliegue.
-- Investigación sobre técnicas de cuantización AWQ: el fork sirve como base binaria verificada para probar kernels AWQ sobre distintas arquitecturas de GPU, con SHA-256 publicado para cada rueda.
-- Eliminación de parches en nodos de ComfyUI: el fork sostiene que sus correcciones residen en la librería y no en parches downstream, lo que simplifica el mantenimiento de instalaciones personalizadas de ComfyUI.
-- Contenedores Docker con versiones fijas: las ruedas permiten fijar versiones exactas en imágenes de contenedor para Python 3.13/3.14 y CUDA 13.5, lo que da reproducibilidad en despliegues.
-- Auditoría de seguridad en cadenas de suministro: cada rueda publica su hash SHA-256 y ha sido verificada con 24 pruebas unitarias, lo que facilitaría la validación en pipelines con controles de integridad.
+- Ejecutar modelos de difusión cuantizados en ComfyUI sobre Windows con RTX 40xx o RTX 50xx, usando los kernels Ada/Blackwell incluidos en el wheel para reducir huella de VRAM sin degradar la calidad.
+- Despliegue en servidores Linux con H100 o B200 para pipelines de generación de imagen de alta concurrencia, aprovechando la cuantización INT4 y los kernels Hopper/Blackwell.
+- Investigación en cuantización post-entrenamiento (AWQ, INT4): la librería ofrece kernels de referencia validados con pruebas unitarias y smoke tests.
+- Integración en entornos CI/CD que requieran reproducibilidad con Python 3.13/3.14 y PyTorch 2.16, mediante instalación directa desde la URL del wheel y verificación de SHA-256.
+- Sustitución del paquete oficial v1.2.0 en entornos ComfyUI actualizados que ya no son compatibles con el upstream abandonado.
+- Desarrollo de nodos personalizados en ComfyUI que necesiten kernels CUDA optimizados sin depender de los parches mantenidos en nodos downstream.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta verificación de kernels con `cuobjdump --list-elf` (25 entradas ELF por arquitectura, 200 en total), 24 pruebas unitarias superadas y una prueba de humo AWQ en GPU, sin medidas de latencia ni throughput.
+No se han publicado resultados de benchmarks de modelo en la información disponible, ya que el repositorio no distribuye pesos de modelo. El autor únicamente informa de la validación con 24 pruebas unitarias y una prueba smoke de AWQ en GPU para cada wheel. No se proporcionan cifras de latencia, throughput ni ahorro de VRAM.
 
 ## Requisitos de hardware
 
-- VRAM: no aplicable; no hay modelo ni pesos en el repositorio. El consumo de VRAM depende del modelo que se ejecute con la librería.
-- GPUs soportadas: sm_75 (RTX 20xx), sm_80 (A100), sm_86 (RTX 30xx), sm_89 (RTX 40xx), sm_90 (H100), sm_100 (B200), sm_120a (RTX 50xx) y sm_121a (Blackwell).
-- Caben en GPU consumer: sí, en RTX 20xx, 30xx, 40xx y 50xx, siempre que el modelo subyacente quepa en memoria.
-- Requisitos de software: PyTorch 2.16.0+cu135, CUDA 13.5 y Python 3.13 o 3.14 exclusivamente. No se soportan Python 3.12 ni versiones anteriores, ni versiones anteriores de PyTorch.
-- Despliegue: instalación vía `pip install` de la rueda del repositorio; despacho en ComfyUI; no hay soporte declarado para vLLM, llama.cpp, Ollama o TGI, que además no aplican a este tipo de librería.
+- GPU NVIDIA compatible con una de las 8 arquitecturas soportadas: sm_75 (RTX 20xx), sm_80 (A100), sm_86 (RTX 30xx), sm_89 (RTX 40xx), sm_90 (H100), sm_100 (B200), sm_120a (RTX 50xx) y sm_121a.
+- Dependencias de software: PyTorch 2.16.0+cu135, CUDA 13.5, Python 3.13 o 3.14, Windows amd64 o Linux x86_64.
+- VRAM estimada: no disponible en la información proporcionada, ya que depende del modelo que se cargue con la librería.
+- GPU consumer recomendadas: RTX 40xx (sm_89) y RTX 50xx (sm_120a) son las arquitecturas consumer con soporte explícito.
+- GPU de datacenter recomendadas: A100 (sm_80), H100 (sm_90) y B200 (sm_100).
+- Opciones de despliegue: instalación mediante `pip install` directo desde la URL del wheel en Hugging Face; integración en ComfyUI y diffusers.
 - Latencia y throughput: no disponibles.
-- Tamaño de artefacto: entre 159.812.660 B y 186.244.488 B por rueda, según plataforma y versión de Python.
 
 ## Comparativa con modelos similares
 
-| Aspecto | Nunchaku-Unofficial v1.3.1.post1 | Nunchaku upstream (v1.2.0) |
-|---|---|---|
-| Tipo de artefacto | Ruedas wheel precompiladas | Código fuente y releases |
-| Última versión | 1.3.1.post1 (2026-12-27) | 1.2.0 (2026-01-12) |
-| PyTorch soportado | 2.16.0+cu135 | No disponible en la información |
-| CUDA | 13.5 | No disponible en la información |
-| Python | 3.13 y 3.14 | No disponible en la información |
-| Generaciones de GPU en kernels | 8 (sm_75 a sm_121a) | No disponible en la información |
-| Licencia | Apache 2.0 | No disponible en la información; «nunchaku remains licensed» |
-| Estado de mantenimiento | Activo (fork) | Inactivo cerca de un año |
-
-No se dispone de datos de un tercer proyecto equivalente en la información proporcionada.
+| Aspecto | Nunchaku-Unofficial | nunchux-ai/nunchaku (oficial) | ComfyUI AWQ nodes (parches downstream) |
+|---|---|---|---|
+| Tipo | Fork no oficial de librería | Librería original | Nodos con parches |
+| Última versión | v1.3.1.post2 (2026-12-29) | v1.2.0 (2026-01-12) | No disponible |
+| Soporte PyTorch | 2.16.0+cu135 | Anterior a 2.16 | Depende del nodo |
+| Soporte Python | 3.13 y 3.14 | Anterior a 3.13 | Depende del nodo |
+| Arquitecturas GPU | 8 generaciones (sm_75 a sm_121a) | No disponible en la información | Depende del nodo |
+| Licencia | Apache 2.0 | No disponible en la información | No disponible en la información |
+| Mantenimiento activo | Sí | No | Parcial, mediante parches |
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje ni de difusión: no contiene pesos ni parámetros entrenados, por lo que no genera texto ni imágenes por sí mismo.
-- Fork no oficial y no respaldado por el equipo upstream de Nunchaku; el equipo original no participa en estas builds.
-- Solo Python 3.13 o 3.14: Python 3.12 y versiones anteriores no están soportadas, lo que puede excluir entornos empresariales con versiones fijas antiguas.
-- Solo la última versión de PyTorch disponible en cada momento: no hay compatibilidad con versiones anteriores, lo que impide fijar PyTorch a una versión antigua sin salir del soporte.
-- La licencia Apache 2.0 se declara en el repositorio, pero la model card indica que «nunchaku remains licensed» sin concretar; conviene verificar los términos del proyecto upstream antes de uso comercial.
-- Sin benchmarks publicados de latencia, throughput ni calidad numérica: el rendimiento real depende del modelo que se ejecute sobre la librería.
-- Sin datos sobre sesgos, idiomas o alucinaciones: no aplica directamente al repositorio, pero sí al modelo que se ejecute con él.
-- Descargas registradas: 0 en el momento de la información; el respaldo de la comunidad es limitado (4 likes).
+- El repositorio no contiene un modelo de IA con pesos; es únicamente una distribución de wheels de software.
+- El fork no está afiliado ni respaldado por el equipo upstream de Nunchaku; los usuarios deben valorar el riesgo de usar una versión no oficial.
+- Solo admite Python 3.13 o 3.14 y PyTorch 2.16.0+cu135; no hay soporte para versiones anteriores, lo que puede romper entornos existentes.
+- No ofrece wheels para macOS, ARM ni otras plataformas distintas de Windows amd64 y Linux x86_64.
+- El CUDA extension está fijado a CUDA 13.5; entornos con otras versiones de CUDA requerirán recompilación o no serán compatibles.
+- Existe riesgo de que futuras actualizaciones del upstream hagan divergir el código del fork; el autor promete fusionar cambios si el oficial se retoma, pero no hay garantía.
+- El número de descargas registrado es 0 y el proyecto tiene solo 4 likes, lo que indica una adopción muy limitada y poca validación comunitaria.
+- No se proporcionan benchmarks de rendimiento ni mediciones de VRAM o latencia; el usuario debe validar el comportamiento en su propio hardware.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/ussoewwin/Nunchaku-Unofficial
 - Código fuente del fork: https://github.com/ussoewwin/nunchaku-unofficial
 - Changelog: https://github.com/ussoewwin/nunchaku-unofficial/blob/main/md/changelog.md
-- Notas de la release v1.3.1.post1: https://github.com/ussoewwin/nunchaku-unofficial/releases/tag/v1.3.1.post1
-- Proyecto upstream: https://github.com/nunchux-ai/nunchaku
-- Documentación upstream: https://nunchaku.tech/docs/nunchaku/
-- Imagen del repositorio: https://huggingface.co/ussoewwin/Nunchaku-Unofficial/resolve/main/image.png
+- Notas de la release v1.3.1.post2: https://github.com/ussoewwin/nunchaku-unofficial/releases/tag/v1.3.1
+- Repositorio original (upstream): https://github.com/nunchux-ai/nunchaku
+- Plan de actualización de la librería central: `md/CORE_PYLIB_UPDATE_PLAN_2026-12-13.md` (en el repositorio del fork)

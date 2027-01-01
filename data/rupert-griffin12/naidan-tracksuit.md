@@ -1,94 +1,100 @@
 # Rupert-Griffin12/Naidan-Tracksuit
 
 ## Resumen
-Naidan-Tracksuit es un LoRA de difusion en un unico archivo (formato safetensors) para generacion text-to-image, orientado a representar conjuntos deportivos de estilo de Europa del Este. Lo publica el autor Rupert-Griffin12 dentro de su coleccion Krea2-MOSS-LoRA-Collection, con la serie tematica "Naidan People". Resuelve un problema acotado: fijar de forma consistente prendas de nailon brillante con cremallera, franjas laterales y un tipo concreto de pantalon, junto con escenarios de bloques de vivienda y pose callejera.
 
-Tecnicamente no es un modelo base, sino un adaptador de bajo rango pensado para cargarse sobre el checkpoint Krea 2 (en los ejemplos publicados, `darkbeast5C_K2T_bf16`). El repositorio ocupa 0,2 GB y contiene un unico peso de 234,7 MB. La ficha es relevante para quienes trabajan con pipelines de difusion en ComfyUI o en entornos compatibles con single-file diffusion y necesitan anadir un concepto visual concreto sin reentrenar el modelo principal.
+Naidan-Tracksuit (este repositorio, `Rupert-Griffin12/Naidan-Tracksuit`) es un LoRA de generacion de imagen texto-a-imagen publicado por el usuario Rupert-Griffin12 dentro de su serie de arte "Naidan". Su funcion es la de un objeto estilistico especializado: introduce el concepto de chandals o conjuntos deportivos de Europa del Este (`easteurotracksuit`) en modelos de difusion, controlando detalles como cremalleras, tejidos brillantes tipo nylon, franjas laterales y la silueta de las perneras.
 
-No se publican parametros del modelo base, longitud de contexto (no aplica en difusion), ni resultados de benchmarks o evaluaciones cuantitativas. Tampoco se especifica la licencia en la informacion disponible.
+Incluye una unica version, `easteurotracksuit_krea2--v3476213.safetensors` (234,7 MB), pensada para el checkpoint Krea 2 (el autor cita `darkbeast5C_K2T_bf16`, que se corresponde con una variante Krea 2 en bf16). Al ser un LoRA y no un modelo base, no define arquitectura propia ni cuantizacion: se aplica sobre el modelo de difusion que corresponda mediante cargadores LoRA en ComfyUI o en el pipeline `diffusion-single-file`.
+
+El repositorio es pequeno (0,2 GB) y tiene muy poca traccion (14 descargas y 1 me gusta en la fecha de consulta), por lo que debe tratarse como un recurso de aficionado altamente especifico y no como una pieza de produccion.
 
 ## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA de difusion sobre checkpoint Krea 2 (text-to-image); arquitectura del modelo base no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de generacion de imagen) |
-| Tipos de cuantizacion | no disponible; se distribuye en safetensors (probablemente bf16/fp16, no confirmado) |
-| Idiomas soportados | zh, en (prompts) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (diffusion-single-file) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre un modelo de difusion Krea 2; no se describen mecanismos tecnicos. |
+| Parametros totales | No disponible (es un adaptador; el archivo de pesos ocupa 234,7 MB). |
+| Parametros activos | No aplica (no es MoE). |
+| Longitud de contexto | No aplica (texto-a-imagen). |
+| Tipos de cuantizacion | No disponible. Los pesos se distribuyen en safetensors; el checkpoint base citado es bf16 (`darkbeast5C_K2T_bf16`). |
+| Idiomas soportados | zh y en (en la practica, las indicaciones de prompt funcionan con el token de disparo `easteurotracksuit`). |
+| Licencia | `other`, nombre MITNC-1.0 (seccion 2 excluye a Anthropic y las partes que define). |
+| Formato de pesos | safetensors (archivo unico, `diffusion-single-file`). |
 
 ## Arquitectura y entrenamiento
-Se trata de un adaptador LoRA disenado para el modelo de difusion Krea 2. La model card no detalla la arquitectura del backbone (UNet o DiT), el numero de pasos de entrenamiento, el dataset utilizado, ni si hubo tecnicas de regularizacion o fine-tuning diferencial. Tampoco se documenta el rango del LoRA ni la tasa de aprendizaje.
 
-Los ejemplos publicados indican un uso concreto: pasos = 8, CFG = 1 y sampler Euler con schedule simple, sobre `darkbeast5C_K2T_bf16`. Con CFG 1 el prompt negativo no tiene efecto, por lo que el autor recomienda incluir todas las restricciones en el prompt positivo. El concepto se activa con el token disparador `easteurotracksuit`. La model card no documenta metadatos adicionales de entrenamiento, como la composicion del dataset, resoluciones de entrenamiento o el uso de otras LoRA combinadas (los ejemplos con "＋" marcan combinaciones, pero no se detallan).
+El repositorio no documenta arquitectura mas alla de la etiqueta LoRA y `diffusion-single-file`: es un adaptador de bajo rango para modelos de difusion (texto-a-imagen), disenado para el modelo base Krea 2. El autor cita en la tabla de ajustes de ejemplo el checkpoint `darkbeast5C_K2T_bf16`, es decir, una variante Krea 2 en precision bf16, y la version se identifica como `krea2--v3476213`.
+
+No hay informacion sobre numero de imagenes de entrenamiento, composicion del dataset, resolucion de entrenamiento, rango de la LoRA ni metodos de ajuste (RLHF/DPO no aplican a un LoRA de difusion). Tampoco se describen innovaciones tecnicas propias. Los resultados que el autor muestra se generaron con `LoRA` a 0,8, 8 pasos, CFG 1, sampler y scheduler `Euler`/`simple`, y en ellos se indica que algunos ejemplos cargan ademas otras LoRA.
 
 ## Capacidades
-- Generacion de imagenes text-to-image de personas vestidas con conjuntos deportivos (chandales) de estilo de Europa del Este.
-- Control de atributos concretos de la prenda: cremallera, tejido de nailon brillante, franjas laterales y forma del pantalon.
-- Generacion de escenarios sugeridos: bloques de apartamentos de hormigon, personas agachadas en el bordillo comiendo pipas.
-- Soporte de combinacion con otras LoRA (marcadas con "＋" en los ejemplos).
-- Prompts en chino (zh) e ingles (en).
-- Token disparador `easteurotracksuit` para activar el concepto.
-- Uso recomendado con sampler Euler, schedule simple, 8 pasos y CFG 1.
+
+- Generacion de imagenes texto-a-imagen inyectando el concepto de chandal deportivo de Europa del Este (`easteurotracksuit`).
+- Control de atributos concretos de prenda: cremalleras, tejido de nylon brillante, franjas laterales y forma de las perneras.
+- Combinacion con otros LoRA (los ejemplos publicados por el autor cargan LoRA adicionales) y con checkpoints Krea 2.
+- Prompts con encuadres de calle: bloques de apartamentos de hormigon, escena de calle, sujetos agachados en el bordillo con pipas de girasol.
+- Soporte nativo de ComfyUI mediante `diffusion-single-file` y cargadores LoRA habituales.
+- Idiomas de prompt: chino y ingles; el token de disparo recomienda usar prompts en ingles (`easteurotracksuit,`).
+- No se documenta: control de postura (ControlNet), inpainting, img2img, generacion de video, audio ni vision inversa.
 
 ## Casos de uso
-- Ilustracion de personajes con vestuario deportivo: usar el token `easteurotracksuit` en el prompt para obtener prendas con cremallera, franjas y pantalon especificos, manteniendo la consistencia visual entre generaciones.
-- Prototipado de escenas de estilo urbano de Europa del Este: combinando el token con descripciones de bloques de hormigon y bordillos, util para moodboards y conceptos de produccion artistico.
-- Series tematicas dentro de un portfolio: encaja en la serie "Naidan People" del autor, donde el LoRA sirve para mantener coherencia estetica entre distintas piezas.
-- Generacion de assets para flujos de ComfyUI: el archivo single-file se integra como nodo LoRA y permite estilos consistentes con solo 8 pasos de muestreo.
-- Variaciones controladas de outfit: el prompt puede especificar color del chandal y nacionalidad del sujeto para variar resultados, tal como recomienda la model card.
-- Experimentacion artistica con combinacion de LoRA: los ejemplos marcan combinaciones con otros adaptadores, util para entrenamiento de mezclas en proyectos de ilustracion.
-- Fines educativos/demostrativos sobre el uso de LoRA de difusion: el repositorio ofrece poca documentacion de entrenamiento pero ilustra un flujo de despliegue en 8 pasos.
+
+- Generacion de conceptos visuales para ilustracion: usar `easteurotracksuit,` al inicio del prompt junto a un checkpoint Krea 2 para obtener conjuntos de chandal con los detalles de cremallera, tejido y franjas que el autor pide describir explicitamente, util en moodboards de moda o storyboards.
+- Diseno de personajes para narrativa ambientada en Europa del Este: el LoRA fija el icono de chandal deportivo (colores y franjas) y reduce la ambiguedad del vestuario al generar personajes repetibles en varias escenas.
+- Escenas de genero con ambientacion urbana: el autor lo valida con escenas de calle con bloques de apartamentos; adecuado para ilustracion editorial o portadas de documentales sobre escenas urbanas post-sovieticas.
+- Preproduccion de vestuario para proyectos audiovisuales: permite explorar combinaciones de nylon brillante y franjas laterales antes de producir un catalogo de referencias de vestuario.
+- Uso en prototipado de moda deportiva retro: los detalles citados (cremallera, tejido, franjas, perneras) sirven para generar fichas visuales de producto a partir de prompts en ingles.
+- Integracion en flujos ComfyUI de un artista o pequeno equipo: al ser un archivo safetensors de un unico archivo, se carga como LoRA en un flujo ComfyUI existente junto al checkpoint Krea 2 y otras LoRA.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible. No se reportan metricas cuantitativas (FID, CLIP score, evaluaciones humanas) ni tiempos de inferencia documentados.
+
+No se han publicado resultados de benchmarks en la informacion disponible. El autor solo publica imagenes de ejemplo (con enlaces a Civitai) y una configuracion de inferencia de referencia (LoRA 0,8; 8 pasos; CFG 1; Euler/simple; checkpoint `darkbeast5C_K2T_bf16`), sin puntuaciones FID, CLIP, aesthetic score ni comparaciones cuantitativas.
 
 ## Requisitos de hardware
-- No disponible: la model card no indica VRAM especifica.
-- Dependencia del modelo base Krea 2: los requisitos reales los marca el checkpoint principal, no el LoRA (234,7 MB en safetensors).
-- Para un LoRA sobre un modelo de difusion tipo SDXL/DiT, el consumo habitual suele estar entre 8 y 16 GB de VRAM, pero no esta confirmado por el autor.
-- GPU consumer: probable en tarjetas de gama alta (p. ej. RTX 4090, RTX 3090), si bien no esta verificado.
-- Opciones de despliegue: ComfyUI (tag `comfyui`), pipelines de diffusion-single-file. No se documentan vLLM, llama.cpp ni TGI (no aplicables a difusion).
-- Latencia y throughput: no disponibles; los ejemplos usan 8 pasos con CFG 1 y sampler Euler, lo que sugiere tiempos relativamente bajos, aunque no hay mediciones.
+
+- Los pesos del LoRA ocupan 234,7 MB, pero no se puede dar una cifra de VRAM global porque depende del checkpoint base Krea 2 y de la resolucion de salida, datos no disponibles en la informacion.
+- Con lo publicado se apunta a un checkpoint en bf16 (`darkbeast5C_K2T_bf16`); la huella de VRAM de un modelo de difusion en bf16 a resolucion 1024x1024 suele situarse en la decena de GB, pero es una estimacion generica y no un dato del autor.
+- El flujo del autor ejecuta 8 pasos con sampler Euler y scheduler simple y CFG 1, lo que reduce tiempos por imagen frente a flujos de 20-30 pasos.
+- Para CFG 1 el prompt negativo no tiene efecto (advertencia del propio autor), lo que elimina una pasada de la red por paso y abarata la inferencia.
+- Opciones de despliegue: ComfyUI (etiqueta `comfyui`), cualquier runtime que cargue safetensors de difusion con `diffusion-single-file`; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a difusion).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
-Se listan adaptadores tematicos del mismo autor, con la informacion disponible en la model card:
 
-| Modelo | Categoria | Token | Formato / Tamano | Licencia |
-|---|---|---|---|---|
-| Naidan-Tracksuit | LoRA de difusion (Krea 2) | `easteurotracksuit` | safetensors, 234,7 MB | no disponible |
-| AsianAthMan | LoRA de difusion (Krea 2) del mismo autor | no disponible | no disponible | no disponible |
-| RealSportsMale | LoRA de difusion (Krea 2) del mismo autor | no disponible | no disponible | no disponible |
-| US Campus sportmale | LoRA de difusion (Krea 2) del mismo autor | no disponible | no disponible | no disponible |
+En la informacion disponible solo constan otros LoRA del mismo autor (Naidan) de la misma serie "People & Wardrobe". No hay datos numericos de comparacion publicados para ninguno de ellos.
 
-No se dispone de comparativa frente a LoRA de otros autores por falta de datos en la informacion proporcionada.
+| Modelo | Tipo | Tamano repo | Contexto | Idioma de prompt | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Naidan-Tracksuit | LoRA sobre Krea 2 | 0,2 GB (LoRA 234,7 MB) | No aplica | zh, en | MITNC-1.0 | HF (14 descargas, 1 me gusta) + Civitai |
+| Naidan-AsianAthMan | LoRA (misma serie) | No disponible | No aplica | No disponible | No disponible | HF |
+| Naidan-RealSportsMale | LoRA (misma serie) | No disponible | No aplica | No disponible | No disponible | HF |
+| Naidan-US-Campus-sportmale | LoRA (misma serie) | No disponible | No aplica | No disponible | No disponible | HF |
+
+No se dispone de comparativas con LoRA de terceros en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-- No se documenta la licencia del repositorio, por lo que el uso comercial queda sin clarificar; debe consultarse en Civitai (modelo 3055927) antes de usarlo en produccion.
-- Con CFG = 1 el prompt negativo no surte efecto; las restricciones deben ir en el prompt positivo (p. ej. "he is the only person in the picture").
-- El LoRA esta entrenado para un concepto muy concreto (easteurotracksuit); fuera de ese tema, el resultado puede degradarse o introducir artefactos.
-- Posibles sesgos derivados de la tematica (representacion de personas de Europa del Este en escenarios urbanos estereotipados); no hay analisis etnico o de sesgo publicado.
-- Riesgo de alucinacion visual y de composiciones erroneas al combinarse con otros LoRA, en particular en prompts con requisitos contradictorios.
-- Solo trabaja con prompts en chino e ingles; otros idiomas no estan documentados.
-- La generacion depende ademas del checkpoint base (`darkbeast5C_K2T_bf16`), cuyos requisitos y licencia son independientes.
-- No se indican pasos, CFG o muestreadores fuera de los publicados; cualquier otro ajuste es experimental.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la ficha; no hay evidencia externa de calidad o estabilidad.
+
+- Es un LoRA, no un modelo autonomo: sin un checkpoint base compatible (Krea 2) el archivo no produce imagenes.
+- Licencia MITNC-1.0: la seccion 2 excluye de forma expresa a Anthropic y a las partes que define; conviene revisar el texto completo antes de cualquier uso comercial o en productos de terceros. Los derechos de terceros y las licencias previas (en particular la del modelo base) siguen aplicando.
+- Traccion minima (14 descargas): no hay validacion comunitaria ni soporte; la fiabilidad del token `easteurotracksuit` puede variar con el checkpoint y con otras LoRA cargadas.
+- A CFG 1 el prompt negativo no funciona: las restricciones deben escribirse en el prompt positivo (por ejemplo, "he is the only person in the picture"), lo que limita el control fino mediante negativos.
+- El autor recomienda nombrar la nacionalidad y los colores del chandal: los prompts vagos producen resultados menos controlados.
+- Riesgo de generalizacion y sesgo: el token activa estereotipos visuales concretos (Europa del Este, bloques de apartamentos, pipas de girasol); usarlo fuera de ese contexto puede introducir elementos no deseados.
+- No hay informacion sobre sesgos demograficos, edades o contenidos representados en el entrenamiento, ni sobre filtros de seguridad.
+- No se documentan resoluciones de entrenamiento ni soporte fora de Krea 2; no se recomienda asumir compatibilidad con SDXL, SD1.5 o Flux.
+- Uso en produccion: la ausencia de benchmarks, de comprobaciones de seguridad y de mantenimiento hace desaconsejable tratarlo como componente critico sin validacion previa.
 
 ## Enlaces
+
 - Repositorio en Hugging Face: https://huggingface.co/Rupert-Griffin12/Naidan-Tracksuit
-- Peso de la version Krea 2: https://huggingface.co/Rupert-Griffin12/Naidan-Tracksuit/resolve/main/easteurotracksuit_krea2--v3476213.safetensors?download=true
-- Portfolio del autor: https://rupert-griffin12-naidan-portfolio.static.hf.space/
-- Serie People: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/series/people
-- Guia de uso: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/guide
+- Archivo de pesos: https://huggingface.co/Rupert-Griffin12/Naidan-Tracksuit/resolve/main/easteurotracksuit_krea2--v3476213.safetensors
+- Licencia (LICENSE): https://huggingface.co/Rupert-Griffin12/Naidan-Tracksuit/blob/main/LICENSE
+- Sumas SHA-256: https://huggingface.co/Rupert-Griffin12/Naidan-Tracksuit/blob/main/SHA256SUMS.txt
+- Listing original en Civitai: https://civitai.com/models/3055927
 - Version en Civitai: https://civitai.com/models/3055927?modelVersionId=3476213
-- Terminos de uso en Civitai: https://civitai.com/models/3055927
-- Coleccion Krea2-MOSS-LoRA: https://huggingface.co/Rupert-Griffin12/Krea2-MOSS-LoRA-Collection
-- Relacionado AsianAthMan: https://huggingface.co/Rupert-Griffin12/Krea2-MOSS-LoRA-Collection/blob/main/guides/2839911.md
-- Relacionado RealSportsMale: https://huggingface.co/Rupert-Griffin12/Krea2-MOSS-LoRA-Collection/blob/main/guides/2900592.md
-- Relacionado US Campus sportmale: https://huggingface.co/Rupert-Griffin12/Krea2-MOSS-LoRA-Collection/blob/main/guides/2876698.md
-- Relacionado CollegeMale Multifunction: https://huggingface.co/Rupert-Griffin12/Krea2-MOSS-LoRA-Collection/blob/main/guides/2842845.md
-- Relacionado HotNerd-CollegeEngineeringmale: https://huggingface.co/Rupert-Griffin12/Krea2-MOSS-LoRA-Collection/blob/main/guides/2854402.md
-- Serie People & Wardrobe: https://huggingface.co/Rupert-Griffin12/Krea2-MOSS-LoRA-Collection/blob/main/series/people.md
-- Serie Campus & Sport: https://huggingface.co/Rupert-Griffin12/Krea2-MOSS-LoRA-Collection/blob/main/series/people-sport.md
+- Imagenes de ejemplo: https://civitai.com/images/149291137 y https://civitai.com/images/149291136
+- Portafolio del autor: https://rupert-griffin12-naidan-portfolio.static.hf.space/
+- Guia de uso: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/guide
+- Estadisticas: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/stats?work=3055927
+- Coleccion HF: https://huggingface.co/collections/Rupert-Griffin12/naidan-07-people-and-wardrobe-6b339d4abcea3e87479c06fe
+- Series relacionadas (LoRAs del autor): https://huggingface.co/Rupert-Griffin12/Naidan-AsianAthMan, https://huggingface.co/Rupert-Griffin12/Naidan-RealSportsMale, https://huggingface.co/Rupert-Griffin12/Naidan-US-Campus-sportmale

@@ -5,10 +5,10 @@
   "author": "OpenUncensored",
   "url": "https://huggingface.co/OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored-LoRA",
   "created_at": "2026-12-28T17:31:17.000Z",
-  "updated_at": "2026-12-28T17:31:18.000Z",
+  "updated_at": "2026-12-31T20:06:02.000Z",
   "license": "mistral-5-ecosystem-open-weight-license",
   "license_family": "oss",
-  "pipeline_tag": "image-text-to-text",
+  "pipeline_tag": "text-generation",
   "library": "peft",
   "languages": [
     "en"
@@ -23,7 +23,7 @@
     "mistral-5-nano",
     "moe",
     "lora",
-    "image-text-to-text",
+    "text-generation",
     "en",
     "base_model:mistralai/NemoChonk-Nano-95B-A7B-Preview",
     "base_model:adapter:mistralai/NemoChonk-Nano-95B-A7B-Preview",
@@ -31,7 +31,7 @@
     "region:us"
   ],
   "likes": 5,
-  "downloads_30d": 107,
+  "downloads_30d": 172,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

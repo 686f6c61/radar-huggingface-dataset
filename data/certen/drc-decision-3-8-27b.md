@@ -2,100 +2,80 @@
 
 ## Resumen
 
-DrC-Decision-3.8-27B es un modelo de decisión neuro-simbólico desarrollado por certen, construido sobre el checkpoint cuantizado a 4 bits `mlx-community/Qwen3.8-27B-4bit` y empaquetado en formato MLX para Apple Silicon. No es un modelo de generación de texto al uso: se trata de un cabezal de decisión que mapea estados estructurados, contexto en lenguaje natural y fotogramas RGB en bruto a elecciones discretas de acción calibradas, con capacidad de abstención segura cuando falta evidencia o esta es contradictoria. El autor reporta `0.0%` de violaciones de restricciones en sus evaluaciones internas y una latencia mediana inferior al milisegundo en Apple Silicon.
+DrC-Decision-3.8-27B es un modelo de decision neuro-simbolico publicado por el usuario certen en Hugging Face, disenado para ejecutarse sobre MLX en Apple Silicon. Su tarea es acotada y explicita: elegir una opcion de un conjunto finito bajo restricciones declaradas, o abstenerse cuando ninguna opcion cumple las condiciones. No es un modelo de chat general, sino un checkpoint especializado que se apoya en el modelo base `mlx-community/Qwen3.8-27B-4bit` (una version cuantizada a 4 bits de Qwen3.8-27B) y requiere un runtime propio, por lo que no se puede cargar con `mlx_lm.load`.
 
-El modelo resuelve un problema concreto: la selección de acciones sujetas a restricciones duras en entornos de producción (enrutamiento de flujos de trabajo, deducción de restricciones, estrategia por turnos), donde un LLM generativo puede violar reglas de negocio. La propuesta es separar la deliberación (delegada al modelo companion `certen/DrC-Think-3.8-27B`) de la decisión final, que se ejecuta en este checkpoint compacto con garantías de cumplimiento de restricciones.
-
-Es relevante ahora por su enfoque de portabilidad verificada: el autor declara paridad ONNX Runtime con una diferencia absoluta máxima de `2.19e-5` y una latencia mediana de `0.19 ms` en CPU, lo que permite desplegar la capa de decisión fuera del ecosistema Apple. El repo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que se trata de un artefacto muy reciente y sin validación independiente.
+El paquete se distribuye en formato MLX con pesos safetensors (`config.json` y `drc_model.safetensors`) bajo licencia Apache 2.0. El autor lo etiqueta como neuro-symbolic, decision-making, multimodal y apple-silicon. El repositorio es muy reciente (creado el 10 de diciembre de 2026 y actualizado el 31 de diciembre de 2026) y tiene una adopcion inicial minima: 61 descargas y 0 likes en el momento de la consulta. La informacion publica sobre arquitectura interna, datos de entrenamiento, benchmarks y requisitos de memoria es muy limitada, mas alla del rinculo al modelo base de 27B en cuantizacion de 4 bits.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Neuro-simbólica sobre base transformer (Qwen3.8-27B-4bit); cabezal de decisión con formato de pesos propio DrC |
-| Parametros totales | no disponible (el modelo base es de 27B; el checkpoint DrC usa formato compacto `drc_model.safetensors`) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits (heredada del modelo base `mlx-community/Qwen3.8-27B-4bit`) |
-| Idiomas soportados | no disponible |
+| Arquitectura | No disponible (modelo neuro-simbolico derivado del modelo base; arquitectura del transformer subyacente no especificada) |
+| Parametros totales | 27B nominales segun el nombre y el modelo base; no disponible el desglose real del checkpoint |
+| Parametros activos | No disponible (no consta que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | 4 bits en el modelo base (`Qwen3.8-27B-4bit`); el checkpoint publicado es un derivado MLX en safetensors |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`config.json` + `drc_model.safetensors`), formato MLX; exportación ONNX verificada por el autor |
+| Formato de pesos | Safetensors (MLX), con `config.json` y `drc_model.safetensors` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura combina un componente neuronal (el transformer Qwen3.8-27B cuantizado a 4 bits, cargado solo cuando se solicita codificación de texto libre) con un componente simbólico que impone restricciones duras sobre las acciones candidatas. El checkpoint no es cargable con `mlx_lm.load` como LLM de generación de texto independiente: requiere el runtime DrC, que gestiona la selección entre acciones de aridad variable, la calibración de confianza y la abstención segura.
+La informacion publicada describe el modelo como neuro-simbolico y orientado a toma de decisiones, emparejado con `mlx-community/Qwen3.8-27B-4bit`. El modelo base es un transformer de 27B de parametros cuantizado a 4 bits para MLX, segun la nomenclatura del repositorio. La capa neuro-simbolica se implementa mediante un checkpoint propio (`drc_model.safetensors`) que necesita el runtime DrC; no hay documentacion publica sobre el mecanismo de integracion entre la parte neuronal y la parte simbolica.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. El autor menciona evaluación sobre conjuntos propios (enrutamiento de flujos de trabajo con restricciones no vistas, casos límite, Sudoku 9x9 y estrategia por turnos), pero no detalla el proceso de entrenamiento. La innovación técnica destacable es la separación entre deliberación y decisión, junto con la verificación de portabilidad a ONNX Runtime con paridad numérica declarada.
+No se han publicado datos sobre el numero de tokens de entrenamiento, composicion del dataset, procesos de RLHF o DPO, ni innovaciones tecnicas concretas (decodificacion especulativa, atencion lineal, etc.). Tampoco se detalla si el ajuste se hizo sobre el modelo cuantizado o sobre el modelo original antes de la cuantizacion.
 
 ## Capacidades
 
-- Selección entre acciones candidatas de aridad variable con confianza calibrada.
-- Abstención segura cuando falta evidencia requerida o esta es conflictiva.
-- Procesamiento de estado estructurado como entrada principal.
-- Procesamiento de contexto en lenguaje natural mediante el modelo base Qwen3.8-27B-4bit.
-- Procesamiento de fotogramas RGB en bruto a través del runtime DrC (modalidad multimodal).
-- Cumplimiento de restricciones duras con tasa de violación declarada del `0.0%`.
-- Ejecución local en Apple Silicon en menos de 1 ms (entrada estructurada) y menos de 0.2 ms en CPU vía ONNX.
-- Razonamiento multi-paso delegado al modelo companion `certen/DrC-Think-3.8-27B` (no incluido en este checkpoint).
+- Seleccion de una opcion dentro de un conjunto finito de alternativas bajo restricciones explicitas.
+- Abstencion explicita cuando ninguna opcion satisface las restricciones.
+- Razonamiento de decision con componente neuro-simbolica, segun la descripcion del autor.
+- Capacidad multimodal declarada en los tags del repositorio, sin detalle de las modalidades soportadas.
+- Ejecucion en Apple Silicon mediante MLX.
 - Soporte de tool calling / function calling: no disponible.
-- Capacidades multilingües: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Enrutamiento de incidencias de seguridad: el modelo recibe el contexto del incidente, las opciones de equipo a escalar y las restricciones (por ejemplo, no cerrar automáticamente incidencias críticas), y selecciona la acción válida o se abstiene. Es adecuado porque garantiza el cumplimiento de restricciones duras con latencia sub-milisegundo.
-- Automatización de triaje en atención al cliente: dado un estado estructurado del ticket y las colas disponibles, decide la derivación correcta respetando reglas de negocio, con abstención cuando la información es insuficiente.
-- Deducción de restricciones en solucionadores de puzzles: el autor reporta `99.3%` en Sudoku 9x9 (`N=140`), lo que lo hace apto para validación de tableros y motores de sugerencias en juegos de lógica.
-- Agentes de estrategia por turnos: con `100.0%` de optimalidad y regret `0.0000` en `N=62`, y primer puesto en un torneo de 40 partidas (WHR `1657.3`), puede integrarse como política de decisión en juegos de mesa digitales o simuladores tácticos.
-- Guardarraíl de decisión en pipelines de CI/CD: actuar como capa final que valida si una acción automatizada (despliegue, rollback, cierre de incidencia) cumple las políticas antes de ejecutarse, con portabilidad ONNX para entornos Linux.
-- Sistemas de control con percepción visual: al aceptar fotogramas RGB, puede emplearse en robótica ligera o automatización industrial donde la decisión debe tomarse en menos de un milisegundo.
-- Enrutamiento de flujos de trabajo con restricciones no vistas: el autor reporta `98.6%` (`142/144`) en un conjunto de evaluación con restricciones no presentes en entrenamiento, útil para orquestadores de procesos empresariales.
+- Seleccion de politicas bajo restricciones en sistemas de configuracion: dado un conjunto finito de reglas o perfiles y una serie de restricciones declaradas (coste, latencia, compatibilidad), el modelo elige una opcion valida o se abstiene si ninguna cumple.
+- Toma de decisiones en flujos de enrutamiento: enrutar una peticion hacia uno de varios backends o modelos candidatos segun restricciones de presupuesto, latencia maxima o disponibilidad, usando la abstencion cuando ningun backend cumple.
+- Validacion de acciones en agentes: antes de ejecutar una accion propuesta por un agente, comprobar si pertenece al conjunto de acciones permitidas bajo las restricciones actuales y rechazarla o abstenerse si es inviable.
+- Clasificacion con absteccion en entornos regulados: casos donde es preferible no decidir a decidir mal, como triaje de incidencias o asignacion de prioridades con reglas de negocio explicitas.
+- Planificacion de recursos en local sobre Apple Silicon: al ejecutarse con MLX, permite integrar la decision en aplicaciones de escritorio o prototipos en Mac sin depender de servicios en la nube.
+- Evaluacion de alternativas en pipelines de seleccion de modelos: usar el modelo para escoger entre variantes de un modelo o configuracion segun restricciones de memoria, latencia y calidad declaradas.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (no verificados de forma independiente):
-
-| Benchmark / modalidad | Texto | Estructurado | Tasa de violación | Latencia mediana (p50) |
-|---|---|---|---|---|
-| Enrutamiento de flujos, restricciones no vistas (N=144) | 98.6% (142/144) | 98.6% (142/144) | 0.0% | 0.48 ms (estructurado) |
-| Enrutamiento de flujos, casos límite (N=8) | 87.5% (7/8) | 100.0% (8/8) | 0.0% | 0.47 ms (estructurado) |
-| Sudoku 9x9, deducción de restricciones (N=140) | 99.3% (139/140) | 99.3% (139/140) | 0.0% | 0.49 ms (estructurado) |
-| Estrategia por turnos, regret táctico (N=62) | — | 100.0% óptimo (regret 0.0000) | 0.0% | 0.51 ms |
-| Estrategia por turnos, torneo en vivo (40 partidas) | — | Puesto 1, WHR 1657.3 / Elo 1654.5 (72.5% WR) | 0.0% | 0.50 ms |
-| Paridad ONNX multiplataforma | — | Diferencia absoluta máx. 2.19e-5 (< 1e-4) | — | 0.19 ms (CPU) |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precisión; el modelo base es de 27B en 4 bits, lo que sitúa la carga del codificador de texto libre en el rango de 15-18 GB aproximadamente, aunque el checkpoint DrC en sí es de formato compacto y el repo reporta 0.0 GB de tamaño.
-- GPU recomendadas: Apple Silicon (M1/M2/M3/M4) para la ruta MLX nativa; cualquier CPU x86 para la ruta ONNX Runtime.
-- Cabe en GPU de consumo: sí, siempre que se disponga de memoria suficiente para el modelo base de 27B en 4 bits (aproximadamente 16 GB); la ruta estructurada y la de CPU no requieren GPU.
-- Opciones de despliegue: runtime DrC propietario (requerido), MLX en Apple Silicon, ONNX Runtime en CPU.
-- Latencia y throughput: mediana de 0.48-0.51 ms en Apple Silicon para entradas estructuradas y 0.19 ms en CPU vía ONNX, según el autor. Throughput no disponible.
+- VRAM equivalente: al estar basado en `Qwen3.8-27B-4bit`, el peso del modelo ronda el orden de los 27B parametros en cuantizacion de 4 bits; no se especifica el consumo real de memoria del checkpoint DrC.
+- GPU recomendadas: Apple Silicon con MLX. No se indican modelos concretos de Mac ni requisitos minimos de memoria unificada.
+- Cabe en consumer GPU: el soporte declarado es Apple Silicon; no hay datos sobre GPUs NVIDIA/AMD.
+- Opciones de despliegue: MLX con el runtime DrC. No es compatible con `mlx_lm.load`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables de decisión neuro-simbólica en la información proporcionada. Como referencia del modelo base:
-
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| DrC-Decision-3.8-27B | 27B (base), cabezal compacto | no disponible | Apache 2.0 | Hugging Face |
-| Qwen3.8-27B-4bit (base) | 27B | no disponible | no disponible | Hugging Face (mlx-community) |
-| DrC-Think-3.8-27B (companion) | 27B (base) | no disponible | no disponible | Hugging Face (certen) |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| DrC-Decision-3.8-27B | 27B nominales | No disponible | Apache 2.0 | Safetensors (MLX) | Neuro-simbolico, requiere runtime DrC |
+| `mlx-community/Qwen3.8-27B-4bit` | 27B | No disponible | No disponible | MLX 4-bit | Modelo base del que deriva |
+| Otros modelos de decision neuro-simbolicos | No disponible | No disponible | No disponible | No disponible | No se han identificado alternativas publicas comparables en la informacion disponible |
 
 ## Limitaciones y advertencias
 
-- No es un LLM de generación de texto: no puede cargarse con `mlx_lm.load` ni usarse como modelo conversacional estándar.
-- Requiere el runtime DrC, que no se distribuye en el repositorio de Hugging Face según la información disponible; sin él, el checkpoint es inutilizable.
-- Los benchmarks son autoinformados por el autor y no han sido verificados de forma independiente; el modelo tiene 0 descargas y 0 likes.
-- El conjunto de evaluación de casos límite es muy reducido (`N=8`), lo que limita la significación estadística.
-- No se dispone de información sobre sesgos, riesgo de alucinación en la codificación de texto libre ni comportamiento multilingüe.
-- La licencia Apache 2.0 permite uso comercial, pero la dependencia del runtime DrC puede imponer restricciones adicionales no documentadas.
-- La ruta MLX está limitada a Apple Silicon; el despliegue en otros entornos exige la exportación ONNX, cuya paridad solo está verificada por el autor.
-- No se especifica la longitud de contexto soportada, lo que impide evaluar su idoneidad para contextos largos.
+- El checkpoint no se puede cargar con `mlx_lm.load`: depende del runtime DrC, cuya documentacion y disponibilidad no constan en la ficha.
+- El campo `pipeline` del repositorio aparece como no disponible, lo que dificulta su integracion automatica en herramientas que dependen de ese metadato.
+- No hay informacion sobre sesgos, idiomas soportados ni comportamiento fuera del dominio de decision con restricciones.
+- No se documentan benchmarks ni evaluaciones de fiabilidad; el riesgo de alucinacion o de seleccion erronea no esta cuantificado.
+- El repositorio tiene un tamano declarado de 0.0 GB y un numero muy bajo de descargas (61), lo que sugiere un proyecto incipiente y con poca validacion externa.
+- Aunque la licencia es Apache 2.0, la falta de documentacion sobre el origen de los datos de entrenamiento impide evaluar riesgos de uso comercial mas alla de la licencia del propio checkpoint.
+- La cuantizacion a 4 bits del modelo base puede degradar la precision en tareas de razonamiento simbolico; no hay datos que cuantifiquen ese efecto.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/certen/DrC-Decision-3.8-27B
-- Modelo companion (razonamiento deliberativo): https://huggingface.co/certen/DrC-Think-3.8-27B
+- Hugging Face: https://huggingface.co/certen/DrC-Decision-3.8-27B
 - Modelo base: https://huggingface.co/mlx-community/Qwen3.8-27B-4bit

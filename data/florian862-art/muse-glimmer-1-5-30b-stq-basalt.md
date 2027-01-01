@@ -2,104 +2,112 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-STQ-Basalt es una coleccion de cuantizaciones de tipo STQ (`PAIR1`) del modelo denso multimodal Muse-Glimmer-1.5-30B de meta-models, publicada por el usuario florian862-art. El objetivo es ejecutar el modelo completo de 30B parametros en una sola GPU de 16 GB o 12 GB de VRAM, manteniendo fidelidad cercana a BF16 y un decodificado mas rapido que el checkpoint NVFP4 de referencia.
+Muse-Glimmer-1.5-30B-STQ-Basalt es una cuantización de precisión mixta (STQ, formato `PAIR1`) del modelo multimodal denso Muse-Glimmer-1.5-30B de meta-models, publicada por el usuario florian862-art dentro del ecosistema Skalith. El objetivo es ejecutar el modelo completo de 30B parámetros —con visión integrada ViT-G/14 y decodificación especulativa DFlash-2— en una única GPU de 12 GB o 16 GB de VRAM, algo inviable con los pesos BF16 originales.
 
-La cuantizacion se realiza directamente desde los pesos BF16 oficiales del modelo base con codificacion trellis estructurada sobre bloques rotados con Hadamard y asignacion adaptativa de bits por capa. Se ofrecen cuatro niveles: 3.50bpw-Attn4.00 (11.93 GiB de texto), 3.00bpw-Attn3.50 (10.47 GiB), 2.50bpw-Attn3.00 (9.00 GiB) y 2.00bpw-Attn2.50 (7.54 GiB), todos con embeddings, cabezal, encoder de vision ViT-G/14 y drafter especulativo DFlash-2 preservados del modelo original.
+La cuantización se realiza directamente desde los pesos BF16 oficiales del modelo base (sin GGUF ni repacks de terceros) y se distribuye en cuatro niveles de bits por peso (3.50, 3.00, 2.50 y 2.00 bpw), con presupuestos de atención diferenciados. Según la model card, el nivel 3.50bpw-Attn4.00 reduce un 28,2 % la divergencia KL respecto a BF16 frente al checkpoint NVFP4 de Meta, con un 94,27 % de Top-1 en seis dominios.
 
-Es relevante porque permite desplegar un modelo multimodal de 30B en hardware de consumo (RTX 4090, 3090 o GPUs de 12 GB) sin recurrir a APIs externas, con licencia Apache 2.0 y soporte nativo en el motor Basalt desde la version v0.11.0. El repositorio acumula 351.063 descargas y 124 likes desde su creacion el 20 de diciembre de 2026.
+Su relevancia actual radica en que demuestra que un modelo multimodal de 30B puede desplegarse en hardware de consumo con pérdida de fidelidad acotada y verificada, usando el motor Basalt (requiere versión v0.11.0 o superior, y compilación de `main` para los paquetes `-STQDrafter`). El repositorio acumula 496.871 descargas y 319 likes, con licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso multimodal (52 capas, atencion + MLP SwiGLU), con encoder de vision ViT-G/14 y drafter especulativo DFlash-2 |
-| Parametros totales | 30B (modelo base) |
+| Arquitectura | Transformer denso multimodal (52 capas densas, vision ViT-G/14, decodificador especulativo DFlash-2) |
+| Parametros totales | 30B (modelo base Muse-Glimmer-1.5-30B) |
 | Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible de forma explicita; la documentacion menciona recomendar <=512K con `--kv-resident auto` en configuraciones con VRAM/RAM ajustada |
-| Tipos de cuantizacion | STQ `PAIR1` en cuatro niveles: 3.50bpw-Attn4.00, 3.00bpw-Attn3.50, 2.50bpw-Attn3.00 y 2.00bpw-Attn2.50; embeddings y head en NVFP4, normas en BF16 |
-| Idiomas soportados | Ingles, aleman y multilenguaje |
+| Longitud de contexto | Hasta 512K en RAM de host con `--kv-resident auto` (contexto nativo del base no disponible) |
+| Tipos de cuantizacion | STQ PAIR1 en 4 niveles: 3.50bpw-Attn4.00 (11,93 GiB texto), 3.00bpw-Attn3.50 (10,47 GiB), 2.50bpw-Attn3.00 (9,00 GiB), 2.00bpw-Attn2.50 (7,54 GiB) |
+| Idiomas soportados | Ingles, aleman, multilingue |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Formato nativo de Basalt (libreria `basalt`, no safetensors ni GGUF) |
+| Formato de pesos | `.basalt` (formato nativo del motor Basalt); adaptadores LoRA/control-vector en PEFT/GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer denso de 30B parametros con 52 capas, cada una con proyecciones de atencion y MLP SwiGLU (260 proyecciones en total). Incluye un encoder de vision ViT-G/14 de 1.61 GiB para entrada image-text-to-text, embeddings y cabezal de salida en NVFP4 (1.41 GiB), normas centradas en BF16 y un drafter especulativo DFlash-2 de 1.74 GiB para decodificacion especulativa. El modelo es denso, no MoE.
+El modelo base es un transformer denso de 30B parámetros con 52 capas y 260 proyecciones cuantizadas, al que se añaden dos componentes propios del pipeline multimodal: un codificador visual ViT-G/14 y un borrador de decodificación especulativa DFlash-2 (1,74 GiB en NVFP4, reducido a 0,87 GiB en la variante STQ). La cuantización STQ `PAIR1` aplica presupuestos de bits distintos al bloque de atención (Attn) y al resto de proyecciones, de modo que el nivel 3.50bpw usa atención a 4.00 bits y el nivel 2.00bpw usa atención a 2.50 bits.
 
-Esta variante no reentrena el modelo: cuantiza los pesos BF16 oficiales de meta-models/Muse-Glimmer-1.5-30B mediante un pipeline de calibracion STQ propio. STQ `PAIR1` aplica codificacion trellis estructurada sobre bloques de pesos rotados con transformada de Hadamard, con asignacion adaptativa de bits por capa (tasas distintas para atencion y MLP, por ejemplo 3.50bpw en general y 4.00bpw en atencion). No se aportan datos sobre el dataset de entrenamiento, tokens vistos ni si hubo RLHF o DPO en el modelo base. El autor afirma que la cuantizacion reduce el KLD respecto a BF16 en un 28.2% frente al checkpoint NVFP4 de referencia, con un 94.27% de Top-1 en 6 de 6 dominios evaluados.
+No hay información disponible sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO del modelo base. La innovación destacable del paquete cuantizado es el soporte nativo de kernels CUDA STQ `PAIR1`, prefill estático de prompt, kernels AVX2 de decodificación ancha y gestión de VRAM por niveles (`--kv-resident auto`, escalado automático de chunks de prompt de 4096 a 2048 y 1024), todo integrado en Basalt. Los paquetes `-STQDrafter` sustituyen el borrador NVFP4 por uno STQ de 0,87 GiB, ahorrando unos 1,1 GiB de VRAM total con salida bit-idéntica, y requieren compilar `main` (PR #5181). También se soportan adaptadores LoRA y vectores de control en tiempo de ejecución (`--adapter`, Basalt v0.12.0+).
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en ingles y aleman, con soporte multilenguaje.
-- Procesamiento de imagen y texto (pipeline image-text-to-text) mediante el encoder ViT-G/14 incluido, activado con la opcion `--vision`.
-- Decodificacion especulativa con el drafter DFlash-2 (`--spec 16`), que acelera la generacion frente al modo sin especulacion (`--spec 0`).
-- Ejecucion en una sola GPU de 16 GB o 12 GB segun el nivel de cuantizacion elegido.
-- Despliegue nativo en el motor Basalt (version v0.11.0 o superior), con soporte para Linux y Windows.
-- Opcion de KV cache hibrida en VRAM/RAM (`--kv-resident auto`) en Linux para contextos largos.
-- No se documentan capacidades de tool calling, function calling ni uso como agente en la informacion disponible.
+- Generación de texto multimodal: entrada de imagen y texto con salida de texto (pipeline `image-text-to-text`).
+- Razonamiento y generación de texto con decodificación especulativa DFlash-2 (`--spec 0` o `--spec 16`).
+- Capacidades multilingües: inglés, alemán y otros idiomas (etiqueta `multilingual`).
+- Soporte de contexto largo: hasta 512K tokens en RAM de host con residencia de KV en VRAM.
+- Ajuste en tiempo de ejecución mediante adaptadores LoRA y vectores de control (v0.12.0+), activables o desactivables por petición.
+- No hay información disponible sobre tool calling, function calling ni uso de agentes multi-paso en la documentación proporcionada.
+- No hay información disponible sobre modo de razonamiento explícito (etiquetas think) en la documentación proporcionada.
 
 ## Casos de uso
 
-- Despliegue local de un modelo multimodal de 30B en una unica GPU de 16 GB: el nivel 3.00bpw-Attn3.50 (10.47 GiB de texto) permite cargar el modelo completo con vision y drafter en una RTX 4090 o similar sin offloading agresivo.
-- Analisis de imagenes en estaciones de trabajo con GPU de 12 GB: los niveles 2.50bpw y 2.00bpw reducen el peso textual a 9.00 GiB y 7.54 GiB, dejando margen para el encoder de vision y la KV cache.
-- Generacion de texto en aleman e ingles en entornos sin conexion: la licencia Apache 2.0 y el formato local permiten integrar el modelo en aplicaciones internas sin depender de APIs.
-- Servicio de chat con decodificacion acelerada: activando `--spec 16` con el drafter DFlash-2 se obtiene entre un 3% y un 43% mas de velocidad frente al checkpoint NVFP4 en configuraciones de 2x16 GB, segun el autor.
-- Procesamiento de documentos con imagenes a gran contexto: la opcion `--kv-resident auto` en Linux permite extender la KV cache a RAM para contextos profundos (hasta 512K recomendado en configuraciones ajustadas).
-- Evaluacion comparativa de tecnicas de cuantizacion: investigadores pueden reproducir las metricas de KLD y Top-1 frente a BF16 y NVFP4 usando los cuatro niveles publicados.
-- Prototipado de pipelines de vision-lenguaje en Windows: el alivio automatico de unos 722 MiB de VRAM (offload de `token_embd` a RAM) facilita la carga en GPUs con memoria justa sin flags adicionales.
+- Inferencia multimodal en estaciones de trabajo con una sola GPU de 16 GB: el nivel 3.00bpw-Attn3.50 (10,47 GiB de texto) permite cargar el modelo completo con ViT-G/14 y DFlash-2 en una única tarjeta de 16 GB, cubriendo tareas de descripción y análisis de imagen sin infraestructura de servidor.
+- Clasificación y anotación de imágenes a escala: el modelo puede procesar lotes de capturas con prompts en inglés o alemán en un equipo con RTX 4080/4090, usando el prefill estático para reducir latencia en prompts repetidos.
+- Atención al cliente bilingüe (alemán/inglés) con soporte de contexto largo: el modo `--kv-resident auto` mantiene hasta 512K tokens de contexto en RAM de host, permitiendo conversaciones multi-turno con historial extenso en una tarjeta de 16 GB.
+- Asistente sobre documentación técnica con imágenes: la combinación de visión y cuantización de bajo bit permite responder preguntas sobre diagramas, capturas de pantalla o esquemas en portátiles con GPU de 12 GB usando los niveles 2.50bpw o 2.00bpw.
+- Personalización ligera por dominio sin reentrenar: los adaptadores LoRA en tiempo de ejecución (`--adapter`) permiten ajustar estilo o terminología sin repacks adicionales, útil en despliegues de un solo equipo que atienden varias líneas de producto.
+- Experimentación e investigación en cuantización de precisión mixta: los paquetes STQ con verificación publicada (417 conversaciones de auditoría y métricas KLD) sirven como referencia reproducible para comparar esquemas de cuantización en modelos densos multimodales.
+- Evaluación comparativa de cuantizaciones en hardware de consumo: permite medir la pérdida de calidad entre 3.50, 3.00, 2.50 y 2.00 bpw sobre un mismo modelo base, útil para decidir el nivel adecuado según el presupuesto de VRAM.
 
 ## Benchmarks y rendimiento
 
-| Metrica | 3.50bpw-Attn4.00 vs NVFP4 | 3.00bpw-Attn3.50 vs NVFP4 |
+| Metrica | Resultado | Nota |
 |---|---|---|
-| KLD respecto a BF16 | -28.2% | No disponible |
-| Top-1 | 94.27% (6/6 dominios) | No disponible |
-| VRAM texto | 11.93 GiB (-2.66 GiB) | 10.47 GiB |
-| Velocidad decode `--spec 0` | No disponible | +18% |
-| Velocidad decode `--spec 16` | No disponible | +3% a +43% (2x16 GB Split) |
+| KLD frente a BF16 (3.50bpw-Attn4.00) | -28,2 % | Frente al checkpoint NVFP4 de Meta; 6/6 dominios |
+| Top-1 de coincidencia (3.50bpw-Attn4.00) | 94,27 % | Frente a BF16 |
+| VRAM comparada con NVFP4 de Meta | 2,66 GiB menos | Nivel 3.50bpw-Attn4.00 |
+| Velocidad de decodificacion (3.00bpw-Attn3.50, `--spec 0`) | +18 % | Frente a NVFP4 en 2x 16 GB Split |
+| Velocidad de decodificacion (3.00bpw-Attn3.50, `--spec 16`) | +3 % a +43 % | Frente a NVFP4 en 2x 16 GB Split |
+| VRAM ahorrada con -*-STQDrafter.basalt | ~1,1 GiB (~150K+ de margen `--kv int8`) | Salida bit-idéntica al borrador NVFP4 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 11.93 GiB de texto en 3.50bpw-Attn4.00; 10.47 GiB en 3.00bpw-Attn3.50; 9.00 GiB en 2.50bpw-Attn3.00; 7.54 GiB en 2.00bpw-Attn2.50. A esto se suman 1.41 GiB de embeddings/head, 1.61 GiB del encoder de vision (solo con `--vision`) y 1.74 GiB del drafter DFlash-2 (solo con `--spec 16`).
-- GPUs recomendadas: RTX 4090 (24 GB) para los niveles altos con vision y especulacion; GPUs de 16 GB (RTX 4080, A4000) para el nivel 3.00bpw; GPUs de 12 GB (RTX 3060 12 GB, 4070) para los niveles 2.50bpw y 2.00bpw.
-- Cabe en GPU de consumo: si, en RTX 4090, RTX 3090 y modelos de 16 GB y 12 GB segun el nivel elegido.
-- Opciones de despliegue: motor Basalt v0.11.0 o superior (binarios oficiales) o compilacion de la rama main; tambien soporta modo multi-GPU con `--gpu-mode peer`. No se menciona soporte en vLLM, llama.cpp, Ollama ni TGI, ya que el formato de pesos es nativo de Basalt.
-- Latencia y throughput: no se publican cifras absolutas; solo mejoras relativas del 18% en `--spec 0` y del 3% al 43% en `--spec 16` frente al checkpoint NVFP4.
+- VRAM estimada para inferencia: 11,93 GiB de pesos de texto (3.50bpw), 10,47 GiB (3.00bpw), 9,00 GiB (2.50bpw) y 7,54 GiB (2.00bpw), más ViT-G/14 y DFlash-2. Los paquetes `-STQDrafter` ahorran ~1,1 GiB adicionales.
+- Clasificación por tarjeta: los niveles 2.50bpw y 2.00bpw están diseñados para GPU de 12 GB; el nivel 3.00bpw para una GPU de 16 GB («All-in»); el nivel 3.50bpw cabe en 16 GB con menos margen y también se ha probado en configuración 2x 16 GB Split.
+- GPU recomendadas (por categoría de memoria): tarjetas de 12 GB como RTX 3060/4070; tarjetas de 16 GB como RTX 4080/4090 o A4000; no hay datos específicos para A100/H100 en la información disponible.
+- Tecnologías de despliegue: motor Basalt v0.11.0 o v0.12.0 (los paquetes `-STQDrafter` requieren compilar `main` con el PR #5181); soporte de kernels CUDA STQ y AVX2, adaptadores LoRA/control-vector (v0.12.0+). No hay información disponible sobre vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no hay valores absolutos (tokens/s) publicados; solo mejoras relativas del +18 % con `--spec 0` y del +3 % a +43 % con `--spec 16` frente a NVFP4 en 2x 16 GB Split.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento vs BF16 | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-STQ-Basalt (3.50bpw) | 30B densos | No disponible | KLD -28.2%, Top-1 94.27% | Apache 2.0 | Basalt v0.11.0+ |
-| Muse-Glimmer-1.5-30B NVFP4 (meta-models) | 30B densos | No disponible | Referencia | Apache 2.0 | Basalt |
-| Muse-Glimmer-1.5-30B BF16 (meta-models) | 30B densos | No disponible | Referencia original | Apache 2.0 | Basalt |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad | Rendimiento relativo |
+|---|---|---|---|---|---|---|
+| Muse-Glimmer-1.5-30B-STQ-Basalt (3.50bpw) | 30B denso | Hasta 512K en RAM host | `.basalt` | Apache 2.0 | Este repositorio | -28,2 % KLD vs NVFP4; 94,27 % Top-1 |
+| Muse-Glimmer-1.5-30B NVFP4 (Meta) | 30B denso | No disponible | NVFP4 | Apache 2.0 | Checkpoint oficial de meta-models | Referencia; +2,66 GiB de VRAM respecto al mejor nivel STQ |
+| Muse-Glimmer-1.5-30B BF16 (Meta) | 30B denso | No disponible | BF16 | Apache 2.0 | Checkpoint oficial de meta-models | Referencia de fidelidad; requiere ~60 GB |
+| Muse-Glimmer-1.5-30B-STQ-Basalt (2.00bpw) | 30B denso | Hasta 512K en RAM host | `.basalt` | Apache 2.0 | Este repositorio | Tier para 12 GB; pérdida de fidelidad no cuantificada en la información disponible |
 
-No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
+No hay información disponible sobre otros modelos comparables dentro de la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion STQ introduce perdida de fidelidad respecto a BF16; aunque el autor reporta un KLD inferior al de NVFP4, no se publican evaluaciones de tareas especificas (razonamiento, matematicas, codigo).
-- El formato de pesos es exclusivo de Basalt; no es directamente compatible con vLLM, llama.cpp, Ollama, TGI ni safetensors.
-- Requiere Basalt v0.11.0 o superior; la opcion `--kv-resident auto` solo esta disponible en Linux y puede ralentizar el decodificado en contextos profundos por el volcado a RAM.
-- El alivio automatico de VRAM (offload de `token_embd`) puede degradar ligeramente la latencia en configuraciones muy ajustadas.
-- El soporte de idiomas declarado se limita a ingles, aleman y multilenguaje sin evaluacion detallada; no se garantiza calidad en castellano u otros idiomas.
-- Los datos de benchmarks y de rendimiento proceden del propio autor y no se acompanan de evaluaciones independientes.
-- La licencia Apache 2.0 del modelo base se mantiene, pero el usuario debe verificar las condiciones del modelo base meta-models/Muse-Glimmer-1.5-30B antes de uso comercial.
+- Sesgos conocidos: no hay información disponible en la model card.
+- Riesgo de alucinación: no cuantificado; incluso en el mejor nivel (3.50bpw) el Top-1 frente a BF16 es del 94,27 %, lo que implica un 5,73 % de divergencias que pueden acumularse en tareas sensibles.
+- Idiomas: la model card declara inglés, alemán y multilingüe, pero no se especifica el rendimiento por idioma; el español no está listado explícitamente, por lo que su calidad es desconocida.
+- Restricciones de licencia: Apache 2.0 en el paquete cuantizado, pero debe verificarse la relación con el modelo base `meta-models/Muse-Glimmer-1.5-30B` antes de uso comercial.
+- Compatibilidad de motor: los paquetes `.basalt` solo funcionan con el motor Basalt (v0.11.0+). Los `-STQDrafter.basalt` requieren compilar `main` desde fuente (PR #5181) y no están en los binarios v0.12.0. Los forks de Basalt sin el PR, como Basalt-Ada, solo funcionan con los paquetes estándar.
+- Dependencia de versión de runtime para adaptadores LoRA y control-vector: requieren Basalt v0.12.0+ o `main`.
+- En el nivel 2.00bpw-Attn2.50 el presupuesto de atención baja a 2.50 bits, con el consiguiente riesgo de degradación mayor en tareas de contexto largo o razonamiento, no cuantificada en la documentación.
+- Tamaño del repositorio: 109,1 GB en total; requiere espacio en disco mayor que el tamaño de un único paquete.
+- No hay información sobre tool calling ni uso agéntico, por lo que no debería asumirse en producción sin verificación previa.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/florian862-art/Muse-Glimmer-1.5-30B-STQ-Basalt
+- Modelo en Hugging Face: https://huggingface.co/florian862-art/Muse-Glimmer-1.5-30B-STQ-Basalt
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Perfil del autor: https://huggingface.co/florian862-art
-- Motor Basalt v0.11.0: https://github.com/jesdga95/basalt/releases/tag/v0.11.0
-- Repositorio Basalt: https://github.com/jesdga95/basalt
-- Pull requests del autor en Basalt: https://github.com/jesdga95/basalt/pulls?q=is%3Apr+is%3Amerged+author%3Aflorian862-art
-- Pull request #3637: https://github.com/jesdga95/basalt/pull/3637
-- Pull request #4461: https://github.com/jesdga95/basalt/pull/4461
-- Pull request #1793: https://github.com/jesdga95/basalt/pull/1793
-- Pull request #1887: https://github.com/jesdga95/basalt/pull/1887
-- Pull request #2215: https://github.com/jesdga95/basalt/pull/2215
-- Pull request #2422: https://github.com/jesdga95/basalt/pull/2422
 - Licencia: https://huggingface.co/florian862-art/Muse-Glimmer-1.5-30B-STQ-Basalt/blob/main/LICENSE
-- Ko-fi del autor: https://ko-fi.com/florian862art
+- Perfil del autor: https://huggingface.co/florian862-art
+- Skalith (spec y benchmarks): https://florian862-art.github.io/skalith/
+- Repositorio Skalith: https://github.com/florian862-art/skalith
+- Motor Basalt (releases): https://github.com/jesdga95/basalt/releases
+- Repositorio Basalt: https://github.com/jesdga95/basalt
+- PR #3637 (kernels STQ para museglimmer): https://github.com/jesdga95/basalt/pull/3637
+- PR #4461 (kernels STQ para museglimmer): https://github.com/jesdga95/basalt/pull/4461
+- PR #5181 (STQ DFlash-2 drafter): https://github.com/jesdga95/basalt/pull/5181
+- PR #1793 (MoE STQ PAIR1): https://github.com/jesdga95/basalt/pull/1793
+- PR #1887 (MoE STQ PAIR1): https://github.com/jesdga95/basalt/pull/1887
+- PR #2215 (multi-GPU `--gpu-mode peer`): https://github.com/jesdga95/basalt/pull/2215
+- PR #2422 (kernels AVX2 y management de VRAM): https://github.com/jesdga95/basalt/pull/2422
+- Contribuciones del autor en Basalt: https://github.com/jesdga95/basalt/pulls?q=is%3Apr+is%3Amerged+author%3Aflorian862-art
+- Guía de adaptadores LoRA: https://github.com/jesdga95/basalt/blob/main/docs/configuration/adapters.md#using-a-lora-with-another-quantization
+- Apoyo al autor (Ko-fi): https://ko-fi.com/florian862art

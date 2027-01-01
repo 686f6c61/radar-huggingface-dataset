@@ -2,88 +2,90 @@
 
 ## Resumen
 
-NVIDIA-Nemotron-3.5-Lightning-30B-A3B-int5k32 es una version cuantizada a 5 bits del modelo nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16, realizada por Tensorwire y publicada en Hugging Face bajo la licencia OpenMDW-1.1. Se trata de un modelo de generacion de texto conversacional con arquitectura `nemotron_h`, que combina capas Mamba con atencion y una estructura de mezcla de expertos (MoE), segun se desprende del nombre del modelo (30B de parametros totales y aproximadamente 3B activos, dato inferido del nombre pero no verificado en la informacion proporcionada).
+`tensorwire/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-int5k32` es una cuantización a 5 bits del modelo `nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16`, realizada por el usuario tensorwire y publicada en Hugging Face. El modelo original lo desarrolla NVIDIA y, por su nombre y sus etiquetas (`nemotron_h`, `nemotron-3`), se trata de un modelo de lenguaje conversacional con arquitectura híbrida que combina capas Mamba y atención, con un total de 52 capas y variantes MoE (los ficheros incluyen "expertos" y "router").
 
-La relevancia de esta ficha radica en que no se trata de un modelo original, sino de una reformateo y cuantizacion con un formato de pesos propietario (`int5k32`) y una disposicion de archivos por capas (52 ficheros `L00000.safetensors` a `L00051.safetensors` mas `skeleton.safetensors`) que solo puede cargar el motor Tensorwire. Ni `transformers` ni `vLLM` pueden cargar esta disposicion como modelo, por lo que su uso esta restringido a ese ecosistema concreto.
+Esta versión concreta no es un modelo nuevo: es una reformateo y cuantización del modelo base a un formato propietario denominado `int5k32` (5,5 bits por peso), con un diseño de bloques similar al Q5_K de llama.cpp pero con orden de bytes propio. El repositorio ocupa 22,72 GB y no es directamente cargable por transformers ni vLLM; requiere el motor Tensorwire.
 
-El repositorio ocupa 22,72 GB, con 6.028 tensores en formato int5k32 (21,55 GB), 77 tensores en F16 (0,70 GB) y 138 en F32 (menos de 0,01 GB).
+Su relevancia es práctica: permite ejecutar un modelo de la familia Nemotron 3.5 en entornos con menos memoria que el BF16 original, a costa de perder la compatibilidad con el ecosistema estándar y de introducir diferencias numéricas frente a los pesos originales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | nemotron_h (hibrida, con capas Mamba y atencion; mezcla de expertos segun el nombre del modelo) |
-| Parametros totales | no disponible (el nombre indica 30B, dato no verificado) |
-| Parametros activos | no disponible (el nombre indica A3B, dato no verificado) |
+| Arquitectura | Híbrida Nemotron-H (Mamba + atención); el nombre indica MoE con 30B totales y 3B activos (sin verificar en la ficha) |
+| Parametros totales | 30B según el nombre del modelo base; no verificado en la model card |
+| Parametros activos | 3B según el nombre del modelo base; no verificado en la model card |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int5k32 (5,5 bits por peso, bloques de 32 con escala y minimo de 6 bits, grupos de 256 con dos factores FP16); F16 para embeddings, normas y bias del router; F32 para seis tensores pequenos de cada capa Mamba |
+| Tipos de cuantizacion | int5k32 (5,5 bits por peso), FP16 y FP32 para tensores auxiliares |
 | Idiomas soportados | no disponible |
 | Licencia | OpenMDW-1.1 |
-| Formato de pesos | safetensors con disposicion propia de Tensorwire (un fichero por capa, 52 capas, mas skeleton.safetensors); no compatible con GGUF ni con la carga estandar de transformers o vLLM |
+| Formato de pesos | safetensors con diseño propio por capas (52 ficheros `L00000`–`L00051.safetensors` más `skeleton.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es `nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16`, de NVIDIA, en revision `a9904d24bcc1d289a1950fa9d2b978c47cf903b9`. La arquitectura declarada es `nemotron_h`, que en esta familia combina capas de espacio de estados (Mamba) con capas de atencion y una mezcla de expertos; la model card del repositorio cuantizado no detalla la composicion exacta de capas, el numero de tokens de entrenamiento, el dataset ni si hubo etapas de RLHF o DPO.
+El modelo base pertenece a la familia Nemotron-H de NVIDIA (etiqueta `nemotron_h`), con 52 capas según la organización de los ficheros de esta cuantización. La model card menciona explícitamente "capas Mamba", "expertos" y "router", lo que confirma una arquitectura híbrida con bloques de estado espacial (Mamba) combinados con atención y capas MoE con enrutado. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO.
 
-La intervencion de Tensorwire consiste en cuantizar a `int5k32` las capas lineales, los expertos, el router y la cabeza de salida; convertir a FP16 los tensores que estaban en BF16 (lo que provoca perdida de bits en valores muy pequenos); reducir el bias del router (`e_score_correction_bias`) de FP32 a FP16; reorganizar los tensores en un fichero por capa; y eliminar las capas draft del original (`mtp.layers.*`, 270 tensores). El `config.json` es el de NVIDIA y sigue declarando esas capas en `num_nextn_predict_layers`, por lo que existe una discrepancia entre configuracion y pesos presentes.
-
-El formato `int5k32` replica la estructura de bloques de Q5_K de llama.cpp (grupos de 256 pesos divididos en 8 bloques de 32, cada peso en 5 bits, cada bloque con escala y minimo de 6 bits, y cada grupo con dos factores FP16), pero con un orden de bytes propio de Tensorwire.
+La cuantización de tensorwire aplica `int5k32` a las capas lineales, los expertos, el router y la cabeza de salida: cada fila de una matriz de pesos se divide en grupos de 256 pesos, y cada grupo en 8 bloques de 32; cada peso es un entero de 5 bits, cada bloque tiene una escala y un mínimo de 6 bits, y cada grupo dos factores FP16 (5,5 bits por peso efectivos). La estructura de bloques equivale al Q5_K de llama.cpp, pero con un orden de bytes propio. La embedding, las normas y el sesgo del router se guardan en FP16 (el sesgo del router se rebajó de FP32 a FP16), y seis tensores pequeños de cada capa Mamba permanecen en FP32. Se eliminaron las capas draft del original (`mtp.layers.*`, 270 tensores), aunque `config.json` sigue declarando `num_nextn_predict_layers`.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno, segun el pipeline declarado (`text-generation`) y el tag `conversational`.
-- Incluye `chat_template.jinja`, `tokenizer.json` y `generation_config.json` del modelo original, por lo que conserva la plantilla de chat de NVIDIA.
-- Soporte de tool calling, agentes y razonamiento multi-paso: no disponible en la informacion proporcionada para esta variante.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo pensamiento, vision, audio): no disponible en la informacion proporcionada.
-- Razonamiento, codigo y matematicas: no disponible en la informacion proporcionada.
+- Generación de texto y modo conversacional (`pipeline_tag: text-generation`, etiqueta `conversational`).
+- Razonamiento y generación de código: no confirmado en la información disponible.
+- Soporte de tool calling y function calling: no disponible.
+- Capacidades de agente y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible (el campo de idiomas aparece vacío en la ficha de Hugging Face).
+- Capacidades especiales: el modelo base incluye capas draft MTP (multi-token prediction), pero han sido eliminadas en esta cuantización, por lo que no están disponibles aquí.
+- Ejecución restringida: solo operativo con el motor Tensorwire; no es cargable por transformers ni vLLM en este formato.
 
 ## Casos de uso
 
-- Evaluacion comparativa de cuantizacion: cargar el modelo en el motor Tensorwire y comparar sus respuestas frente al BF16 original para medir la degradacion introducida por los 5,5 bits por peso y por el truncado a FP16 de los tensores auxiliares.
-- Despliegue en entornos con VRAM limitada: el conjunto de 22,72 GB permite cargar el modelo en GPUs de 24 GB o en configuraciones de 32 GB, algo inviable con los pesos BF16 originales, siempre que la aplicacion pueda usar el motor Tensorwire.
-- Generacion de texto conversacional autoalojada: con la plantilla de chat del original, puede servir como backend de un asistente interno en despliegues on-premise que no admitan dependencias de `transformers` o `vLLM`.
-- Integracion en pipelines de inferencia propios: al estar los tensores divididos por capa, el motor puede precargar o descargar capas individuales, lo que facilita estrategias de offload a CPU o de carga progresiva.
-- Verificacion de integridad en distribucion: el repositorio incluye `MANIFEST.md5` y `chain-freeze.json` con el formato, origen y forma de cada tensor, utiles para auditar copias en espejos internos antes de desplegar.
-- Estudio de formatos de cuantizacion: los detalles de `int5k32` (bloques de 32, grupos de 256, escala y minimo de 6 bits, factores FP16) sirven como referencia para investigar el impacto de cuantizaciones sub-8 bits en modelos hibridos Mamba/MoE.
+- Despliegue en GPU de memoria reducida: la cuantización a 5,5 bits reduce el peso de los pesos frente al BF16 original (22,72 GB en total), lo que permite servir el modelo en aceleradores con menos VRAM usando el motor Tensorwire.
+- Investigación sobre cuantización de modelos híbridos MoE/Mamba: este repositorio documenta con precisión el esquema de bloques, las precisiones por tensor y las pérdidas introducidas (rebajado de FP16, sesgo del router), lo que lo hace útil como objeto de estudio de la degradación con cuantización de 5 bits.
+- Evaluación comparativa frente al original BF16: por la advertencia explícita de la model card de que los benchmarks del modelo base no aplican a esta forma, el repositorio sirve como base para medir la brecha de calidad entre pesos BF16 e int5k32.
+- Uso interno en entornos ya basados en Tensorwire: equipos que despliegan varios modelos a través de este motor pueden servir Nemotron 3.5 Lightning sin cambiar de infraestructura.
+- Prototipado de asistentes conversacionales de baja latencia: si se confirman los 3B parámetros activos del MoE, el modelo sería adecuado para chats interactivos donde se prioriza el coste por token sobre la precisión máxima.
+- Verificación de integridad de artefactos: el repositorio incluye `MANIFEST.md5` y un índice de tensores por fichero, útil en pipelines de distribución de modelos que requieren comprobación de integridad por capa.
+- No se recomienda su uso en producción sin el motor Tensorwire ni como sustituto directo del modelo original en pipelines basados en transformers o vLLM.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible para esta variante cuantizada. La propia model card advierte de que las puntuaciones del modelo original corresponden a los pesos originales ejecutados con el software de NVIDIA y no a esta version.
+No se han publicado resultados de benchmarks en la información disponible. La model card advierte de que las puntuaciones de benchmark de la ficha original corresponden a los pesos originales y al software de NVIDIA, no a esta cuantización.
 
 ## Requisitos de hardware
 
-- Almacenamiento: 22,72 GB de ficheros de modelo, mas espacio para el runtime del motor Tensorwire y la cache del tokenizador.
-- VRAM estimada para inferencia: no disponible de forma verificada; el peso almacenado es de 22,72 GB, a lo que hay que sumar activaciones y cache KV. La model card advierte explicitamente de no inferir el tamano de pesos ni la VRAM a partir del recuento de parametros.
-- GPUs recomendadas: no disponible en la informacion proporcionada. Por el tamano de los ficheros, serian necesarias GPUs con al menos 24 GB de VRAM si se carga todo en memoria, o configuraciones con offload.
-- Encaje en GPU de consumo: no confirmado; la viabilidad en tarjetas de 24 GB depende de las activaciones y del soporte de offload del motor Tensorwire.
-- Opciones de despliegue: exclusivamente el motor Tensorwire. No es un GGUF y no funciona en llama.cpp, `transformers` ni `vLLM`; para esos programas hay que usar el repositorio original de NVIDIA.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: el repositorio ocupa 22,72 GB en disco (21,55 GB de tensores int5k32, 0,70 GB FP16 y menos de 0,01 GB FP32); la VRAM necesaria será igual o superior a los pesos más la caché KV y las activaciones, en función de la longitud de contexto (no disponible).
+- GPU recomendadas: no disponible; el modelo base de 30B con 3B activos apunta a aceleradores profesionales con ≥24 GB de VRAM, pero la información proporcionada no lo confirma.
+- Encaje en GPU de consumo: no disponible; con 22,72 GB de pesos, una GPU de 24 GB quedaría muy justa antes de contar con caché KV y overhead.
+- Opciones de despliegue: exclusivamente el motor Tensorwire. No es compatible con llama.cpp (no es GGUF), transformers ni vLLM para este layout. Para dichos entornos debe usarse `nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16`.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Carga con herramientas estandar |
+| Modelo | Formato | Parametros | Contexto | Licencia | Compatibilidad de despliegue |
 |---|---|---|---|---|---|
-| tensorwire/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-int5k32 | no disponible (30B/A3B segun nombre) | no disponible | safetensors con disposicion Tensorwire, int5k32 | OpenMDW-1.1 | No (solo motor Tensorwire) |
-| nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 | no disponible (30B/A3B segun nombre) | no disponible | safetensors BF16 | OpenMDW-1.1 | Si (transformers, vLLM) |
-| Otras cuantizaciones GGUF del mismo modelo base | no disponible | no disponible | GGUF (Q5_K, Q4_K, etc.) | OpenMDW-1.1 | Si (llama.cpp, Ollama) |
+| tensorwire/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-int5k32 | int5k32, safetensors por capas | 30B (3B activos, sin verificar) | no disponible | OpenMDW-1.1 | Solo motor Tensorwire |
+| nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 | BF16, safetensors estándar | 30B (3B activos, sin verificar) | no disponible | OpenMDW-1.1 | transformers, vLLM y ecosistema estándar |
+| Otras cuantizaciones del mismo modelo base | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento para la comparativa.
+No se dispone de información sobre otras alternativas cuantizadas con las que comparar directamente en la búsqueda realizada.
 
 ## Limitaciones y advertencias
 
-- Los pesos de 5 bits se aproximan a los originales pero no son identicos; las respuestas pueden diferir de las del modelo BF16.
-- Los tensores convertidos de BF16 a FP16 pierden bits en valores muy pequenos, y el bias del router cambia ligeramente al pasar de FP32 a FP16.
-- Se han eliminado 270 tensores de capas draft (`mtp.layers.*`), pero el `config.json` original sigue declarando esas capas en `num_nextn_predict_layers`, lo que puede provocar inconsistencias si una herramienta intenta leer esa configuracion.
-- El formato es propietario: no es un GGUF y no se carga con `transformers` ni `vLLM`; el repositorio solo es utilizable con el motor Tensorwire.
-- Las advertencias, sesgos y riesgos de la model card original de NVIDIA se aplican tambien a esta variante.
-- La model card indica que Tensorwire realizo los cambios y que NVIDIA no los ha revisado.
-- Licencia OpenMDW-1.1, la misma que el original; el fichero `LICENSE` conserva la linea de copyright de NVIDIA. Las condiciones de uso comercial y las restricciones asociadas deben consultarse en ese fichero.
-- Repositorio sin descargas ni likes en el momento de la consulta; no hay evidencia publica de pruebas de terceros.
+- Los pesos de 5 bits se aproximan a los originales pero no son iguales; las respuestas pueden diferir de las del modelo BF16.
+- Las puntuaciones de benchmark de la ficha original no son válidas para esta cuantización.
+- El sesgo del router (`e_score_correction_bias`) se rebajó de FP32 a FP16, lo que altera ligeramente sus valores y puede afectar al enrutado de expertos.
+- Los tensores FP16 originales en BF16 pierden bits al convertirse; los valores muy pequeños se ven afectados.
+- Se han eliminado las capas draft MTP (270 tensores), mientras `config.json` sigue declarándolas; esto puede provocar discrepancias en herramientas que lean la configuración.
+- El modelo no es cargable por transformers ni vLLM en este formato; solo funciona con el motor Tensorwire.
+- Las limitaciones, riesgos y consejos de uso de la model card original de NVIDIA son aplicables también a esta versión.
+- La cuantización es trabajo de Tensorwire y NVIDIA no la ha revisado.
+- Sesgos conocidos, riesgo de alucinación e idiomas soportados: no disponible en la información proporcionada.
+- La licencia OpenMDW-1.1 se mantiene, con el fichero LICENSE original de NVIDIA; deben revisarse las condiciones concretas de uso comercial en dicho texto, no detallado aquí.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/tensorwire/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-int5k32
+- Repositorio en Hugging Face: https://huggingface.co/tensorwire/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-int5k32
 - Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16
-- Licencia (OpenMDW-1.1): fichero `LICENSE` del repositorio y enlace `license_link` de la model card.
-- No se han proporcionado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.
+- Revisión del modelo base citada: `a9904d24bcc1d289a1950fa9d2b978c47cf903b9`
+- Licencia OpenMDW-1.1: fichero `LICENSE` en el repositorio (no se proporciona URL externa)
+- No se han encontrado otros enlaces (papers, blogs, repos o demos) en la información disponible.

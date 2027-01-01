@@ -2,114 +2,106 @@
 
 ## Resumen
 
-PreCogKV-Qwen4-35B-A3B-Decider-Flash-1.3 es un paquete de pesos auxiliares («bundle») publicado por el usuario B-ostrov que no contiene un modelo de lenguaje completo, sino los adaptadores necesarios para transferir y dirigir la caché KV entre dos modelos: un modelo principal Qwen4-35B-A3B y un modelo «decider» perplexity-ai/pplx-decider-flash-v1.3. El bundle agrupa un proyector de guiado («Steering Projector v3.0», 437 MB), un mapeador de teletransportación de KV («NativeMapperV3-8L + EmbConv», 328,1 MB en BF16, 171,89 M de parámetros) y unas constantes de normalización de 91 KB.
+PreCogKV-Qwen4-35B-A3B-Decider-Flash-1.3 no es un modelo de lenguaje independiente, sino un conjunto de pesos complementarios (un "KV Mapper" de 328 MB, un "Steering Projector" de 436 MB y constantes de normalización de 90 KB) que se ejecutan junto a los modelos congelados Qwen/Qwen4-35B-A3B y perplexity-ai/pplx-decider-flash-v1.3. Lo publica el usuario B-ostrov bajo licencia Apache 2.0 y la librería safetensors.
 
-El problema que resuelve es el de la compresión extrema de contexto en flujos agénticos: el modelo «decider» procesa el documento y el mapeador convierte su caché KV en una caché compatible con Qwen4-35B-A3B, de modo que el modelo principal puede responder sin leer los tokens originales del documento. El autor reporta una tasa de acierto de 114/120 (95,0 %) en extracción multi-formato y un 72/72 en enrutado de herramientas fuera de distribución, medidos en modo «doc-only» al 100 %.
+Su función es acelerar la inferencia mediante teletransporte de caché KV entre modelos ("cache-to-cache" o kv-transfer) y enrutamiento de herramientas sin fugas semánticas, con lo que logra una mejora declarada de 1,94x de media (hasta 3,1x en documentos de contexto largo) y una precisión de recuperación ciega de 114/120 (95,0%) en cuantización Q8_0 con Hadamard en llama.cpp y 113/120 (94,2%) en BF16 nativo con TensorFold.
 
-Es relevante ahora porque propone una alternativa a la ventana de contexto larga clásica basada en «cache-to-cache» y en un modelo auxiliar pequeño, con integración declarada en llama.cpp y TensorFold, lo que permite reducir el coste de prefill en documentos extensos. El proyecto está recién publicado (29 de diciembre de 2026) y cuenta con 0 descargas y 0 «likes» en Hugging Face.
+La relevancia del paquete reside en que consigue ese rendimiento sin reentrenar el modelo principal, con el Decider completo de 32 capas ejecutable en el Motor Neuronal de Apple Silicon (0 operaciones de GPU, 0,74-0,88 ms de puerta de override) y con una regla estricta de emparejamiento: solo es compatible con el Decider v1.3, nunca con v1.2.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Bundle de adaptadores sobre Qwen4-35B-A3B y pplx-decider-flash-v1.3: proyector de guiado (Steering Projector v3.0) y mapeador bidireccional Conv-BiRoPE + SwiGLU de 8 capas con convolución de trigramas (EmbConv) |
-| Parametros totales | 171,89 M (solo el mapeador NativeMapperV3-8L + EmbConv); el bundle completo no declara recuento agregado |
-| Parametros activos | No aplica al bundle; el modelo base Qwen4-35B-A3B es de tipo MoE según su nombre, pero no se detallan parametros activos en la informacion disponible |
-| Longitud de contexto | No disponible (se menciona una cola evaluada de `tail = 256` en los experimentos) |
-| Tipos de cuantizacion | BF16 para los pesos del mapeador (normas y `gamma[30,32]` en FP32); KV evaluada en Q8_0 Hadamard y BF16 nativo |
-| Idiomas soportados | No disponibles |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (`precog_mapper_v3_qwen4.safetensors`, `precog_projector_v3.0.safetensors`, `precog_consts_v3.0.safetensors`) |
+| Arquitectura | Adaptador de acoplamiento sobre Qwen/Qwen4-35B-A3B (MoE con capa de embeddings PLE/N-gram); NativeMapperV3-8L + EmbConv con convolución trigram depthwise |
+| Parámetros totales | 171,89 M en el mapeador (328,1 MiB en BF16) + 436 MB de Steering Projector; el modelo base Qwen4-35B-A3B no está incluido |
+| Parámetros activos | 3B en el modelo base (denominación A3B); no disponible para el adaptador |
+| Longitud de contexto | No disponible (depende del modelo base Qwen4-35B-A3B) |
+| Tipos de cuantización | BF16 nativo (TensorFold), Q8_0 con transformada de Hadamard (llama.cpp); F16 para la extracción de token_embd.weight |
+| Idiomas soportados | No disponible (la model card declara en y ru en los metadatos; el campo language de Hugging Face figura como no disponible) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (0,8 GB de repositorio); runtime TensorFold y llama.cpp |
 
 ## Arquitectura y entrenamiento
 
-El componente central es un mapeador de 8 capas con tronco totalmente bidireccional que combina convolución con BiRoPE y SwiGLU, al que se añade una `EmbConv` depthwise de trigramas (`kernel_size=3`, inicializada a cero) aplicada sobre `main_token_embd` para replicar el contexto local PLE/N-gram de Qwen4. Predice de forma conjunta `K/V/Idx` en el espacio pre-RoPE a lo largo de las 10 capas QSA (atención completa) y utiliza caminos directos de copia hacia `main_token_embd` (`k_skip`, `v_skip`, `idx_skip`), además de una puerta de retención GDN aprendida por cabeza `gamma[30, 32]`.
+El paquete implementa un mecanismo de teletransporte KV entre modelos: el Decider de 4B (pplx-decider-flash-v1.3) codifica el documento, el NativeMapperV3-8L de 8 capas con EmbConv trigram depthwise proyecta esa caché de un espacio a otro y un Steering Projector de 32 capas ejecuta la puerta de enrutamiento de herramientas y los overrides contrafactuales. La EmbConv está adaptada específicamente a la capa de embeddings PLE/N-gram de Qwen4. El repositorio incluye además constantes de normalización de 90 KB y una extracción puntual de token_embd.weight del GGUF del modelo principal.
 
-El entrenamiento consta de dos fases. La primera es una destilación de atención local por capa de 28 épocas sobre 968 fragmentos solo de documento, extrayendo consultas post-RoPE exactas del receptor y `(K, V, Idx)` pre-RoPE en las capas `[3, 7, 11, 15, 19, 23, 27, 31]` del decider; se reportan `VAL K_cos = 0,8304`, `V_cos = 0,8441`, `Idx_cos = 0,8830` y `LLA_cos = 0,9688`. La segunda fase entrena de extremo a extremo a través de Qwen4-35B-A3B congelado sobre una DGX Spark GB10 (121 GiB UMA), con 240 + 140 documentos, QAT con KV Q8_0 Hadamard, Logit-KL con oráculo nativo Top-64, penalización Unlikelihood sobre señuelos de un carácter, margen `SimPO` analítico a nivel de secuencia y calibración de normas K/V ponderada por aguja. Una ablación causal de 6 vías verificó que la puerta GDN `gamma[30,32]` no introduce pérdida (7/7 con K/V/Idx oráculo).
+No se publica información sobre el volumen de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO para estos adaptadores. La innovación técnica destacada es triple: decodificación especulativa orientada a prefilling (speculative-prefill), transferencia directa de caché KV sin reentrenar el modelo principal, y un modo de ejecución exclusivamente en Apple Neural Engine con 0 operaciones en GPU y una contención de Metal del 0,34% (242-273 ms por pasada completa de 32 capas). La evaluación se realizó en modo estrictamente doc-only (PRECOG_EXACT_ID_GUARD=0), de modo que el receptor nunca lee los tokens del cuerpo mapeado.
 
 ## Capacidades
 
-- Transferencia de caché KV entre modelos heterogéneos («cache-to-cache») en modo solo documento, sin que el modelo principal lea el cuerpo del documento.
-- Enrutado de llamadas a herramientas (tool calling) mediante un proyector no léxico: 72/72 en esquemas fuera de distribución, 24/24 en anulaciones contrafactuales y 16/16 en herramientas nuevas no vistas en entrenamiento.
-- Supresión no léxica de la ruta `no_tool`, con cero filtraciones léxicas reportadas.
-- Extracción de campos en formatos estructurados: CSV, Dense Ledger, Logfmt, YAML, JSON Incident (documentos de 6K+) y copia de vocabulario.
-- Predicción conjunta de tres tensores (`K`, `V`, `Idx`) en 10 capas QSA, con compuerta de retención por cabeza para atención lineal (GDN).
-- Soporte de cuantización de la KV en Q8_0 con rotación Hadamard para despliegue en llama.cpp.
-- Flujos agénticos de varios pasos, con el modelo «decider» gobernando la decisión de herramienta del modelo principal.
-- Capacidades de visión, audio o modo de razonamiento explícito: no disponibles.
+- Aceleración de inferencia mediante teletransporte de caché KV entre un modelo emisor (Decider 4B) y un modelo receptor (Qwen4-35B-A3B), con mejora media de 1,94x en 44 tareas en vivo y hasta 3,1x en documentos de contexto largo.
+- Recuperación ciega de información en caché KV con 114/120 (95,0%) en Q8_0 Hadamard y 113/120 (94,2%) en BF16; 23/24 en tablas densas.
+- Enrutamiento de herramientas sin fuga léxica (zero-leak): 72/72 (100%) en herramientas fuera de distribución (OOD), 24/24 overrides contrafactuales con cf_nll = 0,0020 y 16/16 herramientas no vistas en zero-shot con 0 fugas léxicas.
+- Reducción del gasto de razonamiento: -92% en tokens de "thinking" en flujos MCP en vivo sobre un solo Mac (110,9 s → 45,8 s).
+- Compatibilidad con inferencia agéntica y tool calling a través de un proxy compatible con la API de OpenAI (puerto 18097).
+- Ejecución en Apple Neural Engine en modo Gatekeeper único para el flujo completo de 32 capas, y despliegue en dos cajas (CUDA Mapper + TensorFold BF16 Metal splice).
+- Soporte declarado en los metadatos para inglés y ruso; el resto de idiomas no está disponible.
+- No es un modelo generativo autónomo: no realiza generación de texto por sí mismo sin el modelo base y el Decider emparejados.
 
 ## Casos de uso
 
-- Enrutado de herramientas en agentes: el proyector decide si el prompt requiere invocar una herramienta y cuál, y transfiere esa decisión al Qwen4-35B-A3B principal sin contaminar la respuesta con texto instruccional (0 filtraciones léxicas; 72/72 en esquemas OOD).
-- Análisis de documentos densos y tablas contables: la pareja de modelos procesa documentos tipo «ledger» de forma separada y el modelo principal responde sobre campos extraídos; el autor reporta 14/14 en Dense Ledger y 23/24 en DENSE24 con BF16 nativo.
-- Extracción de campos en incidencias JSON de más de 6000 documentos: el decider codifica el JSON sin conocer la pregunta y el mapeador транспорta la caché para que el principal localice el campo solicitado (21/22 en JSON Incident).
-- Procesamiento de logs en formato Logfmt y YAML: los formatos clave-valor se resuelven con 2/2 en cada dominio en la suite de validación, útil para pipelines de observabilidad que generan resúmenes a partir de logs.
-- Reducción del coste de prefill en documentos muy largos: al no releer el cuerpo del documento en el modelo principal, el coste de atención sobre el documento se amortiza en el decider pequeño (4 B según el nombre del base).
-- Integración en llama.cpp / TensorFold: el bundle se distribuye con instrucciones de servicio mediante un proxy compatible con OpenAI (`precog-kv serve`), por lo que puede insertarse como capa intermedia entre el cliente y los endpoints de los dos modelos.
-- Servicios de preguntas y respuestas sobre base documental compartida: la misma caché KV mapeada puede reutilizarse entre consultas sucesivas de una sesión, siempre que se respete la regla de emparejamiento estricta con `pplx-decider-flash-v1.3`.
+- Atención al cliente con documentos largos: situar el Decider 4B como emisor de caché y Qwen4-35B-A3B como receptor permite procesar manuales o historiales extensos con hasta 3,1x de velocidad frente al modelo nativo, sin reentrenar nada.
+- Pipelines agénticos de múltiples pasos: el sistema de tool calling sin fuga léxica (72/72 OOD) posibilita encadenar herramientas con baja tasa de alucinación en nombres o argumentos, reduciendo el coste de corrección posterior.
+- Despliegue en portátiles Apple Silicon: el modo ANE con 0 operaciones de GPU permite servir el flujo completo de 32 capas con 0,74-0,88 ms de puerta de override y contención de Metal del 0,34%, útil para asistencia local con privacidad de datos.
+- Recuperación aumentada sobre tablas densas: los 23/24 en tablas densas en BF16 lo hacen adecuado para extracción estructurada en informes financieros o fichas técnicas donde el texto plano no basta.
+- Servidores con proxy compatible con OpenAI: el comando `precog-kv serve` expone el sistema en el puerto 18097 con `llama.cpp` como backend, de modo que aplicaciones que ya consumen la API de chat de OpenAI pueden apuntar al proxy sin cambios de código.
+- Reducción de costes de razonamiento en flujos MCP: la reducción del 92% en tokens de "thinking" baja el gasto por petición en agentes que repiten el mismo contexto; el sistema reutiliza la caché transferida en lugar de recomputar.
+- Inferencia en dos máquinas (CUDA Mapper + TensorFold BF16 Metal/splice): útil para equipos con un servidor CUDA y un Mac en la misma red que quieran separar carga de cálculo y de enrutamiento.
 
 ## Benchmarks y rendimiento
 
-Resultados del autor en modo «doc-only blind KV transfer» al 100 % (`tail = 256`), evaluados a través de Qwen4-35B-A3B congelado:
-
-| Modo de evaluacion | UNIV_VAL sin esquema (48) | EXACT_VAL (48) | DENSE24 (24) | Total (120) | Extraccion literal de ID |
-|---|---|---|---|---|---|
-| Línea base etapa 1 (`doc=0000`) | 0/48 (nll 0,9792) | 12/48 (nll 0,4697) | 12/24 (nll 0,8449) | 24/120 (20,0 %) | 24/120 |
-| PreCogKV v3.2 Q8_0 Hadamard (llama.cpp) | 45/48 (estricto 27/48, nll 0,1590) | 47/48 (97,9 %, nll 0,0155) | 22/24 (91,7 %, nll 0,0602) | 114/120 (95,0 %) | 115/120 (95,8 %) |
-| PreCogKV v3.2 BF16 nativo (TensorFold) | 44/48 (estricto 26/48, nll 0,1564) | 46/48 (95,8 %, nll 0,0157) | 23/24 (95,8 %, nll 0,0410) | 113/120 (94,2 %) | 114/120 (95,0 %) |
-
-Desglose por dominio en `UNIV_VAL` (Q8_0): CSV 2/2, Dense Ledger 14/14, Logfmt 2/2, YAML 2/2, JSON Incident (6K+ documentos) 21/22, Vocab Copy 5/6 literal (4/6 estricto con prefijo `token:`).
-
-Puerta de calibración del proyector v3.0:
-
-| Division | Resultado | Notas |
+| Evaluación | Resultado | Contexto |
 |---|---|---|
-| Enrutado de herramientas OOD | 72/72 (100,0 %) | Esquemas retenidos y prompts de respuesta directa |
-| Anulaciones contrafactuales | 24/24 (100,0 %) | `cf_nll = 0,0020` |
-| Herramientas nuevas zero-shot | 16/16 (100,0 %) | Nombres nunca vistos en entrenamiento |
-| Filtración no léxica | 0 filtraciones | Respuestas directas sin arrastre de instrucciones |
+| Recuperación ciega (Q8_0 Hadamard, llama.cpp) | 114/120 (95,0%) | Literal: 115/120 |
+| Recuperación ciega (BF16 nativo, TensorFold) | 113/120 (94,2%) | 23/24 en tablas densas |
+| Enrutamiento de herramientas OOD | 72/72 (100%) | 0 fugas léxicas |
+| Overrides contrafactuales | 24/24 | cf_nll = 0,0020 |
+| Herramientas no vistas (zero-shot) | 16/16 | 0 fugas léxicas |
+| Aceleración media en 44 tareas en vivo | 1,94x | Hasta 3,1x en contexto largo |
+| Aceleración en flujos MCP en un solo Mac | 2,42x | 110,9 s → 45,8 s; -92% tokens de "thinking" |
+| Puerta de override en Apple Neural Engine | 0,74-0,88 ms | Contención de Metal 0,34% |
+| Pasada completa de 32 capas en ANE | 242-273 ms | 0 operaciones en GPU |
+| Paquete hermano PreCogKV-Qwen3.8 v3 | 41/44 (93,2%) | Frente a 52,3% nativo; 2,67x (3,44x en 100GbE) |
 
-No se han publicado resultados de MMLU, HumanEval ni GSM8K para este bundle en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- El bundle en sí ocupa 0,8 GB en el repositorio (437 MB de proyector + 328,1 MB de mapeador + 91 KB de constantes); la VRAM adicional para inferencia está dominada por el modelo principal Qwen4-35B-A3B y el decider de 4 B.
-- El autor menciona entrenamiento en una DGX Spark GB10 con 121 GiB de memoria unificada, pero no publica requisitos mínimos de despliegue.
-- Para el decider de 4 B, una cuantización de 8 bits requeriría del orden de 4-5 GB, aunque esta cifra es una estimación derivada del tamaño declarado y no un dato del autor.
-- Qwen4-35B-A3B, al ser un MoE de 35 B totales, no cabe en GPUs de consumo en BF16; sería necesario cuantización agresiva o GPU de centro de datos (A100/H100) para uso en producción, dato que no está confirmado por el autor.
-- Opciones de despliegue declaradas: llama.cpp (GGUF, KV Q8_0 Hadamard), TensorFold (KV BF16 nativa) y un proxy compatible con OpenAI (`precog-kv serve`) con soporte de backend local MPS/CUDA o daemon CUDA en DGX Spark.
-- Latencia y throughput estimados: no disponibles.
+- VRAM para el mapeador y el proyector: 328,1 MiB (mapeador BF16) + 436 MB (Steering Projector) + 90 KB de constantes; suma aproximada de 0,75 GB sin contar el modelo base Qwen4-35B-A3B.
+- VRAM del modelo base: no disponible; Qwen4-35B-A3B es un MoE de 35B totales y 3B activos, requiriendo pesos completos o cuantizados a GGUF.
+- GPU recomendadas: el modo CUDA Mapper está pensado para servidores con GPU CUDA; Apple Neural Engine y Metal se ejecutan en Apple Silicon. La model card cita DGX Spark para el Decider en modo spark. No se especifican modelos concretos como A100 o H100.
+- GPU de consumidor: el mapeador y el proyector caben en cualquier GPU de consumo; el modelo base en cuantización GGUF puede caber en tarjetas de 24 GB o menos con cuantizaciones agresivas, pero no hay datos oficiales confirmados.
+- Despliegue: llama.cpp (proxy SWAT en el puerto 18097), TensorFold (modo BF16 PCKV v1 y modo ANE), servidores OpenAI-compatibles en los puertos 18092, 18095, 18098 y 18099 según el modo.
+- Latencia y throughput: puerta de override 0,74-0,88 ms, pasada completa de 32 capas 242-273 ms en ANE, throughput no publicado; la mejora de extremo a extremo es de 1,94x de promedio y hasta 3,1x en documentos largos.
 
 ## Comparativa con modelos similares
 
-No hay modelos comparables publicados con la misma técnica en la información disponible; se incluye una referencia al modelo base:
-
-| Modelo | Parametros | Contexto | Rendimiento reportado | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento clave | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| PreCogKV-Qwen4-35B-A3B-Decider-Flash-1.3 | Mapeador 171,89 M (bundle) + base 35 B | No disponible | 114/120 en extracción (Q8_0) | Apache-2.0 | Hugging Face (0 descargas) |
-| Qwen/Qwen4-35B-A3B | 35 B (MoE) | No disponible | No disponible en esta ficha | No disponible | Hugging Face (modelo base) |
-| perplexity-ai/pplx-decider-flash-v1.3 | 4 B según su nombre | No disponible | No disponible en esta ficha | No disponible | Hugging Face (modelo base) |
+| PreCogKV-Qwen4-35B-A3B-Decider-Flash-1.3 (este) | Mapeador 171,89 M + Proyector 436 MB (base 35B A3B) | No disponible | 114/120 (95,0%) recuperación ciega; 1,94x-3,1x | Apache 2.0 | Repositorio HF con 106 descargas y 3 likes |
+| PreCogKV-Qwen3.8-Next-Flash-Decider-Flash-1.2 | Mapeador 316,7 MB (base 122B) | No disponible | 41/44 (93,2%) vs 52,3% nativo; 2,67x (3,44x en 100GbE) | Apache 2.0 (probable) | Repositorio HF hermano |
+| Mecanismos de KV-cache reutilizable en servidores de inferencia estándar (p. ej. vLLM prefix caching) | No aplica | Depende del modelo servido | Sin cifras publicadas para la misma tarea | Varía | Ampliamente disponible |
+
+No se dispone de datos de benchmarks comparativos frente a otros adaptadores de transferencia KV o frente a técnicas de prefix caching de propósito general en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Emparejamiento estricto: el bundle exige usar Qwen4-35B-A3B con `pplx-decider-flash-v1.3`; el autor prohíbe explícitamente cruzarlo con el decider v1.2.
-- La cifra de 35 B del nombre del modelo base sugiere un MoE, pero no se publica el recuento de parámetros activos ni la ventana de contexto nativa, lo que dificulta dimensionar despliegues.
-- Los benchmarks son del autor, sin revisión externa, sobre conjuntos de validación propios (`UNIV_VAL`, `EXACT_VAL`, `DENSE24`); no equivalen a benchmarks estándar como MMLU.
-- Los resultados cero-shot y OOD pueden estar sesgados hacia dominios similares al conjunto de entrenamiento; el autor declara 0 % de solapamiento de prefijos/esquemas entre entrenamiento y validación, pero no hay evaluación independiente.
-- La extracción estricta en `UNIV_VAL` cae a 27/48 (Q8_0) frente a 45/48 en modo laxo, lo que indica dependencia de criterios de evaluación flexibles.
-- Repositorio recién creado (29-12-2026), con 0 descargas y 0 valoraciones: ausencia de validación comunitaria y riesgo de cambios en la API del paquete.
-- El código de despliegue depende de un repositorio externo de GitHub (`github.com/b-ostrov/PreCog-kv`) y de un archivo `main_token_embd_qwen4_35b_f16.npy` que el usuario debe extraer manualmente del GGUF; es un paso adicional y una fuente potencial de errores.
-- Riesgo de alucinación en la extracción de campos cuando la caché KV transferida no corresponde al documento (la tasa de error de 6/120 en extracción y 7/120 en literal apunta a este riesgo).
-- Sesgos conocidos e idiomas soportados: no disponibles. La documentación está exclusivamente en inglés.
-- Licencia Apache-2.0 permite uso comercial del bundle, pero no se declarа la licencia de los modelos base ni su compatibilidad de derribos; verifique cada modelo base por separado antes de producción.
+- No es un modelo independiente: requiere obligatoriamente Qwen/Qwen4-35B-A3B y perplexity-ai/pplx-decider-flash-v1.3 descargados y emparejados con la regla estricta de versión (solo Decider v1.3, nunca v1.2).
+- Riesgo de alucinación: no hay evaluación adversarial propia en la información; los 95,0% de recuperación ciega implican 6 respuestas fallidas de cada 120.
+- Sesgos: no se publica análisis de sesgos, seguridad ni toxicidad.
+- Idiomas: los metadatos del repositorio declaran sólo inglés y ruso; el campo de idiomas de Hugging Face aparece como no disponible, por lo que el soporte multilingüe real no está verificado.
+- Licencia: Apache 2.0 permite uso comercial, pero debe respetarse la licencia y condiciones de los modelos base y del Decider, que no se especifican en esta ficha.
+- Operación en producción: el modo "doc-only" de evaluación obliga a PRECOG_EXACT_ID_GUARD=0; pasar a otros regímenes de evaluación puede alterar la precisión declarada.
+- Repositorio pequeño (0,8 GB) y joven (creado y actualizado el 29 de diciembre de 2026): 106 descargas y 3 likes; no hay evidencia de madurez industrial.
+- Los tiempos en ANE y las cifras de contención de Metal son declaraciones del autor, no reproducidas de forma independiente.
+- La versión de llama.cpp y TensorFold necesarias no están fijadas en la información disponible; posibles incompatibilidades futuras.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/B-ostrov/PreCogKV-Qwen4-35B-A3B-Decider-Flash-1.3
-- Código de despliegue: https://github.com/b-ostrov/PreCog-kv
+- Git del proyecto: https://github.com/b-ostrov/PreCog-kv
 - Modelo base principal: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Modelo base decider: https://huggingface.co/perplexity-ai/pplx-decider-flash-v1.3
-- arXiv 2510.03215: https://arxiv.org/abs/2510.03215
-- arXiv 2610.15095: https://arxiv.org/abs/2610.15095
-- arXiv 2606.13594: https://arxiv.org/abs/2606.13594
-- arXiv 2609.00891: https://arxiv.org/abs/2609.00891
+- Modelo emisor (Decider): https://huggingface.co/perplexity-ai/pplx-decider-flash-v1.3
+- Paquete hermano: https://huggingface.co/B-ostrov/PreCogKV-Qwen3.8-Next-Flash-Decider-Flash-1.2
+- Artículos citados en los tags: arxiv:2510.03215, arxiv:2610.15095, arxiv:2606.13594, arxiv:2609.00891
+- Licencia Apache 2.0: https://opensource.org/licenses/Apache-2.0

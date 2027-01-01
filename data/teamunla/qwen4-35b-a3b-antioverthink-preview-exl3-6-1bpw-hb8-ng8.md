@@ -1,83 +1,95 @@
 # TeamUNLa/Qwen4-35B-A3B-AntiOverthink-Preview-exl3-6.1bpw-hb8-ng8
 
 ## Resumen
-Qwen4-35B-A3B-AntiOverthink-Preview-exl3-6.1bpw-hb8-ng8 es una conversión cuantizada al formato ExLlamaV3 (EXL3) del modelo TeamUNLa/Qwen4-35B-A3B-AntiOverthink-Preview-BF16, realizada por el equipo TeamUNLa (Comunidad de Sistemas de la UNLa). Se trata de un modelo de tipo Mixture-of-Experts (MoE) basado en la familia Qwen4, con 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos por token, afinado para reducir la tendencia del modelo original a extender innecesariamente los bloques de razonamiento (etiquetas think).
 
-La relevancia de esta variante reside en su equilibrio entre tamaño y capacidad de ejecución local: la cuantización a 6,1 bits por peso (bpw) con asignación no uniforme de bits por tensor reduce la huella a unos 27 GB de descarga, permitiendo su despliegue en equipos domésticos con tan solo 8 GB de VRAM si se reparten capas y expertos entre memoria gráfica y RAM del sistema (recomendándose unos 48 GB totales entre VRAM y RAM).
+Qwen4-35B-A3B-AntiOverthink-Preview-exl3-6.1bpw-hb8-ng8 es una conversion cuantizada en formato ExLlamaV3 (EXL3) a 6,1 bits por peso del modelo TeamUNLa/Qwen4-35B-A3B-AntiOverthink-Preview-BF16, realizada por TeamUNLa (Comunidad de Sistemas de la UNLa). Se trata de un ajuste fino de tipo MoE orientado a reducir el exceso de razonamiento (overthinking) del modelo base Qwen4-35B-A3B, es decir, a evitar que el modelo alargue innecesariamente sus bloques de pensamiento (etiquetas think) y a obtener respuestas equivalentes o mejores con un coste de computo menor.
 
-El modelo está orientado a generación de texto y conversación en español e inglés, con soporte para uso como agente local mediante API compatible con OpenAI a través de TabbyAPI. La versión publicada es una vista previa (preview) de carácter preliminar; el autor ha anunciado una versión final v1.0 con mejoras en el ajuste, la plantilla de chat, las cabezas MTP y un modelo borrador DFlash dedicado.
+El modelo declara una arquitectura MoE con aproximadamente 35.000 millones de parametros totales, una cache de embeddings n-gram de unos 20.000 millones de parametros y unos 2.000 millones en cabezas MTP, con unos 3.000 millones de parametros activos por token. La cuantizacion EXL3 a 6,1 bpw (receta hb8-ng8) reduce el tamano del repositorio a 49,9 GB, lo que permite desplegarlo en equipos de consumo combinando VRAM y RAM del sistema.
+
+Es relevante ahora porque combina tres tendencias: modelos MoE de gran tamano total y baja activacion, formatos de cuantizacion de alto rendimiento para GPU de consumo (EXL3/TabbyAPI) y ajustes de la comunidad para el control del razonamiento excesivo, un problema cada vez mas habitual en modelos con modo de pensamiento. Se trata, ademas, de una version preliminar (preview): el autor anuncia una v1.0 con mejoras de ajuste, plantilla de chat, cabezas MTP y un modelo borrador DFlash.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE), familia Qwen4 (`qwen4_moe`); incluye 35B parámetros + 20B embeddings n-gram + 2B MTP |
-| Parametros totales | 35B (según model card); metadatos del Hub: 14.492.688.000 |
-| Parametros activos | ~3B por token |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | EXL3 a 6,1 bpw con asignación no uniforme de bits por tensor (`hb8-ng8`); modelo base en BF16 |
-| Idiomas soportados | Español (es), inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors en formato ExLlamaV3 (EXL3) |
+| Arquitectura | MoE basada en Qwen4 (etiqueta qwen4_moe), con cache de embeddings n-gram y cabezas MTP |
+| Parametros totales | 14.492.688.000 segun metadatos del Hub (el autor declara 35B totales + 20B de embeddings n-gram + 2B MTP) |
+| Parametros activos | Aproximadamente 3.000 millones por token (segun el autor) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | EXL3 con asignacion no uniforme de bits por tensor; 6,1 bpw (receta hb8-ng8) |
+| Idiomas soportados | Espanol, ingles |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors en formato ExLlamaV3 (EXL3); libreria exllamav3 |
 
 ## Arquitectura y entrenamiento
-La arquitectura es de tipo Mixture-of-Experts (MoE) de la familia Qwen4, con 35.000 millones de parámetros totales, aproximadamente 3.000 millones activos por token, 20.000 millones de parámetros correspondientes a embeddings n-gram y 2.000 millones adicionales de cabezas MTP (Multi-Token Prediction). Esta configuración permite el razonamiento de un modelo de gran tamaño con un coste computacional por token propio de un modelo de ~3B activos.
 
-El ajuste fino (fine-tune) se centra en mitigar el exceso de razonamiento (overthinking) del modelo original, acortando de forma significativa sus bloques de pensamiento (etiquetas think) para entregar resultados iguales o mejores en menos tiempo de cómputo. La cuantización a 6,1 bpw se realizó con ExLlamaV3 aplicando una asignación no uniforme de bits por tensor, con el objetivo de preservar la capacidad de razonamiento en un tamaño reducido y maximizar la velocidad de inferencia. El punto de partida del ajuste es el trabajo de harness-hub sobre Qwen4-35B-A3B-opencode-adapted-xhigh-preview. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de técnicas de RLHF o DPO. Los parámetros de muestreo recomendados para uso general son `temperature=0.75`, `top_p=0.95`, `top_k=20`, `min_p=0.0` y `presence_penalty=0.6`.
+El modelo parte de Qwen4-35B-A3B, un transformer con mezcla de expertos (MoE) de aproximadamente 35.000 millones de parametros totales y unos 3.000 millones activos por token. Sobre esa base, el autor anade una cache de embeddings n-gram de unos 20.000 millones de parametros, que se consulta en tiempo de ejecucion y puede transmitirse desde disco, y un bloque de cabezas MTP (multi-token prediction) de unos 2.000 millones de parametros. El ajuste AntiOverthink deriva del trabajo comunitario de harness-hub en Qwen4-35B-A3B-opencode-adapted-xhigh-preview, usado como punto de partida, y su objetivo es reducir la tendencia del modelo base a prolongar los bloques de pensamiento (etiquetas think).
+
+La cuantizacion EXL3 de 6,1 bpw se realizo con ExLlamaV3 aplicando una asignacion no uniforme de bits por tensor (receta hb8-ng8) para preservar la capacidad de razonamiento con un tamano menor. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
 
 ## Capacidades
-- Generación de texto y conversación multilingüe en español e inglés.
-- Razonamiento mediante bloques de pensamiento (etiquetas think), con la extensión de dichos bloques reducida mediante el ajuste AntiOverthink respecto al modelo base.
-- Uso como agente local de programación (coding agent) integrado en VS Code y otros IDE a través de una API compatible con OpenAI servida por TabbyAPI.
-- Predicción multi-token (cabezas MTP) como característica de la arquitectura del modelo base; el autor anuncia un modelo borrador DFlash dedicado para la versión v1.0.
-- No se documentan en la información disponible capacidades de tool calling, function calling, visión, audio ni matemáticas avanzadas más allá de las inherentes al modelo base.
+
+- Generacion de texto conversacional multi-turno, orientada a conversaciones de asistente.
+- Modo de razonamiento con etiquetas think, con la duracion de los bloques de pensamiento reducida respecto al modelo base.
+- Capacidades de razonamiento y resolucion de problemas heredadas del modelo base Qwen4-35B-A3B (listas para uso general, sin detalle de rendimiento en la model card).
+- Soporte multilingue en espanol e ingles.
+- Uso como agente local mediante servidor compatible con la API de OpenAI a traves de TabbyAPI, orientado al autor a asistentes en IDEs como VS Code.
+- Generacion de codigo y llamadas a herramientas: no se especifica de forma explicita en la model card; el ajuste precedente (Qwen4-35B-A3B-opencode-adapted-xhigh-preview) sugiere capacidad para entornos de codificacion, pero no hay confirmacion de tool calling ni de agentes multi-paso en la informacion disponible.
 
 ## Casos de uso
-- Asistente de programación integrado en el IDE: el modelo puede servirse localmente con TabbyAPI exponiendo una API compatible con OpenAI y utilizarse como agente de código en VS Code u otros IDE, aprovechando su naturaleza MoE de ~3B parámetros activos para mantener la latencia baja en hardware de consumo.
-- Desarrollo local en PC doméstica: con 27 GB de descarga y unos 48 GB totales recomendados entre VRAM y RAM, es adecuado para desarrolladores que quieran ejecutar un modelo de 35B MoE sin depender de la nube.
-- Prototipado de agentes conversacionales en español e inglés: el modelo cubre ambos idiomas y puede sostener conversaciones multi-turno para experimentar con flujos de agente antes de llevar la carga a servicios gestionados.
-- Investigación sobre control del razonamiento: este ajuste AntiOverthink con cuantización EXL3 permite estudiar cómo la longitud de los bloques de pensamiento afecta a la velocidad de inferencia y a la calidad de la respuesta frente al modelo BF16 original.
-- Evaluación de cuantizaciones EXL3 en hardware de consumo: sirve como caso de estudio para comparar el rendimiento y la calidad de una cuantización a 6,1 bpw con reparto entre GPU y RAM frente a flexionar el modelo en BF16 o en formatos KO.
-- Despliegue con OFFLOAD de expertos en trabajos de extralimitación de memoria: escenarios en los que la calidad del modelo de 35B es deseable pero únicamente se dispone de 8-16 GB de VRAM, describiendo la carga de capas y expertos entre GPU y RAM del sistema.
+
+- Asistencia en IDE local: el ejecutor TabbyAPI expone una API compatible con OpenAI, de modo que el modelo puede actuar como agente de codigo dentro de VS Code u otros IDEs, con la ventaja de que el razonamiento acortado reduce la latencia percibida por el desarrollador.
+- Inferencia en PC domestica: al combinarse una cuantizacion EXL3 de 6,1 bpw con la cache de embeddings n-gram en SSD, el modelo puede ejecutarse con 8 GB de VRAM minimos y unos 48 GB de memoria total, lo que lo hace viable en estaciones con GPU consumer.
+- Chat conversacional en espanol e ingles: el ajuste AntiOverthink reduce los bloques de pensamiento innecesarios, adecuado para asistentes conversacionales en los que se prima la respuesta directa sobre la cadena de razonamiento larga.
+- Prototipado de agentes de razonamiento: utiles para experimentos de razonamiento por pasos con menor coste de redaccion, especialmente como base para evaluaciones comparativas frente al modelo BF16 original.
+- Generacion de texto tecnico y codigo en entornos locales: la combinacion MoE con ~3B activos por token permite rendimiento razonable en hardware de consumo frente a modelos densos de tamano equivalente.
+- Investigacion sobre control de razonamiento: sirve como referencia para estudiar efectos del ajuste AntiOverthink en calidad y latencia frente al modelo base, dado que comparte la misma arquitectura y cuantizacion.
+- Despliegue en equipos con GPU AMD: TabbyAPI soporta ROCm para GPUs RX 7000 y superiores, lo que amplia los escenarios de despliegue fuera del ecosistema CUDA.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible.
+
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM mínima recomendada: 8 GB, repartiendo capas y expertos entre VRAM y RAM del sistema.
-- Memoria total recomendada (VRAM + RAM): aproximadamente 48 GB.
-- Tamaño de descarga del repositorio: 27 GB (el repositorio en el Hub ocupa 49,9 GB, incluyendo archivos adicionales).
-- GPU compatibles según el autor: cualquier GeForce GTX 10 o posterior con suficiente VRAM para CUDA; para ROCm, serie RX 7000 o más nueva (los RX 6800 y superiores de la serie RX 6000 deberían funcionar, aunque no fueron probados). Las GPU Intel no están soportadas.
-- No cabe completamente en una GPU de consumo de 8-16 GB por el tamaño del modelo, requiere offloading a RAM del sistema.
-- Opciones de despliegue: ExLlamaV3 y servidor TabbyAPI (únicamente soporta APIs CUDA y ROCm). Los formatos GGUF/llama.cpp, vLLM, Ollama o TGI no están soportados para este formato EXL3.
-- Latencia y throughput estimados: no disponible.
+
+- VRAM minima recomendada: 8 GB, repartiendo capas/expertos entre VRAM y RAM del sistema.
+- Memoria total recomendada (VRAM + RAM): unos 48 GB.
+- Tamano de descarga del repositorio: 49,9 GB.
+- La cache de embeddings n-gram de unos 20B parametros debe residir en un SSD; los discos mecanicos no soportan la latencia de busqueda aleatoria en tiempo real.
+- GPUs compatibles segun el autor: generaciones GeForce GTX 10 en adelante bajo CUDA, y ROCm para RX 7000 o superiores (RX 6800 y superiores no probadas). GPUs Intel no estan soportadas.
+- No cabe en una consumer GPU de forma completa; la configuracion objetivo es offloading parcial a RAM.
+- Opciones de despliegue: ExLlamaV3; servidor TabbyAPI compatible con API OpenAI. No se detallan soportes para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles (no se han publicado mediciones).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| TeamUNLa/Qwen4-35B-A3B-AntiOverthink-Preview-exl3-6.1bpw-hb8-ng8 | 35B totales / ~3B activos | no disponible | EXL3 6,1 bpw | Apache 2.0 | Hugging Face (EXL3) |
-| TeamUNLa/Qwen4-35B-A3B-AntiOverthink-Preview-BF16 | 35B totales / ~3B activos | no disponible | BF16 sin cuantizar | Apache 2.0 | Hugging Face (safetensors/EXL3) |
-| harness-hub/Qwen4-35B-A3B-opencode-adapted-xhigh-preview | 35B totales / ~3B activos | no disponible | no disponible | no disponible | Hugging Face |
-| Qwen4-35B-A3B (modelo base original) | 35B totales / ~3B activos | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Formato | Rendimiento | Disponibilidad |
+|---|---|---|---|---|---|---|
+| TeamUNLa/Qwen4-35B-A3B-AntiOverthink-Preview-exl3-6.1bpw-hb8-ng8 | 35B totales (metadatos Hub: 14,49B), ~3B activos | No disponible | Apache 2.0 | EXL3 (safetensors) | Sin benchmarks publicados | Hugging Face, 49 descargas |
+| TeamUNLa/Qwen4-35B-A3B-AntiOverthink-Preview-BF16 | 35B totales, ~3B activos | No disponible | Apache 2.0 | BF16 | Sin benchmarks publicados en la informacion disponible | Hugging Face (modelo base) |
+| harness-hub/Qwen4-35B-A3B-opencode-adapted-xhigh-preview | No disponible | No disponible | No disponible | No disponible | Sin benchmarks publicados en la informacion disponible | Hugging Face (modelo de partida) |
+| Qwen4-35B-A3B (modelo origen) | 35B totales, ~3B activos | No disponible | No disponible | No disponible | Sin benchmarks publicados en la informacion disponible | No disponible en la informacion proporcionada |
 
-La variante EXL3 reduce el tamaño a 27 GB descargables frente al modelo BF16 del que parte, manteniendo la misma arquitectura MoE de 35B totales y ~3B activos, a cambio de permitir su ejecución en hardware de consumo con offloading entre GPU y RAM. El modelo no dispone de comparativa pública de rendimiento frente a estos modelos.
+No hay datos suficientes en la informacion proporcionada para comparar rendimiento o contexto con modelos de la competencia.
 
 ## Limitaciones y advertencias
-- Es una versión preliminar (preview): el autor advierte de que la versión final v1.0 incluirá mejoras en el ajuste, la plantilla de chat, las cabezas MTP y un modelo borrador DFlash dedicado, por lo que comportamientos actuales pueden cambiar.
-- Alucinación: no se documentan medidas específicas de mitigación en la información disponible.
-- Sesgos conocidos: no disponible.
-- Limitaciones de idioma: solo están declarados español e inglés; el comportamento en otros idiomas no está garantizado.
-- Restricciones de licencia: Apache 2.0 permite uso comercial con atribución y cumplimiento de sus condiciones, pero el modelo es un fine-tune derivado que podría arrastrar restricciones del upstream no documentadas.
-- Compatibilidad: el formato EXL3 solo puede ejecutarse con ExLlamaV3 y TabbyAPI; requiere CUDA o ROCm, y las GPU Intel no están soportadas.
-- Memoria: aunque se indica una VRAM mínima de 8 GB, el modelo necesita del orden de 48 GB entre VRAM y RAM, por lo que el rendimiento dependerá del ancho de banda de la memoria del sistema.
-- Contexto: no se ha publicado la longitud de contexto soportada; tareas que exijan ventanas largas requieren verificación previa.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema de comunidad, sin validación externa amplia.
+
+- Es una version preliminar (preview); el autor anuncia cambios en el ajuste, la plantilla de chat, las cabezas MTP y un borrador DFlash para la v1.0, por lo que el comportamiento puede variar entre versiones.
+- La cache de embeddings n-gram de 20B parametros requiere almacenamiento en SSD; sin ello, el rendimiento cae severamente o el modelo no es operativo en tiempo real.
+- El modelo requiere offloading parcial a RAM (8 GB de VRAM minimos y ~48 GB de memoria total), lo que penaliza la latencia frente a un despliegue con toda la cache en VRAM.
+- Solo se declaran idiomas espanol e ingles; no hay evidencia de calidad en otros idiomas.
+- No hay benchmarks publicados, por lo que no se puede verificar la calidad ni la magnitud de la reduccion de overthinking frente al modelo base.
+- Riesgo de alucinacion inherente a modelos generativos: no se documentan evaluaciones de factualidad en la informacion disponible.
+- No se documentan sesgos conocidos ni filtrados de seguridad; conviene tratarlo como modelo comunitario sin evaluaciones externas.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no documenta responsabilidades sobre datos de entrenamiento ni sobre el ajuste; conviene revisar el modelo base y la cadena de derivacion antes de uso en produccion.
+- Compatibilidad de hardware limitada: GPUs Intel no soportadas; ROCm limitado a RX 7000 y superiores (probados no confirmados).
+- El modelo no incluye, en esta release, el borrador DFlash dedicado, por lo que no se beneficia de decodificacion especulativa co-diseñada en esta version.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/TeamUNLa/Qwen4-35B-A3B-AntiOverthink-Preview-exl3-6.1bpw-hb8-ng8
-- Modelo base BF16: https://huggingface.co/TeamUNLa/Qwen4-35B-A3B-AntiOverthink-Preview-BF16
-- Modelo de partida (harness-hub): https://huggingface.co/harness-hub/Qwen4-35B-A3B-opencode-adapted-xhigh-preview
-- Índice de modelos del autor: https://huggingface.co/TeamUNLa/LLMs-UNLa
+- Modelo base (BF16): https://huggingface.co/TeamUNLa/Qwen4-35B-A3B-AntiOverthink-Preview-BF16
+- Indice de modelos de TeamUNLa: https://huggingface.co/TeamUNLa/LLMs-UNLa
+- Modelo de partida del ajuste: https://huggingface.co/harness-hub/Qwen4-35B-A3B-opencode-adapted-xhigh-preview
 - ExLlamaV3: https://github.com/turboderp-org/exllamav3
 - TabbyAPI: https://github.com/theroyallab/tabbyAPI

@@ -2,93 +2,85 @@
 
 ## Resumen
 
-Qwen2.5-7B-donor-B-100k es un checkpoint de referencia publicado por el autor anonimo `matched-ports-anon` para reproducir los resultados del paper "Matched Native References for Evaluating Chat-Vector Ports: A Benchmark of 36 Continually Pretrained Models". Se trata de un ajuste fino completo (full fine-tune) del modelo base Qwen/Qwen2.5-7B con una receta estandarizada de instruccion, pensado como "donante" de un chat vector que el benchmark transfiere a otros modelos de la misma familia.
+Qwen2.5-7B-donor-B-100k es un checkpoint de referencia publicado por el usuario anónimo `matched-ports-anon` para el benchmark del artículo "Did the Tuning Arrive? Matched Native References for Chat Vectors on 36 Continually Pretrained Models" (en revisión, 2027). Se trata de `Qwen/Qwen2.5-7B` sometido a un ajuste fino supervisado completo (SFT) con una receta fija, actuando como "donante" de la familia: la diferencia entre este modelo y su base constituye el vector de chat que el benchmark transfiere a 36 modelos con preentrenamiento continuado.
 
-El modelo tiene 7.615.616.512 parametros (7,6 mil millones) y se distribuye en safetensors en bfloat16 (15,2 GB de repositorio). Su proposito no es ser un asistente de produccion, sino servir como referencia entrenada con la misma receta y los mismos lotes de datos que los objetivos del benchmark, de modo que las puntuaciones de los metodos de portado puedan compararse contra un modelo realmente entrenado.
+El objetivo del modelo no es servir como asistente, sino proporcionar una referencia entrenada de forma nativa para poder comparar métodos de portado de instrucciones contra un modelo realmente entrenado, así como analizar diferencias de pesos entre ejecuciones emparejadas. Emplea arquitectura Qwen2 (transformer denso con atención RoPE), 7.615 millones de parámetros, ventana de contexto nativa de Qwen2.5-7B (hasta 32.768 tokens, aunque el entrenamiento truncó a 1.024), y se distribuye en safetensors en bfloat16 bajo licencia Apache 2.0.
 
-La relevancia de este checkpoint es metodologica: permite auditar diferencias de pesos entre ejecuciones emparejadas y validar tecnicas de portado de instruccion (chat-vector porting) entre modelos relacionados. La licencia es Apache 2.0, heredada del modelo base.
+Su relevancia radica en que permite reproducir las puntuaciones canónicas del benchmark y validar métodos de transferencia de vectores de chat entre modelos emparentados, un área activa de investigación en eficiencia de ajuste instructivo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only Qwen2 (atención eager, RoPE) |
+| Arquitectura | Qwen2 (transformer denso, atención RoPE, eager attention) |
 | Parametros totales | 7.615.616.512 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la ficha; entrenamiento con truncado a 1.024 tokens |
-| Tipos de cuantizacion | no disponible (pesos publicados en bfloat16) |
-| Idiomas soportados | no disponible (datos de entrenamiento mayoritariamente en ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (sharded), config.json, generation_config.json, tokenizer, chat_template.jinja, SHA256SUMS |
+| Longitud de contexto | 32.768 tokens en Qwen2.5-7B base; entrenado con truncado a 1.024 tokens |
+| Tipos de cuantizacion | no disponible en la información proporcionada (pesos en bfloat16; compatible con cuantizaciones estándar de transformers/vLLM, sin datos oficiales) |
+| Idiomas soportados | no disponible (datos de entrenamiento mayoritariamente en inglés) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors en shards, bfloat16 (copia de pesos entrenados en float32) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen2.5-7B en el commit `d149729398750b98c0af14eb82c78cfe92750796` y aplica un ajuste fino supervisado de parametros completos con TRL SFTTrainer (transformers 5.17.0). La arquitectura es la del Qwen2.5-7B original: transformer decoder-only con atencion eager, sin modificaciones estructurales.
+El modelo parte de `Qwen/Qwen2.5-7B` (commit `d149729398750b98c0af14eb82c78cfe92750796`) y aplica un ajuste fino supervisado de parámetros completos (TRL `SFTTrainer`, transformers 5.17.0). La arquitectura es la de Qwen2.5-7B: transformer denso de 7.615 millones de parámetros con atención RoPE en modo eager.
 
-Los datos son la mezcla Tulu 3 SFT tal como se publico con OLMo 2 (`allenai/tulu-3-sft-olmo-2-mixture-0225`, split de entrenamiento), barajada con semilla 0. Se usan las primeras 100.000 conversaciones que terminan en turno de asistente y tienen como maximo 6.000 caracteres. El formato emplea la plantilla de chat de Qwen/Qwen2.5-7B-Instruct (tokenizador y plantilla usados tambien en entrenamiento), con perdida sobre tokens de prompt y respuesta y secuencias truncadas a 1.024 tokens.
-
-La optimizacion es una epoca completa (3.125 pasos de optimizador) con lote efectivo de 32 (4 por dispositivo x 8 pasos de acumulacion), AdamW con betas 0,9/0,999, epsilon 1e-8, sin weight decay, clipping de gradiente a 1,0, tasa de aprendizaje pico 5e-6, 10 pasos de calentamiento y decaimiento lineal a cero. Pesos en float32 con autocast bfloat16, gradient checkpointing, semilla de entrenamiento 0 y semilla de datos 0. El coste de computo fue de aproximadamente 3,6 horas-GPU en una NVIDIA H200 por ejecucion completa (unas 0,2 horas-GPU para los primeros 156 pasos). No hubo optimizacion de preferencias (RLHF/DPO) ni ajuste de seguridad.
+Los datos provienen de la mezcla Tulu 3 SFT publicada con OLMo 2 (`allenai/tulu-3-sft-olmo-2-mixture-0225`, split train), mezclada con semilla 0; se tomaron las primeras 100.000 conversaciones que terminan en turno de asistente y tienen como máximo 6.000 caracteres. Se utilizó la plantilla de chat de `Qwen/Qwen2.5-7B-Instruct`, con pérdida sobre tokens de prompt y respuesta, truncando secuencias a 1.024 tokens. El entrenamiento consistió en una época (3.125 pasos de optimizador), batch efectivo de 32 (4 por dispositivo × 8 de acumulación), AdamW con valores por defecto del trainer (betas 0.9/0.999, epsilon 1e-8, sin weight decay, clipping de gradiente 1.0), tasa de aprendizaje máxima 5e-6 con 10 pasos de calentamiento y decaimiento lineal hasta cero. Pesos en float32 con autocast a bfloat16, checkpointing de gradientes, semillas de entrenamiento y datos a 0. Coste aproximado de 3,6 GPU-horas en una NVIDIA H200 por ejecución completa. La receta incluye Persona-IF, por lo que se espera una mejora en IFEval. No hubo optimización de preferencias ni ajuste de seguridad.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato de chat, usando la plantilla de Qwen2.5-7B-Instruct.
-- Razonamiento basico y seguimiento de instrucciones derivados del ajuste supervisado sobre Tulu 3 SFT.
-- Capacidad de respuesta a restricciones de formato evaluables (la receta incluye Persona-IF, orientada a los tipos de restriccion que mide IFEval).
-- Soporte de tool calling / function calling: no documentado en la ficha.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingues: no documentadas; los datos de entrenamiento son mayoritariamente en ingles.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
+- Generación de texto conversacional en formato chat (plantilla de Qwen2.5-7B-Instruct).
+- Seguimiento de instrucciones evaluable con benchmark estándar (IFEval) tras el SFT.
+- Razonamiento textual básico derivado del modelo base Qwen2.5-7B.
+- Actúa como referencia reproducible para puntuaciones de benchmark (evaluado con vLLM 0.31.0 y lm-evaluation-harness 0.4.13 en modo greedy, bfloat16).
+- No dispone de tool calling entrenado específicamente, ni modo thinking, ni capacidades multimodales.
 
 ## Casos de uso
 
-- Reproduccion de puntuaciones de referencia del benchmark: cargar el modelo con transformers 5.x o vLLM y evaluarlo con los scorers del benchmark para obtener la linea base del donante en cada familia.
-- Analisis de diferencias de pesos entre ejecuciones emparejadas: comparar tensores de este checkpoint con los de los modelos objetivo para estudiar como se propaga el chat vector.
-- Validacion de metodos de portado de instruccion: usar este modelo como referencia "entrenada de verdad" contra la que medir la fidelidad de una tecnica de portado (por ejemplo, chat-vector transfer).
-- Estudio de sensibilidad a la semilla: el paper reporta que reentrenar con otra semilla movio IFEval hasta 3,2 puntos, por lo que este checkpoint sirve para cuantificar esa variabilidad.
-- Evaluacion de estabilidad de scoring: el mismo modelo rescoreado en otro job movio IFEval entre 1,7 y 2,2 puntos en el mismo tipo de GPU y hasta 3,0 entre tipos, util para disenar protocolos de evaluacion robustos.
-- Investigacion academica sobre ajuste fino completo en modelos de 7B: la receta completa (datos, hiperparametros, coste en H200) esta documentada y es reproducible.
-- Base para experimentos de destilacion o alineacion posteriores en entornos de investigacion, siempre que se respeten las condiciones de la licencia y los terminos del modelo base.
+- Reproducción de puntuaciones de referencia del benchmark: cargar el modelo con transformers 5.x o vLLM y evaluarlo con los scorers del benchmark para obtener la línea base "donante".
+- Comparación de métodos de portado de chat vectors: usar las diferencias de pesos entre `Qwen2.5-7B` y este checkpoint como vector de chat de referencia frente al que medir métodos de transferencia en los 36 modelos objetivo.
+- Análisis de diferencias de pesos entre ejecuciones emparejadas: comparar tensores bfloat16 de este modelo con los de otros checkpoints de la misma receta para estudiar el efecto de la semilla y la estabilidad del entrenamiento.
+- Estudio de efectividad del SFT con recetas controladas: servir como ejemplo documentado de una receta completa (datos, hiperparámetros, semillas) para replicar experimentos en otros modelos base de la familia Qwen2.5.
+- Validación de pipelines de evaluación: comprobar que la infraestructura de vLLM y lm-evaluation-harness produce resultados consistentes con el protocolo del benchmark antes de lanzar experimentos a mayor escala.
+- Investigación sobre sensibilidad de IFEval a condiciones de evaluación: utilizar el modelo para medir la variabilidad descrita (1,7–3,0 puntos entre jobs y tipos de GPU).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks numericos en la informacion disponible. La ficha indica que las puntuaciones canonicas de referencia del donante se imprimen en el directorio `examples/donor_alone` del benchmark, pero no se incluyen en la model card. El protocolo de evaluacion del benchmark uso decodificacion greedy en bfloat16 con vLLM 0.31.0 y lm-evaluation-harness 0.4.13.
+No se han publicado resultados de benchmarks en la informacion disponible. El checkpont actúa como línea base trivial ("donor alone") en el benchmark del artículo de referencia; sus puntuaciones canónicas se imprimen en el README del propio benchmark (`examples/donor_alone`), no en esta ficha.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la ficha. Como referencia general para un modelo de 7,6B en bfloat16, se necesitan aproximadamente 15-16 GB de VRAM solo para pesos, mas memoria para KV cache y activaciones.
-- GPU recomendadas: la ficha solo documenta el entrenamiento en una NVIDIA H200 (3,6 horas-GPU por ejecucion completa). No se especifican GPU recomendadas para inferencia.
-- Cabe en GPU de consumo: no confirmado en la ficha; por tamano de pesos en bfloat16 (unos 15 GB) requeriria GPUs con al menos 16 GB de VRAM, o cuantizacion adicional no documentada.
-- Opciones de despliegue: la ficha menciona transformers 5.x (el config usa `rope_parameters` y `dtype`) y vLLM. No se mencionan llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en bfloat16: aproximadamente 15,2 GB de pesos más overhead de activaciones y KV cache (entorno a 18–20 GB para contextos moderados).
+- GPU recomendadas: NVIDIA H200 (utilizada en el entrenamiento, 3,6 GPU-horas por ejecución), A100 40/80 GB, H100.
+- Cabe en GPU de consumo: sí, en tarjetas con 24 GB o más (RTX 3090, RTX 4090, RTX 5090) en bfloat16; con cuantización a 8 o 4 bits (no documentada oficialmente) cabría en GPUs de 16 GB y 12 GB respectivamente.
+- Opciones de despliegue: vLLM (usado por el benchmark, versión 0.31.0), transformers 5.x, text-generation-inference (etiqueta `text-generation-inference` y `endpoints_compatible`); no se menciona soporte GGUF/Ollama.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Proposito |
-|---|---|---|---|---|
-| Qwen2.5-7B-donor-B-100k | 7,6B | no disponible (truncado a 1.024 en entrenamiento) | apache-2.0 | Referencia de benchmark (donante) |
-| Qwen/Qwen2.5-7B (base) | 7,6B | no disponible en esta ficha | apache-2.0 | Modelo base preentrenado |
-| Qwen/Qwen2.5-7B-Instruct | 7,6B | no disponible en esta ficha | apache-2.0 | Asistente conversacional de produccion |
-| Objetivos del benchmark (36 modelos) | no disponible | no disponible | no disponible | Modelos continuamente preentrenados evaluados en el paper |
-
-La comparativa con otros modelos de la misma categoria no esta disponible en la informacion proporcionada. La diferencia clave frente a Qwen2.5-7B-Instruct es que este checkpoint solo recibio SFT supervisado, sin optimizacion de preferencias ni ajuste de seguridad.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Qwen2.5-7B-donor-B-100k | 7,6 B | 32.768 (entrenado a 1.024) | Apache 2.0 | Hugging Face (91 descargas) | Referencia de benchmark, sin ajuste de seguridad |
+| Qwen/Qwen2.5-7B (base) | 7,6 B | 32.768 | Apache 2.0 | Hugging Face | Modelo base sin ajuste instructivo |
+| Qwen/Qwen2.5-7B-Instruct | 7,6 B | 32.768 | Apache 2.0 | Hugging Face | Ajuste instructivo completo y alineado; uso como asistente |
+| Modelos objetivo del benchmark (36 modelos con preentrenamiento continuado) | variable | variable | variable | no disponible | Destinatarios del portado de chat vectors |
 
 ## Limitaciones y advertencias
 
-- Uso previsto exclusivamente como referencia de benchmark; la ficha declara explicitamente que no es un producto de chat y que esta fuera de alcance su uso como asistente o en cualquier producto.
-- Solo se hizo ajuste fino supervisado: sin optimizacion de preferencias, sin ajuste de seguridad y sin evaluacion de seguridad. Puede producir texto falso, danino u ofensivo.
-- Una sola receta y una sola semilla de entrenamiento; el paper reporta que otra semilla movio IFEval hasta 3,2 puntos.
-- El scoring del mismo modelo en otro job movio IFEval entre 1,7 y 2,2 puntos en el mismo tipo de GPU y hasta 3,0 entre tipos; las comparativas solo son validas dentro de un mismo job de scoring.
-- La receta incluye Persona-IF, escrita para los tipos de restriccion que evalua IFEval, por lo que se espera una ganancia en IFEval; se desconoce el solapamiento entre los datos de preentrenamiento del objetivo e IFEval.
-- Los datos de entrenamiento son mayoritariamente en ingles; no se midio la calidad en otros idiomas o dominios.
-- Los pesos publicados son una copia en bfloat16; los pesos en float32 no se liberaron, por lo que las diferencias respecto a los originales estan al nivel del redondeo bfloat16.
-- La plantilla de chat usada en scoring del benchmark es la de Qwen/Qwen2.5-7B-Instruct en un commit fijado; el `chat_template.jinja` del repositorio es la plantilla guardada con el tokenizador en el momento del entrenamiento.
-- Restricciones de licencia: Apache 2.0 para el modelo, pero los datos de entrenamiento (mezcla Tulu 3 SFT de OLMo 2) incluyen partes ODC-BY y subconjuntos generados por modelos de terceros cuyos terminos aplican a sus salidas; hay que revisarlos antes de cualquier uso mas alla de la investigacion.
-- Riesgo de alucinacion: no evaluado en la ficha; al ser un modelo solo con SFT y sin alineacion de preferencias, se debe asumir riesgo no cuantificado.
+- Uso fuera de alcance: no es un producto de chat; no debe usarse como asistente, ni en aplicaciones médicas, legales o financieras, ni en usos prohibidos por la licencia o los términos de uso aceptable del modelo base.
+- Sin ajuste de seguridad ni evaluación de seguridad: solo SFT supervisado; puede generar texto falso, dañino u ofensivo.
+- Una única receta y una única semilla de entrenamiento: el artículo reporta variaciones de hasta 3,2 puntos en IFEval al reentrenar con otra semilla.
+- Reproducibilidad de la puntuación: repetir la evaluación en otro job movió IFEval entre 1,7 y 2,2 puntos en el mismo tipo de GPU y hasta 3,0 puntos entre tipos; las comparaciones deben hacerse dentro de un mismo job.
+- Sesgo por Persona-IF en la receta (escrita para los tipos de restricción que evalúa IFEval), lo que puede inflar la puntuación en esa tarea; el solapamiento con los datos de preentrenamiento del objetivo es desconocido.
+- Datos de entrenamiento mayoritariamente en inglés: calidad en otros idiomas o dominios no medida.
+- Diferencia de plantilla de chat: el benchmark puntúa con la plantilla de `Qwen/Qwen2.5-7B-Instruct` en un commit fijado (`chat_template_commit`), mientras que el `chat_template.jinja` guardado aquí es el de entrenamiento.
+- Copia en bfloat16 (redondeo round-to-nearest-even); los pesos en float32 no se publican, por lo que las diferencias con el entrenamiento original son las propias del redondeo bfloat16.
+- Licencia de los datos: la mezcla Tulu 3 SFT-OLMo 2 mezcla partes ODC-BY sin licencia única declarada y subconjuntos generados por modelos de terceros cuyos términos pueden aplicar; revisar antes de cualquier uso más allá de investigación.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/matched-ports-anon/Qwen2.5-7B-donor-B-100k
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B
-- Dataset de entrenamiento: https://huggingface.co/datasets/allenai/tulu-3-sft-olmo-2-mixture-0225
-- Paper (anonimo, en revision): Matched Native References for Evaluating Chat-Vector Ports: A Benchmark of 36 Continually Pretrained Models, 2027 (sin URL disponible)
-- Repositorio del benchmark: no disponible en la informacion proporcionada (se menciona el directorio `examples/donor_alone` y el fichero `targets.json`)
+- Modelo instructivo de referencia (plantilla de chat): https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
+- Dataset Tulu 3 SFT-OLMo 2: https://huggingface.co/datasets/allenai/tulu-3-sft-olmo-2-mixture-0225
+- Artículo de referencia (en revisión): Anonymous, "Did the Tuning Arrive? Matched Native References for Chat Vectors on 36 Continually Pretrained Models", 2027

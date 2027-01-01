@@ -1,99 +1,90 @@
 # MABA-Studios-AI/Affan-AI-Engine-4
 
 ## Resumen
-Affan AI Engine 4 es un modelo de generación de texto publicado en Hugging Face por MABA Studios (Muhammad Affan Bin Adnan), distribuido en formato GGUF y orientado a inferencia local y offline en GPU de consumo de 12 GB. La model card declara una escala de 30 000 millones de parámetros comprimida en un archivo de 8,35 GB, con licencia Apache 2.0 y soporte declarado únicamente para inglés.
+Affan AI Engine 4 es un modelo de generacion de texto publicado por MABA Studios (Muhammad Affan Bin Adnan) bajo licencia Apache 2.0, distribuido unicamente en formato GGUF con un peso de 8,35 GB y 27.854.794.240 parametros segun los metadatos del Hub (el autor lo comercializa como un modelo de "30B"). Su propuesta central es ofrecer un modelo grande de codigo y razonamiento que quepa por completo en una GPU de consumo de 12 GB de VRAM, eliminando la necesidad de racks de servidores o APIs en la nube.
 
-El modelo se presenta como una solución para desarrolladores que quieren ejecutar razonamiento y generación de código sin depender de servicios en la nube, con capacidad de despliegue en tarjetas como RTX 3060 12 GB o RX 6700 XT. La ficha destaca entrenamiento consciente de la cuantización, destilación de logits y bloqueo de las proyecciones de clave y valor de la atención en 8 bits para preservar el contexto largo.
+El modelo se presenta como un lanzamiento "flagship" orientado a IA local y uso offline, con etiquetas que mencionan entrenamiento consciente de cuantizacion, imatrix y despliegue en edge. El autor reporta mejoras sustanciales frente a su version anterior, Affan AI Engine 3 (27B y 3,53 GB), en una evaluacion propia de 135 tareas ineditas (50 de MBPP, 25 de codigo del mundo real y 60 de MMLU) ejecutadas de forma determinista con temperatura 0 y semilla 42.
 
-Su relevancia actual reside en la combinación de tamaño de archivo reducido, licencia permisiva y compatibilidad con el ecosistema llama.cpp. No obstante, la información disponible procede únicamente de la model card del autor, sin paper ni evaluación independiente, y el repositorio muestra cero descargas y cero likes en el momento de la consulta.
+Es relevante ahora por su volumen de descargas (44.907 en los dos dias posteriores a su creacion el 29 de diciembre de 2026) y por su posicionamiento en un nicho concreto: modelos de codigo y razonamiento en GGUF que caben en tarjetas economicas. Debe tenerse en cuenta que casi toda la informacion tecnica disponible proviene unilateralmente de la model card del autor y no hemos encontrado evaluaciones independientes.
 
-## Especificaciones técnicas
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (la model card no especifica si es transformer denso, MoE o híbrida; menciona proyecciones de atención K/V en 8 bits) |
-| Parámetros totales | 30B (según la model card) |
-| Parámetros activos | No disponible |
-| Longitud de contexto | No disponible (se menciona "contexto activo" con 3,65 GB de VRAM libre y bloques de 512 tokens en la medición de correlación de logits) |
-| Tipos de cuantización | GGUF con asignación de bits guiada por sensibilidad, atención K/V en 8 bits y entrenamiento consciente de cuantización; el detalle de niveles concretos (Q4, Q5, Q8, etc.) no está disponible |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | Transformer (no se detalla si es denso, MoE o hibrido); no disponible mas detalle |
+| Parametros totales | 27.854.794.240 (~27,9B segun metadatos del Hub; el autor lo denomina "30B") |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF cuantizado; un unico archivo de 8,35 GB; se menciona imatrix y quantization-aware training, sin relación de bits explicita |
+| Idiomas soportados | ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (archivo único `Affan AI Engine 4.gguf`, 8,35 GB) |
+| Formato de pesos | GGUF (un unico archivo `Affan-AI-Engine-4.gguf`) |
 
 ## Arquitectura y entrenamiento
-La model card describe cuatro capas de ingeniería: entrenamiento consciente de la cuantización combinado con destilación de logits, bloqueo en 8 bits de las proyecciones de clave y valor de la atención, calibración de dominios equilibrada entre código y razonamiento general, y asignación de bits guiada por sensibilidad dentro del presupuesto de 8,35 GB. El autor afirma que esta última técnica recupera 9,37 puntos de precisión en código al mismo tamaño. No se detalla el tipo de arquitectura base, el número de capas, la dimensión de los embeddings ni si existe mezcla de expertos.
+La model card no especifica la arquitectura interna mas alla de la etiqueta `text-generation` y la referencia a un modelo de 30B comprimido a 8,35 GB. Los tags confirman el uso de cuantizacion con imatrix y un enfoque de quantization-aware training, pero no se publican detalles sobre el tipo de atencion, el tamaño de capa, la longitud de contexto ni la existencia de mecanismos tipo mix-of-experts. Tampoco se indica el numero de tokens de entrenamiento ni la composicion del dataset.
 
-Tampoco se publican el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de ajuste como RLHF o DPO. La evaluación declarada se realizó sobre 135 tareas no vistas (50 de MBPP, 25 de código del mundo real y 60 de MMLU) con semilla 42, temperatura 0,0 y cero reintentos. Se reportan métricas de fidelidad frente a una referencia de 8 bits: 76,8 % de coincidencia top-1 en WikiText-2, correlación de logits del 91,9 % en 30 fragmentos de 512 tokens y divergencia KL media de 0,388 ± 0,008.
+En cuanto al post-entrenamiento, no hay informacion proporcionada sobre RLHF, DPO o datos sinteticos. La unica evidencia empirica de "entrenamiento" viene de la seccion de benchmarks del autor, que menciona un protocolo de evaluacion determinista en 135 tareas ineditas (50 MBPP, 25 tareas de codigo real y 60 tareas MMLU) con temperatura 0 y semilla 42, sin reintentos; esta informacion describe la evaluacion, no el entrenamiento.
 
 ## Capacidades
-- Generación de texto conversacional en inglés, con modo offline y sin dependencias de red.
-- Razonamiento de múltiples pasos y resolución de problemas de lógica, según la evaluación declarada en MMLU.
-- Generación y resolución de código, con resultados declarados del 76,0 % en 75 tareas no vistas (MBPP y código del mundo real).
-- Ejecución íntegra en VRAM de GPU de 12 GB con offload completo.
-- Integridad verificable: huellas SHA-256 por tensor, firma Ed25519 y anclaje con Bitcoin OpenTimestamps.
-- Compatibilidad con LM Studio, llama.cpp, Ollama, KoboldCpp y text-generation-webui.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso autónomo: no disponible en la información proporcionada.
-- Capacidades multilingües: limitadas al inglés según el campo `language` de la model card.
-- Capacidades de visión, audio o modo de razonamiento extendido: no disponibles en la información proporcionada.
+- Generacion de texto en ingles orientada a conversacion multi-turno y asistencia tecnica.
+- Generacion de codigo: el autor reporta 76,0% de tasa de aprobacion en 75 tareas de codigo ineditas (MBPP + codigo real) y describe la capacidad de escribir Python limpio y algoritmicos sin conexion.
+- Razonamiento de proposito general: 91,7% en 60 tareas MMLU ineditas segun la model card.
+- Uso offline y en air-gap: el modelo esta disenado para funcionar 100% en local, sin peticiones a la nube.
+- Optimizado para despliegue en GPU de 12 GB y en equipos con 16 GB+ de memoria unificada.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada (solo se menciona "reasoning" como tag generico).
+- Capacidades multilingues: solo ingles.
+- Capacidades especiales (modo thinking, vision, audio): no disponible en la informacion proporcionada.
 
 ## Casos de uso
-- Asistente de código en local para equipos con presupuesto limitado: el modelo carga completo en una RTX 3060 de 12 GB y permite autocompletado, generación de funciones y explicación de código sin enviar propiedad intelectual a servicios externos.
-- Entornos con requisitos de confidencialidad o air-gap: al funcionar 100 % offline, es adecuado para desarrollo en redes aisladas, laboratorios o administraciones públicas donde no se permite tráfico saliente.
-- Integración en pipelines de CI/CD para revisión estática asistida: puede generar parches sugeridos o resúmenes de cambios en repositorios antes de la revisión humana, con coste marginal nulo por inferencia.
-- Prototipado rápido de aplicaciones conversacionales: la compatibilidad con llama.cpp, Ollama y LM Studio permite levantar un servidor de chat en minutos en un portátil con GPU de 12 GB.
-- Educación y formación en IA: sirve como banco de pruebas para experimentar con cuantización GGUF, evaluación determinista y verificación de integridad de pesos sin coste de API.
-- Procesamiento por lotes de documentación técnica: generación de resúmenes, extracción de requisitos o normalización de texto en inglés sobre grandes volúmenes, aprovechando la ejecución local y el throughput declarado de 25–30 tok/s estimados en RTX 3060.
-- Verificación de cadena de suministro de modelos: las huellas por tensor, la firma Ed25519 y el anclaje OpenTimestamps permiten auditar la procedencia del archivo GGUF en entornos regulados.
+- Asistencia de programacion en local: un desarrollador puede integrar el modelo via servidor GGUF y usarlo como autocompletado o generador de funciones Python en un puesto de trabajo sin conexion, aprovechando los 76,0% de tasa de aprobacion declarados en tareas ineditas de codigo y el hecho de que cabe en 8,35 GB en una tarjeta de 12 GB.
+- Copiloto de depuracion en entornos con requisitos de privacidad: al no enviar prompts a la nube, encaja en entornos con datos confidenciales (codigo propietario, informacion sanitaria o financiera) donde el uso de APIs externas esta prohibido.
+- Prototipos y pruebas de concepto en equipos modestos: un equipo con RTX 3060 de 12 GB puede ejecutar el modelo en VRAM completa sin necessitar servidores dedicados, con un rendimiento estimado por el autor de 25-30 tokens por segundo.
+- Consultas generales de conocimiento y soporte interno: las tareas de MMLU (91,7% reportado) sugieren utilidad para responder preguntas de conocimiento general en una intranet o base de conocimiento conversacional.
+- Despliegue edge en air-gap: para entornos industriales, embarcados o de laboratorio sin acceso a internet donde se requiere un asistente de texto y codigo sin coste recurrente de API.
+- Educacion y experimentacion con tecnicas de cuantizacion: investigadores pueden estudiar como un modelo de ~28B parametros de 8,35 GB en GGUF rendir en hardware de consumo, gracias a la etiqueta quantization-aware training y el uso de imatrix, aunque la model card no publica los hiperparametros para reproducirlo.
 
 ## Benchmarks y rendimiento
-Los datos proceden exclusivamente de la model card del autor, que compara Engine 4 con Engine 3 sobre 135 tareas no vistas.
+El autor presenta una comparativa head-to-head entre Affan AI Engine 3 (27B, 3,53 GB) y Affan AI Engine 4 (30B, 8,35 GB) sobre 135 tareas ineditas (50 MBPP + 25 de codigo real + 60 MMLU), con temperatura 0 y semilla 42, sin reintentos.
 
-| Benchmark | Engine 3 (27B · 3,53 GB) | Engine 4 (30B · 8,35 GB) | Mejora |
+| Suite | Engine 3 (27B, 3,53 GB) | Engine 4 (30B, 8,35 GB) | Diferencia |
 |---|---|---|---|
-| Código (75 tareas: 50 MBPP + 25 código real) | 21,3 % (16/75) | 76,0 % (57/75) | +54,7 puntos (3,56×) |
-| MMLU (60 tareas) | 21,7 % (13/60) | 91,7 % (55/60) | +70,0 puntos (4,23×) |
-| Puntuación combinada (135 tareas) | 21,5 % | 83,8 % | +62,3 puntos (3,90×) |
-| Tasa de acierto solo con respuestas no vacías (código) | 61,5 % | 81,4 % | +19,9 puntos |
-| Tasa de acierto solo con respuestas no vacías (MMLU) | 81,2 % | 91,7 % | +10,5 puntos |
+| Codigo (50 MBPP + 25 reales) | 21,3% (16/75) | 76,0% (57/75) | +54,7 puntos, x3,56 |
+| Conocimiento MMLU (60 tareas) | 21,7% (13/60) | 91,7% (55/60) | +70,0 puntos, x4,23 |
+| Conjunto combinado (135 tareas) | 21,5% | 83,8% | +62,3 puntos, x3,90 |
 
-| Métrica de fidelidad frente a referencia de 8 bits | Resultado |
-|---|---|
-| Coincidencia top-1 en WikiText-2 | 76,8 % |
-| Correlación de logits (30 fragmentos × 512 tokens) | 91,9 % |
-| Divergencia KL media | 0,388 ± 0,008 |
-| Alineación de identidad nativa | 50/50 (100 %) |
-| Comprobaciones adversarias de fuga de identidad | 0/50 (0,0 %) |
-
-No hay benchmarks de terceros, ni comparación con modelos de referencia del sector, en la información disponible.
+Nota importante: son resultados autoinformados por el autor, no reproducidos de forma independiente en la informacion disponible. No hay valores comparables con modelos externos (Llama, Qwen, Mistral u otros) en la informacion proporcionada.
 
 ## Requisitos de hardware
-- VRAM estimada: 8,35 GB para los pesos, con 3,65 GB de margen en una GPU de 12 GB para el contexto activo.
-- GPU recomendadas por el autor: cualquier tarjeta de 12 GB, como RTX 3060 12 GB, RTX 4070 12 GB o RX 6700 XT 12 GB, con descarga completa de capas a VRAM.
-- Cabe en GPU de consumo: sí, en modelos de 12 GB o superiores; en tarjetas de 8 GB no se garantiza según la información disponible.
-- Opciones de despliegue: llama.cpp, LM Studio, Ollama, KoboldCpp y text-generation-webui; no se menciona soporte de vLLM ni TGI.
-- Rendimiento declarado: 25–30 tok/s estimados en RTX 3060 12 GB con offload completo; 19,9 tok/s medidos en A100 bajo carga determinista.
-- Latencia: no disponible.
+- Archivo unico GGUF de 8,35 GB; segun el autor, cabe enteramente en 12 GB de VRAM con aproximadamente 3,65 GB de margen para contexto y cache KV.
+- GPU recomendadas por el autor: RTX 3060 12 GB, RTX 4070, RX 6700 XT, o cualquier tarjeta de 12 GB o mas para ejecucion completa en VRAM.
+- Alternativa sin GPU: equipos con 16 GB o mas de memoria unificada.
+- Rendimiento estimado por el autor en RTX 3060 12 GB: 25-30 tokens por segundo.
+- Motores de ejecucion: al ser GGUF, es compatible con llama.cpp y Ollama; tambien con servidores compatibles con endpoints de la API de GGUF; la model card no verifica vLLM ni TGI, que requieren safetensors y no estan disponibles en este repo.
+- Latencia y throughput no publicados para otras GPU.
 
 ## Comparativa con modelos similares
-No se dispone de datos verificables de modelos comparables en la información proporcionada. La comparación más directa que ofrece el autor es con su generación anterior:
+No se han incluido modelos comparables con datos verificables en la informacion proporcionada (la unica comparativa disponible es interna frente a Affan AI Engine 3).
 
-| Modelo | Parámetros | Tamaño en disco | Código (75 tareas) | MMLU (60 tareas) | Licencia |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Formato |
 |---|---|---|---|---|---|
-| Affan AI Engine 3 | 27B | 3,53 GB | 21,3 % | 21,7 % | No disponible |
-| Affan AI Engine 4 | 30B | 8,35 GB | 76,0 % | 91,7 % | Apache 2.0 |
+| Affan AI Engine 4 | ~27,9B (etiquetado 30B por el autor) | no disponible | 76,0% codigo y 91,7% MMLU (autorreportado) | Apache 2.0 | GGUF |
+| Affan AI Engine 3 | 27B | no disponible | 21,3% codigo y 21,7% MMLU (autorreportado) | Apache 2.0 (segun model card del propio autor) | GGUF 3,53 GB |
+| Otros modelos | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-- Los resultados de benchmarks provienen únicamente del autor y no han sido reproducidos por terceros; deben interpretarse con cautela.
-- Todas las evaluaciones reportadas suman 135 tareas, un conjunto pequeño que puede sobreestimar la robustez real en producción.
-- Solo se declara soporte de inglés; el rendimiento en castellano u otros idiomas no está documentado y probablemente sea deficiente.
-- No se especifica la arquitectura base ni los datos de entrenamiento, lo que dificulta auditar sesgos y procedencia del conocimiento.
-- La longitud de contexto no está publicada; no es posible planificar usos con documentos largos sin pruebas propias.
-- Riesgo de alucinación inherente a modelos de este tamaño y a la cuantización agresiva (30B en 8,35 GB implica aproximadamente 2,2 bits por parámetro de media), aunque el autor reporta 76,8 % de coincidencia top-1 frente a la referencia de 8 bits.
-- El repositorio figura con 0 descargas y 0 likes y un tamaño de repo reportado de 0,0 GB, dato inconsistente con el archivo de 8,35 GB mencionado en la model card; conviene verificar la disponibilidad real del peso antes de integrarlo.
-- La licencia Apache 2.0 permite uso comercial, pero no hay declaración sobre responsabilidad ni garantías de idoneidad.
-- Las afirmaciones de integridad criptográfica (Ed25519, OpenTimestamps) solo son útiles si el usuario verifica las huellas de forma independiente.
+- Todos los datos de rendimiento son autoinformados por el autor en la model card, sin evaluaciones independientes ni descripcion detallada del proceso de entrenamiento.
+- Solo soporta ingles; el uso en castellano no esta respaldado por la informacion disponible.
+- No se publica la longitud de contexto ni la arquitectura detallada, lo que dificulta estimar coste de memoria por token y comportamiento en conversaciones largas.
+- No se menciona cuantizacion alternative (Q4, Q8, etc.): solo existe el archivo de 8,35 GB, lo que limita el ajuste de calidad frente a velocidad.
+- No hay informacion sobre sesgos, dataset de entrenamiento, RLHF/DPO ni datos de seguridad.
+- Riesgo de alucinacion no evaluado de forma independiente; la propia naturaleza de los modelos generativos mantiene el riesgo.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no detalla restricciones adicionales aparte de las etiquetas de la model card.
+- La discrepancia entre "30B" en la model card y 27,85B en los metadatos del Hub, junto con la etiqueta "Engine 3 (27B · 3,53 GB)", sugiere que conviene verificar el numero real de parametros antes de planificar requisitos de hardware.
+- El alto numero de descargas (44.907) en dos dias no garantiza calidad; conviene validar el modelo con pruebas propias antes de integrarlo en produccion.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/MABA-Studios-AI/Affan-AI-Engine-4
+- Repositorio en Hugging Face: https://huggingface.co/MABA-Studios-AI/Affan-AI-Engine-4
+- Descarga directa del archivo GGUF: https://huggingface.co/MABA-Studios-AI/Affan-AI-Engine-4/resolve/main/Affan-AI-Engine-4.gguf?download=true
 - Sitio del autor (MABA Studios): https://mabastudios.pages.dev
-- Paper, blog técnico, repositorio adicional o demo: no disponibles en la información proporcionada.
+- Papers, blogs, repos adicionales y demos: no disponible en la informacion proporcionada.

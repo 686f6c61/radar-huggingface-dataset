@@ -5,7 +5,7 @@
   "author": "kevin-bretz",
   "url": "https://huggingface.co/kevin-bretz/hospital-triage",
   "created_at": "2026-12-31T10:34:28.000Z",
-  "updated_at": "2026-12-31T10:34:31.000Z",
+  "updated_at": "2026-12-31T11:10:02.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "tabular-classification",

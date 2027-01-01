@@ -2,116 +2,119 @@
 
 ## Resumen
 
-Minimodels Fusion es un checkpoint de decisión fusionado de 31B desarrollado por minimodels-ai, construido a partir de dos modelos base: MachinePulseAI/karpo-decision-31B (derivado de google/gemma-4-31B-it) y PelaAI/KnowLine-31B-Gen2. El modelo resuelve tareas de clasificación y decisión estructurada mediante una cabeza de lectura (readout) y temperaturas de calibración específicas (T = 1.5 para choice, noul y score), sirviéndose a través de un servidor de inferencia propio denominado Minimodels Skyfall.
+Minimodels Fusion es un checkpoint de decisión fusionado de 31.000 millones de parámetros publicado por minimodels-ai el 23 de diciembre de 2026 y actualizado el 31 de diciembre del mismo año. Se presenta como un modelo único (single-model fused) que integra en un solo juego de pesos los componentes de dos modelos previos: `MachinePulseAI/karpo-decision-31B` (basado en `google/gemma-4-31B-it`) y `PelaAI/KnowLine-31B-Gen2`, ambos con licencia Apache-2.0. Su propósito declarado es servir como cabecera de decisión y clasificación de texto (pipeline `text-classification`) dentro del ecosistema Minimodels Skyfall mediante la bandera `--decision-head-readout` y una longitud máxima de 49.152 tokens.
 
-La relevancia actual del modelo radica en su rendimiento en el suite público Decision Index 0.3 (140.620 filas), donde obtiene un balanced_skill de 75.14 y un balanced_raw de 81.01, con cobertura del 100% sobre 43 benchmarks en 5 áreas. Con 31.273 millones de parámetros en pesos completos y un contexto máximo indicado de 49.152, se posiciona como una alternativa especializada para sistemas de decisión automatizada de alta exigencia.
+El modelo se posiciona en el HF Decision Index con una puntuación total de 74,1 (empate en el puesto 2, séptimo en ranking bruto), lo que supone +7,8 puntos frente a Jev 1.16 (66,3). En el conjunto público oficial Decision Index 0.3 (140.620 filas) obtiene 75,14 en `balanced_skill` y 81,01 en Balanced Raw, con cobertura del 100% sobre 43 benchmarks repartidos en cinco áreas. Es relevante ahora porque ofrece una latencia de 114 ms de mediana en una RTX PRO 6000 y un 99,9% de fiabilidad en una muestra serial de 1.000 llamadas, lo que lo sitúa como candidato para pipelines de decisión y enrutamiento en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer basado en Gemma 4 (checkpoint fusionado con cabeza de decisión readout) |
-| Parametros totales | 31.273.088.876 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 49.152 (MAX_LEN indicado en el servidor Skyfall) |
+| Arquitectura | no disponible (etiqueta `gemma4`; checkpoint de decisión fusionado sobre base tipo transformer) |
+| Parametros totales | 31.273.088.876 (31B) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 49.152 tokens (`MAX_LEN = 49152`) |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (readout.safetensors incluido) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (`readout.safetensors` incluido) |
 
 ## Arquitectura y entrenamiento
 
-Minimodels Fusion es un checkpoint de decisión fusionado (fused 31B decision checkpoint) que integra componentes de MachinePulseAI/karpo-decision-31B, construido sobre google/gemma-4-31B-it, y de PelaAI/KnowLine-31B-Gen2. La arquitectura base es un transformer derivado de Gemma 4 con una cabeza de lectura de decisión y una configuración de calibración específica (T = {choice: 1.5, noul: 1.5, score: 1.5}) guardada en configs/calibration.json.
+La model card describe Minimodels Fusion como un checkpoint de decisión fusionado de 31B construido a partir de `MachinePulseAI/karpo-decision-31B`, derivado a su vez de `google/gemma-4-31B-it`, y de `PelaAI/KnowLine-31B-Gen2`. La arquitectura concreta (tipo de atención, capas, configuración MoE o densa) no está detallada en la información disponible. El modelo conserva el archivo `readout.safetensors` y aplica una calibración de temperatura fija `T = {choice: 1.5, noul: 1.5, score: 1.5}` definida en `configs/calibration.json`.
 
-El modelo incorpora atención global con online-softmax por bloques (tiled) para entradas superiores a 12.288 tokens (bloques de 128×1024 para nk > 24.576), lo que actúa como innovación técnica destacada para mantener la fiabilidad en contexto largo: 999/1.000 llamadas exitosas en la muestra serial de 1.000 llamadas. La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se empleó RLHF o DPO; estos datos se consideran no disponibles. La calibración proporcionada reporta un Brier de 0.0626 y una NLL de 0.1406 sobre 7.476 preguntas evaluadas.
+El entrenamiento o proceso de fusión no se describe en detalle: no se indica el número de tokens, la composición del dataset ni si hubo etapas de RLHF o DPO. Sí se documenta una innovación técnica relevante: el uso de una atención global con online-softmax en teselas (tiled) para secuencias largas, con bloques de 128×1024 cuando el número de claves supera 24.576 y activación a partir de 12.288. Esta técnica es la que permite alcanzar el 99,9% de fiabilidad en la muestra de 1.000 llamadas y sostener el contexto declarado de 49.152 tokens.
 
 ## Capacidades
 
-- Clasificación de texto y decisión estructurada (pipeline text-classification), con salidas calibradas de choice, noul y score.
-- Evaluación sobre 5 áreas (tools, retrieval, language, arts, knowledge) y 43 benchmarks.
-- Contexto de hasta 49.152 tokens gracias a la atención global con online-softmax por bloques.
-- Razonamiento multi-paso orientado a decisiones, según el Decision Index 0.3 public suite.
-- Capacidad de decisión en tareas de herramientas (tools) con 88.70% de skill y 90.19% raw.
-- Capacidad de recuperación (retrieval) con 77.04% de skill y 81.46% raw.
-- Capacidades lingüísticas (language) con 77.06% de skill y 84.05% raw.
-- No se documentan capacidades de visión, audio, tool calling ni agentes de forma explícita en la información disponible.
+- Clasificación de texto y toma de decisiones sobre opciones (cabecera de decisión con salidas `choice`, `noul` y `score`).
+- Enrutamiento y selección entre alternativas, con calibración de temperatura por salida.
+- Evaluación de habilidades equilibradas: la model card reporta cobertura del 100% en áreas de herramientas, recuperación, lenguaje, artes y conocimiento.
+- Procesamiento de contextos largos de hasta 49.152 tokens mediante atención global con online-softmax en teselas.
+- Capacidad multilingüe: no disponible según los metadatos del Hub.
+- Generación de texto libre, visión, audio o modo de razonamiento explícito: no se documentan en la información disponible.
 
 ## Casos de uso
 
-- Clasificación de documentos en pipelines de producción: usar la cabeza de decisión y las salidas calibradas (T = 1.5) para asignar etiquetas fiables con probabilidades interpretables en procesos de triaje documental.
-- Sistemas de enrutamiento de consultas: aprovechar el contexto de 49.152 tokens para recibir conversaciones o documentos largos y decidir la siguiente acción o especialista destino.
-- Evaluación automática de calidad de respuestas: emplear la modalidad de score calibrado para puntuar salidas de otros modelos y construir un evaluador interno con baja varianza (NLL 0.1406, Brier 0.0626).
-- Selección entre candidatos en RAG: integrar el modelo como decisor final tras la recuperación, usando el área retrieval (77.04% skill) para ordenar y filtrar fragmentos recuperados.
-- Investigación sobre calibración y fiabilidad: utilizar la muestra de 1.000 llamadas y los datos de NLL/Brier como base reproducible para estudios de calibración en modelos de 31B.
-- Automatización de preguntas de opción múltiple: la muestra de 7.476 preguntas graduadas con 84.54% de precisión soporta su uso como evaluador o generador de respuestas en entornos de benchmark.
-- Despliegue en infraestructura Blackwell: usar el servidor Skyfall en contenedor con endpoint POST /v1/systemone para servicios con requisitos de latencia p50 de 125,72 ms en la suite completa.
+- Enrutamiento de solicitudes en una plataforma multiagente: el modelo actúa como cabecera de decisión (`POST /v1/systemone` en Minimodels Skyfall) para elegir qué herramienta o flujo ejecutar, gracias a su área `tools` con un 88,70% de skill y 90,19% en bruto.
+- Clasificación y filtrado de consultas en atención al cliente: con 49.152 tokens de contexto puede procesar conversaciones multi-turno extensas y emitir una decisión calibrada sobre la siguiente acción.
+- Verificación automática de respuestas en pipelines de QA: sus métricas de calibración (NLL = 0,1406, Brier = 0,0626 sobre 7.476 preguntas graduadas) permiten usar la puntuación como umbral de confianza.
+- Evaluación de relevancia en sistemas de recuperación: la puntuación `retrieval` de 77,04% de skill lo hace apto para reordenar o descartar documentos candidatos en un pipeline RAG.
+- Decisión de continuar o detener en agentes de múltiples pasos: la salida `noul` con temperatura calibrada sirve para decidir cuándo no actuar o no responder.
+- Despliegue en hardware Blackwell en producción: su empaquetado en Docker (`docker run --gpus all`) y una latencia de mediana de 114 ms en RTX PRO 6000 permiten integrarlo como servicio HTTP detrás de un balanceador.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| Decision Index 0.3 Public (balanced_skill) | 75.14 |
-| Balanced Raw | 81.01 |
-| Breadth Skill | 74.75 |
-| Completados | 140.178 puntuables (100% de cobertura, 0 errores) |
-| Precisión en muestra de 1.000 llamadas | 6.320 / 7.476 (84.54%) |
-| NLL | 0.1406 |
-| Brier | 0.0626 |
-| Fiabilidad (muestra 1.000 llamadas) | 999 / 1.000 (99.9%) |
-| Latencia p50 (suite completa, mix GCP/Vast/HF RTX PRO 6000) | 125,72 ms |
-| Latencia p80 / p95 / p99 / media (suite completa) | 396,04 ms / 1.000,01 ms / 3.696,22 ms / 384,63 ms |
-| Latencia p50 (muestra 1.000 llamadas) | 166,3 ms |
-| Latencia p80 / p95 / media (muestra 1.000 llamadas) | 888,3 ms / 3.548,1 ms / 737,8 ms |
+Los datos publicados provienen del HF Decision Index y del suite públicoDecision Index 0.3 (140.620 filas):
 
-Desglose por área del Decision Index 0.3:
+| Benchmark / metrica | Resultado |
+|---|---:|
+| Rank / Full Score (HF Decision Index) | Tied #2 (7.º bruto) · 74,1 |
+| Mejora vs Jev 1.16 (66,3) | +7,8 |
+| Public / Private same-skills / New domains | 75,1 · 70,5 · 62,5 |
+| Answered | 100,0% (110.201 / 110.201) |
+| Paridad de verificación en lab privado | 100,00% (827 filas) |
+| Decision Index 0.3 Public (`balanced_skill`) | 75,14 |
+| Balanced Raw | 81,01 |
+| Breadth Skill | 74,75 |
+| Completadas | 140.178 puntuables (0 errores, 100,00% cobertura) |
+| Latencia p50 / p80 / p95 / p99 / media | 125,72 / 396,04 / 1.000,01 / 3.696,22 / 384,63 ms |
+| Latencia p50 / p95 (1× RTX PRO 6000, 1.000 llamadas) | 114 ms / 794 ms |
+| Precisión y calibración (7.476 preguntas) | 84,54% (6.320/7.476) · NLL 0,1406 · Brier 0,0626 |
+| Fiabilidad | 99,9% (999/1.000) |
+| VRAM | 57,18 GiB activa / 68,60 GiB pico |
+| Media de 36 benchmarks vs `karpo-decision-31B` | 79,90% vs 79,86% (+0,04 pp) |
+| Media de 36 benchmarks vs `KnowLine 31B Gen2` | 79,90% vs 78,28% (+1,61 pp) |
 
-| Area | Benchmarks (n) | Skill | Raw | Cobertura |
+Desglose por área del suite público Decision Index 0.3:
+
+| Area | Benchmarks | Skill | Raw | Cobertura |
 |---|---:|---:|---:|---:|
-| tools | 5 | 88.70% | 90.19% | 100.00% |
-| retrieval | 6 | 77.04% | 81.46% | 100.00% |
-| language | 9 | 77.06% | 84.05% | 100.00% |
-| arts | 6 | 67.79% | 80.43% | 100.00% |
-| knowledge | 11 | 64.98% | 71.34% | 100.00% |
+| tools | 5 | 88,70% | 90,19% | 100,00% |
+| retrieval | 6 | 77,04% | 81,46% | 100,00% |
+| language | 9 | 77,06% | 84,05% | 100,00% |
+| arts | 6 | 67,79% | 80,43% | 100,00% |
+| knowledge | 11 | 64,98% | 71,34% | 100,00% |
 
-Comparación declarada por el autor:
-- Media en 36 benchmarks frente a karpo-decision-31B: 79.90% vs 79.86% (+0,04 pp).
-- Media en 36 benchmarks frente a KnowLine 31B Gen2: 79.90% vs 78.28% (+1,61 pp).
+No se publican resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM activa: 57,18 GiB; pico: 68,60 GiB (prompts estándar, según la model card).
-- GPU utilizadas en la medición: RTX PRO 6000 (Blackwell, compute_cap == 12.0); la model card indica despliegue sobre RTX Blackwell.
-- No cabe en GPU de consumo: los requisitos de 57-68 GiB de VRAM exceden las capacidades de tarjetas como RTX 4090 (24 GiB). Las opciones de consumo no están documentadas.
-- Opciones de despliegue: servidor Minimodels Skyfall autónomo, servido dentro de un contenedor Docker.
-- Comandos documentados: `docker build --platform linux/amd64 -t minimodels-fusion .` y `docker run --rm --gpus all -p 127.0.0.1:8000:8000 minimodels-fusion`, esperando `GET /health` con `"ready": true` y enviando peticiones a `POST /v1/systemone` en el puerto 8000.
-- No se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: p50 de 125,72 ms con mix de proveedores GCP/Vast/HF (suite completa) y p50 de 166,3 ms en una única RTX PRO 6000 con muestra serial de 1.000 llamadas.
+- VRAM estimada: 57,18 GiB activa y 68,60 GiB pico en cargas estándar; como referencia, cualquier despliegue con pesos en fp16 de ~31B requiere al menos ~62 GiB de VRAM solo para pesos, por lo que el uso en cuantización no está documentado.
+- GPU recomendadas: RTX PRO 6000 (amplitud medida en la model card, tanto en configuraciones GCP, Vast y HF); en la documentación se instruye el despliegue en Blackwell (`compute_cap == 12.0`), por lo que la pasarela indicada se orienta a RTX Blackwell.
+- Cabe en consumer GPU: no de forma directa; con 68,60 GiB de pico no cabe en tarjetas de consumo como la RTX 4090 (24 GiB) o similares. No se documentan opciones de cuantización que reduzcan el requisito.
+- Opciones de despliegue: imagen Docker del repositorio (`docker build --platform linux/amd64 -t minimodels-fusion .`) con `docker run --rm --gpus all -p 127.0.0.1:8000:8000 minimodels-fusion`, servicio HTTP `POST /v1/systemone` en el puerto 8000 y endpoint `GET /health` para verificar el estado de carga. También se indica su servido mediante Minimodels Skyfall con la bandera `--decision-head-readout`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: p50 de 114 ms y p95 de 794 ms en 1× RTX PRO 6000; en el suite de 140.620 filas sobre mix de GCP/Vast/HF, p50 = 125,72 ms, p80 = 396,04 ms, p95 = 1.000,01 ms, p99 = 3.696,22 ms y media = 384,63 ms. En muestra serial de 1.000 llamadas: p50 = 166,3 ms, p80 = 888,3 ms, media = 737,8 ms, p95 = 3.548,1 ms. No se publica throughput en tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (media 36 benchmarks) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Decision Index (skill) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| minimodels-ai/minimodels-fusion | 31,27B | 49.152 | 79.90% | Apache 2.0 | Hugging Face (103 descargas) |
-| karpo-decision-31B | no disponible | no disponible | 79.86% | no disponible | no disponible |
-| PelaAI/KnowLine-31B-Gen2 | no disponible | no disponible | 78.28% | Apache 2.0 | no disponible |
-| google/gemma-4-31B-it | no disponible | no disponible | no disponible | no disponible | no disponible |
+| minimodels-ai/minimodels-fusion | 31.273.088.876 | 49.152 | 75,14 (`balanced_skill`) · 74,1 Full Score | Apache-2.0 | Hugging Face, 129 descargas |
+| MachinePulseAI/karpo-decision-31B | 31B | no disponible | 79,86% (media 36 benchmarks) | no disponible | citado como componente |
+| PelaAI/KnowLine-31B-Gen2 | 31B | no disponible | 78,28% (media 36 benchmarks) | Apache-2.0 | citado como componente |
+| Jev 1.16 | no disponible | no disponible | 66,3 Full Score | no disponible | referencia de comparación |
+
+La comparativa directa con `karpo-decision-31B` y `KnowLine 31B Gen2` muestra una ganancia de +0,04 pp y +1,61 pp respectivamente en la media de 36 benchmarks. Frente a Jev 1.16 la mejora en Full Score es de +7,8 puntos.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos; se recomienda evaluar sesgos propios del modelo base Gemma 4.
-- Riesgo de alucinación inherente a modelos de 31B; la calibración reduce la incertidumbre (Brier 0.0626) pero no elimina errores en conocimiento (área knowledge: 64,98% de skill, la más baja del desglose).
-- La lista de idiomas soportados figura como no disponible; no se puede asumir cobertura multilingüe.
-- El despliegue documentado depende exclusivamente del servidor Skyfall y de Docker sobre RTX Blackwell (compute_cap == 12.0); otras plataformas no están soportadas según la información disponible.
-- La atención global con online-softmax por bloques solo entra en funcionamiento para entradas largas (nk > 12.288 y nk > 24.576); en la muestra de 1.000 llamadas se reportó 1 fallo (999/1.000), lo que indica un porcentaje no nulo de errores en contextos largos.
-- Aunque la licencia es Apache 2.0, el uso comercial requiere revisar NOTICES.md por las atribuciones de los componentes.
-- El modelo está diseñado para clasificación y decisión; no debe asumirse generación libre de texto ni capacidades de visión o audio.
-- La model card no documenta cuantizaciones; el despliegue completo requiere 57-68 GiB de VRAM, lo que restringe su uso a infraestructura profesional.
+- Sesgos conocidos: no se documentan en la información disponible.
+- Riesgo de alucinación: el modelo no genera texto libre en el modo de decisión; la calibración (NLL 0,1406, Brier 0,0626) indica probabilidades razonablemente ajustadas, aunque la precisión global en la muestra graduada es del 84,54%, por lo que un 15,46% de las decisiones son incorrectas.
+- Idiomas: los metadatos del Hub no listan idiomas soportados; no hay garantía de comportamiento en castellano ni en otros idiomas distintos del inglés de los benchmarks.
+- La instalación y el servido requieren `compute_cap == 12.0` (RTX Blackwell) según la documentación; no se detalla compatibilidad con Ampere, Hopper u otras arquitecturas.
+- El archivo `NOTICES.md` recoge atribuciones de componentes; cualquier uso en producción debe revisar las condiciones de los modelos de origen (ambos Apache-2.0 según la card).
+- La evaluación de benchmarks proviene del propio autor a través del HF Decision Index y del repositorio `apolinario/decision-index` (PR #695), sin revisión independiente documentada.
+- Uso comercial: Apache-2.0 lo permite, pero la licencia de `MachinePulseAI/karpo-decision-31B` no se detalla en la información disponible.
+- No hay datos de cuantización, por lo que el despliegue queda ligado a hardware de al menos 68,60 GiB de VRAM pico.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/minimodels-ai/minimodels-fusion
-- Modelo base: https://huggingface.co/MachinePulseAI/karpo-decision-31B
-- Modelo componente: https://huggingface.co/PelaAI/KnowLine-31B-Gen2
-- Gemma base: https://huggingface.co/google/gemma-4-31B-it
-- Licencia Apache 2.0, NOTICES.md y archivo configs/calibration.json: disponibles en el repositorio del modelo en Hugging Face
-- Cuenta en X/Twitter: @minimodels-ai
+- Hugging Face: https://huggingface.co/minimodels-ai/minimodels-fusion
+- Minimodels Skyfall: https://huggingface.co/minimodels-ai/skyfall
+- Modelo componente `MachinePulseAI/karpo-decision-31B`: https://huggingface.co/MachinePulseAI/karpo-decision-31B
+- Modelo componente `PelaAI/KnowLine-31B-Gen2`: https://huggingface.co/PelaAI/KnowLine-31B-Gen2
+- Modelo base `google/gemma-4-31B-it`: https://huggingface.co/google/gemma-4-31B-it
+- HF Decision Index (Space): https://huggingface.co/spaces/multimodalart/jev-decision-index
+- Repositorio `decision-index` (PR #695): https://github.com/apolinario/decision-index/pull/695
+- Perfil en X/Twitter: https://x.com/minimodels_ai

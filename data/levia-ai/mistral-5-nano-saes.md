@@ -1,100 +1,92 @@
 # Levia-AI/mistral-5-nano-saes
 
 ## Resumen
-Levia-AI/mistral-5-nano-saes no es una copia del modelo base: es un paquete de autoencoders dispersos (SAE) y vectores de direccionamiento (steering vectors) para el modelo Mistral 5 Nano, un Mixture of Experts de 95B parametros totales y 7B activos de Mistral. Levia-AI publica 7 SAE generales del tipo BatchTopK, entrenados sobre el residual de distintos bloques del modelo (17, 20, 22, 26, 27, 30 y 32), mas 4 SAE pequenos orientados a conceptos concretos (gatos, idiomas, piratas y robots, dragones y oceano). El objetivo es interpretabilidad: descomponer activaciones en 32.768 caracteristicas aproximadamente monocromaticas y poder direccionar la generacion eligiendo que token refuerza cada una.
+Levia-AI/mistral-5-nano-saes no es un modelo generativo, sino un paquete de artefactos de interpretabilidad y control para el modelo base mistralai/NemoChonk-Nano-95B-A7B-Preview (Mistral 5 Nano, 95B-A7B). Incluye siete sparse autoencoders (SAE) de tipo BatchTopK sobre el residual del modelo, con 32.768 características y 64 activas por token, entrenados durante 100M pasos sobre 8,2M tokens. A esto se suman cuatro SAE pequeños de 16.384 características específicos para conceptos concretos y vectores de control en formato GGUF para dirigir la generación (dial de francés, gatos, piratas, robots, dragones y océano).
 
-La relevancia practica es inmediata para equipos que hagan analisis mecanistico o control fino de un MoE abierto. El paquete incluye un catalogo por caracteristica (`features.jsonl.gz`) con frecuencia de activacion, los 10 tokens que empuja y ejemplos en texto, un script de busqueda (`steerlab.py`) y un modulo de carga (`sae.py`), ademas de vectores de control en formato GGUF. El entrenamiento se hizo con una sola RTX 3090, lo que lo hace accesible para grupos pequenos. La mayoria de los SAE alcanzan varianza explicada entre 0,553 y 0,707 sobre 200k tokens reservados, con la maxima en el bloque 26 (0,707) y la minima en el bloque 22 (0,553).
+El interés actual radica en que el paquete va acompañado de un catálogo exhaustivo por característica (`features.jsonl.gz`) con frecuencia de activación, los diez tokens que cada característica impulsa y sus ejemplos más representativos en texto, lo que permite buscar y manipular features desde un script. Otra particularidad es que sus SAE leen una combinación aditiva de tres corrientes residuales (`x = sum_i mix[i] * stream_i`, con `mix` en `cfg.json`), un detalle de arquitectura del modelo base que condiciona el punto exacto de lectura de cada SAE.
 
-Ten en cuenta que el repo pesa 3,8 GB, no contiene pesos del modelo base (que se descarga aparte) y que la licencia no es estandar: se hereda del modelo base con la Mistral 5 Ecosystem Open-Weight License y requiere atribucion a Mistral.
+Con un repositorio de 3,8 GB, 216 descargas y 1 me gusta en el momento de la consulta, es un recurso de investigación más que de producción masiva. La licencia del modelo base es la Mistral 5 Ecosystem Open-Weight License, que arrastra obligaciones de atribución (2026 - Mistral).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | SAE BatchTopK sobre el residual de un transformer MoE (modelo base Mistral 5 Nano, 95B-A7B, con tres streams residuales y sublayers sparse MQA y GDP) |
-| Parametros totales | No disponible (el recuento de parametros del repo no esta verificado; los SAE tienen 32.768 caracteristicas y 64 activas por token en los generales, y 16.384 caracteristicas con 32 activas en los pequenos; el modelo base es de 95B totales) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (depende del modelo base; el paquete no la especifica) |
-| Tipos de cuantizacion | Los SAE se distribuyen en `safetensors`; los vectores de control en GGUF |
-| Idiomas soportados | no disponibles (el entrenamiento cubrio web, chat, codigo, matematicas y "other languages"; un SAE extra se entreno con texto en ingles, frances, espanol, aleman e italiano mezclado) |
-| Licencia | mistral-5-ecosystem-open-weight-license (con atribucion: 2026 - Mistral) |
-| Formato de pesos | safetensors (`sae.safetensors` + `cfg.json`); vectores en GGUF; catalogos en `features.jsonl.gz` y `quality.json` |
+| Arquitectura | Sparse autoencoders BatchTopK sobre el residual del modelo base NemoChonk-Nano-95B-A7B-Preview |
+| Parametros totales | No disponible (el recuento de parámetros del repo no es verificable y no debe inferirse) |
+| Parametros activos | No aplica al objeto principal (el modelo base es MoE 95B-A7B según su nombre) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible para los SAE; los vectores de control se distribuyen en GGUF |
+| Idiomas soportados | No disponibles (los datos de entrenamiento de los SAE incluyen web, chat, código, matemáticas y otros idiomas) |
+| Licencia | mistral-5-ecosystem-open-weight-license (atribución: 2026 - Mistral) |
+| Formato de pesos | safetensors (`sae.safetensors`), GGUF (vectores), JSON/JSONL para configuración y catálogo |
 
 ## Arquitectura y entrenamiento
-Cada SAE es un BatchTopK sobre el residual que se lee justo detras del bloque completo (mezcla y feed-forward), es decir, la concatenacion `x = sum_i mix[i] * stream_i` antes de la normalizacion, con los coeficientes `mix` en `cfg.json`. Los siete SAE generales usan 32.768 caracteristicas y 64 activas por token, y se entrenaron 100M pasos sobre 8,2M tokens de texto que cubre web, chat, codigo, matematicas y otros idiomas. La varianza explicada se mide en 200k tokens reservados y va de 0,553 (bloque 22) a 0,707 (bloque 26). El bloque 26 corresponde solo al sublayer 47 y no tiene feed-forward; los sublayers 48 (MQA) y 49 (MoE) pasan al bloque 27. El bloque 22 es denso en profundidad 54% con sublayer 39 (sparse MQA) y feed-forward MoE, y en los bloques 17, 20, 27, 30 y 32 el feed-forward es MoE.
+Los siete SAE generales tienen 32.768 características con 64 activas por token y se entrenaron durante 100M pasos sobre 8,2M tokens de datos mixtos (web, chat, código, matemáticas y otros idiomas). Se sitúan en profundidades entre el 42% y el 79% del modelo (bloques 17, 20, 22, 26, 27, 30 y 32), en subcapas concretas que alternan entre atenciones sparse MQA y capas GDP, con y sin feed-forward. La varianza explicada en conjunto de retención (200k tokens fuera de entrenamiento) oscila entre 0,553 (bloque 22) y 0,707 (bloque 26, la única ubicación sin feed-forward). Por tipo de texto, las cifras de reconstrucción van de 0,51 (código y matemáticas en los bloques más superficiales) a 0,75 (chat en bloque 26); el número de características nunca activas es de 0 o 1 en todas las ubicaciones.
 
-Los cuatro SAE pequenos (`extra/`) usan 16.384 caracteristicas y 32 activas por token, todos colocados tras el bloque 29 (sublayer 52, GDP). Tres se entrenaron con 1M tokens y composicion controlada: 10% piratas y 10% robots; 10% dragones y 10% oceano; y el de gatos y animales sobre web y chat. El cuarto cubre cinco idiomas. La interpretación de calidad en la model card advierte de que la varianza explicada mide la reconstruccion, no la limpieza semantica de cada caracteristica, y de que conceptos raros en texto general no suelen tener una caracteristica propia. El catalogo `features.jsonl.gz` documenta por caracteristica su tasa de activacion, los 10 tokens que empuja y sus mejores apariciones. Todos los entrenamientos se hicieron en una sola RTX 3090.
+Un aspecto técnico destacable es que cada SAE solo es válido en el punto exacto de lectura posterior al bloque completo (mixer más feed-forward), tras combinar las tres corrientes residuales según `mix` definido en `cfg.json`. Por ejemplo, el bloque 26 corresponde únicamente a la subcapa 47 (dirección GDP), mientras que el bloque 27 agrupa las subcapas 48 (MQA) y 49 (MoE). Los cuatro SAE pequeños (16.384 características, 32 activas por token) se ubican en la dirección GDP del bloque 29, subcapa 52, entrenados con conjuntos específicos: 1M tokens con gatos y animales, textos multilingües (inglés, francés, español, alemán, italiano y mezclas), 1M tokens con 10% piratas y 10% robots, y 1M tokens con 10% dragones y 10% océano. No se documenta uso de RLHF, DPO ni procesos de alineación más allá del entrenamiento de los propios SAE.
 
 ## Capacidades
-- Interpretabilidad mecanica: descomposicion de activaciones residuales en caracteristicas interpretables mediante SAE BatchTopK, con catalogos para inspeccionar que activa cada una.
-- Direccionamiento de la generacion: los vectores de control (GGUF) permiten modular la salida hacia conceptos concretos como frances, gatos, piratas, robots, dragones y oceano.
-- Busqueda de caracteristicas por palabras clave sobre los catalogos (`steerlab.py search block30_32k/features.jsonl.gz 'dragons?'`).
-- Analisis por bloques y capas: siete SAE generales en distintos puntos de profundidad (bloques 17, 20, 22, 26, 27, 30, 32) para comparar donde se forma un concepto.
-- Cobertura de dominios en el catalogo: textos web, chat, codigo, matematicas y otros idiomas en el entrenamiento general.
-- Soporte multiidioma en un SAE especifico (ingles, frances, espanol, aleman e italiano).
-- Integracion en Python: `sae.py` expone `SAE('block26_32k')`, `encode` y `decode` con Torch y safetensors.
-- No incluye generacion de texto propia, tool calling, vision ni agentes: el modelo base es el que genera; este paquete solo actua sobre sus activaciones.
+- Extracción de representaciones latentes de 32.768 características sobre las activaciones residuales del modelo base, con codificación (`sae.encode(x)`) y decodificación (`sae.decode(f)`).
+- Catálogo por feature (`features.jsonl.gz`) con frecuencia de activación, los diez tokens que la característica hace más probables y sus mejores ejemplos en texto, consultable con `steerlab.py search`.
+- Vectores de control en GGUF para modificar el estilo o el contenido de la generación: dial de francés, gatos, piratas, robots, dragones y océano.
+- Entrenamiento de SAE a medida para conceptos específicos seleccionados manualmente, con 16.384 características y 32 activas por token.
+- Integración con codigo Python mediante `sae.py` (requiere torch y safetensors), pensado para ejecutarse en una sola GPU RTX 3090.
+- No dispone de capacidad generativa propia, tool calling, agentes, visión ni audio; el modelo subyacente tampoco está documentado aquí en esos aspectos.
 
 ## Casos de uso
-- Auditoria de un modelo en produccion: cargar `block30_32k` o `block32_32k` y usar `features.jsonl.gz` para identificar que caracteristicas se disparan con entradas de usuario y detectar comportamientos no deseados antes de desplegar Mistral 5 Nano.
-- Control de estilo y dominio: aplicar los vectores GGUF de `vectors/` para modular la generacion hacia tonos o temas concretos (frances, piratas, oceano) en prototipos de redaccion o entretenimiento.
-- Investigacion de interpretabilidad de Mixture of Experts: comparar la varianza explicada y las caracteristicas entre bloques con MoE (17, 20, 27, 30, 32) y densos (22) para estudiar donde se concentra la informacion.
-- Diagnostico de sesgos y conceptos sensibles: buscar conceptos en el catalogo por los tokens que empujan para auditar que representaciones existen y su frecuencia de activacion.
-- Desarrollos de interpretabilidad personalizados: entrenar SAE pequenos de 16.384 caracteristicas con textos que contengan un concepto raro (como en `extra/`), replicando el flujo de 1M tokens y 32 activas.
-- Control de idioma en entornos multilingues: usar el SAE de idiomas o los vectores para favorecer respuestas en espanol o frances en sistemas de atencion al cliente.
-- Investigacion academica reproducible: la combinacion de `sae.py`, `quality.json` y los catalogos permite repetir analisis de varianza explicada y activacion por dominio con un presupuesto de una GPU consumer.
+- Auditoría de comportamiento de Mistral 5 Nano en producción: cargar un SAE del bloque 30 o 32 y analizar qué características se activan ante prompts problemáticos para detectar sesgos o contenido indeseado antes de desplegar.
+- Steerong controlado de estilo: usar los vectores GGUF de dial de francés o de piratas para modular la salida del modelo sin reentrenar, útil en sistemas que deben adaptar tonalidad según la audiencia.
+- Investigación de interpretabilidad: comparar la varianza explicada entre bloques (por ejemplo, el 0,707 del bloque 26 frente al 0,553 del bloque 22) para localizar qué capas concentran representaciones más limpias.
+- Búsqueda semántica en el catálogo de características: emplear `steerlab.py search` con consultas en lenguaje natural para descubrir qué features impulsan tokens relacionados con conceptos como "dragones" o "océano".
+- Experimentos de steerability con conceptos raros: entrenar un SAE pequeño (16.384 características) sobre un corpus domain-specific (por ejemplo, terminología médica) para tener una feature interpretable y controlable.
+- Evaluación de robustez multilingüe: usar las métricas por idioma de los SAE (web, chat, code, maths, other languages) para cuantificar hasta qué punto las representaciones internas son estables entre inglés, francés, español, alemán e italiano.
+- Enseñanza y divulgación: usar el bloque 26 (el de mayor varianza explicada y único sin feed-forward) como caso de estudio de cómo las corrientes residuales de un MoE híbrido se descomponen en características interpretables.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks de tarea (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La model card si aporta un indicador objetivo de reconstruccion: varianza explicada sobre 200k tokens reservados y, en las columnas por tipo de texto y "never active", sobre 3M tokens del registro de entrenamiento; la diferencia entre ambas medidas es inferior a 0,005.
 
-| SAE | Bloque | Sublayer | Feed-forward | Profundidad | Var. explicada | web | chat | code | maths | otros idiomas | Never active |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| `block17_32k` | 17 | 30 (sparse MQA) | MoE | 42% | 0,559 | 0,56 | 0,60 | 0,53 | 0,51 | 0,56 | 0 |
-| `block20_32k` | 20 | 36 (GDP) | MoE | 50% | 0,601 | 0,59 | 0,66 | 0,58 | 0,56 | 0,59 | 0 |
-| `block22_32k` | 22 | 39 (sparse MQA) | MoE | 54% | 0,553 | 0,54 | 0,61 | 0,52 | 0,51 | 0,55 | 0 |
-| `block26_32k` | 26 | 47 (GDP) | ninguno | 65% | 0,707 | 0,71 | 0,75 | 0,67 | 0,67 | 0,70 | 1 |
-| `block27_32k` | 27 | 48 (sparse MQA) | MoE | 67% | 0,660 | 0,67 | 0,70 | 0,63 | 0,61 | 0,66 | 0 |
-| `block30_32k` | 30 | 54 (GDP) | MoE | 75% | 0,662 | 0,67 | 0,70 | 0,63 | 0,62 | 0,66 | 0 |
-| `block32_32k` | 32 | 57 (sparse MQA) | MoE | 79% | 0,655 | 0,66 | 0,69 | 0,62 | 0,61 | 0,66 | 0 |
+No se han publicado resultados de benchmarks en la información disponible sobre precisión del modelo base. La model card sí reporta cifras de reconstrucción de los SAE sobre 200k tokens de retención:
 
-El SAE del bloque 26 obtiene la mayor varianza explicada (0,707) y es el unico con una caracteristica que nunca se activa; el bloque 22 es el peor (0,553). En todos los SAE, la mejor reconstruccion por dominio se da en chat.
+| SAE | Bloque | Varianza explicada (retención) | Web | Chat | Código | Matemáticas | Otros idiomas | Nunca activas |
+|---|---|---|---|---|---|---|---|---|
+| `block17_32k` | 17 | 0,559 | 0,56 | 0,60 | 0,53 | 0,51 | 0,56 | 0 |
+| `block20_32k` | 20 | 0,601 | 0,59 | 0,66 | 0,58 | 0,56 | 0,59 | 0 |
+| `block22_32k` | 22 | 0,553 | 0,54 | 0,61 | 0,52 | 0,51 | 0,55 | 0 |
+| `block26_32k` | 26 | 0,707 | 0,71 | 0,75 | 0,67 | 0,67 | 0,70 | 1 |
+| `block27_32k` | 27 | 0,660 | 0,67 | 0,70 | 0,63 | 0,61 | 0,66 | 0 |
+| `block30_32k` | 30 | 0,662 | 0,67 | 0,70 | 0,63 | 0,62 | 0,66 | 0 |
+| `block32_32k` | 32 | 0,655 | 0,66 | 0,69 | 0,62 | 0,61 | 0,66 | 0 |
+
+La propia model card advierte que la varianza explicada mide qué tan bien se reconstruyen las activaciones, no lo limpias que sean las características. En la comparación por categoría de texto, las cifras del conjunto de retención y las del registro de entrenamiento (3M tokens, `quality.json`) difieren en menos de 0,005.
 
 ## Requisitos de hardware
-- El repo completo pesa 3,8 GB, que incluye siete SAE generales, cuatro SAE extra, catalogos y vectores; la carga de un SAE individual (32.768 caracteristicas) es del orden de cientos de MB, aunque el dato exacto por fichero no esta disponible en la informacion.
-- Entrenamiento: una sola RTX 3090 segun la model card; no se indica cantidad de memoria exacta, pero 100M pasos sobre 8,2M tokens son viables en 24 GB.
-- Inferencia: los SAE se ejecutan en CPU o GPU con Torch; la inferencia del modelo base Mistral 5 Nano (95B-A7B) requiere hardware de clase centro de datos (gama A100/H100 o similar) segun su tamano, aunque no se han publicado requisitos concretos para este paquete.
-- No cabe en consumer GPU como modelo completo de generacion; si los SAE y los catalogos, que caben en tarjetas de 8-24 GB y tambien en CPU.
-- Despliegue de los SAE: Python con Torch y safetensors (`sae.py`), busqueda con `steerlab.py`; los vectores de control estan en GGUF y se aplican con herramientas de GGUF de llama.cpp. No procede vLLM/TGI para los SAE en si.
-- Latencia y throughput del modelo base no disponibles; para el SAE se limita a forward y decode de las caracteristicas, sin cifras publicadas.
+- Los siete SAE generales y los cuatro específicos se entrenaron en una sola RTX 3090 (24 GB de VRAM), según la model card, así que caben cómodamente en GPUs de consumo con 24 GB o más.
+- El repositorio completo ocupa 3,8 GB, cifra que incluye los safetensors de los once SAE, los ficheros JSON/JSONL y los vectores GGUF; una carga selectiva de uno o dos SAE requiere mucho menos espacio.
+- Para inferir el modelo base (95B-A7B con MoE) se necesita VRAM proporcional al modelo completo; la model card no publica requisitos específicos, por lo que no es posible dar cifras concretas.
+- No se documentan opciones de despliegue tipo vLLM, llama.cpp, Ollama o TGI para el objeto principal: los SAE se cargan desde Python (`sae.py` con torch y safetensors) y los vectores de control se distribuyen en GGUF, presumiblemente para aplicarse sobre el modelo base mediante llama.cpp u otra stack compatible con GGUF.
+- Latencia y throughput no disponibles; el coste computacional dominante será la inferencia del modelo base, no la del SAE.
 
 ## Comparativa con modelos similares
 
-| Aspecto | Levia-AI/mistral-5-nano-saes | SAE genericos para modelos abiertos (p. ej. paquetes de interpretabilidad de Llama o Mistral) | Vectores de steering sin SAE | Modelo base Mistral 5 Nano (95B-A7B) |
-|---|---|---|---|---|
-| Objetivo | SAE + steering para un MoE de 95B | SAE comparables | Control de estilo sin catalogo | Generacion de texto |
-| Caracteristicas | 32.768 (7 generales) y 16.384 (4 extra), 64/32 activas | no disponible | no disponible | n/a |
-| Contexto | no disponible | no disponible | no disponible | no disponible |
-| Var. explicada | 0,553 a 0,707 | no disponible | n/a | n/a |
-| Licencia | mistral-5-ecosystem-open-weight-license | variable | variable | mistral-5-ecosystem-open-weight-license |
-| Disponibilidad | Hugging Face (repo de 3,8 GB) | no disponible | no disponible | Hugging Face (base de este paquete) |
+No hay datos de comparación directa con otros paquetes de SAE en la información proporcionada. Como referencia estructural, se comparan los artefactos entre sí:
 
-No se dispone de datos publicados en la informacion para comparar directamente con paquetes SAE de Mistral o de otros modelos; la comparativa anterior solo situa la categoria.
+| Paquete | Características | Activas/token | Tokens de entrenamiento | Ubicación (bloques) |
+|---|---|---|---|---|
+| SAE generales (7) | 32.768 | 64 | 100M pasos / 8,2M tokens | 17, 20, 22, 26, 27, 30, 32 |
+| SAE pequeños (4) | 16.384 | 32 | hasta 1M tokens | 29 |
+| Vectores de control | no aplica | no aplica | no aplica | no disponible |
+
+No disponible para comparar con otros SAE públicos (Gemma Scope, Llama Scope u otros) por ausencia de datos en la ficha.
 
 ## Limitaciones y advertencias
-- La licencia es "other" con nombre propio Mistral 5 Ecosystem Open-Weight License: hay que revisar terminios de uso comercial y condiciones de atribucion (obligatoria: 2026 - Mistral) antes de integrarlo en produccion.
-- No contiene pesos del modelo base; para usarlo hay que descargar `mistralai/NemoChonk-Nano-95B-A7B-Preview` por separado.
-- Alcance del recuento de parametros sin verificar: no se deben inferir tamanos ni VRAM a partir del recuento del repo.
-- Conceptos raros no tienen caracteristica propia en los SAE generales; el ejemplo explicito de la model card es que no existe un "gato" limpio en el bloque 26.
-- La varianza explicada mide reconstruccion, no la limpieza semantica de la caracteristica, por lo que una caracteristica puede mezclar conceptos.
-- Un SAE solo es valido en el punto exacto donde se lee (detras del bloque, antes de la norm de la concatenacion de streams); aplicarlo en otra posicion invalida resultados.
-- Para direccionar, hay que elegir la caracteristica por lo que empuja y no por donde se activa, segun advierte el autor.
-- El bloque 26 no tiene feed-forward, por lo que sus caracteristicas no cubren esa parte del computo.
-- La model card declara que el catalogo se compara con un conjunto de 3M tokens cuya varianza difiere menos de 0,005 del conjunto reservado; no hay mas informacion sobre posibles sesgos en los textos de entrenamiento.
-- Datos de idioma del modelo base etiquetados como no disponibles: no se puede garantizar cobertura de espanol fuera del SAE multilingue especifico.
-- Riesgo de alucinacion del modelo base no evaluado en este paquete; el uso del SAE no corrige alucinaciones por si mismo.
+- Los SAE solo son válidos en el punto exacto posterior al bloque: aplicar `sae.encode` sobre activaciones de mitad de bloque produce resultados incorrectos.
+- Un concepto raro en el texto general (por ejemplo, "gato") a menudo no tiene una feature propia; los autores recomiendan entrenar un SAE pequeño específico para ese concepto en lugar de reutilizar los generales.
+- La varianza explicada mide reconstrucción de activaciones, no pureza ni interpretabilidad de las características; features con alta varianza explicada pueden estar mezclando conceptos.
+- La licencia `mistral-5-ecosystem-open-weight-license` es "other": impone atribución (2026 - Mistral) y obligaciones derivadas del modelo base; no se puede asumir uso comercial libre sin consultar el texto de la licencia original.
+- El paquete no incluye el modelo base ni promete capacidades generativas, tool calling, visión o audio: cualquier aplicación práctica dependerá de combinar estos artefactos con el modelo NemoChonk-Nano-95B-A7B-Preview bajo su licencia.
+- No hay cifras de benchmarks de precisión del modelo base en la información proporcionada, por lo que no se pueden comparar resultados de tareas downstream entre este modelo y alternativas.
+- Al ser un repositorio con 216 descargas y 1 me gusta, el soporte de la comunidad y la trazabilidad de versiones son limitados; conviene fijar revisiones concretas en cualquier dependencia de producción.
 
 ## Enlaces
 - Hugging Face: https://huggingface.co/Levia-AI/mistral-5-nano-saes
+- Repositorio GitHub asociado: https://github.com/leviaai/nano-steerlab
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Codigo y resultados de steering: GitHub `leviaai/nano-steerlab`
-- Ficheros internos: `sae.py`, `steerlab.py`, `block*/cfg.json`, `block*/quality.json`, `block*/features.jsonl.gz`, `extra/`, `vectors/`

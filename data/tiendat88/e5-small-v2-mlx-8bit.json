@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "Tiendat88/e5-small-v2-mlx-8bit",
+  "slug": "tiendat88-e5-small-v2-mlx-8bit",
+  "author": "Tiendat88",
+  "url": "https://huggingface.co/Tiendat88/e5-small-v2-mlx-8bit",
+  "created_at": "2027-01-01T12:33:01.000Z",
+  "updated_at": "2027-01-01T12:33:12.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "sentence-similarity",
+  "library": "mlx",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "mlx",
+    "safetensors",
+    "bert",
+    "embeddings",
+    "8-bit",
+    "sentence-similarity",
+    "en",
+    "base_model:intfloat/e5-small-v2",
+    "base_model:quantized:intfloat/e5-small-v2",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 33360000,
+  "parameters_human": "33.4M",
+  "storage_bytes": 35541088,
+  "storage_human": "36 MB",
+  "context_length": null,
+  "base_model": "intfloat/e5-small-v2",
+  "formats": [
+    "mlx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

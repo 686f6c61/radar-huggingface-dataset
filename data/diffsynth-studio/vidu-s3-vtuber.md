@@ -2,48 +2,49 @@
 
 ## Resumen
 
-Vidu-S3-VTuber es un repositorio de pesos publicado por DiffSynth-Studio en Hugging Face el 29 de diciembre de 2026, con un tamano de repositorio de 26,2 GB. Por el nombre del identificador y del autor, el artefacto se asocia a la familia de modelos generativos Vidu (videos) y a la iniciativa DiffSynth-Studio de sintesis y edicion de imagen y video, con un enfoque de aplicacion orientado a avatares y personajes virtuales (VTuber). No obstante, la model card publicada no describe la arquitectura, el proceso de entrenamiento ni las capacidades del modelo.
+Vidu-S3-VTuber es un modelo de generacion de video en tiempo real especializado en avatares de streamers virtuales (VTubers), desarrollado por DiffSynth-Studio como un finetune del modelo base GensPI/Vidu-S3. Resuelve el problema de animar un avatar 2D de forma continua y controlable a partir de una imagen estatica, una secuencia de pose y audio, permitiendo emitir video de duracion arbitraria mediante generacion por segmentos.
 
-La informacion disponible es minima: la model card en chino indica unicamente que los contribuidores no han proporcionado una descripcion detallada y remite a la pestana de archivos del modelo para obtener los pesos. Se proporcionan instrucciones de descarga mediante git clone y el SDK de ModelScope, lo que sugiere que el artefacto se distribuye y consume principalmente a traves del ecosistema ModelScope. Con 18 likes y 0 descargas en el momento de la consulta, se trata de un artefacto recien publicado y sin validacion comunitaria.
+El modelo esta entrenado sobre el framework DiffSynth-Studio y se distribuye como un conjunto de pesos safetensors (repo de 27,5 GB) que incluye el DiT en cuantizacion INT8, un decoder LightVAE, el VAE, el text encoder y un audio embedding estatico. Su relevancia actual radica en que habilita flujos de live-streaming con avatares generativos, sincronizacion labial por audio y prompts dinamicos durante la emision.
 
-Su relevancia ahora es limitada desde el punto de vista tecnico, ya que no hay documentacion sobre parametros, contexto, licencia efectiva ni rendimiento. Cualquier evaluacion en produccion exige inspeccionar los ficheros del repositorio y los metadatos de configuracion antes de adoptarlo.
+La arquitectura es de difusion (DiT) para generacion de video, con procesamiento segmentado (13 frames en el primer segmento y 12 frames en cada segmento posterior) que permite video de longitud arbitraria a 24 fps. La licencia es la Vidu-S3 Community Model License Agreement, con enlace de licencia alojado en ModelScope.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | DiT (diffusion transformer) para generacion de video, con LightVAE decoder y text encoder T5Gemma |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | INT8 (pesos DiT distribuidos como `dit_int8.safetensors`); bfloat16 para el resto de componentes |
 | Idiomas soportados | no disponible |
-| Licencia | other (etiqueta generica; condiciones no detalladas en la model card) |
-| Formato de pesos | no disponible (repositorio de 26,2 GB; no se detalla si contiene safetensors, GGUF u otros) |
+| Licencia | Vidu-S3 Community Model License Agreement (`license: other`) |
+| Formato de pesos | safetensors (`dit_int8.safetensors`, `lightvae_decoder.safetensors`, `vae.safetensors`, `text_encoder.safetensors`, `audio_embedding.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card proporcionada. No hay datos sobre el tipo de red (transformer, difusion, modelo hibrido, etc.), el numero de parametros, la longitud de contexto ni el formato de los pesos, mas alla del tamano total del repositorio (26,2 GB), que es coherente con un modelo de generacion de video o de imagen/video de gran tamano pero no permite inferir la arquitectura.
+El modelo emplea un pipeline de difusion basado en un DiT (diffusion transformer) cuyo backbone parte de Vidu-S3 (GensPI/Vidu-S3) y ha sido afinado por DiffSynth-Studio sobre el framework DiffSynth-Studio. La generacion se organiza en segmentos: el primer segmento produce 13 frames y cada segmento posterior 12 frames, lo que a 24 fps equivale a 0,5 segundos por segmento y permite extender el video indefinidamente. El pipeline (`ViduS3AvatarStreamingPipeline`) integra un decoder LightVAE, un VAE y un text encoder basado en T5Gemma (`google/t5gemma-9b-9b-prefixlm-it` como tokenizer), ademas de un audio embedding estatico (`audio_embedding.safetensors`) que puede sustituirse por un modulo de audio para sincronizacion labial.
 
-Tampoco se documentan los datos de entrenamiento (volumen de tokens o de frames, composicion del dataset, uso de tecnicas como RLHF, DPO o ajuste fino supervisado) ni innovaciones tecnicas como decodificacion especulativa, atencion lineal o mecanismos de difusion acelerada. El unico contenido util de la model card son las instrucciones de descarga mediante ModelScope SDK y git clone, lo que indica que el artefacto se distribuye dentro del ecosistema ModelScope y no a traves del pipeline estandar de Transformers.
+En cuanto al entrenamiento, la model card no detalla numero de tokens, composicion del dataset ni si se empleo RLHF o DPO; toda esa informacion figura como no disponible. Las innovaciones tecnicas documentadas son el procesamiento segmentado para video de duracion arbitraria, el soporte de prompts dinamicos durante la emision (para disparar efectos como animaciones de regalo), la superresolucion opcional mediante el Vidu-S3 Refiner y la aceleracion con Sage Attention en su variante de 8 bits (`DIFFSYNTH_ATTENTION_IMPLEMENTATION=sage_attention_8bit`).
 
 ## Capacidades
 
-- No hay capacidades documentadas de forma explicita en la model card.
-- El identificador «VTuber» sugiere una posible orientacion a generacion o animacion de personajes virtuales, pero no se detalla ningun tipo de entrada o salida (texto, imagen, video o audio).
-- No se indica soporte de tool calling ni de function calling.
-- No se indica soporte de agentes ni de razonamiento multi-paso.
-- No se indica soporte multilingue ni idiomas concretos.
-- No se indica soporte de vision, audio o modo de razonamiento extendido (etiquetas think).
+- Generacion de video en tiempo real orientada a avatares VTuber: anima una imagen estatica de personaje a partir de una secuencia de pose.
+- Control por audio: soporta movimiento conducido por audio, incluida la sincronizacion labial, cuando se carga el modulo de audio correspondiente; en caso contrario emplea un audio embedding estatico.
+- Duracion arbitraria de video mediante generacion por segmentos (13/12 frames).
+- Prompts dinamicos: permite modificar el prompt durante el streaming para activar efectos como animaciones de regalo.
+- Superresolucion opcional con el Vidu-S3 Refiner (con coste computacional adicional).
+- Aceleracion mediante Sage Attention 8-bit.
+- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Generacion de avatares para VTubers en directo: si el modelo produce animacion de personajes a partir de imagen o video, podria alimentar streams en directo con avatares personalizados. Requiere validar los formatos de entrada y salida inspeccionando el repositorio.
-- Creacion de contenido para redes sociales: generacion de clips de video con personajes virtuales para produccion de contenido de forma semi-automatizada, aprovechando el tamano del repositorio (26,2 GB) como indicio de un modelo de generacion de video de alta fidelidad.
-- Prototipado de experiencias interactivas: integracion en demos de videojuegos o aplicaciones de realidad aumentada donde un avatar reacciona a entradas del usuario, siempre que la latencia y el hardware lo permitan tras la evaluacion.
-- Analisis comparativo en investigacion: uso del artefacto como referencia de la familia Vidu para estudios sobre sintesis de video, siempre que se documente la arquitectura y los datos de entrenamiento ausentes.
-- Evaluacion de modelos de sintesis generativa: inspeccion de los ficheros para determinar si se trata de un modelo de difusion de video, un modelo de imagen condicionada o un adaptador, antes de incluirlo en pipelines de generacion.
-- Produccion de material de formacion: generacion de videos ilustrativos de personajes para cursos y tutoriales, sujeta a las condiciones de la licencia «other», que deben revisarse antes de cualquier uso comercial.
+- Streams en directo con VTuber generativo: el modelo recepciona imagen del avatar, video de pose y audio, y emite video continuo en segmentos de 0,5 s, lo que permite mantener una emision indefinida sin recargar el modelo.
+- Sincronizacion labial en emisiones en vivo: con el modulo de audio cargado, el avatar articula la boca segun la locucion del streamer, adecuado para transmisiones en directo con audio en tiempo real a 48000 Hz.
+- Animaciones reactivas a eventos de la emision: los prompts dinamicos permiten lanzar animaciones de regalo o reacciones cuando ocurre un evento durante el stream.
+- Prototipado y creacion de contenido para redes: generacion de clips de avatar a partir de una sola imagen (ejemplo `image_1.webp` + `pose_video.mp4`) con estilo 2D cel-shaded, util para produccion de video corto sin captura de movimiento real.
+- Mejora de calidad de emision: integracion opcional del Vidu-S3 Refiner para entregar versiones de mayor resolucion de los segmentos generados antes de la emision o publicacion.
+- Linea base de investigacion en animacion generativa de avatares: el pipeline reproducible en DiffSynth-Studio sirve para experimentar con control de pose, embeddings de audio y prompts condicionales sobre un backbone de difusion de video.
 
 ## Benchmarks y rendimiento
 
@@ -51,36 +52,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- No se dispone de datos oficiales sobre VRAM necesaria para inferencia.
-- El repositorio pesa 26,2 GB, lo que implica que la carga completa de los pesos en precision de entrenamiento exige al menos ese volumen de memoria (y mas si se anaden estados de optimizacion). No se especifica cuantizacion disponible.
-- GPU recomendadas: no disponible. Para un volumen de 26,2 GB, las opciones habituales serian A100 80 GB o H100 80 GB para carga completa, y placas consumer como RTX 4090 (24 GB) solo si existiera una version cuantizada, que no se documenta.
-- No se indica si cabe en GPU de consumo.
-- Opciones de despliegue: no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI. El autor recomienda descarga mediante ModelScope SDK o git clone.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: el ejemplo de inferencia documentado indica 28 GB de VRAM con cuantizacion INT8 activada, sin movimiento conducido por audio y sin superresolucion. El repo de pesos ocupa 27,5 GB en disco.
+- GPU recomendadas: no se especifican modelos concretos en la model card; 28 GB encaja en tarjetas de gama profesional como A100 40/80 GB, H100 o L40S. En GPUs de consumo de 24 GB (RTX 3090/4090) no cabria el ejemplo documentado tal cual, salvo reducciones adicionales de memoria no detalladas.
+- Opciones de despliegue: DiffSynth-Studio (instalacion con `pip install -e .`) como framework de referencia, con el pipeline `ViduS3AvatarStreamingPipeline` y configuracion de offload a CPU en bfloat16 (`offload_device: cpu`, `computation_device: cuda`). No se documentan despliegues con vLLM, llama.cpp, Ollama ni TGI.
+- Rendimiento: no se publican cifras de latencia ni throughput; la configuracion recomendada es 24 fps de video y 48000 Hz de audio, con 0,5 s por segmento de 12 frames. Se contempla aceleracion con Sage Attention 8-bit.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Vidu-S3-VTuber (DiffSynth-Studio) | no disponible | no disponible | other (no detallada) | Hugging Face y ModelScope |
-| Familia Vidu (modelos base) | no disponible | no disponible | no disponible | no disponible |
-| Modelos de generacion de video open source comparables | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de rendimiento ni de especificaciones detalladas de modelos comparables en la informacion proporcionada (solo se identifica el modelo base GensPI/Vidu-S3, del que este es un finetune).
 
-No se dispone de informacion suficiente para establecer una comparativa tecnica con alternativas de la misma categoria. No se indica si comparte arquitectura con los modelos Vidu publicados ni como se situa frente a otras propuestas de video generativo open source (tipo Wan, HunyuanVideo u Open-Sora), por lo que la comparacion queda pendiente de la documentacion del autor.
+| Modelo | Tipo | Contexto / duracion | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Vidu-S3-VTuber | Finetune de difusion de video para VTuber | Video de duracion arbitraria por segmentos (13/12 frames) | Vidu-S3 Community Model License Agreement | Hugging Face (DiffSynth-Studio) |
+| GensPI/Vidu-S3 | Modelo base de generacion de video | no disponible | Vidu-S3 Community Model License Agreement | ModelScope |
+| Otras alternativas de animacion de avatares | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La model card no describe el modelo: se desconoce la arquitectura, los datos de entrenamiento y las capacidades reales.
-- Sesgos conocidos: no disponible. Sin datos sobre el dataset de entrenamiento no pueden evaluarse los sesgos de representacion.
-- Riesgo de alucinacion: no evaluado en esta ficha. En modelos de generacion de video, la coherencia temporal y anatomica del personaje son riesgos habituales, pero no hay resultados disponibles.
-- Limitaciones de idioma y contexto: no disponible. No se indica soporte multilingue ni longitud de contexto.
-- Restricciones de licencia: la etiqueta es «other», sin que la model card aclare las condiciones. Antes de cualquier uso comercial hay que revisar los ficheros de licencia del repositorio; no asumir permisos de uso comercial.
-- Repositorio recien publicado (0 descargas y 18 likes): no existe validacion de la comunidad ni issues que documenten problemas conocidos.
-- El tamano de 26,2 GB implica requisitos de almacenamiento y memoria considerables; verificar formatos de pesos y posibles cuantizaciones antes de planificar el despliegue.
-- No se ha confirmado compatibilidad con pipelines estandar de Transformers o Diffusers; las instrucciones del autor solo cubren la descarga via ModelScope.
+- Sesgos conocidos: no se documentan en la model card; requiere evaluacion propia antes de desplegar en produccion.
+- Riesgo de alucinacion: al ser un modelo de difusion de video, no genera texto inventado, pero puede producir inconsistencias visuales (artefactos, deriva de identidad del personaje) en segmentos largos; no hay evaluacion publicada al respecto.
+- Limitaciones de contexto o idioma: la lista de idiomas soportados no esta disponible; el text encoder es T5Gemma, pero no se especifica cobertura linguistica.
+- Restricciones de licencia: la licencia Vidu-S3 Community Model License Agreement (`license: other`) no se ha detallado en la informacion disponible; es necesario revisar su texto en ModelScope antes de cualquier uso comercial.
+- Compatibilidad de hardware: el ejemplo de referencia exige 28 GB de VRAM con INT8, lo que excluye GPUs de consumo de 24 GB sin recortes adicionales.
+- Dependencia de terceros: el pipeline requiere el tokenizer `google/t5gemma-9b-9b-prefixlm-it` y el codigo de DiffSynth-Studio; cambios en esas dependencias pueden afectar a la reproducibilidad.
+- Repo con 0 descargas y 20 likes en el momento de la consulta: ecosistema de usuarios muy limitado, con poca validacion externa.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/DiffSynth-Studio/Vidu-S3-VTuber
-- Repositorio en ModelScope (referenciado en la model card): https://www.modelscope.cn/DiffSynth-Studio/Vidu-S3-VTuber
-- Documentacion de integracion de modelos en ModelScope: https://modelscope.cn/docs/ModelScope%E6%A8%A1%E5%9E%8B%E6%8E%A5%E5%85%A5%E6%B5%81%E7%A8%8B%E6%A6%82%E8%A7%88
+- Hugging Face: https://huggingface.co/DiffSynth-Studio/Vidu-S3-VTuber
+- Modelo base Vidu-S3 (ModelScope): https://www.modelscope.cn/models/GensPI/Vidu-S3
+- Framework DiffSynth-Studio: https://github.com/modelscope/DiffSynth-Studio
+- Video de ejemplo 1: https://www.bilibili.com/video/BV1KM411f7fm
+- Video de ejemplo 2: https://www.bilibili.com/video/BV1wd14BfE2x

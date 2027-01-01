@@ -5,7 +5,7 @@
   "author": "Younicorn",
   "url": "https://huggingface.co/Younicorn/timestral-209m-ONNX",
   "created_at": "2026-12-12T02:22:13.000Z",
-  "updated_at": "2026-12-15T22:30:06.000Z",
+  "updated_at": "2026-12-31T21:30:01.000Z",
   "license": "mistral-modified-mit",
   "license_family": "oss",
   "pipeline_tag": "time-series-forecasting",

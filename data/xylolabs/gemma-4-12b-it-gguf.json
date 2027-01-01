@@ -32,12 +32,12 @@
     "conversational"
   ],
   "likes": 4,
-  "downloads_30d": 80947,
+  "downloads_30d": 84105,
   "trending_score": 0,
   "parameters": 11907350576,
   "parameters_human": "11.91B",
-  "storage_bytes": 106712717067,
-  "storage_human": "106.7 GB",
+  "storage_bytes": 100526186187,
+  "storage_human": "100.5 GB",
   "context_length": 262144,
   "base_model": "google/gemma-4-12B-it",
   "formats": [

@@ -2,82 +2,90 @@
 
 ## Resumen
 
-ViLoo Nano Experimental es un backbone de visión compacto y agnóstico a la resolución que combina capas convolucionales y bloques transformer (arquitectura híbrida CNN + Transformer). Lo desarrolla el usuario cloverx-id y se publica bajo licencia Apache 2.0 en Hugging Face. El modelo tiene 2,89 M de parámetros de backbone y 3,15 M en total al incluir la cabeza de clasificación para ImageNet-1k (1000 clases).
+ViLoo Nano Experimental es un backbone de vision compacto y agnostico a la resolucion que combina capas convolucionales con bloques Transformer, desarrollado por el usuario cloverx-id en el marco de la libreria `luminamoon`. Con solo 2,89 M de parametros en el backbone (3,15 M incluyendo la cabeza de clasificacion de 1000 clases), el modelo esta disenado para tareas de clasificacion de imagenes y, por su estructura de piramide de features (`s4`, `s8`, `s16`, `s32`), tambien como columna vertebral para deteccion de objetos.
 
-El modelo resuelve el problema de disponer de un backbone de visión muy ligero que acepte entradas de tamaño arbitrario sin necesidad de interpolar tablas de posiciones aprendidas, gracias a un módulo de embeddings sinusoidales 3D calculados en cada forward pass. Su relevancia actual radica en que sirve como línea base para tareas de clasificación y detección de objetos con requisitos de cómputo muy bajos, además de validar empíricamente los módulos de `luminamoon.nn` y el optimizador `LuminaV`.
+Su interes principal es doble: por un lado, sirve como modelo de referencia muy ligero para ImageNet-1k; por otro, esta pensado para validar empiricamente los modulos de `luminamoon.nn` y el optimizador `LuminaV`. No obstante, la propia model card advierte de que se trata de una version experimental: el entrenamiento se detuvo en la epoca 22 de 50 por restricciones de presupuesto de computo, con una tasa de aprendizaje aun alta (`1,18e-03`), y la arquitectura y los pesos de una futura version estable ViLoo 1.0 podrian cambiar.
 
-Se trata de una versión experimental: el entrenamiento se detuvo en la época 22 de 50 por límites de presupuesto de cómputo, con la tasa de aprendizaje todavía alta (1,18e-03). El autor advierte de que la arquitectura, la receta de entrenamiento y los pesos pueden cambiar en una futura versión estable ViLoo 1.0.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida CNN + Transformer (pyramid backbone con atención bidireccional en stages 3 y 4) |
-| Parámetros totales | 3.146.040 (3,15 M) con cabeza de clasificación; 2.888.784 (2,89 M) de backbone |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica; entrada de imagen arbitraria H x W, mínimo 32 x 32, recomendado múltiplos de 32 |
-| Tipos de cuantización | bfloat16, fp8, int8 |
-| Idiomas soportados | No disponible (modelo de visión, sin capacidades de lenguaje) |
+| Arquitectura | Hibrida CNN + Transformer (pyramidal, con atencion bidireccional en etapas 3 y 4) |
+| Parametros totales | 3,15 M (2,89 M de backbone + cabeza de clasificacion) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de vision; admite entradas arbitrarias H x W, minimo 32 x 32) |
+| Tipos de cuantizacion | bfloat16, fp8, int8 |
+| Idiomas soportados | no disponible (modelo de vision; sin capacidades linguisticas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No disponible (checkpoints de PyTorch: `checkpoints/last_checkpoint.pt`; tamaño del repo 0,1 GB) |
+| Formato de pesos | no disponible (tamano del repo: 0,1 GB; se mencionan checkpoints y estado de entrenamiento reanudable `checkpoints/last_checkpoint.pt`) |
 
 ## Arquitectura y entrenamiento
 
-El backbone organiza la extracción de características en una pirámide con cuatro escalas: s4 (32 canales), s8 (64), s16 (128) y s32 (256). El stem aplica dos convoluciones 3x3 con stride 2 seguidas de `RaBatchNorm2d` y `RaGELU`. El stage 1 usa dos ConvBlocks con convolución separable en profundidad (DWConv 3x3), convoluciones punto a punto (PWConv 1x1) y conexiones residuales. Los stages 2, 3 y 4 aplican un downsample con convolución stride 2 y, a partir del stage 3, bloques transformer con atención bidireccional `RaAttention` (con `qk_norm=True`), normalización `RaNorm` y `RaSwiGLU`. El stage 3 tiene 4 bloques con 4 cabezas y el stage 4 tiene 2 bloques con 8 cabezas. La cabeza de clasificación aplica global average pooling sobre s32, `RaNorm(256)` y una capa lineal de 256 a 1000.
+El modelo sigue un diseno hibrido por etapas. Un stem con dos convoluciones 3x3 de stride 2 lleva la imagen a `s4` (32 canales), seguido de un bloque de dos ConvBlocks con convolucion separables en profundidad (DWConv 3x3 + PWConv 1x1), normalizacion `L1BatchNorm2d` y activacion `RaGELU`. Las etapas 2, 3 y 4 reducen la resolucion con convoluciones de stride 2 y elevan los canales a 64, 128 y 256 respectivamente. Las etapas 3 (4 cabezas de atencion) y 4 (8 cabezas) sustituyen los bloques convolucionales por TransformerBlocks con atencion bidireccional (`RaAttention` con `qk_norm`), normalizacion `RaNorm` y `RaSwiGLU`. La cabeza de clasificacion aplica Global Average Pooling sobre `s32`, una `RaNorm` y una capa lineal de 256 a 1000 clases.
 
-La innovación principal es el `Sinusoidal3DEmbedding`, que calcula las codificaciones posicionales en cada forward pass usando la escala de la pirámide (`z = log2(stride)`) y coordenadas en espacio de imagen (`y * stride`, `x * stride`). Esto permite procesar entradas de cualquier resolución sin interpolar pesos. El entrenamiento se realizó sobre `timm/imagenet-1k-wds` a 224x224 con el optimizador `LuminaV` (lr=2e-3, min_lr=1e-5, weight_decay=0.05), precisión bfloat16 con estadísticas de `RaBatchNorm2d` y pérdida en float32, pérdida de entropía cruzada con label smoothing 0.1, warmup lineal de 1000 pasos y decaimiento coseno previsto para 50 épocas (5000 pasos por época, batch size 256). El entrenamiento se detuvo en la época 22. Se usó una NVIDIA L4 con ~3,09 GB de VRAM pico a batch size 256. La aumentación de datos es mínima: `RandomResizedCrop(224, scale=(0.08, 1.0))` y `RandomHorizontalFlip`.
+La caracteristica distintiva es su agnosticismo a la resolucion: en lugar de tablas de posicion aprendidas que requieren interpolacion, emplea `Sinusoidal3DEmbedding`, calculado en cada forward pass a partir de `z = log2(stride)` y coordenadas `(y * stride, x * stride)`. Esto permite aceptar entradas de cualquier tamano sin modificar los pesos, aunque la model card advierte de que la extrapolacion de coordenadas solo se entreno hasta `224 x 224` (`0..208`) y que la atencion global de la etapa 3 (`O(N^2)`) encarece el coste por encima de `1024 x 1024` sin atencion por ventanas.
+
+El entrenamiento se realizo sobre `timm/imagenet-1k-wds` a 224 x 224 con el optimizador `LuminaV` (lr `2e-3` con warmup lineal de 1000 pasos y decaimiento coseno hasta `1e-5`, weight decay `0,05`, sin gradient clipping ni AMP/GradScaler), perdida de entropia cruzada en float32 con label smoothing `0,1`, batch size 256 y 5000 pasos por epoca. Se detuvo en la epoca 22 de 50 por limite de presupuesto de computo. La precision de entrenamiento fue bfloat16 en pesos y activaciones, con estadisticas de `L1BatchNorm2d` y perdida en float32.
 
 ## Capacidades
 
-- Clasificación de imágenes en 1000 clases de ImageNet-1k.
-- Extracción de características multiescala (s4, s8, s16, s32) apta para cabezas de detección de objetos.
-- Procesamiento de imágenes de resolución arbitraria (mínimo 32 x 32) sin interpolar pesos, gracias a los embeddings sinusoidales 3D.
-- Compatibilidad con cuantización en bfloat16, fp8 e int8.
-- No dispone de capacidades de generación de texto, razonamiento simbólico, código, matemáticas, tool calling, agentes ni multilingüismo.
+- Clasificacion de imagenes en 1000 clases de ImageNet-1k mediante la cabeza lineal incluida.
+- Extraccion de features piramidales en cuatro escalas (`s4`: 32 canales, `s8`: 64, `s16`: 128, `s32`: 256), apta para redes de deteccion como FPN, BiFPN o PANet.
+- Procesamiento de imagenes de resolucion arbitraria (minimo 32 x 32) sin reentrenamiento ni interpolacion de embeddings, gracias a `Sinusoidal3DEmbedding`.
+- Soporte de `channels_last` (NHWC) y kernels Triton fusionados de `luminamoon` en la version recomendada (`>= 2.1.4rc2`), con opcion de `torch.compile`.
+- Infiere en bfloat16, fp8 o int8 segun la configuracion del entorno.
+- No dispone de soporte de texto, tool calling, agentes, generacion ni capacidades multilingues.
 
 ## Casos de uso
 
-- Clasificación de imágenes en dispositivos con recursos limitados: con 2,89 M de parámetros de backbone, el modelo cabe en memoria de dispositivos edge y permite clasificación en tiempo real a baja latencia.
-- Detección de objetos con cabezas FPN/BiFPN/PANet: sus salidas piramidales s4-s32 y su diseño agnóstico a resolución lo hacen adecuado como backbone para neck de detección a 640x640 (múltiplos de 32 recomendados).
-- Validación de frameworks de entrenamiento: el modelo sirve como banco de pruebas para validar los módulos de `luminamoon.nn` y el optimizador `LuminaV` a escala ImageNet-1k.
-- Prototipado rápido de pipelines de visión: el repositorio de 0,1 GB y la licencia Apache 2.0 permiten integrarlo fácilmente en experimentos de investigación sin restricciones de uso comercial.
-- Clasificación de imágenes a resoluciones no estándar: la ausencia de tablas de posiciones fijas permite alimentar el modelo con recortes de tamaño variable sin redimensionar a 224x224.
-- Fine-tuning para tareas downstream de visión: los checkpoints incluyen el estado completo de entrenamiento reanudable (`checkpoints/last_checkpoint.pt`), lo que facilita continuar el entrenamiento o adaptar el backbone a dominios específicos.
+- Clasificacion de imagenes en dispositivos con recursos limitados: con 2,89 M de parametros de backbone, el modelo cabe holgadamente en GPU de consumo e incluso en entornos edge, permitiendo clasificacion en tiempo real sin infraestructura dedicada.
+- Backbone para deteccion de objetos: sus cuatro niveles de piramide (`s4`, `s8`, `s16`, `s32`) con 32, 64, 128 y 256 canales se conectan directamente a cabezas FPN/BiFPN/PANet con entradas en multiplos de 32, como 640 x 640, tras fine-tuning en el dataset de deteccion.
+- Prototipado de arquitecturas y ablaciones: al ser un experimento de validacion de `luminamoon.nn` y `LuminaV`, sirve para reproducir y comparar la receta del optimizador y los modulos (L1BatchNorm2d, RaAttention, RaSwiGLU) a escala ImageNet-1k con un coste de computo reducido.
+- Microservicio de clasificacion con vLLM o servidores de inferencia ligeros: el peso de 0,1 GB permite despliegues multi-instancia y escalado horizontal con bajo consumo de VRAM.
+- Preentrenamiento y destilacion de modelos de vision: por su tamano, puede usarse como teacher o inicializacion en pipelines de destilacion hacia clasificadores aun mas pequenos.
+- Investigacion reproducible de entrenamiento en precisiones reducidas: el checkpoint reanudable (`checkpoints/last_checkpoint.pt`) permite continuar el entrenamiento desde la epoca 22 y analizar el efecto de fp8/int8 en entrenamiento o inferencia.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor del modelo (no verificados):
+Resultados declarados por el autor en ImageNet-1k (validacion, `timm/imagenet-1k-wds`, epoca 22), no verificados de forma independiente:
 
-| Tarea | Dataset | Métrica | Valor |
-|---|---|---|---|
-| Clasificación de imágenes | ImageNet-1k (Validation) | Top-1 Accuracy | 58,45% |
-| Clasificación de imágenes | ImageNet-1k (Validation) | Top-5 Accuracy | 82,38% |
+| Metrica | Valor |
+|---|---|
+| Top-1 Accuracy | 58,45 % |
+| Top-5 Accuracy | 82,38 % |
 
-Los resultados corresponden a la época 22 de 50, con el entrenamiento incompleto y la tasa de aprendizaje aún en 1,18e-03. No se han publicado resultados de benchmarks adicionales en la información disponible.
+No se han publicado resultados de benchmarks adicionales en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; durante el entrenamiento con batch size 256 el pico fue de ~3,09 GB en una NVIDIA L4. Con 3,15 M de parámetros, la inferencia en una sola imagen requiere muy poca memoria (del orden de decenas de MB en bfloat16, aunque este dato no está publicado).
-- GPU recomendadas: el autor entrenó en una NVIDIA L4 (24 GB). Por el tamaño del modelo, cabe en cualquier GPU consumer moderna (RTX 4090, RTX 3090, RTX 3060, etc.) y también en GPUs de datacenter (A100, H100).
-- Cabe en consumer GPU: sí, con amplio margen.
-- Opciones de despliegue: requiere la librería `luminamoon >= 2.1.4rc1` para aprovechar `torch.compile` y `channels_last` (NHWC); con versiones anteriores (`<= 2.1.3`) funciona pero con fallbacks en modo eager y graph breaks salvo que se configure `use_compile=False` y `use_channels_last=False`. No se mencionan soportes para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM pico estimada: ~3,09 GB en una NVIDIA L4 con batch size 256 durante el entrenamiento; en inferencia con bfloat16 y batch pequenos, muy por debajo de 1 GB.
+- GPU recomendadas: NVIDIA L4 (usada en el entrenamiento), y cualquier GPU consumer con soporte de bfloat16 (RTX 4080/4090, RTX 3000) o fp8 (H100, L4 con kernels Triton de `luminamoon`).
+- Cabe en GPU consumer: si, incluso en tarjetas de gama media y baja, dado el tamano de 0,1 GB del repo.
+- Opciones de despliegue: servidores de inferencia de `luminamoon` con kernels Triton fusionados (recomendado `luminamoon>=2.1.4rc2`, `use_compile=False` por defecto); experimentalmente `torch.compile`; cuantizacion a fp8 o int8 segun el soporte del backend.
+- Latencia y throughput: no disponibles; la model card solo indica que con entradas de 224 x 224 la atencion de la etapa 3 opera sobre 196 tokens y que 640 x 640 (1600 tokens) es practico en una L4, mientras que superar 1024 x 1024 (4096 tokens) resulta costoso sin atencion por ventanas.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de comparación con modelos alternativos en la información proporcionada. El modelo es una línea base experimental sin resultados comparativos publicados frente a otros backbones de parámetros similares (como MobileNet, EfficientNet o ViT-tiny).
+No se dispone de datos verificados de modelos comparables en la informacion proporcionada. Los modelos de referencia habituales para este rango (como MobileNetV3, EfficientNet-B0 o vision transformers miniatura tipo ViT-Tiny) no aparecen en la documentacion del modelo, por lo que no se ofrece comparativa numerica.
+
+| Modelo | Parametros | Contexto/entrada | Top-1 ImageNet | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ViLoo Nano Experimental | 3,15 M | res. arbitraria (min. 32x32) | 58,45 % (declarado, no verificado) | Apache 2.0 | Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Estado experimental: el entrenamiento se detuvo en la época 22 de 50 con la tasa de aprendizaje aún alta (1,18e-03), por lo que el rendimiento (58,45% Top-1) está lejos del potencial de la arquitectura si se completase el entrenamiento.
-- Posible cambio de arquitectura, receta y pesos en la futura versión estable ViLoo 1.0; no se garantiza compatibilidad.
-- Entrada mínima de 32 x 32 píxeles; para necks de detección se recomiendan múltiplos de 32 para evitar desalineaciones de 1 píxel en el upsampling.
-- El coste de la atención global bidireccional en el stage 3 crece de forma cuadrática (O(N^2)); es práctico hasta 640x640 pero se vuelve caro por encima de 1024x1024 sin atención por ventanas.
-- Extrapolación de coordenadas: el preentrenamiento solo observó coordenadas de 224x224 (0..208); a 640x640 las formas del tensor coinciden directamente pero los pesos deben adaptarse durante el fine-tuning para detección.
-- Riesgo de alucinación: no aplica en sentido textual, pero al ser un clasificador puede producir predicciones erróneas con alta confianza en clases fuera de su distribución de entrenamiento.
-- Sesgos conocidos: no disponibles (no se documentan análisis de sesgo en la información proporcionada).
-- Licencia Apache 2.0: permite uso comercial y modificación sin restricciones significativas, siempre que se mantengan los avisos de licencia.
+- Modelo experimental: el entrenamiento se interrumpio en la epoca 22 de 50 con la tasa de aprendizaje aun en `1,18e-03`; los pesos y la arquitectura de la futura ViLoo 1.0 pueden cambiar.
+- Resultados declarados por el autor y marcados como no verificados (`verified: false`); no hay validacion independiente.
+- Extrapolacion de coordenadas: el entrenamiento solo cubrio coordenadas hasta 224 x 224; aunque las formas de tensor coinciden a 640 x 640, el rendimiento fuera de esa escala requiere fine-tuning.
+- Coste cuadratico de la atencion global en la etapa 3: por encima de 1024 x 1024 el consumo de memoria y computo crece rapidamente sin atencion por ventanas.
+- Compatibilidad de versiones: en `luminamoon <= 2.1.3` es necesario fijar `use_channels_last=False`; el alias `RaBatchNorm2d` solo se mantiene hasta la version 2.5.0.
+- Sin capacidades linguisticas ni multilingues; no apto para tareas de texto, agentes o tool calling.
+- Riesgo de sesgo y de alucinacion en clasificacion: no se documentan analisis de sesgo; en entradas fuera de distribucion, la salida siempre sera una de las 1000 clases de ImageNet-1k.
+- Licencia Apache 2.0: permite uso comercial con atribucion y aviso de cambios, sin restricciones adicionales documentadas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/cloverx-id/ViLoo-Nano-Experimental
+- Hugging Face: https://huggingface.co/cloverx-id/ViLoo-Nano-Experimental
+- Dataset: https://huggingface.co/datasets/timm/imagenet-1k-wds
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion proporcionada.

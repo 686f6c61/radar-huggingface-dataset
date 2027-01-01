@@ -2,93 +2,97 @@
 
 ## Resumen
 
-Recurrent IPPO (Team Deathmatch, Season 0) es un modelo de aprendizaje por refuerzo multiagente entrenado con el algoritmo IPPO recurrente (Independent PPO) para el entorno MARL-BattleGrounds (MARL-BGs), un benchmark implementado en JAX en el que dos equipos de cinco agentes —Mage, Warrior, Hunter, Rogue y Priest— combaten en partidas de Team Deathmatch. Lo publica la organizacion MARL-BattleGrounds dentro de una competicion por temporadas de modelos entrenados sobre el mismo entorno, y el repositorio incluye un fichero portable por cada guardado del entrenamiento (642 en total, desde el paso 0 hasta el paso 250.675.200) junto con los registros completos de entrenamiento.
+Recurrent IPPO (Team Deathmatch, Season 0) es el modelo ganador de la temporada 0 del benchmark MARL-BattleGrounds (MARL-BGs), un entorno de aprendizaje por refuerzo multiagente escrito en JAX en el que dos equipos de cinco agentes, repartidos entre cinco clases especialistas (Mage, Warrior, Hunter, Rogue y Priest), combaten en partidas de team deathmatch. El modelo lo publica la organizacion MARL-BattleGrounds y se distribuye como una coleccion de 642 ficheros portables, uno por cada guardado del entrenamiento, desde el paso 0 hasta el paso 250.675.200.
 
-El modelo resuelve el problema de toma de decisiones descentralizada bajo incertidumbre y cooperacion parcialmente observable: cada agente decide de forma independiente sin mensajes entre companeros de equipo, lo que lo convierte en una referencia practica para estudiar politicas recurrentes escalables con parametros compartidos en entornos de equipo. Es relevante porque obtuvo el puesto 1 de 9 en la tabla de la Season 0, y porque todos sus pesos se liberan de forma reproducible y ejecutable sin el codigo de entrenamiento.
+La politica es un agente recurrente entrenado con IPPO (Independent PPO) en ejecucion descentralizada: decide de forma independiente para cada agente y sin intercambio de mensajes entre companeros de equipo. El aprendizaje se apoya en codigo adaptado de Mava con ValueNorm tomado de la implementacion oficial de MAPPO. El repositorio ocupa 2,6 GB e incluye, ademas de los pesos, los registros completos de entrenamiento y las metricas de validacion.
 
-Las especificaciones de arquitectura y tamano de red no se detallan en la informacion disponible mas alla de que se emplea una politica recurrente con decisiones descentralizadas y pesos exportados con `jax.export`. El repositorio ocupa aproximadamente 2,6 GB.
+Su relevancia ahora es doble: por un lado, fija una linea base reproducible y verificable para investigacion en MARL (los ficheros se exportan con `jax.export` y se pueden ejecutar con `jit` y `vmap` sin el codigo de entrenamiento); por otro, permite arrancar nuevos entrenamientos desde cualquier guardado intermedio, lo que facilita estudiar curvas de aprendizaje, curricula y rivales de dificultad controlada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Politica neuronal recurrente (IPPO, Independent PPO) con decisiones descentralizadas; pesos exportados con `jax.export`; sin detalles de capas disponibles |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible (entorno basado en ticks; no aplica ventana de contexto textual) |
-| Tipos de cuantizacion | no disponible (los guardados se distribuyen como ficheros `.zip` portables en JAX) |
-| Idiomas soportados | no disponible (modelo de control para entorno de juego, no textual) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | `.zip` portable por guardado (`models/step-XXX_XXX_XXX.zip`) con la funcion de decision y los pesos; metadatos en `steps.csv` y `config.json` |
+| Arquitectura | Politica neuronal recurrente (agente por unidad) entrenada con IPPO; programa de decision exportado con `jax.export` |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible (observacion por tick; el estado recurrente sustituye a una ventana de contexto) |
+| Tipos de cuantizacion | No disponible (se distribuyen pesos en el formato portable del export de JAX) |
+| Idiomas soportados | No aplica (entorno de simulacion, no modelo de lenguaje); la informacion disponible no lista idiomas |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Ficheros `.zip` portables por guardado (`models/step-XXX_XXX_XXX.zip`), exportados con `jax.export`; incluyen la funcion de decision y los pesos |
+
+Otros datos del repositorio: semilla de entrenamiento 20261001, 642 guardados, guardado de la temporada 0 en el paso 250.675.200 (`models/step-250_675_200.zip`), tamano del repositorio 2,6 GB, 217 descargas y biblioteca `marl-battlegrounds`.
 
 ## Arquitectura y entrenamiento
 
-El modelo se entrena con IPPO recurrente, una variante de PPO donde cada agente mantiene su propia politica recurrente y el aprendizaje se realiza sin comunicacion inter-agente (Teammate Messages: None). El codigo del learner esta adaptado de Mava, incorporando ValueNorm del codigo oficial de MAPPO. La ejecucion es descentralizada: el modelo decide para cada agente por separado, sin un controlador central.
+El modelo es una politica recurrente por agente entrenada con IPPO, una variante de PPO en la que cada agente aprende con su propia funcion de valor sin parametros compartidos entre equipos. La ejecucion es descentralizada: cada agente recibe su observacion y decide por separado, sin mensajes entre companeros. El codigo del learner deriva de Mava y anade ValueNorm siguiendo la implementacion oficial de MAPPO; el documento de fuentes del metodo recoge los commits, licencias y cambios exactos.
 
-El entrenamiento se dividio en dos ejecuciones: la primera cubre del paso 0 al 40.108.032 y la segunda continua desde ese punto hasta el paso 250.675.200, que corresponde al guardado de la Season 0. La semilla de entrenamiento fue 20261001. Se generaron 642 guardados intermedios, y los registros completos (curvas de aprendizaje, logs de actualizacion y partidas de validacion) se distribuyen en `training-records/`. La validacion se realizo frente a un panel fijo de oponentes —Recurrent MAPPO, `tdm-alpha`, `tdm-beta` y `tdm-gamma`— con 128 partidas por comprobacion sobre los mapas de validacion 42, 43, 44 y 46. La reproducibilidad se verifico en 1.080 partidas contra los tres oponentes TDM sobre los mapas de test 47-51, con correspondencia exacta de los juegos al reutilizar los mismos ficheros, entradas y ajustes.
+El entrenamiento consta de dos ejecuciones encadenadas: la primera cubre los pasos 0 a 40.108.032 y la segunda continua hasta el paso 250.675.200. Un paso equivale a una transicion del entorno, es decir, un tick de partida. La configuracion visible en el ejemplo de reanudacion fija `method="ippo"` y `PPOConfig(input_scale=0.01)`. El estado de entrenamiento (critico, mezclador y estado del optimizador) no se publica, de modo que no se puede continuar la ejecucion original, pero si iniciar una nueva desde cualquier guardado. Cada fichero contiene un unico programa de decision identico en todos los guardados, verificado guardado a guardado.
 
 ## Capacidades
 
-- Control de politicas de equipo en el entorno MARL-BattleGrounds: partidas 5v5 de Team Deathmatch con cinco clases de agente (Mage, Warrior, Hunter, Rogue y Priest).
-- Decision descentralizada por agente sin comunicacion entre companeros de equipo.
-- Politica recurrente apta para entornos parcialmente observables.
-- Ejecucion bajo `jit` y `vmap` de JAX sin necesidad del codigo de entrenamiento.
-- Evaluacion y como oponente o companero de equipo mediante la API de MARL-BGs (`load_method`, `evaluate`, `BattleClient`).
-- Reanudacion de entrenamiento desde cualquier guardado como actor inicial (`initial_actor`).
-- Compatibilidad hacia adelante con versiones de JAX hasta seis meses mas nuevas que la que genero cada fichero.
+- Control de agentes en un entorno multiagente de team deathmatch 5 contra 5 con cinco clases especialistas.
+- Decisiones descentralizadas por agente, compatibles con `jit` y `vmap` de JAX.
+- Politica recurrente: el estado interno del agente permite integrar informacion a lo largo de ticks sin ventana de contexto explicita.
+- Ejecucion como oponente, companero, objeto de evaluacion o cliente de batalla dentro de MARL-BGs.
+- Reanudacion de entrenamiento desde cualquier guardado mediante `initial_actor` en la API de entrenamiento.
+- Sin capacidades de lenguaje, vision, audio ni tool calling: no es un modelo generativo de texto.
+- Sin comunicacion entre companeros de equipo (modo "Teammate Messages: None").
 
 ## Casos de uso
 
-- Benchmark de aprendizaje por refuerzo multiagente: el modelo sirve como referencia de linea base para comparar algoritmos en el entorno MARL-BGs, dado que ocupa el puesto 1 de 9 en la tabla de la Season 0.
-- Entrenamiento de nuevos agentes frente a un oponente fuerte: se usa como oponente fijo en el ladder de guardados para fomentar politicas robustas en el entorno.
-- Investigacion de politicas recurrentes descentralizadas: permite estudiar el efecto de la recurrencia y la ausencia de mensajes inter-agente sobre la coordinacion en equipos de cinco agentes.
-- Evaluacion reproducible en Investigacion: gracias a que cada guardado incluye los pesos exactos y la funcion de decision exportada, se pueden reproducir resultados en CPU o GPU determinista.
-- Reanudacion desde guardados intermedios: cualquier paso puede actuar como inicializador para continuar el entrenamiento con un nuevo critic y optimizador, facilitando estudios de escalado (por ejemplo, a partir de `@100M`).
-- Simulacion y generacion de trayectorias para analisis de comportamiento: las partidas frente a los oponentes TDM-Alpha, Beta y Gamma pueden usarse para extraer datos de estrategia, muertes y margen de puntos por mapa.
+- Linea base en investigacion MARL: sirve como referencia publica y reproducible frente a la que comparar nuevos algoritmos en el mismo entorno y mapas de evaluacion (validacion en los mapas 42, 43, 44 y 46; test en los mapas 47 a 51).
+- Entrenamiento de curricula y auto-juego: la API permite entrenar contra una escalera de guardados (`@final`, `@100M`, `@99_942_400`) para ajustar la dificultad del rival de forma progresiva.
+- Estudio de curvas de aprendizaje: los 642 guardados y los registros de las dos ejecuciones permiten analizar la evolucion del margen de puntos, muertes y bajas a lo largo de 250 millones de transiciones.
+- Evaluacion comparativa de metodos: `marl_bgs.evaluate(system, "tdm-alpha-v2", num_episodes=20)` ofrece un protocolo estandar para medir politicas nuevas con el mismo conjunto de oponentes fijos (Recurrent MAPPO, tdm-alpha, tdm-beta y tdm-gamma).
+- Oponente sintetico en el cliente de batalla: el nombre del modelo se puede pasar como rival en BattleClient, lo que permite generar partidas contra una politica competitiva de temporada 0.
+- Formacion e investigacion docente: el paquete `marl-battlegrounds[training]` y los registros publicados permiten montar practicas de MARL con un entorno JAX rapido y un caso real de dos ejecuciones encadenadas.
+- Verificacion de reproducibilidad en entornos de produccion: los ficheros reexportados rejuegan las mismas partidas en modo determinista, util para integrar el agente en pipelinas de evaluacion continua con resultados estables.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-La unica metrica reportada es el puesto en la tabla de la Season 0: posicion 1 de 9, con resultados completos en el dataset `MARL-BattleGrounds/tdm-season-0-results` (fichero `season-0-ratings/RESULTS.md`). El proceso de validacion interno registra `validation_point_margin`, `validation_kills` y `validation_deaths` por partida media sobre los mapas 42, 43, 44 y 46, pero no se proporcionan cifras concretas en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica de competicion disponible es cualitativa: puesto 1 de 9 en la tabla de la temporada 0 (`season-0-ratings/RESULTS.md`). Los ficheros `steps.csv` y `training-records/*/validation_results.json` contienen columnas y campos de validacion (`validation_point_margin`, `validation_kills`, `validation_deaths`) evaluados en 128 partidas por punto de control sobre los mapas 42, 43, 44 y 46, pero sus valores numericos no se incluyen en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El tamanio de red no se detalla; el repositorio completo (642 guardados) ocupa 2,6 GB, pero un unico fichero portable implica una huella muy inferior.
-- GPU recomendadas: no disponibles de forma especifica; la verificacion de reproducibilidad se realizo en una RTX 5090 en modo GPU normal.
-- Compatibilidad con GPU de consumo: no determinada, ya que no se publican los requisitos de VRAM. La ejecucion en CPU es posible en modo determinista, segun las notas de reproducibilidad.
-- Opciones de despliegue: libreria `marl_battlegrounds` (paquete Python con API `load_method` y `evaluate`), con soporte de JAX bajo `jit` y `vmap`. Para entrenar: `pip install "marl-battlegrounds[training]>=1.1.0"`.
-- Latencia y throughput: no disponibles. La evaluacion de validacion se realizo con 128 partidas por comprobacion; la verificacion completa implico 1.080 partidas en una RTX 5090.
+- Inferencia en JAX con `jax.export`: no requiere el codigo de entrenamiento; los requisitos de VRAM concretos no estan disponibles en la informacion.
+- Prueba de liberacion: 1.080 partidas contra TDM-Alpha, TDM-Beta y TDM-Gamma en los mapas 47 a 51 ejecutadas en una unica RTX 5090 en modo GPU normal.
+- Reproduccion determinista: la misma version de MARL-BGs, en CPU o en GPU en modo determinista, rejuega las mismas partidas con los mismos ficheros, entradas y ajustes.
+- Compatibilidad: los ficheros funcionan en versiones de JAX hasta 6 meses posteriores a la que los genero; con otra version de JAX el modelo se comporta igual pero las partidas no son identicas.
+- Despliegue: paquete `marl-battlegrounds` (inferencia y evaluacion) y `marl-battlegrounds[training]>=1.1.0` (entrenamiento).
+- Latencia y throughput estimados: no disponibles.
+- Opciones de despliegue alternativas (vLLM, llama.cpp, Ollama, TGI): no aplican a este tipo de modelo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamano de red | Contexto | Rendimiento en Season 0 | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Recurrent IPPO (este modelo) | IPPO recurrente, descentralizado | no disponible | no aplica | Puesto 1 de 9 | Apache-2.0 | Hugging Face, 642 guardados (hasta paso 250.675.200) |
-| Recurrent MAPPO (`recurrent-mappo-combat-support-pooled-step-250675200`) | MAPPO recurrente | no disponible | no aplica | No se indica la posicion exacta en la informacion disponible | no disponible | Disponible en `training-opponents/models/` del dataset de resultados |
-| `tdm-alpha` / `tdm-beta` / `tdm-gamma` | Oponentes del panel de validacion/entorno | no disponible | no aplica | No se indica la posicion | no disponible | Integrados en MARL-BGs |
+| Modelo | Metodo | Ejecucion | Guardados | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Recurrent IPPO (Season 0) | IPPO recurrente | Descentralizada, sin mensajes | 642, hasta 250.675.200 pasos | Apache 2.0 | Hugging Face, repositorio de 2,6 GB |
+| Recurrent MAPPO combat-support (pooled) | MAPPO recurrente | No disponible | No disponible | No disponible | Dataset de resultados, bajo `training-opponents/models/` |
+| TDM-Alpha, TDM-Beta, TDM-Gamma | No disponible | No disponible | No disponible | No disponible | Oponentes del conjunto de validacion, referenciados en el dataset de resultados |
+
+No se dispone de datos de parametros, contexto ni rendimiento numerico de los modelos comparables, por lo que la comparacion se limita a metodo, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- No se detalla la arquitectura interna ni el numero de parametros del modelo, por lo que no es posible estimar coste computacional a priori sin inspeccionar los ficheros.
-- El entorno es especifico de MARL-BattleGrounds (Team Deathmatch 5v5); el modelo no es transferible directamente fuera de este dominio.
-- Los mensajes entre companeros de equipo estan desactivados: la coordinacion se limita a politica individual sin comunicacion explicita.
-- El entrenamiento completo no es reanudable desde los ficheros originales porque no se publica el estado del entrenamiento (critic, optimizador); solo es posible iniciar nuevas ejecuciones desde los pesos del actor.
-- La reproducibilidad exacta depende de la version de JAX: distintas versiones juegan el mismo modelo pero no necesariamente las mismas partidas; los ficheros son compatibles hacia adelante hasta seis meses.
-- Existe una limitacion conocida de version: la comprobacion de reproduccion sobre la save de Season 0 se realizo sobre los mapas de test 47-51 y los oponentes TDM en una unica configuracion de hardware (RTX 5090).
-- La licencia Apache-2.0 permite uso comercial y modificaciones, pero no se incluye garantia ni soporte del autor.
-- En la informacion disponible no se describen sesgos conocidos ni evaluaciones multilingues; el modelo es de control no textual y no aplican capacidades de lenguaje natural.
-- El modelo ha sido entrenado para un benchmark concreto; su rendimiento fuera de los mapas y oponentes evaluados no ha sido verificado.
+- No es un modelo de lenguaje: no procesa texto natural ni responde a instrucciones; cualquier uso fuera del entorno MARL-BGs carece de sentido.
+- Sesgos o limitaciones de generalizacion: el rendimiento esta ligado al entorno `tdm-alpha-v2` y a los mapas de validacion y test citados; no hay datos sobre transferencia a otros entornos o versiones mayores del juego.
+- Riesgo de alucinacion: no aplica, al no generar contenido libre. El riesgo equivalente es de sobreajuste a los oponentes y mapas de entrenamiento.
+- No se publica el estado de entrenamiento completo, por lo que no se puede continuar la ejecucion original; solo iniciar una nueva desde un guardado.
+- La reproducibilidad exacta de partidas depende de la version de MARL-BGs y de ejecutar en CPU o GPU en modo determinista; con otra version de JAX el modelo se comporta igual pero las partidas no.
+- Los guardados solo son compatibles con un metodo y una escala de entrada concretos (`method="ippo"`, `input_scale=0.01`).
+- Licencia Apache 2.0: permite uso comercial con atribucion y sin restricciones copyleft, pero las licencias y commits de Mava y MAPPO recogidos en el documento de fuentes del metodo deben respetarse.
+- Un nombre de guardado inexistente produce un error que lista los guardados mas cercanos; las integraciones deben manejar ese caso.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/MARL-BattleGrounds/tdm-season-0-recurrent-ippo
-- Repositorio GitHub (MARL-BattleGrounds): https://github.com/Ulixes-8/MARL-BattleGrounds
-- Documentacion de MARL-BGs (leaderboard y reglas de ejecucion): https://marl-battlegrounds.com/#leaderboard-rules~execution-and-teammate-messages
-- Fuentes de metodo (commits, licencias y cambios): https://github.com/Ulixes-8/MARL-BattleGrounds/blob/main/docs/method_sources.md
-- Guia de modelos liberados: https://github.com/Ulixes-8/MARL-BattleGrounds/blob/main/docs/released_models.md
-- Dataset de resultados de la Season 0: https://huggingface.co/datasets/MARL-BattleGrounds/tdm-season-0-results/blob/main/season-0-ratings/RESULTS.md
-- Repositorio Mava (learner adaptado): https://github.com/instadeepai/Mava
-- Repositorio MAPPO oficial (ValueNorm): https://github.com/marlbenchmark/on-policy
-- Documentacion de `jax.export` y garantias de compatibilidad: https://docs.jax.dev/en/latest/export/export.html#compatibility-guarantees
-- Paper asociado (arXiv): 2610.14883
+- Repositorio MARL-BattleGrounds: https://github.com/Ulixes-8/MARL-BattleGrounds
+- Documento de fuentes del metodo: https://github.com/Ulixes-8/MARL-BattleGrounds/blob/main/docs/method_sources.md
+- Guia de modelos publicados: https://github.com/Ulixes-8/MARL-BattleGrounds/blob/main/docs/released_models.md
+- Reglas de la clasificacion: https://marl-battlegrounds.com/#leaderboard-rules~execution-and-teammate-messages
+- Resultados de la temporada 0: https://huggingface.co/datasets/MARL-BattleGrounds/tdm-season-0-results/blob/main/season-0-ratings/RESULTS.md
+- Mava: https://github.com/instadeepai/Mava
+- Codigo oficial de MAPPO: https://github.com/marlbenchmark/on-policy
+- Documentacion de `jax.export`: https://docs.jax.dev/en/latest/export/export.html#compatibility-
+- Referencia arXiv: arxiv:2610.14883

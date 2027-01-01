@@ -2,101 +2,93 @@
 
 ## Resumen
 
-`jinzijie-bupt/deixis-baseline-xvla-vlabench` es un punto de control de robótica del tipo vision-language-action (VLA) desarrollado por el autor de Hugging Face jinzijie-bupt como parte del proyecto Deixis. Se trata del baseline de instrucciones X-VLA para el benchmark VLABench (semilla 0), es decir, la referencia contra la que el trabajo Deixis compara su método de seguimiento de instrucciones contrafactuales mediante señales deícticas (puntero).
+deixis-baseline-xvla-vlabench es el modelo base de referencia (seed 0) de la familia X-VLA para instrucciones, ajustado por jinzijie-bupt sobre X-VLA-VLABench y concebido como el punto de comparación afinado que aparece en la Tabla 1 del artículo Deixis. Resuelve una tarea concreta: recibir una instrucción de tarea literal, sin indicación deíctica (sin puntero ni punto de referencia), junto con tres vistas RGB y el estado del robot, y producir una secuencia de comandos de efector final y acciones de pinza que ejecuta el controlador de VLABench.
 
-El modelo parte de `2toINF/X-VLA-VLABench` y se ha ajustado con 5.000 demostraciones oficiales de VLABench, Actualizar en modo full fine-tuning 0,9B parámetros durante 6.000 pasos. Recibe tres vistas RGB (cámara secundaria, frontal y de muñeca) más el estado del robot junto con la instrucción literal y devuelve una secuencia de comandos del efector final y acciones de pinza.
-
-Su relevancia es metodológica más que de producto: sirve para medir hasta qué punto una política VLA existente sigue instrucciones cuando estas se reformulan de forma relacional o contrafactual, sin modificar el pipeline de entrada. El punto de control no tiene descargas ni likes en el Hub y su publicación es reciente (29 de diciembre de 2026).
+El modelo forma parte del estudio Deixis, que evalúa cómo los modelos de visión-lenguaje-acción siguen instrucciones contrafactuales en robótica simulada. Su relevancia actual es metodológica: sirve para medir cuánto pierde un VLA al interpretar instrucciones directamente frente a un VLA con señal deíctica explícita. Tiene unos 0,88 mil millones de parámetros (879.738.545 según los metadatos del Hub), se distribuye en safetensors con código personalizado y cuenta con licencia Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language-action (X-VLA) basada en transformer multimodal; arquitectura interna detallada no disponible |
-| Parametros totales | 879.738.545 (aproximadamente 0,88B segun metadatos del Hub) |
-| Parametros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (repo en safetensors y bf16 durante entrenamiento) |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (libreria pytorch); repo de 3,5 GB |
-| Pipeline / tarea | robotics (vision-language-action, instruction-following) |
-| Modelo base | 2toINF/X-VLA-VLABench |
-| Dataset de entrenamiento | jinzijie-bupt/Deixis (5.000 demostraciones oficiales de VLABench) |
-| Entradas | Tres vistas RGB (secundaria, frontal, muñeca) + estado del robot + instruccion |
-| Salidas | Comandos del efector final y acciones de pinza (chunk de acciones) |
+| Arquitectura | Vision-language-action (X-VLA); detalles internos no disponibles |
+| Parametros totales | 879.738.545 (≈0,88B, denominado "0.9B" en la model card) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (se menciona entrenamiento en bf16 con pesos maestros en fp32) |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (repo de 3.5 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un X-VLA de tipo vision-language-action: un backbone vision-language que condiciona la generacion de una secuencia de acciones del robot. La model card no detalla la arquitectura interna (tipo de transformer, atencion, tokenizador de acciones) ni la longitud de contexto, por lo que esos datos quedan como no disponibles. El checkpoint hereda la estructura de `2toINF/X-VLA-VLABench` y se ajusta de extremo a extremo.
+El modelo es un X-VLA de tipo visión-lenguaje-acción que se parte del checkpoint 2toINF/X-VLA-VLABench. Las entradas son las cámaras segunda, frontal (forward) y de muñeca (wrist) junto con el estado del robot, respetando el orden de cámaras de VLABench y las transformaciones de acción de X-VLA. La salida es un chunk de comandos de efector final y acciones de pinza que se ejecuta con el controlador del benchmark. No se detallan en la información disponible la estructura interna del transformer, el mecanismo de integración de las tres vistas ni la longitud máxima de secuencia.
 
-El entrenamiento parte de `2toINF/X-VLA-VLABench` y utiliza las 5.000 demostraciones oficiales de VLABench con las vistas de camara y el lenguaje originales. Se actualizan 0,9B parametros durante 6.000 pasos con AdamW (β = (0,9, 0,95)), recorte de gradiente a 1,0 y tamano de lote efectivo 32 (acumulacion de dos lotes de 16). Tras 300 pasos de calentamiento, la tasa de aprendizaje decae de 1e-4 al 10 % de ese valor con un esquema coseno; el backbone vision-language usa 0,1 veces la tasa maxima. El computo se realiza en bf16 con pesos maestros en fp32. No se indica uso de RLHF ni DPO, ni innovaciones tecnicas adicionales como decodificacion especulativa.
+El ajuste fino completo se realizó sobre las 5.000 demostraciones oficiales de VLABench, con las vistas de cámara y el lenguaje originales. Se actualizaron ~0,9B parámetros durante 6.000 pasos con AdamW (β = (0.9, 0.95)), recorte de gradiente a 1.0 y tamaño de lote efectivo de 32 (dos acumulaciones de 16). Tras 300 pasos de calentamiento, la tasa de aprendizaje decae de 1e-4 al 10 % de ese valor con un schedule coseno, usando 0,1 veces la tasa pico para el backbone de visión-lenguaje. El cómputo se hace en bf16 con pesos maestros en fp32.
 
 ## Capacidades
 
-- Generacion de acciones de robot a partir de instrucciones en lenguaje natural y observaciones visuales (tres camaras RGB) mas estado del robot.
-- Salida de chunks de comandos del efector final y acciones de pinza compatibles con el controlador de VLABench.
-- Seguimiento de instrucciones literales (no utiliza puntero ni señal deictica en este baseline).
-- Manipulacion en simulacion sobre los cinco primitivos simulados cubiertos por el test de VLABench.
-- Entrada multimodal con orden de camaras especifico (secundaria, frontal y muñeca) y transformaciones de accion de X-VLA.
-- No se documentan capacidades de tool calling, agentes, matemáticas, codigo general, vision abierta, audio ni modo de razonamiento.
+- Seguimiento de instrucciones de tarea literales en entornos robóticos simulados de VLABench.
+- Generación de secuencias de acción (chunk) para efector final y pinza a partir de tres vistas RGB y estado del robot.
+- Control visuomotor en tareas de manipulación con cinco primitivas simuladas evaluadas.
+- Ejecución multi-paso dentro de una misma instrucción: el chunk de acciones debe ejecutarse con el controlador del benchmark.
+- Comprensión de instrucciones relacionales y contrafactuales (con menor tasa de éxito, según los resultados reportados).
+- No se reportan capacidades de tool calling, modo thinking, visión generalista ni audio.
 
 ## Casos de uso
 
-- **Linea base experimental en VLABench**: usar el checkpoint como referencia semilla 0 contra la que medir el metodo Deixis y otras politicas (por ejemplo, π0.5) en tareas originales y contrafactuales con el script `scripts/eval_vlabench.py`.
-- **Evaluacion reproducible de instrucciones contrafactuales**: lanzar trabajos definidos en un JSON de trabajos (`JOBS`) y comparar tasas de exito en instrucciones originales frente a reformulaciones, aislando el efecto del seguimiento de instrucciones.
-- **Diagnostico de agarre inicial**: analizar la metrica de primer agarre correcto en tareas contrafactuales (16,4 % agregado) para estudiar si los fallos surgen de la percepcion o de la planificacion de la accion.
-- **Investigacion en seguimiento de instrucciones relacionales**: comparar el rendimiento en instrucciones relacionales, donde tanto X-VLA como π0.5 completan menos tareas, para disenar nuevos datos o metodos.
-- **Validacion de pipelines de simulacion robotica**: comprobar la integracion de las tres camaras, el estado del robot y las transformaciones de accion contra el controlador de VLABench antes de probar metodos propios.
-- **Estudios de ablacion de fine-tuning**: reentrenar desde este baseline con distintas configuraciones (pasos, tasas, datos) usando la receta documentada (AdamW, cosine, 6000 pasos, lote efectivo 32) como punto de partida.
+- Línea base de comparación metodológica: usar este checkpoint como referencia afinada (seed 0) frente a variantes con señal deíctica en experimentos reproducibles sobre VLABench, fijando el resto de hiperparámetros.
+- Evaluación de seguimiento de instrucciones contrafactuales: medir la degradación del modelo cuando la instrucción cambia respecto a la escena, replicando el protocolo del artículo con los mismos estados y conjuntos separados de original y contrafactual.
+- Investigación sobre deíxis en robótica: servir de control "sin puntero" para aislar cuánto aporta un mecanismo de señalización de puntos al éxito de tareas relacionales.
+- Integración en pipelines de simulación VLABench: ejecutar el script scripts/eval_vlabench.py con el cliente xvla y el modelo para generar resultados por seed de política.
+- Estudio de la brecha entre primer agarre correcto y tarea completada: analizar por qué un 16,4 % de primer agarre correcto en contrafactuales acaba en fracaso, para diagnosticar fallos de planificación motora.
+- Reproducción de experimentos y benchmarking interno: disponer de un VLA de ~0,88B con licencia permisiva para validar infraestructura de evaluación robótica propia antes de pasar a modelos mayores.
 
 ## Benchmarks y rendimiento
 
-Resultados en el test de VLABench (recuento de episodios exitosos sobre el total; la tasa de primer agarre es la unica excepcion):
+Resultados VLABench publicados en la model card (episodios exitosos / total):
 
-| Test | Policy seed 0 | Pooled (3 semillas) |
-|---|---:|---:|
+| Test | Policy seed 0 | Pooled |
+| --- | ---: | ---: |
 | Tarea original | 53/100 (53,0 %) | 160/300 (53,3 %) |
 | Tarea contrafactual | 29/300 (9,7 %) | 102/900 (11,3 %) |
 | Primer agarre correcto, contrafactual | 52/300 (17,3 %) | 148/900 (16,4 %) |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Los resultados del test cubren cinco primitivos simulados; los errores del simulador cuentan como fallos.
+Los conteos son episodios exitosos sobre todos los episodios de cada test, salvo en la tasa de primer agarre. La columna "pooled" agrega tres seeds de política según el artículo. Las instrucciones originales y las contrafactuales usan conjuntos de estados separados. Los errores del simulador cuentan como fallos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Con 879,7M parametros, una inferencia en bf16 requiere del orden de 1,8 GB solo para pesos, mas activaciones y tres vistas RGB; la cifra exacta depende del pipeline de X-VLA y de la longitud de contexto.
-- GPU recomendadas: no disponible. El modelo se evalua en simulacion con un entorno Python separado (`envs/xvla/bin/python`) y pesos en bf16; no se especifican GPUs concretas.
-- Cabe en GPU de consumo: previsiblemente si por tamano de pesos, pero no hay datos oficiales de compatibilidad ni de cuantizacion para confirmarlo.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI. El despliegue previsto es mediante los scripts del repositorio Deixis (`scripts/eval_vlabench.py`) con `--client xvla`, el controlador de VLABench y el checkpoint descargado con `hf download`.
+- VRAM estimada para inferencia: no disponible de forma explícita. Con ~0,88B parámetros, en fp16 el peso del modelo ronda los 1,8 GB; en bf16 más KV cache de tres vistas, los requisitos prácticos se sitúan por debajo de una GPU de 24 GB, aunque la model card no lo confirma y advierte que se ejecutan tres entradas visuales.
+- GPU recomendadas: no especificadas por el autor. Por tamaño, encaja en GPUs aceleradoras de datacenter (A100, H100) y en GPUs de consumo con 16-24 GB; no hay recomendaciones oficiales.
+- Cabe en GPU de consumo: muy probablemente sí (16-24 GB) dado el tamaño de 0,88B, pero no disponible como afirmación oficial.
+- Opciones de despliegue: entorno Python específico con dependencias de X-VLA y VLABench descritas en el repositorio; carga del checkpoint con la CLI de Hugging Face (`hf download`) y evaluación con `scripts/eval_vlabench.py --client xvla`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
-- Almacenamiento: el repositorio ocupa 3,5 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en VLABench | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento VLABench | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| deixis-baseline-xvla-vlabench (este) | 0,88B | No disponible | Original 53,3 % pooled; contrafactual 11,3 % pooled | Apache-2.0 | Hugging Face (0 descargas) |
-| 2toINF/X-VLA-VLABench | No disponible | No disponible | No disponible en esta ficha | No disponible | Hugging Face (modelo base) |
-| π0.5 (mencionado en la model card) | No disponible | No disponible | Completa mas tareas contrafactuales que X-VLA con Deixis; cifras no disponibles | No disponible | No disponible |
+| deixis-baseline-xvla-vlabench | ≈0,88B | no disponible | Original 53,3 % / contrafactual 11,3 % (pooled) | Apache-2.0 | Hugging Face |
+| 2toINF/X-VLA-VLABench | no disponible en la información | no disponible | no disponible | no disponible en la información | Hugging Face (modelo base) |
+| π0.5 (según el artículo) | no disponible | no disponible | Completa más tareas contrafactuales que X-VLA (solo con Deixis); cifra concreta no disponible | no disponible | no disponible |
 
-La model card indica que, con Deixis, solo π0.5 completa mas tareas contrafactuales en conjunto que X-VLA, y que X-VLA pierde exito en las instrucciones originales. No se aportan cifras de π0.5 ni de otros modelos comparables.
+Según las limitaciones declaradas por el autor, con Deixis solo π0.5 completa más tareas contrafactuales que este modelo en conjunto, mientras que X-VLA pierde éxito en las instrucciones originales al emplear Deixis.
 
 ## Limitaciones y advertencias
 
-- El baseline usa la instruccion literal sin puntero; por diseno no incorpora la senal deictica de Deixis, lo que explica su baja tasa en tareas contrafactuales (9,7 % semilla 0; 11,3 % pooled).
-- La tasa de primer agarre correcto en contrafactuales es baja (16,4 % pooled) y, segun el autor, un primer agarre correcto puede aun terminar en fallo.
-- Ambas politicas (X-VLA y π0.5) completan menos tareas en instrucciones relacionales.
-- La evaluacion cubre solo cinco primitivos simulados y los errores del simulador se cuentan como fallos, lo que puede infravalorar el rendimiento real.
-- Idioma: solo ingles; no se declaran capacidades multilingues.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Riesgo de alucinacion: no evaluado en la informacion disponible; el riesgo aplica a la generacion de acciones mas que a texto.
-- Licencia Apache-2.0: permite uso comercial con obligaciones de atribucion y aviso de licencia; los activos del simulador y las demostraciones originales del robot se distribuyen por separado y pueden tener condiciones distintas.
-- Uso en produccion: es un checkpoint de investigacion para simulacion; no se documentan pruebas en robot real, latencias ni requisitos de despliegue.
+- El test cubre únicamente cinco primitivas simuladas; los resultados no garantizan transferencia a robots reales.
+- Tasa baja en tareas contrafactuales (9,7 % con seed 0; 11,3 % pooled): el modelo sigue mal instrucciones que cambian respecto a la escena, y ambos modelos completan menos tareas con instrucciones relacionales.
+- Un primer agarre correcto no implica éxito: solo 16,4 % (pooled) de primer agarre correcto en contrafactuales, con un 11,3 % de éxito de tarea.
+- Los errores del simulador cuentan como fallos, lo que puede infravalorar el rendimiento real.
+- Idioma soportado solo inglés ("en").
+- Riesgo de alucinación y sesgos: no evaluados ni reportados en la información disponible.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero los activos del simulador y las demostraciones originales del robot se distribuyen por separado con sus propias condiciones.
+- Requiere código personalizado (`trust_remote_code` / `custom_code`) y un entorno concreto para ejecutarse; no es un modelo de propósito general en texto.
+- Contexto máximo, cuantizaciones soportadas y requisitos exactos de hardware no están documentados.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/jinzijie-bupt/deixis-baseline-xvla-vlabench
-- Repositorio de codigo Deixis: https://github.com/jinzijie-bupt/Deixis
+- Modelo en Hugging Face: https://huggingface.co/jinzijie-bupt/deixis-baseline-xvla-vlabench
 - Dataset Deixis: https://huggingface.co/datasets/jinzijie-bupt/Deixis
 - Modelo base: https://huggingface.co/2toINF/X-VLA-VLABench
-- Cita: Jin et al., "Deixis: Following Counterfactual Robot Instructions through Two Points", arXiv preprint, 2026 (enlace del paper no disponible).
+- Repositorio de código: https://github.com/jinzijie-bupt/Deixis
+- Artículo (arXiv): https://arxiv.org/abs/2612.46275

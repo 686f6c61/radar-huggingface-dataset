@@ -2,101 +2,110 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-abliterated-W4A16-Merlin es un checkpoint cuantizado en INT4 de Qwen4-35B-A3B, un modelo de mezcla de expertos (MoE) de 35.000 millones de parámetros totales y 3.000 millones activos por token, con soporte de visión. Lo publica el usuario halt95 a partir de la versión abliterada (editada para eliminar rechazos) de huihui-ai, que a su vez deriva del Qwen4-35B-A3B oficial de Qwen. La cuantización W4A16 (pesos INT4, activaciones BF16) reduce el peso a 42,3 GiB y permite servir el contexto completo de 1.048.576 tokens (1M) en dos o cuatro GPU de 24 GB.
+Qwen4-35B-A3B-abliterated-W4A16-Merlin es un checkpoint cuantizado del modelo Qwen4-35B-A3B en su variante abliterada de huihui-ai, publicado por halt95 para el motor de inferencia Merlin (version 3.0.3.4). Es un modelo de mezcla de expertos (MoE) con 35 mil millones de parametros totales y 3 mil millones activos por token, con soporte de vision, pensado para ejecutarse con contexto completo de 1.048.576 tokens (1M) sobre dos o cuatro GPU de 24 GB.
 
-El checkpoint está pensado para ejecutarse exclusivamente con el motor Merlin (versión 3.0.3.1), ya que los expertos enrutados se almacenan en una base rotada por transformada de Hadamard propia de ese motor. Incorpora además decodificación especulativa con un drafter DFlash2, caché KV en FP8 con escalas calibradas y una capa MTP (multi-token prediction) en BF16. Su relevancia radica en que hace viable un modelo MoE de 35B con ventana de 1M y visión sobre hardware Ampere de consumo (RTX 3090), algo inusual en esta categoría.
+La cuantizacion es de tipo W4A16: los expertos enrutados se almacenan en INT4 con cuantizacion por grupo de 128 en una base rotada por transformada de Hadamard que solo Merlin puede leer, mientras que el resto de componentes (DeltaNet con compuerta, atencion completa, expertos compartidos, routers, embeddings, lm_head, torre de vision y la capa MTP) permanecen en BF16. El resultado ocupa 42,3 GiB en disco y libera memoria de VRAM para una cache KV en FP8 con escalas calibradas.
+
+Es relevante porque demuestra que un MoE de 35B con vision y contexto de un millon de tokens puede servir con decodificacion especulativa (DFlash2) sobre hardware Ampere de consumo (RTX 3090), alcanzando 278 tok/s en un solo flujo con cuatro GPU. La contrapartida principal es la abliteracion: el modelo no rechaza solicitudes como el original, por lo que su comportamiento en materia de seguridad difiere del de Qwen.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE híbrida: Gated DeltaNet (30 capas) + atención completa (10 capas), 40 capas, 256 expertos enrutados por capa, con torre de visión |
-| Parametros totales | 35B (según nombre del modelo); tabla PLE de n-gramas de 20B parámetros |
-| Parametros activos | 3B por token |
+| Arquitectura | MoE con capas DeltaNet con compuerta (30) y capas de atencion completa (10), 40 capas en total, 256 expertos enrutados por capa, torre de vision y capa MTP |
+| Parametros totales | 35B (3B activos por token) |
+| Parametros activos | 3B |
 | Longitud de contexto | 1.048.576 tokens (1M) |
-| Tipos de cuantizacion | W4A16: expertos enrutados INT4 g128 simétrico en base rotada Hadamard; tabla PLE en FP8 E4M3; resto (DeltaNet, atención, expertos compartidos, routers, embeddings, lm_head, torre de visión, capa MTP) en BF16; caché KV en FP8 |
-| Idiomas soportados | Inglés (en) |
+| Tipos de cuantizacion | W4A16 (INT4 g128 simetrico en base rotada por Hadamard para expertos enrutados), FP8 E4M3 para la tabla de embeddings n-grama (PLE), BF16 para el resto; KV cache en FP8 con escalas calibradas |
+| Idiomas soportados | en |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (compressed-tensors), librería vllm; requiere el motor Merlin |
+| Formato de pesos | safetensors (compressed-tensors), empaquetado para el motor Merlin |
+| Tamano del repo | 86,4 GB |
+| Tamano en disco del checkpoint | 42,3 GiB |
+| Pipeline | image-text-to-text |
+| Libreria | vLLM (declarada), Merlin 3.0.3.4 (motor real de ejecucion) |
+| Modelo base | huihui-ai/Huihui-Qwen4-35B-A3B-abliterated |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura combina 30 capas de Gated DeltaNet (atención lineal con estado recurrente) y 10 capas de atención completa, con 256 expertos enrutados por capa y expertos compartidos. La tabla de embeddings de n-gramas (PLE, 20B parámetros) se mantiene en RAM del host durante el servicio. Se incluye una capa MTP en BF16 para decodificación especulativa, junto con un drafter DFlash2 entrenado sobre el modelo base.
+El modelo parte de Qwen4-35B-A3B, un transformer MoE de 40 capas y 256 expertos enrutados por capa, con 3B parametros activos por token. La arquitectura combina 30 capas de Gated DeltaNet con 10 capas de atencion completa, una torre de vision y una capa de prediccion multi-token (MTP) que habilita decodificacion especulativa. Incorpora una tabla de embeddings n-grama (PLE) de 20B parametros en FP8 E4M3 con escala global unica, que se carga en RAM del host durante el servicio.
 
-No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en la información proporcionada. La edición de abliteración (eliminación de rechazos) fue realizada por huihui-ai en las capas 3 a 31 según su model card, y este checkpoint es la cuantización W4A16 de esa versión, en la revisión `ab982bc91941d8fb1404683ba9e8d3baef3ebe39` (2026-12-10). La cuantización emplea una receta propia de Merlin con rotación de Hadamard, legible solo por ese motor.
+Sobre ese base, huihui-ai aplico una edicion de abliteracion (edicion de rechazo) en las capas 3 a 31 segun su model card, modificando los pesos para eliminar el comportamiento de rechazo del modelo original. halt95 tomo esa version en la revision `ab982bc91941d8fb1404683ba9e8d3baef3ebe39` (10 de diciembre de 2026) y la cuantizo: los expertos enrutados pasaron a INT4 g128 simetrico en una base rotada por Hadamard propia del receta W4A16 de Merlin; la capa MTP y sus expertos permanecen en BF16; y la cache KV se cuantiza a FP8 con escalas calibradas (`qsa_kv_scales.json`). No se documentan en la informacion disponible datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo original.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés.
-- Razonamiento con modo de pensamiento (thinking), con niveles de esfuerzo configurables (los benchmarks usan effort high).
-- Comprensión de imágenes (pipeline image-text-to-text, torre de visión en BF16).
-- Contexto largo de hasta 1M tokens con caché KV en FP8.
-- Decodificación especulativa mediante capa MTP y drafter DFlash2.
-- Capacidad de mezcla de expertos con 3B parámetros activos por token para inferencia eficiente.
-- Comportamiento sin rechazos por la edición de abliteración (ver limitaciones).
-- No se documenta soporte de tool calling, function calling ni uso como agente en la información disponible.
+- Generacion de texto conversacional con contexto de hasta 1M tokens.
+- Razonamiento con modo de pensamiento (thinking) configurable; los benchmarks se reportan con modo thinking activado y esfuerzo alto.
+- Capacidades de vision: procesamiento de entrada imagen-texto (pipeline image-text-to-text, torre de vision en BF16).
+- Decodificacion especulativa mediante capa MTP y drafter DFlash2.
+- Cache KV en FP8 con escalas calibradas para reducir memoria por token.
+- Capacidades multilingues limitadas al ingles (`en` es el unico idioma declarado).
+- Comportamiento sin rechazo por la edicion de abliteracion (no es una capacidad funcional, pero condiciona todas las anteriores).
+- No se documentan en la informacion disponible soporte de tool calling, function calling, agentes o capacidades de audio.
 
 ## Casos de uso
 
-- Análisis de documentos extensos: el modelo puede procesar hasta 1M tokens en una sola pasada, adecuado para revisar contratos, informes o bases de código completas sin trocear el contexto.
-- Atención al cliente automatizada: conversaciones multi-turno en inglés con contexto muy largo, desplegable en servidor OpenAI-compatible sobre 2 o 4 RTX 3090.
-- Procesamiento de imágenes con texto asociado: descripción de capturas, extracción de información de documentos escaneados o moderación de contenido visual mediante la torre de visión.
-- Investigación sobre seguridad y alineación: al ser un modelo abliterado, sirve para estudiar el efecto de la eliminación de rechazos en el comportamiento del modelo.
-- Evaluación de cuantización W4A16: permite medir la pérdida de calidad de INT4 frente a BF16 en un MoE de 35B con contexto largo.
-- Despliegue en hardware de consumo: inferencia local en estaciones con dos o cuatro RTX 3090 con P2P, con throughput medido de 268-274 tok/s en un stream y 941-1.063 tok/s con 8 streams.
-- Recuperación de aguja en contexto largo: el checkpoint reporta 5 de 6 agujas encontradas a 1M en la rama FP8 n-gram (6 de 6 en la rama `ple-bf16`), útil para tareas de búsqueda en contexto masivo.
+- Procesamiento de documentos extensos: con 1M tokens de contexto puede ingerir manuales tecnicos, expedientes o repositorios de codigo completos en una sola peticion, eliminando la necesidad de pipelines de chunking y recuperacion.
+- Analisis de imagenes industriales o medicas: la torre de vision integrada permite explorar imagenes junto a instrucciones largas de texto, por ejemplo para clasificar imagenes con criterios descritos en un documento de referencia.
+- Asistente tecnico local: su ejecucion sobre 2-4 GPU RTX 3090 en un servidor propio lo hace adecuado para entornos con requisitos de privacidad donde los datos no pueden salir de la organizacion.
+- Generacion de codigo con contexto de repositorio completo: el contexto de 1M permite cargar multiples ficheros fuente y razonar sobre dependencias entre modulos en una sola sesion.
+- Analisis de logs y trazas distribuidas: el contexto largo y el throughput de prefill (10.181 tok/s con 2 GPU, 16.614 tok/s con 4) permiten cargar incidentes largos y resumirlos o correlacionarlos.
+- Servicio de chat de alta concurrencia en hardware de consumo: con 8 flujos simultaneos alcanza 1.032-1.126 tok/s, suficiente para cargas departamentales.
+- Investigacion sobre comportamiento de modelos abliterados: sirve como referencia para estudiar como la edicion de rechazo afecta al rendimiento en tareas de razonamiento y vision.
 
 ## Benchmarks y rendimiento
 
-Rendimiento de inferencia medido por el autor con el motor Merlin 3.0.3.1 (thinking on, effort high):
+No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La model card solo reporta metricas de inferencia medidas con Merlin 3.0.3.4, modo thinking activado y esfuerzo alto:
 
-| GPUs | Decode, 1 stream (4K / 1M) | 8 streams simultáneos | Prefill en frío (32K) | Contexto máximo |
+| GPUs | Decodificacion, un flujo (4K / 1M) | 8 flujos simultaneos | Prefill en frio (32K) | Contexto maximo |
 |---|---|---|---|---|
-| 4× RTX 3090 (24 GB) | 268 / 241 tok/s | 1.063 tok/s | 15.750 tok/s | 1M |
-| 2× RTX 3090 (24 GB) | 274 / 254 tok/s | 941 tok/s | 9.093 tok/s | 1M |
+| 4x RTX 3090 | 278 / 248 tok/s | 1.126 tok/s | 16.614 tok/s | 1M |
+| 2x RTX 3090 | 271 / 244 tok/s | 1.032 tok/s | 10.181 tok/s | 1M |
 
-El decode es un 3,7 % (un stream) y un 4,6 % (8 streams) inferior al pack por defecto en una comparativa A/B del mismo día, porque el drafter DFlash2 se entrenó sobre el modelo base y acepta menos tokens en este fine-tune. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+La decodificacion cae un 3,7 % (un flujo) y un 4,6 % (8 flujos) respecto al pack por defecto en una comparacion A/B del mismo dia sobre las mismas tarjetas, porque el drafter DFlash2 se entreno sobre el modelo base y acepta menos tokens con este fine-tune. Los disenos probados son TP2+EP con 2 GPU y TP2xPP2+EP con 4 GPU.
 
 ## Requisitos de hardware
 
-- VRAM: el checkpoint ocupa 42,3 GiB en disco y se sirve en 2 o 4 GPU de 24 GB; una sola tarjeta de 24 GB no es suficiente.
-- GPU compatibles: RTX 3090 (Ampere, sm86) probadas; se necesita P2P funcional entre tarjetas (`nvidia-smi topo -p2p r` debe mostrar `OK`). Existe una matriz de hardware del motor Merlin para otras tarjetas.
-- RAM del host: 69 GiB disponibles, de los cuales unos 20 GiB se usan para la tabla de n-gramas y el embedding de tokens.
-- Disco: 42,3 GiB para el checkpoint, más el motor y cachés.
-- Despliegue: exclusivamente con el motor Merlin 3.0.3.1 (servidor compatible con OpenAI en `127.0.0.1:8000`); no es compatible con vLLM estándar, llama.cpp ni Ollama por el formato rotado de los expertos.
-- Layouts probados: 2× TP2+EP y 4× TP2×PP2+EP.
-- Pool de KV: 1.477.361 tokens en 2× RTX 3090 y 4.644.803 tokens en 4× RTX 3090.
-- Throughput y latencia: ver tabla de benchmarks (268-274 tok/s en un stream, 9.093-15.750 tok/s de prefill).
+- VRAM: el checkpoint completo no cabe en una GPU de 24 GB; los disenos probados usan 2 o 4 RTX 3090 de 24 GB con P2P activo.
+- GPU probadas: RTX 3090 (Ampere, sm86), en configuraciones 2x TP2+EP y 4x TP2xPP2+EP.
+- GPU de gama superior (A100, H100, RTX 4090): no disponibles en la informacion proporcionada; la model card remite a una matriz de hardware del repositorio Merlin.
+- RAM del host: unos 40 GiB disponibles, de los cuales unos 20 GiB son para la tabla n-grama PLE y el embedding de tokens.
+- Disco: 42,3 GiB para el checkpoint, mas el motor y caches.
+- P2P entre tarjetas: recomendado; sin el se arranca un perfil mas lento no probado.
+- Despliegue: motor Merlin 3.0.3.4 (servidor compatible con OpenAI en `127.0.0.1:8000`), instalado via `git clone --branch merlin-v3.0.3.4` y `./setup.sh --model qwen4-35b-a3b-abliterated`. Los pesos estan en una base rotada por Hadamard que solo Merlin lee, por lo que no son utilizables directamente con vLLM, llama.cpp, Ollama o TGI pese a que la libreria declarada sea vLLM.
+- Latencia y throughput: 271-278 tok/s en decodificacion de un flujo (4K), 244-248 tok/s con 1M de contexto, 1.032-1.126 tok/s con 8 flujos simultaneos y 10.181-16.614 tok/s de prefill en frio con prompt de 32K.
+- Pool KV: 1.477.361 tokens con 2 GPU y 5.043.151 tokens con 4 GPU.
+- Variante alternativa: la rama `ple-bf16` contiene la tabla n-grama en BF16.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen4-35B-A3B-abliterated-W4A16-Merlin (este) | 35B totales, 3B activos | 1M | Apache-2.0 | Hugging Face (safetensors, solo Merlin) |
-| huihui-ai/Huihui-Qwen4-35B-A3B-abliterated | 35B totales, 3B activos | no disponible | Apache-2.0 (según base) | Hugging Face, pesos sin cuantizar |
-| Qwen/Qwen4-35B-A3B | 35B totales, 3B activos | no disponible | no disponible | Hugging Face, modelo base oficial |
+| Modelo | Parametros | Contexto | Formato y despliegue | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| halt95/Qwen4-35B-A3B-abliterated-W4A16-Merlin | 35B totales, 3B activos | 1M | W4A16 en base rotada, solo Merlin 3.0.3.4 | Apache-2.0 | Hugging Face, 252 descargas |
+| huihui-ai/Huihui-Qwen4-35B-A3B-abliterated | 35B totales, 3B activos | no disponible | BF16 del modelo abliterado | Apache-2.0 (segun este repo) | Hugging Face |
+| Qwen/Qwen4-35B-A3B | 35B totales, 3B activos | no disponible | pesos oficiales | no disponible | Hugging Face |
 
-La ventaja de este checkpoint frente a sus dos predecesores es la reducción a 42,3 GiB en INT4 y la optimización específica para 2-4 RTX 3090 con contexto de 1M; su desventaja es la dependencia exclusiva del motor Merlin y la pérdida de rechazos por la abliteración. No hay datos de benchmarks de calidad para comparar el rendimiento entre los tres.
+Los tres comparten arquitectura y parametros; la diferencia esta en el formato (cuantizado INT4 frente a BF16), el comportamiento (abliterado frente al original) y el motor de ejecucion (Merlin frente a los motores habituales). No hay datos de benchmarks de ninguno de los tres en la informacion disponible para comparar calidad.
 
 ## Limitaciones y advertencias
 
-- Es un modelo abliterado: no rechaza peticiones como el modelo base y su comportamiento de seguridad difiere del de Qwen; la responsabilidad de uso recae en el operador.
-- Solo soporta inglés; no hay evidencia de capacidades multilingües.
-- Riesgo de alucinación no cuantificado: no hay benchmarks de calidad publicados.
-- En contexto de 1M, la recuperación de aguja es imperfecta: 5 de 6 agujas en la rama FP8 n-gram (6 de 6 en `ple-bf16`).
-- Dependencia exclusiva del motor Merlin 3.0.3.1: los pesos no son legibles por vLLM estándar ni por llama.cpp por la base rotada de Hadamard.
-- Requiere P2P entre GPU y 69 GiB de RAM del host; no funciona en una sola tarjeta de 24 GB.
-- Rendimiento de decodificación un 3,7-4,6 % inferior al pack por defecto por el desajuste del drafter DFlash2 con este fine-tune.
-- Licencia Apache-2.0 permite uso comercial, pero la edición de abliteración puede implicar riesgos legales y de reputación en producción.
-- El recuento de parámetros del repositorio no está verificado por Hugging Face.
+- La abliteracion elimina el mecanismo de rechazo: el modelo no rechaza solicitudes como Qwen4-35B-A3B y su comportamiento de seguridad difiere del original. El usuario es responsable del uso que haga.
+- El modelo original presenta los sesgos propios de un entrenamiento en ingles; el unico idioma declarado es `en`, sin validacion documentada en otros idiomas.
+- Riesgo de alucinacion propio de los modelos de lenguaje, no cuantificado en la informacion disponible.
+- Los pesos estan en una base rotada por Hadamard propietaria de Merlin: no hay portabilidad a vLLM estandar, llama.cpp, Ollama o TGI sin reprocesar la cuantizacion.
+- Requiere hardware especifico y poco comun: 2 o 4 GPU de 24 GB con P2P mas unos 40 GiB de RAM de host. Una sola tarjeta de 24 GB no sirve.
+- La decodificacion rinde entre un 3,7 % y un 4,6 % menos que el pack por defecto del motor, por el entrenamiento del drafter sobre el modelo base.
+- El recuento de parametros es una estimacion del autor; no inferir tamano de pesos ni VRAM a partir de el.
+- La licencia Apache-2.0 se declara en este repo y su `LICENSE`; conviene verificar las condiciones del modelo base de Qwen antes de un despliegue comercial.
 
 ## Enlaces
 
 - Checkpoint en Hugging Face: https://huggingface.co/halt95/Qwen4-35B-A3B-abliterated-W4A16-Merlin
-- Rama `ple-bf16`: https://huggingface.co/halt95/Qwen4-35B-A3B-abliterated-W4A16-Merlin/tree/ple-bf16
-- Modelo fuente (abliterado): https://huggingface.co/huihui-ai/Huihui-Qwen4-35B-A3B-abliterated
-- Modelo base oficial: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Rama con la tabla n-grama en BF16: https://huggingface.co/halt95/Qwen4-35B-A3B-abliterated-W4A16-Merlin/tree/ple-bf16
+- Modelo base abliterado: https://huggingface.co/huihui-ai/Huihui-Qwen4-35B-A3B-abliterated
+- Modelo original Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Motor Merlin: https://github.com/halt95/merlin-engine
-- Bench card: https://github.com/halt95/merlin-engine/blob/main/benchmarks/2026-12-14/Qwen4-35B-A3B-abliterated-BENCH-CARD.md
-- Changelog del motor: https://github.com/halt95/merlin-engine/blob/main/docs/CHANGELOG.md
-- Matriz de hardware: https://github.com/halt95/merlin-engine/blob/main/docs/merlin/hardware-matrix.md
+- Tarjeta de benchmarks: https://github.com/halt95/merlin-engine/blob/merlin-v3.0.3.4/benchmarks/2026-12-30/Qwen4-35B-A3B-abliterated-BENCH-CARD.md
+- Matriz de hardware: https://github.com/halt95/merlin-engine/blob/merlin-v3.0.3.4/docs/merlin/hardware-matrix.md
+- Changelog: https://github.com/halt95/merlin-engine/blob/merlin-v3.0.3.4/docs/CHANGELOG.md
+- Licencia: https://huggingface.co/halt95/Qwen4-35B-A3B-abliterated-W4A16-Merlin/blob/main/LICENSE

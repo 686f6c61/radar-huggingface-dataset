@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "mrwhoisthis/gpt2-fp16",
+  "slug": "mrwhoisthis-gpt2-fp16",
+  "author": "mrwhoisthis",
+  "url": "https://huggingface.co/mrwhoisthis/gpt2-fp16",
+  "created_at": "2027-01-01T10:52:09.000Z",
+  "updated_at": "2027-01-01T10:52:22.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "gpt2",
+    "text-generation",
+    "float16",
+    "interpretability",
+    "en",
+    "base_model:openai-community/gpt2",
+    "base_model:quantized:openai-community/gpt2",
+    "license:mit",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 124439808,
+  "parameters_human": "124.4M",
+  "storage_bytes": 249134928,
+  "storage_human": "249 MB",
+  "context_length": null,
+  "base_model": "openai-community/gpt2",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

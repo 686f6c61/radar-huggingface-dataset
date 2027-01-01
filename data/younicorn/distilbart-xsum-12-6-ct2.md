@@ -2,89 +2,90 @@
 
 ## Resumen
 
-`Younicorn/distilbart-xsum-12-6-CT2` es una conversión a CTranslate2 del modelo de resumen extractivo/abstractivo `sshleifer/distilbart-xsum-12-6`, una destilación de BART entrenada para la tarea XSum (resúmenes de una sola frase de artículos de la BBC). El autor, Younicorn, publica dos carpetas de pesos cuantizados (`float16/` e `int8_float16/`) pensadas para inferencia rápida en CPU y GPU mediante el runtime de CTranslate2, con tipos de cómputo seleccionables en tiempo de carga.
+Distilbart-xsum-12-6-CT2 es una conversión a CTranslate2 del modelo de resumen extractivo/abstractivo en inglés sshleifer/distilbart-xsum-12-6, publicada por el usuario Younicorn. El modelo original es una destilación de BART (12 capas en el encoder y 6 en el decoder) ajustada para la tarea de resumen de noticias sobre el conjunto de datos XSum. La conversión añade dos carpetas con precisión reducida (float16 e int8_float16) que permiten comprimir el espacio en disco y la memoria de inferencia a cambio de una ligera pérdida de calidad.
 
-El modelo resuelve el problema de generar resúmenes cortos y concisos en inglés a partir de documentos largos, con una huella de memoria muy reducida (entre 697 MB y 921 MB en carga ligera según la precisión). Es relevante porque permite desplegar un summarizer de calidad razonable en hardware modesto, incluidas GPU de consumo como la RTX 4070 Ti o servidores sin GPU, con velocidades de 5,6 a 6,8 artículos por segundo.
+El repositorio se publica bajo licencia Apache 2.0 y el modelo base pertenece a la familia de destilaciones de BART de Hugging Face. Es relevante para desarrolladores que necesiten ejecutar resúmenes en producción con una huella de memoria pequeña (menos de 1 GB en float16 y menos de 700 MB en int8_float16), tanto en GPU CUDA como en CPU, usando el runtime CTranslate2 en lugar de PyTorch. La model card incluye métricas comparativas dentro del propio repositorio, lo que permite evaluar rápidamente el compromiso entre velocidad, memoria y RougeL.
 
-La ficha se basa únicamente en la información publicada en la model card y en los metadatos de Hugging Face; muchos detalles técnicos del modelo base (número exacto de parámetros, composición del dataset, etc.) no están disponibles en la información proporcionada.
+La información disponible no especifica el tamaño exacto de parámetros del modelo base ni los idiomas más allá del inglés; ambos datos se indican como no disponibles cuando corresponde.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BART (transformer encoder-decoder, destilado: DistilBART 12-6) |
+| Arquitectura | BART destilado (encoder de 12 capas, decoder de 6 capas) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | float16, bfloat16, int8_float16, int8_bfloat16, int8_float32, int8, float32, int16 (Intel CPU) |
-| Idiomas soportados | inglés (en) |
+| Tipos de cuantizacion | float16, bfloat16, int8_float16, int8_bfloat16, int8_float32, int8, float32, int16 (solo CPUs Intel) |
+| Idiomas soportados | English (según la model card: "en") |
 | Licencia | Apache 2.0 |
-| Formato de pesos | CTranslate2 (carpetas `float16/` e `int8_float16/`) |
+| Formato de pesos | CTranslate2 (carpetas float16/ e int8_float16/) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una conversión a CTranslate2 de `sshleifer/distilbart-xsum-12-6`, un DistilBART con configuración 12-6 (12 capas en el encoder y 6 en el decoder, según la nomenclatura del modelo base). La arquitectura subyacente es un transformer encoder-decoder de tipo BART, especializado en generación texto-a-texto para resumen. El modelo original fue destilado y ajustado en el corpus XSum, orientado a resúmenes de una sola frase de noticias de la BBC.
+El modelo base sshleifer/distilbart-xsum-12-6 es una destilación de BART publicada por Hugging Face como parte de la familia DistilBART. La destilación reduce el encoder original de 12 capas y el decoder a 6 capas, lo que da el sufijo 12-6 del nombre. El modelo se ha ajustado para resumen abstractivo sobre XSum, un dataset de noticias de la BBC de una sola frase por resumen. La tarea declarada en el pipeline es summarization.
 
-La model card no proporciona detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La innovación destacable de esta publicación es la conversión a CTranslate2 con dos carpetas de precisión: `float16/` (613 MB) que puede cargarse como float16, bfloat16, int8_float16, int8_bfloat16, int8_float32, int8, float32 o int16 (este último para CPU Intel), e `int8_float16/` (311 MB) que se carga como tipos int8. Esto permite elegir el tipo de cómputo en el momento de la carga sin descargar pesos distintos.
+La conversión a CTranslate2 no requiere reentrenamiento: transforma los pesos originales para ser ejecutados en el runtime de CTranslate2 con distintos tipos de cómputo cargables en tiempo de carga. El autor almacena dos carpetas: float16/ (613 MB en disco) e int8_float16/ (311 MB), cada una con su propio conjunto de tipos de carga compatibles. La model card menciona que el modelo se evaluó sobre resumen CNN/DailyMail con RougeL, aunque el ajuste original procede de XSum. No se indica si la conversión añadió técnicas como decodificación especulativa o atención lineal; no disponible.
 
 ## Capacidades
 
-- Generación de resúmenes en inglés (pipeline `summarization`), orientada a resúmenes concisos de una o pocas frases.
-- Generación texto-a-texto genérica (tag `text2text-generation`), aunque el modelo está ajustado específicamente para resumen.
-- Inferencia en CPU y GPU mediante CTranslate2 con CUDA.
-- Selección de precisión en tiempo de carga entre float16, bfloat16 e int8 (y variantes int8_float16, int8_bfloat16, int8_float32).
-- Soporte para CPU Intel mediante el tipo int16.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento.
+- Generación de resúmenes abstractivos de noticias y texto corto, en inglés.
+- Resumen de artículos tipo CNN/DailyMail y XSum, con calidad medida en RougeL.
+- Ejecución en CTranslate2 con selección de tipo de cómputo en tiempo de carga (float16, int8, etc.).
+- Inferencia tanto en GPU CUDA como en CPU (incluye tipos int16 específicos para CPUs Intel).
+- No se ha documentado soporte de tool calling, function calling, agentes ni razonamiento multi-paso; no disponible.
+- No se ha documentado soporte multilingüe más allá del inglés.
+- No se ha documentado un modo de "pensamiento" (thinking) ni capacidades de visión o audio.
 
 ## Casos de uso
 
-- Resumen automático de noticias: el modelo está ajustado en XSum y genera resúmenes de una frase de artículos periodísticos en inglés, adecuado para titulares o sumarios en agregadores de contenido.
-- Procesamiento por lotes de documentos en servidores sin GPU: con la carpeta `int8_float16/` (311 MB) y CTranslate2 en CPU, se pueden resumir grandes volúmenes de textos con una huella de memoria inferior a 700 MB.
-- Generación de resúmenes en tiempo real en GPU de consumo: en una RTX 4070 Ti (12 GB) el modelo procesa entre 5,6 y 6,8 artículos por segundo, lo que permite integrarlo en pipelines de ingesta de noticias con latencia baja.
-- Preprocesamiento para sistemas de recuperación de información: resumir documentos largos antes de indexarlos o pasarlos a un modelo de mayor tamaño reduce el consumo de contexto y acelera la búsqueda.
-- Resumen de correos o informes internos en inglés: el modelo puede condensar hilos de correo o reportes en una frase clave para paneles de triaje.
-- Integración en microservicios con CTranslate2: al ser un runtime optimizado y ligero, encaja en contenedores con recursos limitados para tareas de resumen bajo demanda.
-- Experimentación académica con modelos destilados: útil como línea base rápida para comparar técnicas de destilación o cuantización en tareas de resumen.
+- Resumen automático de noticias en un portal inglés: el modelo condensa artículos en una o pocas frases con el patrón XSum/CNN-DailyMail, y su tamaño reducido permite desplegarlo en servidores modestos o en un contenedor con menos de 1 GB de RAM/VRAM.
+- Resumen de hilos de correo o tickets en inglés: al ser un modelo encoder-decoder adecuado para textos cortos, se puede integrar en una API de soporte para generar un resumen de una frase por ticket y almacenarlo como texto indexable.
+- Generación de "lead" para boletines: dada la orientación a XSum (una frase por noticia), es adecuado para producir titulares o frases de entrada a partir de párrafos de cuerpo.
+- Preprocesado de datasets para entrenamiento: en un pipeline de curación de datos en inglés, el modelo puede reducir documentos a resúmenes antes de almacenarlos en un índice o alimentar otro componente.
+- Traducción previa o posterior a resumen: combinado con un traductor intermedio, el modelo puede resumir documentos en inglés antes o después de una conversión, ya que solo trabaja con texto en inglés.
+- Benchmarking y comparación de cuantizaciones: el repositorio incluye métricas de RougeL y velocidad por carpeta (float16 e int8_float16), por lo que sirve para evaluar el compromiso calidad/latencia en una infraestructura concreta.
+- Ejecución en entornos sin GPU: la versión int8_float16/ (311 MB) y los tipos int16 para CPUs Intel permiten correr el modelo en servidores sin GPU para resúmenes por lotes.
 
 ## Benchmarks y rendimiento
 
-Los datos de rendimiento publicados en la model card (medidos en una NVIDIA RTX 4070 Ti de 12 GB con CTranslate2 y CUDA, con carga ligera) son los siguientes:
+Datos publicados en la model card del autor, medidos en una NVIDIA RTX 4070 Ti (12 GB) con CTranslate2 y CUDA, bajo carga ligera:
 
-| Carpeta | Tamano | Calidad (ROUGE-L, CNN/DailyMail, %) | Velocidad (GPU) | Memoria |
+| Carpeta | Tamano | RougeL (CNN/DailyMail, %) | Velocidad (GPU) | Memoria (proceso) |
 |---|---|---|---|---|
-| `float16/` | 613 MB | 23,32 | 6,8 articulos/s | 921 MB |
-| `int8_float16/` | 311 MB | 21,98 | 5,6 articulos/s | 697 MB |
+| float16/ | 613 MB | 23,32 | 6,8 articulos/s | 921 MB |
+| int8_float16/ | 311 MB | 21,98 | 5,6 articulos/s | 697 MB |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 921 MB en carga ligera con `float16/`; 697 MB con `int8_float16/` (medido en una RTX 4070 Ti; lotes mayores incrementan el consumo).
-- GPU recomendadas: cualquier GPU con CUDA y al menos 1 GB de VRAM libre; el autor midió en una RTX 4070 Ti (12 GB).
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna con CUDA (por ejemplo, RTX 3060, RTX 4060, RTX 4070 Ti) y también en CPU.
-- Opciones de despliegue: CTranslate2 (runtime nativo del modelo), con soporte CUDA y CPU; no se documentan otras opciones como vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: 6,8 artículos/s en GPU con `float16/` y 5,6 artículos/s con `int8_float16/`; no se proporcionan datos de latencia en CPU.
+- VRAM/RAM para inferencia: 921 MB de proceso en float16/ y 697 MB en int8_float16/ con carga ligera; cargas por lotes mayores incrementan la memoria.
+- GPU recomendadas: NVIDIA RTX 4070 Ti (12 GB) según la propia model card; en general, cualquier GPU NVIDIA compatible con CUDA y al menos 1 GB de VRAM libre.
+- Cabe en GPU de consumo: sí, en GPU consumer con 4 GB o más de VRAM (por ejemplo, GTX 1650, RTX 3050, RTX 4060); también en CPU.
+- Opciones de despliegue: CTranslate2 (librería nativa), con soporte para cargar float16/, int8_float16/ y los tipos de cómputo indicados. No se documenta soporte de vLLM, llama.cpp ni Ollama en la información disponible.
+- Latencia y throughput: 6,8 artículos/s en float16/ y 5,6 artículos/s en int8_float16/ sobre RTX 4070 Ti; latencia por artículo no disponible.
+- CPU: los tipos int16 están orientados a CPUs Intel; el resto de tipos de cuantización pueden cargarse en CPU según la model card.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Calidad (ROUGE-L CNN/DailyMail) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Resumen (RougeL) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `Younicorn/distilbart-xsum-12-6-CT2` (float16) | no disponible | no disponible | 23,32 % | Apache 2.0 | Hugging Face (CTranslate2) |
-| `Younicorn/distilbart-xsum-12-6-CT2` (int8_float16) | no disponible | no disponible | 21,98 % | Apache 2.0 | Hugging Face (CTranslate2) |
-| `sshleifer/distilbart-xsum-12-6` (modelo base) | no disponible | no disponible | no disponible | Apache 2.0 | Hugging Face (PyTorch) |
+| Younicorn/distilbart-xsum-12-6-CT2 (int8_float16) | no disponible | no disponible | 21,98 | Apache 2.0 | Hugging Face |
+| sshleifer/distilbart-xsum-12-6 (base) | no disponible | no disponible | no disponible en la info proporcionada | Apache 2.0 | Hugging Face |
+| BART-base (bart-large no incluido en la info) | no disponible | no disponible | no disponible | MIT (BART original) | Hugging Face |
 
-No se dispone de datos de otros modelos comparables (por ejemplo, BART-large-CNN o Pegasus-XSum) en la información proporcionada, por lo que la comparativa se limita al modelo base y sus dos variantes cuantizadas.
+La información disponible solo cubre el modelo base inmediato; no se dispone de datos de comparación con otros sistemas de resumen (por ejemplo, Pegasus o T5) en esta ficha. La comparativa con la versión original no se puede cuantificar porque la model card no publica su RougeL.
 
 ## Limitaciones y advertencias
 
-- El modelo solo soporta inglés; no se documenta soporte multilingüe.
-- Está ajustado en XSum, por lo que los resúmenes tienden a ser de una sola frase y pueden no ser adecuados para tareas que requieran resúmenes extensos o detallados.
-- Riesgo de alucinación inherente a los modelos generativos de resumen: puede introducir información no presente en el texto fuente.
-- La cuantización int8 reduce la calidad (ROUGE-L baja de 23,32 a 21,98), por lo que en aplicaciones sensibles a la fidelidad conviene usar `float16/`.
-- No se documentan sesgos específicos, pero al entrenarse en noticias de la BBC puede heredar sesgos del corpus.
-- La licencia Apache 2.0 permite uso comercial, pero debe respetarse la atribución correspondiente.
-- No se proporcionan datos sobre la longitud máxima de contexto ni sobre el comportamiento con documentos muy largos.
-- El modelo está publicado en formato CTranslate2, lo que limita su uso directo con frameworks como PyTorch o Transformers sin conversión adicional.
+- El modelo solo está documentado para inglés; no se ha verificado su comportamiento en castellano ni en otros idiomas.
+- La evaluación se realiza sobre XSum y CNN/DailyMail; puede degradarse en dominios distintos (técnico, legal, conversacional).
+- La cuantización int8_float16 reduce la RougeL de 23,32 a 21,98 (una pérdida de ~1,34 puntos) y la velocidad de 6,8 a 5,6 artículos/s; hay que sopesar calidad frente a memoria.
+- No se documenta soporte de tool calling, agentes ni razonamiento multi-paso; no es adecuado para tareas fuera de resumen.
+- Riesgo de alucinación inherente a modelos encoder-decoder de resumen: puede introducir hechos no presentes en el texto fuente.
+- Licencia Apache 2.0: permite uso comercial con atribución y conservación del aviso de licencia; lack de restricciones adicionales documentadas, pero conviene verificar los términos del modelo base sshleifer/distilbart-xsum-12-6 antes de producción.
+- No se dispone de información sobre sesgos demográficos ni de evaluación de sesgos del modelo base en la información proporcionada.
 
 ## Enlaces
 

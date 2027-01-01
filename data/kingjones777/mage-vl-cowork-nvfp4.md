@@ -2,112 +2,108 @@
 
 ## Resumen
 
-Mage-VL-Cowork-NVFP4 es una cuantización NVFP4 (4 bits en formato de coma flotante de NVIDIA) del modelo multimodal microsoft/Mage-VL-Cowork, un modelo de computer-use orientado a agentes de interfaz gráfica. Lo publica el usuario independiente kingjones777 y su objetivo es hacer viable la inferencia de un agente visual sobre hardware de gama consumer-profesional como el NVIDIA GB10 (clase DGX Spark), donde el modelo original en BF16 decodifica a solo 22,6 tokens por segundo.
+Mage-VL-Cowork-NVFP4 es una cuantización NVFP4 de microsoft/Mage-VL-Cowork, un modelo vision-language de tipo llava_onevision2 orientado a computer use: lee una captura de pantalla, razona y responde con la siguiente acción (clic, pulsación de tecla, escritura o comando bash). Lo publica el usuario kingjones777 como build cuantizado (w4a16/w8a16, weight-only) pensado para ejecutarse en una sola GPU NVIDIA GB10 (clase DGX Spark) con vLLM.
 
-El modelo base es un transformer multimodal de tipo LLaVA-OneVision2 (según la librería declarada, llava_onevision2) con 4.741.793.792 parámetros totales (aproximadamente 4,7 mil millones), que recibe una captura de pantalla, razona sobre ella y emite la siguiente acción del agente: clics, pulsaciones de teclas, texto o un comando bash. La cuantización emplea precisión mixta: solo las 36 capas down_proj del MLP están en NVFP4, mientras que la atención y las proyecciones gate_proj/up_proj se mantienen en FP8 y la torre de visión en BF16, con activaciones en BF16 (weight-only, W4A16 y W8A16).
+El interés está en la mezcla de precisión: solo las 36 capas MLP `down_proj` del modelo de texto usan NVFP4; atención y `gate_proj`/`up_proj` van en FP8, y la torre de visión permanece en BF16. El resultado ocupa 5,46 GB frente a 8,9 GB del BF16 original y duplica la velocidad de decodificación (53,3 tok/s frente a 22,6 tok/s en el mismo equipo), manteniendo una perplejidad en wikitext-2 de 54,13 frente a 53,40 del BF16 (1,014x).
 
-Su relevancia actual radica en que demuestra que es posible acelerar un agente de computer-use unas 2,4 veces (de 22,6 a 53,3 tok/s en decodificación) con una degradación de perplejidad de solo el 1,4 % respecto al BF16, manteniendo idéntico rendimiento en tareas de clic sobre pantallas sintéticas y en OSWorld (10/15 tareas). Es una ficha útil para quienes despliegan agentes GUI en entornos con recursos limitados y quieren evaluar el coste real de cuantizar a 4 bits.
+Es relevante porque los agentes GUI generan cientos de tokens de razonamiento antes de cada acción, de modo que la latencia de decodificación domina el coste por paso; este build reduce ese cuello de botella sin degradar las métricas de acción registradas por el autor (10/15 tareas en OSWorld en ambos builds).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal LLaVA-OneVision2 (visión-lenguaje) |
-| Parametros totales | 4.741.793.792 (aprox. 4,7 mil millones) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 65.536 tokens en la configuración de despliegue recomendada (--max-model-len 65536) |
-| Tipos de cuantizacion | NVFP4 (down_proj del MLP), FP8 (atención y gate_proj/up_proj), BF16 (torre de visión y activaciones); weight-only W4A16 y W8A16 |
-| Idiomas soportados | inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors con compressed-tensors (precisión mixta), compatible con vLLM |
+| Arquitectura | Vision-language llava_onevision2 con torre de visión + modelo de texto tipo transformer |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (la configuración de ejemplo de vLLM usa `--max-model-len 65536`) |
+| Tipos de cuantizacion | NVFP4 (MLP `down_proj`, 36 capas), FP8 (atención y `gate_proj`/`up_proj`), BF16 (torre de visión); activaciones en BF16 (W4A16 y W8A16, weight-only) |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 |
+| Formato de pesos | compressed-tensors con precisión mixta (safetensors), requiere vLLM con kernels Marlin para NVFP4 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base sigue la arquitectura LLaVA-OneVision2, un transformer multimodal que combina una torre de visión con un modelo de lenguaje para tareas de image-text-to-text. El proceso de cuantización parte de la revisión 6fbe7f91 de microsoft/Mage-VL-Cowork y aplica una receta de precisión mixta diseñada por el autor: las 36 capas down_proj del MLP se convierten a NVFP4 (aproximadamente una cuarta parte de los pesos del modelo de texto), la atención y las proyecciones gate_proj/up_proj pasan a FP8, y la torre de visión permanece en BF16. Las activaciones se mantienen en BF16, de modo que vLLM ejecuta el modelo con kernels Marlin (MarlinNvFp4LinearKernel) en lugar de aritmética FP4 nativa.
+El modelo base microsoft/Mage-VL-Cowork corresponde a una arquitectura de visión-lenguaje llava_onevision2 que procesa capturas de pantalla junto con texto y emite un formato propio de acciones de computer use (clic, teclado, escritura, comando bash). Esta versión cuantizada aplica un receta mixta con librerías GPTQ, llm-compressor y compressed-tensors: precisión NVFP4 en los 36 `down_proj` de las capas MLP (aproximadamente una cuarta parte de los pesos del modelo de texto), FP8 en atención y en `gate_proj`/`up_proj`, y BF16 en la torre de visión, manteniendo las activaciones en BF16.
 
-El autor documenta que probó configuraciones más agresivas (todas las capas lineales del texto en NVFP4, con activaciones W4A4 y W4A16) y las descartó por pérdida de calidad: la perplejidad en wikitext-2 subía entre un 7,3 % y un 20 % frente al BF16. La receta final, cuantizada con GPTQ, alcanza una perplejidad de 54,13 frente a 53,40 del original (ratio 1,014), dentro del umbral de 1,02 que se fijó el autor. No se dispone de información sobre el número de tokens de entrenamiento ni sobre la composición del dataset del modelo base; la model card solo cita HuggingFaceH4/ultrachat_200k y Salesforce/wikitext como datasets asociados, presumiblemente empleados en la evaluación y calibración. Tampoco se detalla si hubo RLHF o DPO en el entrenamiento original.
+El autor documenta el proceso de selección de la receta mediante perplejidad en wikitext-2 (100 ventanas de 512 tokens): las variantes W4A4 con todos los lineales en NVFP4 empeoraban hasta 1,200x respecto al BF16 (PPL 64,09), y la combinación final alcanza 1,014x (PPL 54,13). El autor destaca que las etiquetas think del modelo base, orientadas a razonamiento previo a la acción, son incompatibles con un uso genérico de tool calling: con seis herramientas OpenAI el modelo tiende a entrar en bucles con estas etiquetas. No se detallan en la información disponible el número de tokens de entrenamiento ni la composición del dataset del modelo base; la model card sí etiqueta los datasets empleados en relación con el proyecto (HuggingFaceH4/ultrachat_200k y Salesforce/wikitext).
 
 ## Capacidades
 
-- Comprensión de capturas de pantalla y razonamiento visual sobre la interfaz: el modelo lee una imagen de pantalla, genera un bloque de razonamiento y emite la siguiente acción del agente.
-- Generación de acciones de computer-use: clics, pulsaciones de teclas, escritura de texto y comandos bash.
-- Formato de acción propio del modelo, entrenado específicamente para tareas de agente GUI (estilo OSWorld).
-- Soporte de tool calling mediante la API de herramientas de OpenAI, con el parser hermes y auto tool choice en vLLM; el rendimiento es limitado y se degrada con muchas herramientas.
-- Soporte de modo de razonamiento (thinking), con el parser de razonamiento qwen3 en vLLM.
-- Capacidad multimodal de image-text-to-text con múltiples imágenes por prompt (hasta 4 configuradas en el despliegue recomendado).
-- Capacidades multilingües limitadas al inglés.
-- Compatibilidad con prefix caching en vLLM, con reutilización de hasta el 99,2 % del prompt en turnos sucesivos.
+- Comprensión de imagen y texto: pipeline image-text-to-text con soporte de múltiples imágenes por prompt (la configuración recomendada admite hasta 4 imágenes, `max_pixels` 3.211.264).
+- Computer use y agentes GUI: lectura de capturas de pantalla y emisión de acciones bien formadas (clic, teclas, escritura, bash) en su formato específico.
+- Modo de razonamiento con etiquetas think antes de la acción; vLLM lo soporta con `--reasoning-parser qwen3`.
+- Soporte de tool calling vía la API de OpenAI tools (parseador `hermes`), aunque el autor reporta que funciona de forma fiable con una herramienta simple y es débil con listas de seis herramientas.
+- Razonamiento multistep: el autor valida un bucle agente de 15 tareas en OSWorld manteniendo las tres últimas capturas en el contexto, con soporte de prefix caching de vLLM.
+- Generación de texto y comprensión de imágenes en inglés; no se declaran otros idiomas.
 
 ## Casos de uso
 
-- Agentes de automatización de escritorio: el modelo puede actuar como controlador de un agente que opera aplicaciones reales sobre capturas de pantalla, emitiendo clics y pulsaciones; su formato de acción nativo y su entrenamiento en OSWorld lo hacen adecuado para este escenario, y la versión NVFP4 lo hace viable en un GB10.
-- Despliegue en hardware de borde o estaciones compactas: con 5,46 GB de pesos y decodificación de 53,3 tok/s en un GB10, permite ejecutar un agente visual en una máquina de clase DGX Spark sin GPU de centro de datos.
-- Evaluación e investigación de agentes GUI: sirve como base cuantizada para reproducir experimentos de computer-use con un coste de infraestructura reducido, manteniendo el 100 % de aciertos en clics sobre pantallas sintéticas (111/120) y 10/15 en OSWorld.
-- Pruebas de regresión de calidad de cuantización: la model card documenta métricas detalladas (perplejidad, distancia al centro del objetivo, acciones bien formadas) que permiten comparar recetas de cuantización sobre un mismo modelo base.
-- Automatización de tareas repetitivas de oficina: lectura de pantallas y ejecución de comandos bash o pulsaciones para flujos como rellenar formularios o navegar por menús, aprovechando el contexto de 65.536 tokens para mantener el historial de pasos.
-- Integración en pipelines con vLLM: el modelo se sirve con la imagen vllm/vllm-openai:v0.32.0 y la API compatible con OpenAI, lo que facilita su incorporación a orquestadores de agentes existentes con prefix caching activado.
-- Prototipado de asistentes de soporte visual: dado un screenshot de una aplicación, el modelo puede describir el estado y proponer la siguiente acción, útil para sistemas de ayuda contextual en inglés.
+- Monitorización y ejecución de tareas repetitivas de escritorio: un agente que recibe capturas de pantalla y ejecuta secuencias de clics y teclas; el modelo base está entrenado específicamente para ese formato de acción, y el cuantizado mantiene idéntica tasa de acierto en clics sintéticos (111/120 en ambos builds).
+- Asistente de escalado de tareas en un entorno de escritorio remoto: el modelo lee la pantalla actual, razona y devuelve la siguiente acción, manteniendo las tres últimas capturas en el contexto mediante soporte de prefix caching (99,2% de reutilización de prefijo en el segundo turno).
+- Automatización de tareas de pruebas sobre entornos virtualizados: el autor evalúa un bucle agente de 15 tareas en OSWorld con el mismo rendimiento que el BF16 (10/15) y con prefill un 8% más rápido, lo que reduce el coste por paso en bucle cerrado.
+- Despliegue de un agente GUI en un equipo de borde GB10/DGX Spark: el tamaño de 5,46 GB y las 53,3 tok/s de decodificación permiten ejecutar el modelo junto a otros modelos en el mismo nodo, algo que el autor reporta haber hecho con vLLM 0.32.0.
+- Integración con un único endpoint de tool calling: el modelo pasa la prueba de una herramienta `get_weather` vía la API OpenAI de vLLM, por lo que puede utilizarse como backend de un agente con tool calling puntual.
+- Asistente de toma de decisiones sobre documentación de pantallas conocidas: el autor valida el modelo sobre capturas reales de un conjunto como desktop-accessibility-screenshot-json-dumps, donde el 100/119 de respuestas terminan en un bloque de acción bien formado con este build.
+- Prototipado de flujos de automatización de navegador o aplicaciones de escritorio en entornos Dev: la compatibilidad con vLLM y `llava_onevision2` en transformers reduce los requisitos de VRAM respecto al BF16 de 8,9 GB.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor, comparando el BF16 original con esta cuantización en el mismo equipo (un NVIDIA GB10) y la misma versión de vLLM 0.32.0:
+| Benchmark | BF16 original | Este repo | Ratio / notas |
+|---|---:|---:|---|
+| wikitext-2 test PPL, 100 ventanas × 512 | 53,40 | 54,13 | 1,014x |
+| wikitext-2 validación PPL, 100 ventanas × 512 | 55,02 | 55,96 | 1,017x |
+| Clics en pantallas sintéticas, 120 peticiones: aciertos | 111 | 111 | Igual |
+| Clics en pantallas sintéticas, 120 peticiones: acciones bien formadas | 117 | 118 | Igual / ligeramente mejor |
+| Distancia mediana al centro del objetivo (fracción de pantalla) | 0,0132 | 0,0132 | Igual |
+| Capturas reales de escritorio, 119 peticiones: acciones bien formadas | 105 | 100 | Diferencia dentro del ruido según el autor (sign test bilateral p = 0,38) |
+| Tool calling con una herramienta (`get_weather`), API OpenAI | pass | pass | Igual |
+| Tool calling con seis herramientas, seis peticiones | 2/6 | 1/6 | Ambos débiles |
+| OSWorld, 15 tareas, bucle agente propio | 10/15 | 10/15 | Igual |
 
-| Prueba | BF16 | Este repo |
-|---|---:|---:|
-| Perplejidad wikitext-2 test, 100 ventanas de 512 | 53,40 | 54,13 (1,014x) |
-| Perplejidad wikitext-2 validación, 100 ventanas de 512 | 55,02 | 55,96 (1,017x) |
-| Clics en pantallas sintéticas con objetivos conocidos, 120 peticiones: aciertos | 111 | 111 |
-| Mismas peticiones: acciones bien formadas | 117 | 118 |
-| Mismas peticiones: distancia mediana al centro del objetivo (fracción de pantalla) | 0,0132 | 0,0132 |
-| Capturas de escritorio reales, 119 peticiones: acciones bien formadas | 105 | 100 |
-| Una herramienta (get_weather), API de tools de OpenAI | pasa | pasa |
-| Seis herramientas, seis peticiones, API de tools de OpenAI | 2/6 | 1/6 |
-| OSWorld, 15 tareas, agente propio del modelo | 10/15 | 10/15 |
-
-| Métrica de velocidad (GB10, vLLM 0.32.0) | BF16 antes | Este repo | BF16 después |
+| Métrica de velocidad (una GB10, vLLM 0.32.0) | BF16 antes | Este repo | BF16 después |
 |---|---:|---:|---:|
 | Decodificación, 1.024 tokens, mediana de 3 (tok/s) | 22,61 | 53,34 | 22,63 |
-| Prefill, 8.192 tokens, mediana de 3 (s) | 1,207 | 1,111 | no disponible |
-| Primer token en un paso con captura, prefijo en caché, mediana de 3 (s) | 0,111 | 0,076 | 0,107 |
+| Prefill, 8.192 tokens, mediana de 3 (s) | 1,207 | 1,111 | — |
+| Primer token en paso con captura, prefijo en caché (s) | 0,111 | 0,076 | 0,107 |
 
-El autor señala que la perplejidad es alta en ambos casos porque es un modelo de agente, no de texto, y que la comparación relevante es el ratio. La diferencia en capturas reales (100 frente a 105 acciones bien formadas) se sitúa dentro del ruido según una prueba de signos bilateral (p = 0,38). No se han publicado resultados de benchmarks estándar como MMLU, HumanEval o GSM8K en la información disponible.
+Speedups declarados: 2,36x en decodificación, ~8% más rápido en prefill (7.370 frente a 6.790 tok/s). No se reportan otras métricas de benchmark (MMLU, HumanEval, GSM8K).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos ocupan 5,46 GB en este formato (frente a 8,9 GB en BF16); con activaciones BF16, caché KV y contexto largo, el consumo real es mayor y depende de --max-model-len y del número de imágenes por prompt.
-- GPU recomendadas: el autor lo ha probado en un NVIDIA GB10 (clase DGX Spark); al usar kernels Marlin para las capas NVFP4, requiere hardware y versiones de vLLM que soporten compressed-tensors y dichos kernels.
-- ¿Cabe en GPU consumer? Con 5,46 GB de pesos, el modelo cabe en GPUs consumer con 12-16 GB o más de VRAM, aunque el autor no documenta pruebas en RTX 4090 u otras consumer; la validación oficial es solo en GB10.
-- Opciones de despliegue: vLLM 0.32.0 con --trust-remote-code, --limit-mm-per-prompt '{"image":4,"video":0}', --mm-processor-kwargs '{"max_pixels":3211264}', --enable-prefix-caching, --reasoning-parser qwen3, --tool-call-parser hermes y --enable-auto-tool-choice. No se documenta soporte para llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 53,34 tok/s en decodificación (1.024 tokens) y 1,111 s de prefill para 8.192 tokens en un GB10; primer token en 0,076 s con prefijo en caché. El autor indica que en su Spark ejecuta el modelo junto a otros dos, por lo que reduce --max-model-len en producción.
+- VRAM estimada para inferencia: el repositorio ocupa 5,46 GB en safetensors en precisión mixta; el BF16 original ocupa 8,9 GB. Con activaciones y overhead de vLLM, se requiere algo más que el tamaño de los pesos.
+- GPU recomendadas por el autor: una seule NVIDIA GB10 (clase DGX Spark) en el contenedor `vllm/vllm-openai:v0.32.0`. No se ofrecen mediciones para A100, H100 ni RTX 4090.
+- Compatibilidad con GPU de consumidor: no disponible como dato medido; el autor menciona kernels `MarlinNvFp4LinearKernel` en GB10, pero no documenta despliegue en otras tarjetas.
+- Opciones de despliegue: vLLM 0.32.0 con `--trust-remote-code` y `--reasoning-parser qwen3`, `--tool-call-parser hermes`, `--enable-prefix-caching`, `--limit-mm-per-prompt '{"image":4,"video":0}'` y `--mm-processor-kwargs '{"max_pixels":3211264}'`. No se documenta el uso con llama.cpp, Ollama ni TGI.
+- Latencia y throughput medida en GB10: 53,34 tok/s en decodificación de 1.024 tokens; 0,076 s hasta el primer token en paso con captura y prefijo en caché; 1,111 s para un prefill de 8.192 tokens.
+- La configuración de ejemplo elevada a 65.536 tokens de contexto es la que da el autor; él mismo reduce `--max-model-len` en su instalación para cohabitar con otros dos modelos en una Spark.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Rendimiento documentado |
+| Modelo | Parametros | Contexto | Rendimiento relevante | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Mage-VL-Cowork-NVFP4 (este repo) | 4,7 mil millones | 65.536 tokens (config. de despliegue) | NVFP4/FP8/BF16 mixto, safetensors | Apache 2.0 | 53,3 tok/s en GB10; OSWorld 10/15; PPL 54,13 |
-| microsoft/Mage-VL-Cowork (BF16) | 4,7 mil millones | no disponible | BF16, safetensors | Apache 2.0 (según modelo base) | 22,6 tok/s en GB10; OSWorld 10/15; PPL 53,40 |
-| Otras cuantizaciones del mismo modelo base | 4,7 mil millones | no disponible | no disponible | Apache 2.0 | no disponible |
-
-No se dispone de información sobre otros modelos comparables de la misma categoría (agentes GUI) en la documentación proporcionada, por lo que la comparativa se limita al modelo base y a variantes de cuantización del mismo.
+| kingjones777/Mage-VL-Cowork-NVFP4 (este) | no disponible | no disponible (config de ejemplo: 65.536) | 53,3 tok/s en GB10; PPL wikitext 54,13; 10/15 OSWorld | apache-2.0 | Hugging Face, compressed-tensors |
+| microsoft/Mage-VL-Cowork (BF16) | no disponible | no disponible | 22,6 tok/s en GB10; PPL 53,40; 10/15 OSWorld | apache-2.0 | Hugging Face, transformers |
+| Variantes W4A4 del propio autor (descartadas) | no disponible | no disponible | PPL 64,09 (worst) a 58,04; 65,6–71,3 tok/s | apache-2.0 | No publicadas en este repo |
+| Otros modelos de computer use de similar tamaño | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El modelo solo soporta inglés; no se ha validado su comportamiento en castellano ni en otros idiomas.
-- La cuantización no es de 4 bits en todo el modelo: solo 36 capas down_proj están en NVFP4, mientras que atención y gate/up están en FP8 y la torre de visión en BF16; no debe presentarse como un modelo íntegramente de 4 bits.
-- El tool calling genérico es débil incluso en BF16: con seis herramientas de OpenAI el modelo acierta 1/6 (frente a 2/6 en BF16) y tiende a entrar en bucles con etiquetas <think>; está entrenado para su propio formato de acción de computer-use.
-- En capturas de escritorio reales, las acciones bien formadas bajan de 105 a 100 sobre 119 peticiones; el autor lo atribuye a ruido, pero es el único indicador que empeora.
-- La perplejidad absoluta es alta (54,13) porque el modelo está optimizado para tareas de agente, no para modelado de lenguaje general.
-- Riesgo de alucinación y de narración excesiva: en algunos casos el modelo sigue generando pasos después de su primera acción y emite una segunda llamada a herramienta mal formada.
-- Requiere vLLM 0.32.0 o superior con soporte de compressed-tensors y kernels Marlin NVFP4; no se documenta compatibilidad con llama.cpp, Ollama o TGI.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base y los datos de entrenamiento originales pueden tener condiciones adicionales no detalladas en esta ficha.
-- El autor no documenta sesgos específicos del modelo base; al ser un modelo de agente GUI entrenado principalmente en inglés, puede tener un rendimiento desigual en interfaces localizadas.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria independiente de los resultados publicados.
+- No es 4-bit en todo el modelo: solo 36 capas `down_proj` están en NVFP4; atención y `gate_proj`/`up_proj` están en FP8 y la torre de visión en BF16. Las activaciones son BF16 (W4A16/W8A16), por lo que vLLM usa kernels Marlin en lugar de aritmética FP4 nativa.
+- Calidad: la perplejidad en wikitext-2 sube un 1,4%–1,7% respecto al BF16 (54,13 y 55,96 frente a 53,40 y 55,02); el autor la considera una tasa aceptable y el dato de referencia es la ratio, no el valor absoluto (PPL alta en ambos builds porque es un modelo de agente).
+- Capturas reales de escritorio: 100/119 acciones bien formadas frente a 105/119 del BF16; cuando falla, el modelo suele seguir narrando pasos tras la primera acción y emitir una segunda llamada de herramienta rota.
+- Tool calling genérico débil: con seis herramientas OpenAI solo acierta 1/6 en este build (2/6 en BF16); tiende a bucles con las etiquetas think. Está entrenado para su formato propio de computer use.
+- Idioma: solo inglés según la etiqueta de idiomas; no se documenta rendimiento multilingüe.
+- Licencia Apache 2.0 heredada del modelo base; el autor no añade restricciones, pero no hay garantía de que el uso comercial en entornos de escritorio reales esté validado por pruebas del propio autor (OSWorld solo con 15 tareas).
+- Riesgo de alucinación en acciones sobre pantallas: el autor documenta tasas de acciones mal formadas de alrededor del 10–15% en capturas reales, lo que exige validación en producción.
+- Contexto máximo: no se especifica en la información disponible; la configuración de vLLM de ejemplo se limita a 65.536 tokens y el autor reduce el límite para caber en su hardware.
+- Requiere `trust_remote_code` en vLLM y la versión 0.32.0 probada; el resto de combinaciones de versión y kernels no está documentado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/kingjones777/Mage-VL-Cowork-NVFP4
+- Hugging Face: https://huggingface.co/kingjones777/Mage-VL-Cowork-NVFP4
 - Modelo base: https://huggingface.co/microsoft/Mage-VL-Cowork
-- Dataset de capturas de escritorio reales usado en la evaluación: https://huggingface.co/datasets/dixantp/desktop-accessibility-screenshot-json-dumps
-- Dataset HuggingFaceH4/ultrachat_200k: https://huggingface.co/datasets/HuggingFaceH4/ultrachat_200k
-- Dataset Salesforce/wikitext: https://huggingface.co/datasets/Salesforce/wikitext
-- Imagen de despliegue vLLM: vllm/vllm-openai:v0.32.0 (no se proporciona URL directa en la información disponible)
+- Dataset de capturas reales citado: https://huggingface.co/datasets/dixantp/desktop-accessibility-screenshot-json-dumps
+- Dataset de referencia: https://huggingface.co/datasets/HuggingFaceH4/ultrachat_200k
+- Dataset de evaluación: https://huggingface.co/datasets/Salesforce/wikitext
+- Imagen de vLLM utilizada: `vllm/vllm-openai:v0.32.0` (no disponible enlace directo en la información proporcionada)
+- Paper, blog, repositorio y demos: no disponible

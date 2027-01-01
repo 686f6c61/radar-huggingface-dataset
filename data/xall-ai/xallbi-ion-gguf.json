@@ -30,7 +30,7 @@
     "conversational"
   ],
   "likes": 2,
-  "downloads_30d": 4967,
+  "downloads_30d": 5429,
   "trending_score": 0,
   "parameters": 56376690560,
   "parameters_human": "56.38B",
@@ -49,13 +49,6 @@
   "removal_pattern": null,
   "renamed_to": "Aperfold/Dabl-1-GGUF",
   "renamed_at": "2026-12-29T07:02:10.755Z",
-  "benchmarks": [
-    {
-      "task": "Engineering & Systems Reasoning",
-      "dataset": "Aperfold 48Q Engineering Suite",
-      "metric": "Pass@1 (%)",
-      "value": 95.8
-    }
-  ],
+  "benchmarks": [],
   "sources": []
 }

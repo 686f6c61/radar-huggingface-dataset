@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 661,
+  "downloads_30d": 681,
   "trending_score": 0,
   "parameters": 70553706496,
   "parameters_human": "70.55B",
@@ -52,5 +52,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Reddit, what are your best custom instructions for ChatGPT?",
+      "url": "https://www.reddit.com/r/ChatGPTPro/comments/15ffpx3/reddit_what_are_your_best_custom_instructions_for/",
+      "snippet": "Given your unique disposition and specialized interests, I would earnestly and reverentially urge you to consult directly with …"
+    }
+  ]
 }

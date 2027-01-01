@@ -9,11 +9,11 @@
   "license": "mistral-5-ecosystem-open-weight-license",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
-  "library": null,
+  "library": "hyperflare",
   "languages": [],
   "tags": [
-    "flare",
     "hyperflare",
+    "flare",
     "mxfp4",
     "mxfp8",
     "bf12",
@@ -34,7 +34,7 @@
     "region:us"
   ],
   "likes": 3,
-  "downloads_30d": 41,
+  "downloads_30d": 42,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

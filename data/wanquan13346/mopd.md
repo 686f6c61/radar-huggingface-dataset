@@ -2,51 +2,50 @@
 
 ## Resumen
 
-`wanquan13346/mopd` es un repositorio de checkpoints de destilacion en politica (*on-policy distillation*) en multiples etapas sobre el modelo base Qwen2.5-3B-Instruct. Lo publica el usuario `wanquan13346` en Hugging Face y esta orientado al entrenamiento de agentes de busqueda (*search-agent*), segun las etiquetas de la model card. No se trata de un modelo nuevo entrenado desde cero, sino de instantaneas intermedias de un proceso de destilacion de trazas de razonamiento y busqueda.
+`wanquan13346/mopd` es un repositorio de checkpoints intermedios («half_trained») resultantes de un proceso de destilacion on-policy en multiples etapas (multi-stage on-policy process distillation) aplicado sobre el modelo base `Qwen/Qwen2.5-3B-Instruct`. El autor, wanquan13346, publica estos pesos como artefactos de investigacion para experimentos de entrenamiento orientados a agentes de busqueda (search-agent), etiquetados con `sdar`, `hindsight`, `denoised` y `anneal` en los nombres de ejecucion.
 
-El modelo base, Qwen2.5-3B-Instruct, es un transformer decoder-only de 3.000 millones de parametros con 32.000 tokens de contexto (datos del propio Qwen2.5, no del repositorio). El repositorio ocupa 20,4 GB en total y contiene checkpoints en `safetensors` en `bfloat16` de 6,79 GB cada uno, lo que indica que almacena varias ejecuciones o pasos.
+No se trata de un modelo final pulido ni de una release de produccion: son estados intermedios de entrenamiento (steps 15, 30, 45, 60, 90 y 120 segun la ejecucion) fusionados desde shards FSDP a `safetensors` en `bfloat16` y verificados byte a byte antes de archivar. El repositorio pesa 68,0 GB porque agrupa diez checkpoints de 6,79 GB cada uno.
 
-Su relevancia es limitada: no hay descargas ni likes, la model card no documenta resultados de evaluacion y el pipeline no esta declarado. Resulta util unicamente como material de investigacion para estudiar destilacion en politica multi-etapa, no como modelo listo para produccion.
+Su relevancia es metodologica: documenta una receta de destilacion on-policy por etapas sobre un modelo denso de 3B, una categoria de trabajo creciente para construir agentes de busqueda con modelos pequenos y desplegables en GPU de consumo. La licencia Apache 2.0 y la ausencia de datos de benchmarks lo convierten en material de partida para reproducir o inspeccionar entrenamientos, no en un modelo listo para evaluar por rendimiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-3B-Instruct) |
-| Parametros totales | no disponible en la model card; ~3.000 millones apuntados por el modelo base |
-| Parametros activos | no es MoE; no aplica |
-| Longitud de contexto | no disponible en la model card; el modelo base Qwen2.5-3B-Instruct soporta hasta 32.768 tokens |
-| Tipos de cuantizacion | no disponible (checkpoints publicados en `bfloat16`); el modelo base admite GGUF/AWQ/GPTQ en repositorios de terceros |
-| Idiomas soportados | no disponibles en la model card; el modelo base Qwen2.5 cubre mas de 29 idiomas, incluido espanol |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (`bfloat16`) |
-| Tamano del repositorio | 20,4 GB |
-| Metodo de entrenamiento | destilacion en politica multi-etapa (on-policy, multi-stage process distillation) con FSDP y posterior merge de shards |
-| Checkpoints incluidos | `half_trained/official_sdar_ablation_v21_t1_only_a100/hf_step30`, `.../hf_step60`, `half_trained/official_v91_stage_hindsight_a100/hf_step60` (feedback verificado, 6,79 GB cada uno) |
+| Arquitectura | Transformer denso (heredada de Qwen2.5-3B-Instruct); sin detalles adicionales en la informacion disponible |
+| Parametros totales | Aproximadamente 3B (derivados del modelo base Qwen2.5-3B-Instruct); cifra exacta no disponible |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada (los pesos publicados estan en bfloat16) |
+| Idiomas soportados | No disponible en la informacion proporcionada |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (bfloat16), fusionados desde shards FSDP |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la del modelo base Qwen2.5-3B-Instruct: transformer decoder-only con atencion por query/key/value agrupada, RoPE y activaciones SwiGLU, de 3.000 millones de parametros en `bfloat16`. El repositorio no anade cambios estructurales; solo contiene pesos afinados mediante destilacion.
+Los checkpoints parten de `Qwen/Qwen2.5-3B-Instruct`, un transformer denso de aproximadamente 3B parametros, y se han obtenido mediante un proceso de destilacion on-policy en multiples etapas. Los nombres de las ejecuciones reflejan las variantes exploradas: `official_sdar_ablation_v21_t1_only_a100`, `official_sdar_ablation_v26_t2_only_a100`, `official_v91_stage_hindsight_a100`, `official_v9_stage_hindsight_a100`, `official_sdar_3stage_v8_clean_a100`, variantes `denoised` con parametros `c005_b8_n10z4` y `c005_b8_z8_from60`, y una etapa de `anneal_s90_to150_z8`.
 
-El entrenamiento se describe en la model card como **multi-stage on-policy process distillation** con el objetivo de construir un *search-agent*. Los pasos disponibles incluyen `hf_step30` y `hf_step60` de la ejecucion `official_sdar_ablation_v21_t1_only_a100`, y `hf_step60` de `official_v91_stage_hindsight_a100`, lo que sugiere una ablacion sobre SDAR (search-driven agent reasoning, presumiblemente) con etapas de *hindsight* en la version v91. Todos los checkpoints se obtuvieron descomponiendo el ajuste con FSDP y posteriormente fusionando los shards en un unico `safetensors` con verificacion byte a byte. No se informa del numero de tokens de entrenamiento, de la composicion del dataset, ni del uso de RLHF o DPO, solo de la etiqueta `on-policy-distillation`.
+Las ejecuciones se identifican como `a100`, lo que indica entrenamiento en NVIDIA A100. Se documentan etapas de hindsight, denoising y annealing sobre un esquema de tres etapas (`3stage`), con checkpoints intermedios por paso (por ejemplo `hf_step30`, `hf_step60`, `hf_step120`, `hf_step45_from60`, `hf_step15_from90`). Todos los checkpoints listados aparecen como «Verified» con un tamano de 6,79 GB, lo que corresponde a pesos bfloat16 de un modelo de ~3B. No se informa del numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO.
+
+Las etiquetas del repositorio indican el uso previsto como `search-agent`, es decir, un agente capaz de emitir acciones de busqueda en un bucle de razonamiento, destiladas desde un profesor mediante rollouts on-policy.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-paso, heredados del modelo base Qwen2.5-3B-Instruct.
-- Orientacion declarada a *search-agent*: uso de herramientas de busqueda y ciclos de razonamiento con llamadas a herramientas en contexto.
-- Soporte de *function calling* / *tool calling* heredado del modelo base.
-- Capacidad multilingue limitada a la del modelo base (Qwen2.5 cubre mas de 29 idiomas).
-- No se documentan capacidades de vision, audio ni modo de razonamiento explicito ni etiquetas think en la model card.
-- Ventana de contexto: la del modelo base segun la documentacion de Qwen2.5 (32.768 tokens); no se ha modificado en este repositorio.
+- Generacion de texto y razonamiento heredados de Qwen2.5-3B-Instruct, aunque el estado intermedio de los checkpoints no garantiza que se conserven intactos.
+- Comportamiento de agente de busqueda (search-agent): la etiqueta del repositorio indica que el entrenamiento persigue la emision de acciones de busqueda dentro de un bucle de razonamiento.
+- Razonamiento multi-paso por proceso: el esquema de destilacion se denomina «process distillation» y las ejecuciones incluyen etapas `hindsight`.
+- Capacidades de tool calling, vision o audio: no disponibles en la informacion proporcionada.
+- Capacidades multilingues: no disponibles; el modelo base Qwen2.5-3B-Instruct es multilingue, pero no se documenta el efecto del ajuste.
+- No se documenta un modo de pensamiento explicito ni uso de etiquetas think.
 
 ## Casos de uso
 
-- **Investigacion de destilacion en politica**: analizar la evolucion de los pesos entre `hf_step30` y `hf_step60` para estudiar como afecta la destilacion multi-etapa a la calidad de las trazas del agente de busqueda.
-- **Reproduccion de ablaciones SDAR**: los checkpoints de `official_sdar_ablation_v21_t1_only_a100` permiten comparar configuraciones de destilacion y validar resultados de un articulo o tesis en curso.
-- **Evaluacion de agentes de busqueda en entornos controlados**: usar los checkpoints para medir tasa de exito de llamadas a herramientas de busqueda y coherencia de razonamiento en un benchmark interno.
-- **Punto de partida para afinado posterior**: al estar basados en Qwen2.5-3B-Instruct y con licencia Apache 2.0, se pueden reentrenar con LoRA o QLoRA sobre tareas concretas de recuperacion documental.
-- **Comparacion de estados de entrenamiento**: la existencia de pasos intermedios (step30 y step60) permite diagnosticar perdida de capacidad conversacional durante la destilacion y fijar el mejor checkpoint.
-- **Prototipos de agentes RAG ligeros**: desplegar en hardware modesto (menos de 8 GB en cuantizacion) un agente de busqueda interna con la ventana de contexto de 32k del modelo base.
+- **Investigacion en destilacion on-policy:** usar los checkpoints de distintos pasos y variantes (`t1_only`, `t2_only`, `hindsight`, `denoised`, `anneal`) para estudiar la evolucion del comportamiento de agente de busqueda a lo largo del entrenamiento y comparar recetas de tres etapas.
+- **Ablaciones de etapas de entrenamiento:** los pares como `hf_step30`/`hf_step60` de una misma ejecucion permiten medir el efecto de continuar el entrenamiento y detectar sobreajuste o colapso temprano.
+- **Base para agentes de busqueda en entornos controlados:** el modelo puede integrarse en un bucle que emite consultas de busqueda y consume resultados, con contexto corto y tareas de recuperacion sencillas, siempre que se valide el rendimiento real antes de usarlo.
+- **Reproduccion de pipelines de fusion de shards FSDP:** el repositorio documenta la conversion a `safetensors` bfloat16 y la verificacion byte a byte, util como referencia de procedimiento para entrenamientos propios con FSDP.
+- **Comparacion de esquemas de destilacion (`sdar` v21 vs v26, v8 vs v9):** los nombres permiten contrastar familias de experimentos y elegir el checkpoint mas prometedor para evaluaciones posteriores.
+- **Prototipado en GPU de consumo:** al ser un modelo de ~3B con pesos bfloat16 de 6,79 GB, cabe en GPUs consumer de 16-24 GB en cuantizacion reducida, lo que permite iterar sobre el comportamiento del agente sin acceso a A100.
 
 ## Benchmarks y rendimiento
 
@@ -54,34 +53,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- En `bfloat16` (formato publicado): ~6,8 GB para los pesos mas cache KV; VRAM total estimada de 10-12 GB con contexto moderado (8k-16k tokens).
-- En cuantizacion de 4 bits (GGUF Q4_K_M, disponible en el modelo base): ~2,2 GB de pesos; cabe comodamente en GPUs consumer de 6 GB o mas (RTX 3060, RTX 4060, RTX 4090).
-- En 8 bits: ~3,8 GB de pesos; recomendable en GPUs de 8 GB o superiores.
-- GPU recomendadas para entrenamiento y evaluacion completa: A100 40/80 GB, H100 80 GB (los nombres de ejecucion contienen `a100`, lo que indica que se entrenaron en A100 con FSDP).
-- Despliegue: los checkpoints estan en `safetensors` y son compatibles con vLLM, TGI y transformers; para `llama.cpp` o Ollama habria que convertir los pesos a GGUF.
-- Latencia y throughput: no disponibles; no se han publicado mediciones.
+- VRAM estimada: aproximadamente 6,2-6,8 GB solo para pesos en bfloat16 por checkpoint; sumar KV cache y activaciones, lo que situa la inferencia practica en torno a 10-14 GB segun contexto y batch.
+- Entrenamiento: las ejecuciones se etiquetan como `a100`, por lo que el entrenamiento original se realizo en NVIDIA A100 (40 o 80 GB); no se detalla el numero de GPUs ni la configuracion de FSDP.
+- GPU recomendadas para inferencia: A100 o H100 para despliegue con contexto largo o batches grandes; RTX 4090 (24 GB) o A6000 como opciones de una sola GPU para bfloat16 o cuantizacion 8 bits.
+- Cabe en GPU de consumo: si, en RTX 4090/4080 (24/16 GB) con bfloat16 y contexto moderado, y en GPUs de 8-12 GB si se cuantiza a 8 o 4 bits.
+- Opciones de despliegue: vLLM, TGI, llama.cpp, Ollama o transformers con `accelerate`, previa conversion a GGUF si se usa llama.cpp/Ollama; los pesos del repo estan en safetensors, por lo que las herramientas GGUF requieren conversion.
+- Latencia y throughput: no disponibles; no se han publicado mediciones. Como referencia, un modelo denso de ~3B en A100 suele quedar holgadamente por encima de 100 tokens/s en generacion, pero no hay datos del autor.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| `wanquan13346/mopd` | ~3.000 M (heredado) | 32.768 tokens (heredado) | Apache 2.0 | Repositorio Hugging Face, 0 descargas | Checkpoints intermedios, sin benchmarks |
-| Qwen/Qwen2.5-3B-Instruct | 3.000 M | 32.768 tokens | Apache 2.0 | Publico y estable | Base, ampliamente evaluado y cuantizado |
-| Qwen2.5-Coder-3B-Instruct | 3.000 M | 32.768 tokens | Apache 2.0 | Publico | Especializado en codigo |
-| Meta-Llama-3.2-3B-Instruct | 3.200 M | 128.000 tokens | Llama 3.2 Community | Publico | Contexto mayor, licencia restringida |
+| wanquan13346/mopd (estos checkpoints) | ~3B | No disponible | Apache 2.0 | Hugging Face (repo publico, 0 descargas) | Checkpoints intermedios de destilacion on-policy; sin benchmarks |
+| Qwen/Qwen2.5-3B-Instruct (base) | ~3B | 32 768 tokens (segun model card publica de Qwen) | Apache 2.0 | Hugging Face, ampliamente usado | Modelo final pulido con evaluaciones publicadas |
+| Qwen2.5-1.5B-Instruct | ~1,5B | 32 768 tokens | Apache 2.0 | Hugging Face | Alternativa mas ligera de la misma familia |
+| Llama-3.2-3B-Instruct | ~3B | 131 072 tokens | Llama 3.2 Community License | Hugging Face | Mismo rango de tamano; licencia con restricciones de uso |
+
+La comparacion de rendimiento cara a cara no es posible con la informacion disponible, ya que los checkpoints `mopd` no incluyen evaluaciones. El modelo base y las alternativas de la misma familia cuentan con benchmarks publicados por sus autores.
 
 ## Limitaciones y advertencias
 
-- No hay resultados de evaluacion ni descargas: no existe evidencia de que los checkpoints sean superiores o incluso comparables al modelo base.
-- Al ser un modelo de destilacion en politica con solo 30-60 pasos, puede haber perdido capacidad generalista del Qwen2.5-3B-Instruct original.
-- La model card no especifica el dataset de entrenamiento, lo que impide evaluar sesgos o contaminacion por sobreajuste a tareas del benchmark de SDAR.
-- Riesgo de alucinacion propio de un modelo de 3B, especialmente cuando se invoca a busqueda sin verificacion de resultados.
-- Uso comercial permitido por Apache 2.0, pero sin garantias de calidad para aplicaciones en produccion.
-- Idiomas y contexto no estan documentados en la model card; hay que asumir los del modelo base hasta validacion propia.
-- No hay archivo de configuracion de pipeline ni plantilla de chat publicada en la informacion disponible; el formato de conversacion puede requerir adaptacion.
+- Los checkpoints son estados intermedios («half_trained») por diseno; no hay evidencia de que superen al modelo base en capacidades generales.
+- Cero descargas y un solo «like» indican que el repositorio no ha sido validado por una comunidad; no existe informacion de problemas reportados.
+- No se han publicado benchmarks, evaluaciones de seguridad ni analisis de sesgos.
+- Riesgo de alucinacion: no se documenta; al ser checkpoints de destilacion parcial, el comportamiento del modelo base no esta garantizado.
+- No se documenta la composicion del dataset de destilacion, por lo que se desconocen posibles sesgos heredados del profesor.
+- El estado intermedio puede degradar el seguimiento de instrucciones y las capacidades multilingues del modelo base.
+- Licencia Apache 2.0: permisiva para uso comercial, pero los pesos derivan de Qwen2.5-3B-Instruct, que tambien es Apache 2.0.
+- El repositorio de 68 GB es pesado; para usar un checkpoint concreto hay que descargar solo la subcarpeta deseada (`huggingface-cli` con filtros), via https o mediante `snapshot_download` con patrones.
+- Riesgo de confusion entre checkpoints: diez subdirectorios con nombres similares (`hf_stepX`, `hf_stepY_fromZ`); conviene fijar en la configuracion del despliegue exactamente la ruta elegida y registrar version.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/wanquan13346/mopd
-- Modelo base Qwen2.5-3B-Instruct: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct
-- Repositorio oficial de Qwen2.5: https://github.com/QwenLM/Qwen2.5
+- Repositorio en Hugging Face: https://huggingface.co/wanquan13346/mopd
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion proporcionada.

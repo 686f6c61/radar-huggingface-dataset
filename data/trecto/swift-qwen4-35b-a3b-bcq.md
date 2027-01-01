@@ -2,116 +2,118 @@
 
 ## Resumen
 
-Swift-Qwen4-35B-A3B-BCQ es una cuantizacion en formato BCQ v3.0 del modelo ukisai/Swift-Qwen4-35B-A3B, un modelo MoE multimodal de la familia Qwen4. Lo publica Trecto y esta especificamente optimizado para ejecutarse en la GPU AMD BC-250 con 16 GB de memoria, mediante el runtime propio PreonStar (p36). No es un GGUF estandar: es un formato nativo BCQ que solo funciona en ese runtime.
+Swift-Qwen4-35B-A3B-BCQ es una cuantización en formato BCQ v3.0 del modelo ukisai/Swift-Qwen4-35B-A3B, un modelo de mezcla de expertos (MoE) de la familia Qwen4 afinado sobre el base Qwen/Qwen4-35B-A3B. La publica el usuario Trecto y está específicamente optimizada para ejecutarse en una GPU AMD BC-250 con 16 GB de VRAM, un hardware de gama baja para el que el modelo original no cabe. El paquete ocupa 47,4 GB en disco y deja 11,98 GiB residentes en GPU, con una ventana de contexto segura de unos 128K tokens usando cuantización Q8/Q4 y hasta unos 180K con Q4/Q4 desactivando MTP.
 
-El modelo base es un MoE con 35B de parametros totales y 3B activos por token (Qwen4-35B-A3B), afinado para reducir tokens de razonamiento y mejorar el rendimiento en tareas de herramientas y codigo agentico. La cuantizacion BCQ v3.0 ocupa 11,98 GiB residentes en GPU, permitiendo contextos seguros de entre 128K y 180K tokens en una BC-250 de 16 GB.
+El modelo es multimodal (pipeline image-text-to-text) y multilingüe, con soporte declarado para inglés, chino, portugués, español, japonés, coreano, ruso y árabe. Su relevancia actual radica en demostrar que un MoE de ~35B de parámetros totales (20.480.458.752 pesos según los metadatos del Hub) puede ejecutarse en una única tarjeta de 16 GB con un rendimiento de decodificación de 97,1–97,3 tokens por segundo sin decodificación especulativa y de 153,2–155,0 tokens por segundo activando MTP, manteniendo una divergencia KL de 0,0576 frente al modelo maestro en BF16.
 
-Es relevante porque demuestra que un MoE de 35B con vision y contexto muy largo puede ejecutarse a velocidades de 97-155 tokens por segundo en hardware de gama baja (BC-250), con una perdida de calidad medida y muy contenida (KL de 0,0576 frente al profesor BF16).
+No se trata de un GGUF estándar: el formato BCQ v3.0 solo se ejecuta en el runtime PreonStar (p36), lo que limita su despliegue a ese ecosistema.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE hibrida con GatedDeltaNet, MTP head y PLE n-gram (arquitectura Qwen4) |
-| Parametros totales | 20.480.458.752 (metadatos del Hub); el modelo base declara 35B-A3B |
-| Parametros activos | 3B (A3B, segun denominacion del modelo base) |
-| Longitud de contexto | ~128K seguros con Q8/Q4; ~180K seguros con Q4/Q4 y MTP desactivado (en BC-250 de 16 GB) |
-| Tipos de cuantizacion | BCQ v3.0 nativo (per-tensor codecs, head bucketed q8r/nf4b, PLE en Q8_0 o Q4 opcional, vision en q6r o q8r) |
-| Idiomas soportados | en, zh, pt, es, ja, ko, ru, ar, multilingue |
+| Arquitectura | Mezcla de expertos (MoE) de la familia Qwen4, con proyecciones GatedDeltaNet y cabecera MTP |
+| Parametros totales | 20.480.458.752 (según metadatos del Hub) |
+| Parametros activos | No disponible (el nombre del modelo indica A3B, pero la model card no detalla el número exacto de parámetros activos) |
+| Longitud de contexto | ~128K con cuantización Q8/Q4 y ~180K con Q4/Q4 (MTP desactivado) en BC-250 de 16 GB |
+| Tipos de cuantizacion | BCQ v3.0 (codecs por tensor; cabecera particionada en q8r y nf4b), Q8_0 para PLE (opcional, 20,27 GiB mmap en host) |
+| Idiomas soportados | Inglés, chino, portugués, español, japonés, coreano, ruso y árabe |
 | Licencia | Apache 2.0 |
-| Formato de pesos | BCQ v3.0 (safetensors por capa en `experts/`, `trunk.safetensors`, `head.safetensors`, `mtp.safetensors`, `ple/` para PLE); no es GGUF |
+| Formato de pesos | BCQ v3.0 (no GGUF), safetensors por capas en `experts/`, más `trunk.safetensors`, `head.safetensors` y `mtp.safetensors` en la raíz; visión en safetensors separado (q6r o q8r) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Swift-Qwen4-35B-A3B deriva de Qwen/Qwen4-35B-A3B, un MoE que combina atencion clasica, proyecciones GatedDeltaNet, expertos enrutados y compartidos, un head MTP (multi-token prediction) y tablas PLE n-grama alojadas en host mmap. El afinado de Swift, segun el diff de tensores documentado, modifica los shards 11-33: expertos enrutados, routers, expertos compartidos, atencion, proyecciones GatedDeltaNet y el head MTP. Los shards 1-10, `lm_head`, `embed_tokens` y las tablas PLE n-grama son identicos al modelo base. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se empleo RLHF o DPO.
+El modelo subyacente es un MoE de la familia Qwen4 con proyecciones GatedDeltaNet en la atención y una cabecera de predicción multi-token (MTP) que permite decodificación especulativa. El proceso de cuantización BCQ v3.0 divide el paquete en expertos por capa (40 ficheros `experts_00..39.safetensors`), un tronco, la cabecera de salida y las tablas PLE mmap del host. La cabecera `lm_head` está particionada en 73.005 filas calientes en q8r (que concentran el 99,5 % de la masa de evaluación) y filas frías en nf4b, con un error medio en filas frías de 0,093.
 
-La cuantizacion BCQ v3.0 aplica un esquema de codecs por tensor con grupo de escala 128, expert_scales en uint8, y un head "bucketed": 73.005 filas calientes permanecen en q8r (que cubren el 99,5 % de la masa de eval6 de Swift mas las filas necesarias para el 99,5 % de la masa en una calibracion multilingue de 20 wikipedias) y el resto se comprime a nf4b. La evaluacion contra el profesor BF16 reporta una KL global de 0,0576 y un top-1 del 93,16 % sobre tokens de asistente en el conjunto eval6 (tools, agentic_code, math, chat). La vision opcional se proporciona como mmproj en q6r (338 MiB) o q8r (444 MiB).
+Respecto al modelo base Qwen/Qwen4-35B-A3B, el ajuste Swift solo modifica las capas 11-33: expertos enrutados, routers, expertos compartidos, atención, proyecciones GatedDeltaNet y la cabecera MTP. Las capas 1-10, `lm_head`, `embed_tokens` y las tablas PLE n-gram son idénticas bit a bit a las del original, por lo que `ple/ple_ngram.bin` se comparte entre paquetes. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. La evaluación se realizó con el evaluador `bcq_eval6.py` en PyTorch sin cuantización del KV, comparando el paquete cuantizado frente al modelo maestro BF16 de Swift sobre 47.398 tokens del turno del asistente.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento conversacional multi-turno.
-- Razonamiento de tipo thinking (segun la model card de UkisAI, Swift emite menos tokens de razonamiento que el modelo base).
-- Codigo y tareas agenticas (dominios tools y agentic_code evaluados en eval6).
-- Matematicas (dominio math evaluado).
-- Vision (pipeline image-text-to-text, con mmproj BCQ-nativo opcional en q6r/q8r).
-- Soporte multilingue en al menos 8 idiomas declarados (en, zh, pt, es, ja, ko, ru, ar) mas multilingue general.
-- Decodificacion especulativa via MTP head (multi-token prediction) con hasta ~59 % de mejora sobre decode plano.
-- Formato BCQ con vision nativa y PLE n-grama en host mmap (Q8_0 opcional de 20,27 GiB).
+- Generación de texto con soporte multilingüe en inglés, chino, portugués, español, japonés, coreano, ruso y árabe.
+- Visión multimodal (image-text-to-text): acepta imágenes mediante los proyectores `mmproj-Qwen4-35B-A3B-q6r.safetensors` (338 MiB) o `mmproj-Qwen4-35B-A3B-q8r.safetensors` (444 MiB), con codificación de imagen aproximadamente 2 veces más rápida en q6r.
+- Razonamiento de múltiples pasos y uso en modo agente, con evaluación específica en dominios `tools` y `agentic_code`.
+- Capacidad matemática y de código, evaluada en los dominios `math` y `agentic_code` del conjunto eval6.
+- Decodificación especulativa mediante cabecera MTP con los parámetros `--mtp-draft 5 --mtp-margin 1.0`.
+- Modo de razonamiento con etiquetas think (el modelo base emite menos tokens de pensamiento, lo que reduce el tiempo hasta la respuesta).
+- Soporte de cuantización opcional del PLE en Q8_0 mediante mmap en el host (20,27 GiB).
 
 ## Casos de uso
 
-- Asistente conversacional multilingue: con ~128K-180K de contexto seguro en BC-250, puede gestionar conversaciones largas y contexto de documentos extensos sin perder el hilo.
-- Automatizacion de codigo agentico: el dominio agentic_code obtiene KL 0,0470 y top-1 93,00 % frente al profesor BF16, adecuado para pipelines de agentes que editan codigo y llaman herramientas.
-- Razonamiento matematico asistido: el dominio math mantiene (incluso mejora ligeramente) la perplejidad frente al BF16 (1,803 vs 1,819), util para asistentes de resolucion de problemas.
-- Generacion con tool calling en produccion ligera: dominio tools con KL 0,0274 y top-1 97,11 %, apropiado para integrar function calling en servicios con hardware modesto (BC-250).
-- Procesamiento de imagenes y texto (VQA, OCR asistido): pipeline image-text-to-text con mmproj q6r/q8r de 338-444 MiB, reutilizable una vez descargado entre modelos Qwen4 BCQ.
-- Despliegue en entornos con GPU AMD BC-250: unica combinacion practica que permite 35B MoE en 16 GB con 97-155 t/s de decode.
-- Evaluacion comparativa de cuantizaciones: util como referencia de receta BCQ v3.0 frente al pack Qwen4-35B-A3B-BCQ v2.0/v3.0.
+- Despliegue local en hardware AMD BC-250: el modelo cabe en los 16 GB de VRAM con 11,98 GiB residentes, siendo uno de los pocos MoE de ~35B que puede ejecutarse íntegramente en GPU en este hardware.
+- Atención al cliente multilingüe: con ~128K tokens de contexto seguro, el modelo puede gestionar conversaciones multi-turno extensas en ocho idiomas sin perder el hilo del historial.
+- Asistentes con visión para documentación: el soporte image-text-to-text permite procesar capturas, diagramas o documentos escaneados mediante los proyectores separados, con encodificación de imagen acelerada en q6r.
+- Generación de código en pipelines agénticos: la evaluación en `agentic_code` alcanza una perplejidad de 2,341 (frente a 2,340 en BF16), un KL de 0,0470 y un top-1 del 93,00 %, lo que indica que las capacidades de código se preservan tras la cuantización.
+- Llamadas a herramientas y function calling: el dominio `tools` registra perplejidad 1,426 frente a 1,419 en BF16, con top-1 del 97,11 % y top-5 del 99,94 %, indicando una pérdida despreciable para agentes que invocan APIs.
+- Resolución de problemas matemáticos en producción: el dominio `math` mejora ligeramente la perplejidad frente al maestro (1,803 frente a 1,819), con top-1 del 95,22 %.
+- Experimentación en investigación con runtime PreonStar: los parámetros MTP permiten duplicar el rendimiento en código (153,2–155,0 t/s frente a 97,1–97,3 t/s) para prototipar agentes en tiempo real.
+- Razonamiento en español y portugués: la evaluación KL sobre la cabecera particionada en siete idiomas es 0,0010 para español y 0,0015 para portugués, con una concordancia top-1 global del 99,13 %.
 
 ## Benchmarks y rendimiento
 
-Evaluacion modelo a modelo contra el profesor BF16 (eval6, top-4096, tokens de asistente):
+Evaluación eval6 sobre 47.398 tokens del turno del asistente, comparando el paquete BCQ frente al maestro BF16 (top-4096, evaluador PyTorch):
 
-| Dominio | Tokens | BF16 PPL | BCQ PPL | KL | Top-1 | Top-5 |
+| Dominio | Tokens | PPL BF16 | PPL BCQ | KL | Top-1 | Top-5 |
 |---|---:|---:|---:|---:|---:|---:|
 | tools | 5.389 | 1,419 | 1,426 | 0,0274 | 97,11 % | 99,94 % |
 | agentic_code | 10.013 | 2,340 | 2,341 | 0,0470 | 93,00 % | 99,71 % |
 | math | 14.916 | 1,819 | 1,803 | 0,0562 | 95,22 % | 99,91 % |
 | chat | 17.080 | 2,992 | 3,022 | 0,0747 | 90,20 % | 99,79 % |
-| Todos (tokens de asistente) | 47.398 | 2,232 | 2,234 | 0,0576 | 93,16 % | 99,83 % |
+| Todos los tokens del asistente | 47.398 | 2,232 | 2,234 | 0,0576 | 93,16 % | 99,83 % |
 
-Comparativa global del pack:
+Comparativa con el paquete base Qwen4-35B-A3B BCQ v2.0/v3.0 (misma receta, maestro propio):
 
-| Modelo | KL todos-asistente | Top-1 |
+| Modelo | KL global | Top-1 |
 |---|---:|---:|
-| Swift BCQ | 0,0576 | 93,16 % |
-| Qwen4-35B-A3B BCQ v2.0/v3.0 (misma receta, profesor propio) | 0,0671 | 92,79 % |
+| Swift BCQ (este) | 0,0576 | 93,16 % |
+| Qwen4-35B-A3B BCQ v2.0/v3.0 | 0,0671 | 92,79 % |
 
-Verificacion GPTQ: 0,1440 KLD, 87,4 % top-1 (base: 0,1525, 87,6 %). El head bucketed frente al head completo tiene KL de 0,0021 y 99,13 % de acuerdo top-1 en un conjunto multilingue de 7 idiomas (KL individual: pt 0,0015, es 0,0010, zh 0,0037, ja 0,0018, ru 0,0015, ar 0,0018, ko 0,0034). El eval6 no se repitio sobre el runtime p36 y el head bucketed no se volvio a puntuar en eval6.
+Verificación adicional del GPTQ: 0,1440 KLD y 87,4 % top-1, frente a 0,1525 y 87,6 % en el paquete base. La cabecera particionada se validó frente al mismo paquete con la cabecera completa en un conjunto multilingüe de tujuh idiomas, obteniendo un KL conjunto de 0,0021 y una concordancia top-1 del 99,13 %; desglose por idioma: portugués 0,0015, español 0,0010, chino 0,0037, japonés 0,0018, ruso 0,0015, árabe 0,0018 y coreano 0,0034.
 
-Rendimiento en BC-250 (p36-bench, contexto 2K, 128 tokens, PreonStar de9ae39):
+Rendimiento en AMD BC-250 (p36-bench, contexto 2K, 128 tokens, PreonStar de9ae39, 2026-12-12, tres repeticiones intercaladas):
 
-| Decode | Qwen4-35B-A3B-BCQ v3.0 | Swift BCQ |
+| Modo de decodificación | Qwen4-35B-A3B-BCQ v3.0 | Swift BCQ |
 |---|---:|---:|
-| MTP off | 96,8-97,6 t/s | 97,1-97,3 t/s |
-| MTP on (draft 5 / margin 1.0) | 163,3-164,0 t/s | 153,2-155,0 t/s |
+| MTP desactivado | 96,8–97,6 t/s | 97,1–97,3 t/s |
+| MTP activado (draft 5, margin 1,0) | 163,3–164,0 t/s | 153,2–155,0 t/s |
 
 ## Requisitos de hardware
 
-- VRAM residente en GPU: 11,98 GiB (BCQ v3.0, con contexto segun configuracion).
-- GPU objetivo: AMD BC-250 de 16 GB; es el hardware para el que se optimiza el pack.
-- Contexto seguro: ~128K con Q8/Q4 y ~180K con Q4/Q4 sin MTP.
-- PLE en host mmap: 20,27 GiB adicionales de RAM si se usa la variante Q8_0.
-- Vision: mmproj q6r (338 MiB, ~2x mas rapido en codificacion de imagen) o q8r (444 MiB, casi sin perdida).
-- No cabe en consumer GPU NVIDIA de 8-12 GB con el runtime p36, que solo soporta Vulkan y BCQ nativo; no es compatible con llama.cpp, vLLM, Ollama ni TGI.
-- Despliegue: PreonStar (p36), commit minimo 4882b3d+ (head bucketed) y 9c7d94e+ (PLE Q8_0); servidor HTTP mediante `p36-server --vulkan`.
-- Throughput/latencia: 97,1-97,3 t/s sin MTP y 153,2-155,0 t/s con MTP (draft 5, margin 1.0) en BC-250 con 2K de contexto; no se midio tiempo hasta respuesta con thinking.
+- VRAM en GPU: 11,98 GiB residentes en el dispositivo, según la model card.
+- GPU objetivo: AMD BC-250 con 16 GB, única tarjeta mencionada y para la que está optimizado.
+- Cabe en GPU de consumo de 16 GB de AMD; no hay datos sobre ejecución en RTX 4090 u otras GPU de NVIDIA ni sobre CUDA.
+- Opciones de despliegue: exclusivamente el runtime PreonStar (p36-server) con soporte Vulkan, en commits 4882b3d como mínimo para cabecera particionada y 9c7d94e para PLE en Q8_0. No es compatible con vLLM, llama.cpp ni Ollama, ya que el formato BCQ no es GGUF.
+- Rendimiento: 97,1–97,3 t/s con MTP desactivado y 153,2–155,0 t/s con MTP activado (draft 5, margin 1,0) en 2K de contexto; el MTP proporciona aproximadamente un 59 % de aceleración adicional.
+- La decodificación PLE en Q8_0 ocupa 20,27 GiB en memoria del host vía mmap.
+- No hay datos de latencia hasta la primera ficha (time-to-first-token) ni de throughput con contextos más largos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (KL / decode) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Formato | Contexto | Runtime | Licencia |
 |---|---|---|---|---|---|
-| Swift-Qwen4-35B-A3B-BCQ (este) | 35B-A3B (20,48B en metadatos) | ~128K-180K segun config | KL 0,0576 vs BF16; 97-155 t/s en BC-250 | Apache 2.0 | HF, solo PreonStar/BCQ |
-| Qwen4-35B-A3B-BCQ v2.0/v3.0 | 35B-A3B | similar | KL 0,0671; 96,8-164,0 t/s en BC-250 | Apache 2.0 | HF, solo PreonStar/BCQ |
-| ukisai/Swift-Qwen4-35B-A3B (BF16) | 35B-A3B | no disponible | profesor de referencia | no disponible | HF (base) |
-| Qwen/Qwen4-35B-A3B | 35B-A3B | no disponible | no disponible | no disponible | HF (original) |
+| Swift-Qwen4-35B-A3B-BCQ | 20.480.458.752 totales, MoE | BCQ v3.0 | ~128K–180K en 16 GB | Solo PreonStar (p36) | Apache 2.0 |
+| Qwen4-35B-A3B BCQ v2.0/v3.0 | MoE, no disponible | BCQ | no disponible | PreonStar (p36) | Apache 2.0 |
+| Qwen/Qwen4-35B-A3B | MoE, no disponible | safetensors / GGUF | no disponible | Varios | Apache 2.0 |
+| ukisai/Swift-Qwen4-35B-A3B (modelo base) | MoE, no disponible | safetensors BF16 | no disponible | Varios | Apache 2.0 |
+
+En la misma categoría de cuantización para BC-250, el paquete base Qwen4-35B-A3B BCQ v3.0 rinde a 96,8–97,6 t/s sin MTP y a 163,3–164,0 t/s con MTP, mientras que Swift BCQ obtiene 97,1–97,3 t/s y 153,2–155,0 t/s respectivamente; la pérdida de velocidad con MTP se compensa porque el modelo ajustado emite menos tokens de razonamiento. Frente al maestro BF16 de Swift, la cuantización BCQ mantiene una divergencia KL global de 0,0576 y un top-1 del 93,16 %. Frente a GGUF, BCQ no es interoperable: solo se ejecuta en PreonStar.
 
 ## Limitaciones y advertencias
 
-- Formato propietario BCQ v3.0: solo funciona en PreonStar (p36); no es convertible a GGUF ni ejecutable en llama.cpp, vLLM u Ollama segun la informacion disponible.
-- Hardware objetivo restringido: la BC-250 de 16 GB; en otras GPU puede no caber o no estar soportado (Vulkan).
-- El eval6 se realizo en evaluador Torch sin KV cuantizado y no se repitio en PreonStar; el head bucketed solo se valido en un conjunto multilingue de 7 idiomas, no en eval6 completo.
-- No se han publicado datos de sesgos, tasas de alucinacion, MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible.
-- Al ser una cuantizacion de un modelo afinado, los errores de cuantizacion se acumulan sobre los del modelo base; la KL de 0,0576 implica perdida no nula.
-- La licencia Apache 2.0 aplica al pack, pero la licencia y restricciones del modelo base ukisai/Swift-Qwen4-35B-A3B no estan confirmadas en la informacion disponible y deben revisarse antes de uso comercial.
-- El paquete de vision es opcional y requiere compilacion de PreonStar con soporte BCQ vision; los mmproj son identicos entre modelos Qwen4 BCQ y deben descargarse por separado.
-- El PLE Q8_0 exige 20,27 GiB de RAM en host mmap, lo que puede superar el presupuesto de memoria de sistemas con poca RAM.
-- La decodificacion con MTP reduce algo la velocidad frente al pack base (153-155 vs 163-164 t/s) porque el cuerpo afinado acierta con menor frecuencia los tokens del draft.
-- No se dispone de datos de latencia hasta primer token ni de comportamiento con entradas muy largas en produccion.
+- El formato BCQ v3.0 no es GGUF: no funciona con llama.cpp, Ollama, vLLM ni TGI. Está atado al runtime PreonStar y a una versión mínima de commit, lo que limita la portabilidad.
+- La evaluación eval6 se realizó en PyTorch antes de particionar la cabecera y no se repitió en el runtime p36; la cabecera particionada no se reevaluó en eval6, aunque sí en un conjunto multilingüe de siete idiomas.
+- La ejecución en hardware NVIDIA no está documentada; no hay pruebas de que el modelo funcione en GPU CUDA con el runtime actual.
+- El contexto seguro depende de la cuantización del KV cache: ~128K con Q8/Q4 y ~180K con Q4/Q4, y este último requiere desactivar MTP.
+- Los parámetros activos de la arquitectura MoE no se detallan en la card, por lo que el coste computacional efectivo por token no es verificable a partir de la información disponible.
+- El modelo hereda los sesgos del base Qwen4 y del ajuste Swift, sin datos de auditoría de sesgos en la información proporcionada.
+- Riesgo de alucinación propio de los LLM; no se ofrecen datos específicos de verificación de hechos.
+- La licencia Apache 2.0 permite uso comercial, pero el runtime PreonStar y el hardware objetivo limitan los escenarios de producción realistas.
+- El soporte de visión requiere descargar por separado los proyectores (338 o 444 MiB) y una compilación de PreonStar con soporte BCQ de visión; el proyecto GGUF mmproj sigue funcionando como alternativa.
+- La tabla de PLE en Q8_0 ocupa 20,27 GiB en memoria host vía mmap, lo que puede ser problemático en sistemas con poca RAM.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Trecto/Swift-Qwen4-35B-A3B-BCQ
+- Repositorio en Hugging Face: https://huggingface.co/Trecto/Swift-Qwen4-35B-A3B-BCQ
 - Modelo base: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
-- Runtime PreonStar: https://github.com/Trecto34/PreonStar
-- Datos de evaluacion y benchmark: incluidos en la model card del repositorio anterior (eval6, GPTQ, calibracion multilingue, p36-bench).
+- Modelo original de Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Runtime PreonStar (p36): https://github.com/Trecto34/PreonStar
+- Banner BCQ: ./banner.svg (referenciado en la model card del repositorio)

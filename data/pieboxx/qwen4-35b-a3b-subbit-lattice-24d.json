@@ -43,8 +43,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Elouderb/Qwen4-35B-A3B-SubBit-Lattice-24D",
+  "renamed_at": "2027-01-01T05:38:03.120Z",
   "benchmarks": [],
   "sources": []
 }

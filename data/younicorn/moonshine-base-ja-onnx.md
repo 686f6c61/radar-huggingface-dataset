@@ -2,105 +2,99 @@
 
 ## Resumen
 
-`Younicorn/moonshine-base-ja-ONNX` es la exportación a formato ONNX del modelo de reconocimiento automático del habla (ASR) `UsefulSensors/moonshine-base-ja`, una variante en japonés de la familia Moonshine. El repositorio agrupa en un único paquete todas las precisiones de cuantización del modelo base (fp32, fp16, q8f16, int16, q8, yd-q4mf16, q4f16 y q4), de modo que cualquier runtime compatible con ONNX Runtime puede cargar los grafos directamente desde Python, C++, C#, WebGPU o WASM.
+`Younicorn/moonshine-base-ja-ONNX` es un paquete de grafos ONNX del modelo de reconocimiento automático del habla `UsefulSensors/moonshine-base-ja`, una variante en japonés de la familia Moonshine (arquitectura encoder-decoder de tipo transformer para ASR). Lo publica el usuario Younicorn y reúne en un único repositorio todas las precisiones disponibles del modelo base, una por componente, con el objetivo de facilitar su despliegue en cualquier entorno que use ONNX Runtime: Python, C++, C#, navegador (WASM/WebGPU) o aceleradores como NPU.
 
-El interés práctico de esta ficha reside en que el modelo está orientado a inferencia en el borde y en navegador: los grafos cuantizados ocupan entre 60 MB y 98 MB, frente a los 247 MB del grafo fp32 de referencia, con fidelidad medida frente a float32 de entre 0,856 y 1,000 según la precisión. El autor publica además mediciones de velocidad y memoria sobre una RTX 4070 Ti (12 GB) e un Intel i7-8700K con ONNX Runtime 1.29, lo que permite estimar requisitos de despliegue con datos reales y no teóricos.
+El valor diferencial no está en el modelo en sí, sino en la colección de cuantizaciones: incluye desde el grafo `fp32` de referencia (247 MB) hasta variantes de 4 bits (60 MB en `q4f16`), pasando por `fp16`, `q8f16`, `int16`, `q8` y una cuantización dinámica propia denominada `yd-q4mf16` (media de 4,85 bits). El autor reporta métricas de fidelidad (similitud coseno frente a `fp32`), velocidad y memoria medida en una RTX 4070 Ti y un Intel i7-8700K, lo que permite elegir la precisión adecuada según el hardware objetivo.
 
-La relevancia actual del repositorio es la de servir como distribución lista para producción de un ASR japonés pequeño y cuantizado, con soporte explícito de WebGPU y WASM, y con la advertencia de que las capas de 8 bits requieren `onnxruntime-web` 1.30 o superior en el navegador.
+Es relevante ahora porque el modelo base Moonshine está orientado a ASR eficiente en dispositivos, y este repositorio elimina la fricción de conversión a ONNX, ofreciendo variantes listas para WebGPU (con onnxruntime-web 1.30 o superior) y WASM. El pipeline es `automatic-speech-recognition`, la licencia es `other` (la del modelo base, `base-model-licence`) y el repositorio ocupa 3,3 GB en total.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Moonshine de tipo encoder-decoder para ASR; detalles de capas y atención no disponibles en la información proporcionada) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE según la información disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | fp32, fp16, q8f16, int16 (A16W8), q8 (int8 dinámico), yd-q4mf16 (4,85 bits de media), q4f16, q4 |
-| Idiomas soportados | japonés (variante `-ja` del modelo base); lista oficial de idiomas no disponible |
-| Licencia | other — `base-model-licence`, heredada de `UsefulSensors/moonshine-base-ja` |
-| Formato de pesos | ONNX con pesos externos (`*.onnx_data`) |
-| Tamaño del repositorio | 2,9 GB |
-| Pipeline | automatic-speech-recognition |
-| Librería | onnx |
-| Modelo base | UsefulSensors/moonshine-base-ja |
-| Descargas / likes | 76 descargas, 0 likes |
-| Fecha de creación / actualización | 2026-12-12 / 2026-12-15 |
+| Arquitectura | Encoder-decoder transformer para reconocimiento automático del habla (familia Moonshine); grafos ONNX por componente |
+| Parametros totales | No disponible (el modelo base es `moonshine-base`; el número exacto de parámetros no se indica en la información proporcionada) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | `fp32`, `fp16`, `q8f16`, `int16` (A16W8), `q8` (int8 dinámico), `yd-q4mf16` (4,85 bits medios, cómputo fp16), `q4f16`, `q4` |
+| Idiomas soportados | No disponible (el sufijo `-ja` indica japonés en el modelo base) |
+| Licencia | other (`base-model-licence`, la del modelo base `UsefulSensors/moonshine-base-ja`) |
+| Formato de pesos | ONNX con pesos externos (`*.onnx_data`); nombres `onnx/{component}_{precision}.onnx` |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no describe la arquitectura interna del modelo base más allá de su pertenencia a la familia Moonshine y su tarea de reconocimiento automático del habla. Tampoco se detallan el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO. Lo que sí está documentado es la estructura de la exportación ONNX: cada componente del modelo se publica como `onnx/{component}_{precision}.onnx` acompañado de sus pesos externos `*.onnx_data`, y existe un grafo float32 de referencia a partir del cual se construyen las demás precisiones.
+El modelo base `UsefulSensors/moonshine-base-ja` sigue la arquitectura Moonshine: un encoder-decoder de tipo transformer diseñado específicamente para reconocimiento automático del habla, con el objetivo de reducir el coste computacional frente a encoders de audio pesados. El repositorio ONNX descompone el pipeline en componentes (encoder, decoder y `decoder_with_past_model` para decodificación incremental con caché), cada uno con sus precisiones correspondientes. No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO.
 
-Las precisiones publicadas y su definición técnica son: `fp32` (pesos y cómputo en float32), `fp16` (pesos y cómputo en float16), `q8f16` (pesos de 8 bits con cómputo en float16), `int16` (activaciones int16 y pesos int8, esquema A16W8), `q8` (int8 dinámico en pesos y activaciones), `yd-q4mf16` (Youni Dynamic, 4,85 bits de media con cómputo en float16), `q4f16` (pesos de 4 bits con cómputo en float16) y `q4` (pesos de 4 bits con cómputo en float32). El autor indica que las variantes que perdían calidad o no aportaban ganancia fueron eliminadas y no aparecen listadas. Una restricción concreta de la exportación: `int16` no incluye `decoder_with_past_model`, por lo que debe tomarse el de `fp16`.
+La innovación técnica destacable de este repositorio es la variedad de esquemas de cuantización y sus métricas de fidelidad medidas por el autor: `fp16` y `q8f16` alcanzan similitud coseno de 1,000 y 0,999; `int16` y `q8` bajan a 0,999 y 0,990; `yd-q4mf16` se sitúa en 0,971; y las cuantizaciones puramente de 4 bits caen a 0,876 (`q4f16`) y 0,856 (`q4`). También se documenta que la variante `int16` no incluye `decoder_with_past_model`, por lo que debe usarse el de `fp16` en su lugar.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en japonés, con pipeline `automatic-speech-recognition`.
-- Inferencia en múltiples precisiones seleccionables según el compromiso calidad/velocidad/memoria deseado.
-- Ejecución en GPU (CUDA), CPU, WebGPU y WASM mediante ONNX Runtime.
-- Carga directa desde Python, C++, C# y transformers.js.
-- Ejecución en navegador con `onnxruntime-web` 1.30 o superior para WebGPU; WASM funciona desde cualquiera de las dos importaciones.
-- Soporte de aceleración en NPU y WebNN en la precisión `int16`.
-- No se documentan en la información disponible capacidades de tool calling, agentes, razonamiento multi-paso, visión, audio generativo ni modo de pensamiento.
+- Reconocimiento automático del habla (ASR): transcripción de audio a texto mediante el pipeline `automatic-speech-recognition`.
+- Decodificación incremental con caché mediante el componente `decoder_with_past_model`.
+- Ejecución multiplataforma a través de ONNX Runtime: Python, C++, C#, transformers.js, WASM y WebGPU.
+- Soporte de WebGPU en navegador con `onnxruntime-web` 1.30 o superior (la importación simple de `onnxruntime-web` usa un proveedor WebGPU antiguo donde fallan capas de 8 bits y algunos grafos `fp16`).
+- Soporte de WASM en navegador y entornos sin GPU.
+- Aceleración en NPU en la variante `int16` (A16W8).
+- No se documentan capacidades de visión, audio clasificación, tool calling ni agentes en la información proporcionada.
 
 ## Casos de uso
 
-- Transcripción de audio en el navegador: con los grafos `q8f16` (82 MB) o `q4f16` (60 MB) y `onnxruntime-web/webgpu` 1.30+, se puede transcribir voz japonesa en cliente sin enviar el audio a un servidor, lo que reduce latencia y coste de infraestructura.
-- Subtitulado y actas de reuniones en japonés: el modelo base está especializado en japonés, por lo que encaja en pipelines de transcripción de reuniones o clases con audio de un solo idioma, usando `fp16` o `q8f16` en GPU para mayor fidelidad.
-- Asistentes de voz embebidos en dispositivos: la precisión `int16` (115 MB, A16W8) está pensada para NPU, WebNN y CPU, lo que permite integrar ASR en hardware de bajo consumo sin GPU dedicada.
-- Procesamiento por lotes en CPU: con `q8` (63 MB, 4,0 runs/s) o `q4` (98 MB, 10,1 runs/s) se puede transcribir audio en servidores sin GPU, aceptando una fidelidad frente a float32 de 0,895 y 0,856 respectivamente.
-- Aplicaciones de escritorio en C# o C++: al publicarse como grafos ONNX con pesos externos, cualquier programa ONNX Runtime en esos lenguajes carga los modelos directamente, sin dependencias de Python.
-- Evaluación y validación de cuantizaciones: el repositorio incluye el grafo `fp32` de referencia junto a todas las variantes, lo que permite medir fidelidad (cosine similarity) y decidir la precisión óptima para un despliegue concreto.
-- Prototipado rápido con transformers.js: la disponibilidad de grafos WASM permite probar el reconocedor en una aplicación web antes de decidir el despliegue definitivo.
+- Transcripción en navegador sin servidor: cargando los grafos `q8f16` o `yd-q4mf16` con `onnxruntime-web` y el proveedor WebGPU, se puede transcribir audio de un usuario directamente en el cliente, con fidelidad de 0,999 y 0,971 respectivamente y tamaños de 82 MB y 106 MB.
+- Aplicaciones de escritorio multiplataforma en C# o C++: el formato ONNX permite integrar la transcripción en apps nativas con el runtime ya existente, evitando dependencias de frameworks de Python.
+- Despliegue en dispositivos de borde con NPU: la variante `int16` (A16W8, 74 MB, fidelidad 0,999) está pensada para aceleradores NPU y WebNN, adecuada para dispositivos con restricciones de memoria.
+- Entornos con CPU limitada y WASM: `q8` (66 MB, 293 MB de memoria, 7,6 runs/s) y `q4` (98 MB, 262 MB de memoria, 7,8 runs/s) permiten ejecución en CPU sin GPU con un consumo de memoria reducido.
+- Servicio de transcripción con GPU de gama media: en una RTX 4070 Ti, `fp32` alcanza 35,0 runs/s y `fp16` 32,3 runs/s con 627 MB y 453 MB de memoria respectivamente, suficiente para colas de transcripción por lotes ligeros.
+- Integración en pipelines de audio en producción con requisitos de fidelidad estrictos: usando `fp16` o `q8f16` se mantiene una fidelidad de 1,000 y 0,999 frente al grafo de referencia, con la mitad o un tercio del tamaño.
+- Prototipado en entornos JS: transformers.js carga los ONNX directamente, lo que permite validar el ASR en aplicaciones web sin infraestructura de servidor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks académicos (WER, MMLU, etc.) en la información disponible. El autor sí publica mediciones de fidelidad, velocidad y memoria de cada precisión, tomadas en una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29. La fidelidad es la similitud coseno de las salidas frente al grafo float32 sobre entradas reales (1 = idéntico); la memoria es la del proceso en carga ligera; una ejecución ("run") es una llamada de todos los componentes sobre entradas grabadas.
+El autor reporta métricas de fidelidad (similitud coseno frente al grafo `fp32`) medidas en una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29. Un "run" es una llamada de todos los componentes con entradas grabadas.
 
-| Precision | Tamaño | Ejecuta en | Fidelidad vs fp32 | Velocidad | Memoria |
+| Precision | Tamano | Plataforma | Fidelidad (vs fp32) | Velocidad | Memoria |
 |---|---|---|---|---|---|
-| fp32 | 247 MB | GPU, CPU, WebGPU, WASM | referencia | 35,0 runs/s (GPU) | 627 MB |
-| fp16 | 124 MB | GPU, CPU, WebGPU, WASM | 1,000 | 32,3 runs/s (GPU) | 453 MB |
-| q8f16 | 82 MB | GPU, CPU, WebGPU, WASM | 0,999 | 26,0 runs/s (GPU) | 401 MB |
-| int16 | 115 MB | NPU, CPU, WebNN, WASM | 0,999 | no disponible | no disponible |
-| q8 | 63 MB | CPU, WASM | 0,895 | 4,0 runs/s | 122 MB |
-| yd-q4mf16 | 106 MB | GPU, CPU, WebGPU, WASM | 0,971 | 30,8 runs/s (GPU) | 363 MB |
-| q4f16 | 60 MB | GPU, CPU, WebGPU, WASM | 0,876 | 31,1 runs/s (GPU) | 373 MB |
-| q4 | 98 MB | CPU, WASM | 0,856 | 10,1 runs/s | 152 MB |
+| `fp32` | 247 MB | GPU, CPU, WebGPU, WASM | referencia | 35,0 runs/s (GPU) | 627 MB |
+| `fp16` | 124 MB | GPU, CPU, WebGPU, WASM | 1,000 | 32,3 runs/s (GPU) | 453 MB |
+| `q8f16` | 82 MB | GPU, CPU, WebGPU, WASM | 0,999 | 26,0 runs/s (GPU) | 401 MB |
+| `int16` | 74 MB | NPU, CPU, WebNN, WASM | 0,999 | no disponible | no disponible |
+| `q8` | 66 MB | CPU, WASM | 0,990 | 7,6 runs/s | 293 MB |
+| `yd-q4mf16` | 106 MB | GPU, CPU, WebGPU, WASM | 0,971 | 30,8 runs/s (GPU) | 363 MB |
+| `q4f16` | 60 MB | GPU, CPU, WebGPU, WASM | 0,876 | 18,9 runs/s (GPU) | 435 MB |
+| `q4` | 98 MB | CPU, WASM | 0,856 | 7,8 runs/s | 262 MB |
+
+No se han publicado resultados de benchmarks estándar (WER, MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no se publica VRAM específica, pero sí memoria total del proceso en carga ligera, que va de 122 MB (`q8`) a 627 MB (`fp32`).
-- GPU recomendadas: el autor midió con una NVIDIA RTX 4070 Ti (12 GB) usando CUDA; cualquier GPU compatible con ONNX Runtime CUDA debería servir dado el reducido tamaño de los grafos.
-- Cabe en GPU de consumo: sí, con amplio margen; incluso el grafo `fp32` de 247 MB y 627 MB de proceso es holgado para tarjetas de gama media.
-- CPU: las precisiones `q8` (4,0 runs/s) y `q4` (10,1 runs/s) están pensadas para CPU y WASM; `int16` apunta a NPU, CPU y WebNN.
-- Opciones de despliegue: ONNX Runtime en Python, C++, C# y transformers.js; en navegador, `onnxruntime-web` 1.30+ con `executionProviders: ["webgpu"]` para WebGPU, o WASM.
-- Latencia y throughput estimados: según la tabla del autor, entre 26,0 y 35,0 runs/s en GPU para las precisiones con cómputo float16/float32, y entre 4,0 y 10,1 runs/s en CPU para `q8` y `q4`.
-- Advertencia de memoria: un lote mayor o el pool de memoria por defecto de ONNX Runtime consumen más memoria que la cifra indicada.
+- VRAM/memoria para inferencia: según la tabla del autor, el consumo de proceso va de 262 MB (`q4`) a 627 MB (`fp32`), medido en carga ligera; lotes mayores o el pool de memoria por defecto de ONNX Runtime incrementan el consumo.
+- GPU recomendadas: cualquiera compatible con CUDA para las variantes GPU; las mediciones se hicieron en una NVIDIA RTX 4070 Ti (12 GB).
+- Cabe en GPU consumer: sí, todas las variantes ocupan menos de 1 GB de memoria y funcionan en tarjetas de gama media como la RTX 4070 Ti citada.
+- Opciones de despliegue: ONNX Runtime (Python, C++, C#), transformers.js, onnxruntime-web con proveedor WebGPU (1.30 o superior), WASM, WebNN y NPU (variante `int16`).
+- Latencia y throughput estimados: 35,0 runs/s (`fp32` GPU), 32,3 (`fp16` GPU), 30,8 (`yd-q4mf16` GPU), 26,0 (`q8f16` GPU), 18,9 (`q4f16` GPU), 7,8 (`q4` CPU) y 7,6 (`q8` CPU); no hay datos para `int16`.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos alternativos en la información proporcionada, por lo que la comparativa cuantitativa no está disponible. Como referencia estructural, el propio repositorio permite comparar entre sí las ocho precisiones del mismo modelo (ver la tabla de benchmarks), que es la comparación directamente documentada por el autor.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Fidelidad/rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| moonshine-base-ja-ONNX (este) | no disponible | no disponible | fidelidad 0,856–1,000 vs fp32; 4,0–35,0 runs/s | other (base-model-licence) | Hugging Face, ONNX |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
+| `Younicorn/moonshine-base-ja-ONNX` | No disponible | No disponible | Fidelidad vs fp32 de 0,856 a 1,000; hasta 35,0 runs/s en GPU | other (`base-model-licence`) | Hugging Face, 88 descargas |
+| `UsefulSensors/moonshine-base-ja` | No disponible | No disponible | Modelo base de referencia | other (`base-model-licence`) | Hugging Face (modelo base) |
+| Otras variantes ONNX de Moonshine | No disponible | No disponible | No disponible | No disponible | No disponibles en la información |
+
+No se dispone de datos de modelos comparables adicionales en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan en la información disponible.
-- Riesgo de alucinación: no se documenta para este modelo; como todo ASR, puede producir transcripciones plausibles pero incorrectas en audio ruidoso o con acentos no representados en el entrenamiento.
-- Limitaciones de contexto o idioma: el modelo es una variante japonesa (`-ja`); no se documenta soporte multilingüe. La longitud de contexto de audio no está disponible.
-- Restricciones de licencia: la licencia es `other` con nombre `base-model-licence`, heredada de `UsefulSensors/moonshine-base-ja`; las condiciones concretas de uso comercial deben consultarse en el enlace de licencia del modelo base, no están detalladas aquí.
-- Caveat de producción en navegador: con la importación simple `onnxruntime-web` (proveedor WebGPU antiguo), las capas de 8 bits (`q8f16`, `yd-q4mf16`) no cargan y algunos grafos `fp16` dan salidas incorrectas; es obligatorio importar `onnxruntime-web/webgpu` 1.30 o superior para WebGPU.
-- Caveat de exportación: la precisión `int16` no incluye `decoder_with_past_model`; debe tomarse el de `fp16`.
-- Caveat de memoria: las cifras de memoria corresponden a carga ligera; lotes mayores o el pool por defecto de ONNX Runtime incrementan el consumo.
-- Precisión reducida: `q4f16` (0,876) y `q4` (0,856) degradan notablemente la fidelidad frente a float32; para producción con requisitos de exactitud conviene `q8f16` (0,999) o `yd-q4mf16` (0,971).
-- Repositorio con muy poca tracción (76 descargas, 0 likes) y sin documentación de evaluación de calidad ASR (WER) publicada.
+- Licencia `other` con nombre `base-model-licence`: las condiciones de uso comercial dependen de la licencia del modelo base `UsefulSensors/moonshine-base-ja`, que debe revisarse antes de usarlo en producción.
+- El sufijo `-ja` indica que el modelo base está orientado al japonés; no se documentan idiomas soportados ni cobertura multilingüe.
+- Las cuantizaciones de 4 bits pierden fidelidad de forma notable: `q4f16` (0,876) y `q4` (0,856) pueden degradar la calidad de la transcripción frente a `fp32`.
+- La variante `int16` no incluye `decoder_with_past_model`: debe tomarse el de `fp16`, lo que introduce una dependencia entre precisiones.
+- En navegador, la importación simple de `onnxruntime-web` usa un proveedor WebGPU antiguo: con él no cargan las capas de 8 bits (`q8f16`, `yd-q4mf16`) y algunos grafos `fp16` dan salidas incorrectas; es necesario `onnxruntime-web` 1.30 o superior.
+- La memoria reportada corresponde a carga ligera; lotes grandes o el pool por defecto de ONNX Runtime aumentan el consumo.
+- No se han publicado métricas de calidad ASR (WER/CER) en la información disponible; la fidelidad coseno mide similitud con el grafo `fp32`, no precisión de transcripción.
+- El repositorio ocupa 3,3 GB en total por contener todas las precisiones; conviene descargar solo los componentes y precisión necesarios.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Younicorn/moonshine-base-ja-ONNX
+- Hugging Face: https://huggingface.co/Younicorn/moonshine-base-ja-ONNX
 - Modelo base: https://huggingface.co/UsefulSensors/moonshine-base-ja
-- Licencia (enlace indicado en la model card): https://huggingface.co/UsefulSensors/moonshine-base-ja
+- Licencia (enlace al modelo base): https://huggingface.co/UsefulSensors/moonshine-base-ja

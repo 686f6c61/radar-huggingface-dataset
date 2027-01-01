@@ -2,104 +2,98 @@
 
 ## Resumen
 
-`act-hil1-omx-red-blocks-in-the-cup` es una política de imitación robótica basada en ACT (Action Chunking with Transformers), publicada por el usuario masato-ka en Hugging Face Hub dentro del ecosistema LeRobot. El modelo aprende a partir de datos de teleoperación y predice fragmentos cortos de acciones (action chunks) en lugar de pasos individuales, lo que reduce el error de acumulación en tareas de manipulación de precisión. Está entrenado específicamente para la tarea "Put the red blocks in the cup" sobre un robot `omx_follower` con una única cámara cenital.
+`masato-ka/act-hil1-omx-red-blocks-in-the-cup` es una política de imitación (imitation learning) para robótica basada en ACT (Action Chunking with Transformers), publicada por el usuario masato-ka en Hugging Face bajo la librería LeRobot. El modelo resuelve una tarea concreta de manipulación: introducir bloques rojos en un vaso ("Put the red blocks in the cup."), aprendiendo de datos de teleoperación en lugar de programación explícita o refuerzo.
 
-La relevancia de esta ficha es acotada: se trata de un checkpoint de investigación de nicho, con 51,7 millones de parámetros y un repositorio de 0,2 GB, entrenado sobre un dataset pequeño de 34 episodios y 22.046 fotogramas a 30 FPS. No es un modelo de lenguaje ni un modelo multimodal generalista, sino un policy de robótica que consume observaciones de estado (vector de 6 dimensiones) e imagen RGB de 480x640 y produce un vector de acción de 6 dimensiones. Su interés radica en ser un ejemplo reproducible del flujo de trabajo LeRobot para imitation learning en robots de bajo coste.
+El modelo cuenta con 51.668.614 parámetros y ocupa 0,4 GB en el repositorio. Consume el estado del robot (`observation.state`, vector de dimensión 6) y una imagen cenital (`observation.images.overhead`, 3x480x640) para producir un vector de acción de dimensión 6, con acciones agrupadas en chunks para mejorar la estabilidad de la política. Está entrenado sobre 85 episodios y 29.395 frames a 30 FPS del dataset `masato-ka/omx-red-blocks-in-the-cup-hil1`.
 
-No se han publicado resultados de evaluación en robot real ni métricas de éxito, y la licencia no está especificada, lo que condiciona su uso en producción.
+Es relevante ahora porque ejemplifica el flujo actual de robótica open source: entrenamiento de políticas de imitación reproducibles con LeRobot, exportación a safetensors y despliegue directo con `lerobot-rollout` sobre un robot físico concreto (`omx_follower`), lo que permite replicar y comparar experimentos sin infraestructura propietaria.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ACT (Action Chunking with Transformers), transformer con encoder visual y decoder de acciones |
+| Arquitectura | ACT (Action Chunking with Transformers), transformer con decodificador de chunks de acción |
 | Parametros totales | 51.668.614 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica; política de imitación por chunk de acciones) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan cuantizaciones) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje; ventana de observación definida por la política ACT) |
+| Tipos de cuantizacion | no disponible (pesos safetensors en precisión de entrenamiento) |
+| Idiomas soportados | no disponible (modelo robótico, no de lenguaje) |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
-| Entrada: `observation.state` | STATE, shape (6,) |
-| Entrada: `observation.images.overhead` | VISUAL, shape (3, 480, 640) |
-| Salida: `action` | ACTION, shape (6,) |
-| Robot objetivo | `omx_follower` |
-| Camaras | `overhead` |
-| Libreria | lerobot |
-| Version de LeRobot | 0.7.2 |
-| Tamano del repositorio | 0,2 GB |
 
 ## Arquitectura y entrenamiento
 
-ACT (Action Chunking with Transformers) es un método de imitation learning presentado en el paper arXiv:2304.13705. La política combina un backbone transformer con un encoder visual que procesa la imagen cenital de 480x640 y un decoder que genera un chunk de acciones de forma autorregresiva, condicionado por el estado proprioceptivo del robot (vector de 6 dimensiones). Al predecir varios pasos de acción de una vez, el modelo mitiga el problema de compounding error típico de las políticas que predicen un único paso por inferencia.
+ACT (Action Chunking with Transformers) es un método de imitation learning que predice trozos cortos de acción (action chunks) en lugar de pasos individuales, lo que reduce el error de compounding en tareas de manipulación. El modelo combina un encoder visual para la imagen cenital (3x480x640) y una representación del estado proprioceptivo del robot (vector de 6 dimensiones), y un decoder tipo transformer que genera el chunk de acciones de 6 dimensiones. En este caso la política está asociada al robot `omx_follower` y a una única cámara `overhead`.
 
-El entrenamiento se realizó con LeRobot 0.7.2 sobre el dataset `masato-ka/act-omx-red-blocks-in-the-cup-hil1`, compuesto por 34 episodios, 22.046 fotogramas a 30 FPS y la tarea única "Put the red blocks in the cup". La configuración documentada es de 20.000 pasos de entrenamiento, batch size 8, optimizador AdamW, learning rate 1e-5 y semilla 1000. No se documenta el número total de tokens ni composición de dataset más allá de esas cifras, ni si hubo etapas de RLHF o DPO (no aplica en imitation learning). No se describe ninguna innovación técnica adicional más allá del propio mecanismo de action chunking de ACT.
+El entrenamiento se realizó con LeRobot 0.7.2 sobre el dataset `masato-ka/omx-red-blocks-in-the-cup-hil1`: 85 episodios, 29.395 frames a 30 FPS (aproximadamente 16 minutos de datos), para la tarea "Put the red blocks in the cup.". La configuración fue de 20.000 pasos, batch size 8, optimizador AdamW, learning rate 1e-05 y semilla 1000. No se indica en la información disponible si hubo aumento de datos, RLHF/DPO u otras técnicas de refinamiento; en imitación supervisada estas técnicas no son habituales.
 
 ## Capacidades
 
-- Generación de comandos de acción de 6 grados de libertad para el robot `omx_follower` a partir de observaciones visuales y de estado.
-- Predicción de chunks de acciones (varios pasos por inferencia), lo que reduce la acumulación de error frente a políticas paso a paso.
-- Percepción visual monocular mediante una cámara cenital (`overhead`) a resolución 480x640.
-- Ejecución de una única tarea de manipulación: introducir bloques rojos en una taza.
-- Integración nativa con el ecosistema LeRobot (`lerobot-rollout`, `lerobot-train`).
-- No soporta tool calling, function calling, agentes multi-paso, razonamiento simbólico ni capacidades multilingües: no es un modelo de lenguaje.
-- No dispone de modo de razonamiento explícito ni etiquetas think.
+- Generación de comandos de acción para robótica de manipulación: salida de vector de acción de dimensión 6 a partir de observaciones.
+- Percepción visual monocular mediante cámara cenital (`observation.images.overhead`, 3x480x640).
+- Integración de estado proprioceptivo del robot (`observation.state`, 6 dimensiones).
+- Predicción en chunks de acciones, orientada a control estable a 30 FPS.
+- Ejecución de la tarea específica "Put the red blocks in the cup." sobre el robot `omx_follower`.
+- Compatibilidad con el ecosistema LeRobot para entrenamiento, rollout y evaluación.
+- No dispone de capacidades de lenguaje, tool calling, razonamiento multi-paso simbólico, visión generalista ni audio.
 
 ## Casos de uso
 
-- Reproducción de la tarea de picking y placing en laboratorio: el policy se despliega con `lerobot-rollout` sobre un `omx_follower` y una cámara cenital para ejecutar "Put the red blocks in the cup" durante episodios de 60 segundos, sirviendo como línea base reproducible para experimentos de imitation learning.
-- Punto de partida para fine-tuning en tareas similares: al estar entrenado con LeRobot 0.7.2 y documentarse el comando `lerobot-train`, puede reentrenarse sobre datasets propios de manipulación de objetos pequeños con un solo brazo.
-- Validación de pipelines de teleoperación: el modelo permite comprobar de extremo a extremo la cadena de captura de datos (30 FPS, 34 episodios, 22.046 fotogramas), calibración de cámara y entrenamiento antes de escalar a tareas más complejas.
-- Benchmark interno de hardware de bajo coste: con 51,7 millones de parámetros y 0,2 GB de pesos, es adecuado para medir latencia de inferencia en GPUs de consumo y en sistemas embebidos con el robot `omx_follower`.
-- Docencia y formación en robótica: sirve como ejemplo didáctico completo de un flujo ACT con dataset, configuración de entrenamiento y comandos de despliegue documentados.
-- Prototipado de evaluación en robot real: aunque no hay métricas publicadas, el checkpoint permite diseñar y ejecutar un protocolo de éxito (por ejemplo, 10 ensayos por tarea) para caracterizar la política antes de integrarla en un pipeline mayor.
-- Investigación en action chunking: permite comparar empíricamente el efecto del tamaño de chunk y de la resolución de entrada frente a otras políticas de imitación en la misma tarea.
+- Automatización de una celda de pick-and-place con bloques y vaso: el modelo se usa con `lerobot-rollout` sobre el robot `omx_follower` y la cámara `overhead` para ejecutar la tarea grabada en el dataset.
+- Replicación de experimentos de imitation learning: sirve como referencia de entrenamiento ACT con hiperparámetros concretos (20.000 pasos, batch 8, LR 1e-05) para comparar con otras variantes.
+- Transferencia a robots del mismo tipo: al estar etiquetado como `omx_follower`, puede desplegarse en otra unidad del mismo modelo tras calibración y con la cámara en la misma posición.
+- Base para fine-tuning con datos propios: el checkpoint safetensors puede partir de este entrenamiento y continuar con episodios adicionales del mismo dataset o de tareas relacionadas.
+- Evaluación de pipelines de robótica en AWS/cloud y en local mediante GPU consumer: el tamaño de 0,4 GB y 51,7 M de parámetros facilita iterar rápido en pruebas.
+- Benchmark interno de fallos de manipulación: al estar centrado en una tarea simple, permite medir tasas de éxito y modos de fallo antes de escalar a tareas más complejas.
+- Educación y demostración de ACT: útil para talleres y documentación del flujo completo LeRobot (grabación, entrenamiento, rollout, visualización del dataset).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que no se han proporcionado resultados de evaluación para esta política.
+No se han publicado resultados de benchmarks en la información disponible.
+
+La model card indica explícitamente: "No evaluation results have been provided for this policy yet.", por lo que no hay tasas de éxito en robot real ni métricas comparativas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 51,7 millones de parámetros en safetensors (aproximadamente 0,2 GB de pesos en FP32), la huella en memoria es reducida y cabe holgadamente en GPUs de consumo.
-- GPU recomendadas: no se especifican; el comando de entrenamiento documentado usa `--policy.device=cuda`, por lo que se asume una GPU NVIDIA con CUDA. Una RTX 4090, A100 o H100 son sobredimensionadas para este tamaño de modelo; una GPU de gama media es suficiente.
-- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU consumer con al menos unos pocos GB de VRAM, dado el tamaño del checkpoint.
-- Opciones de despliegue: LeRobot (`lerobot-rollout` con `--policy.path=masato-ka/act-hil1-omx-red-blocks-in-the-cup`), y entrenamiento con `lerobot-train`. No se documentan opciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de política.
-- Latencia y throughput estimados: no disponibles. El dataset se grabó a 30 FPS, pero no se reportan tiempos de inferencia por chunk.
+- VRAM estimada para inferencia: con 51,7 M de parámetros y pesos safetensors, el modelo ocupa aproximadamente 0,2 GB en FP32 y menos de 0,1 GB en FP16/BF16, más el coste de las activaciones del encoder visual (imágenes 3x480x640).
+- GPU recomendadas: cualquier GPU con al menos 4-8 GB de VRAM es suficiente; para entrenamiento se recomienda CUDA (la model card usa `--policy.device=cuda`).
+- Cabe en GPU consumer: sí, en RTX 3050/4060 o superiores; incluso GPUs integradas con suficiente memoria pueden ejecutar la inferencia.
+- Despliegue: LeRobot (`lerobot-rollout`, `lerobot-train`), PyTorch; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, dado que no es un modelo de lenguaje.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; el control opera a 30 FPS según los datos del dataset.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos publicados en la información proporcionada. Como referencia cualitativa dentro de la familia ACT de LeRobot, este checkpoint comparte arquitectura con otras políticas ACT del Hub, pero no se han encontrado métricas que permitan una comparación cuantitativa con alternativas concretas. Los campos de parámetros, contexto, rendimiento, licencia y disponibilidad de modelos comparables se consideran no disponibles.
+| Modelo | Tipo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| `masato-ka/act-hil1-omx-red-blocks-in-the-cup` | ACT (imitation learning) | 51,7 M | estado (6) + imagen 3x480x640 | sin resultados publicados | no disponible | Hugging Face (LeRobot) |
+| ACT genérico de LeRobot (referencia del método) | ACT | no disponible | depende del dataset | no disponible | según checkpoint | Hugging Face |
+| Difusión de políticas (policy diffusion) | diffusion policy | no disponible | depende del dataset | no disponible | según checkpoint | Hugging Face |
+| Otros checkpoints ACT de terceros | ACT | variable | variable | no disponible | variable | Hugging Face |
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| act-hil1-omx-red-blocks-in-the-cup | 51.668.614 | no disponible | no disponible | no disponible | Hugging Face Hub |
-| Alternativas ACT en LeRobot | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de resultados numéricos comparativos en la información proporcionada; la comparativa se limita a categoría y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada: no se puede asumir uso comercial sin consultar al autor; la model card marca la licencia como "More Information Needed".
-- Sin resultados de evaluación: no hay tasas de éxito en robot real, por lo que no se puede garantizar el rendimiento en producción.
-- Tarea única y muy acotada: entrenado exclusivamente para "Put the red blocks in the cup" con un robot `omx_follower` y una cámara cenital; no generaliza a otras tareas, objetos, posiciones ni configuraciones de cámara.
-- Dataset pequeño: 34 episodios y 22.046 fotogramas; riesgo de sobreajuste y de baja robustez ante cambios de iluminación, distracciones o posiciones nuevas de los objetos.
-- Dependencia de la configuración de hardware: los nombres y la resolución de las cámaras deben coincidir con las claves de observación del entrenamiento (`observation.images.overhead`, 480x640, 30 FPS); un cambio de cámara o de resolución invalida la política.
-- Sensibilidad a la calibración del robot: al ser una política de imitación sobre un `omx_follower` concreto, diferencias de calibración o de cinemática entre unidades pueden degradar el comportamiento.
-- No es un modelo de lenguaje: no tiene capacidades de razonamiento simbólico, tool calling, agentes ni multilingüismo; cualquier expectativa en ese sentido es errónea.
-- Riesgo de alucinación en el sentido de acciones fuera de distribución: la política puede generar comandos de acción plausibles pero incorrectos ante observaciones no vistas durante el entrenamiento.
-- Sin cuantizaciones documentadas: no hay pesos GGUF ni versiones cuantizadas publicadas, lo que limita el despliegue en entornos sin safetensors o sin PyTorch.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia comunitaria de uso ni de validación independiente.
+- Tarea única y muy específica ("Put the red blocks in the cup."); no generaliza fuera de ese escenario sin reentrenamiento.
+- Depende de la cámara `overhead` en posición y resolución exactas (480x640) y del robot `omx_follower`; cambios de cámara, iluminación o robot pueden degradar el rendimiento.
+- No hay evaluación publicada: se desconoce la tasa de éxito real en robot físico.
+- Licencia no disponible: no se puede asumir uso comercial sin consultar al autor.
+- Riesgo de sobreajuste a las posiciones de objetos vistas en los 85 episodios del dataset; cambios de distribución pueden provocar fallos.
+- No es un modelo de lenguaje: no ofrece capacidades conversacionales, tool calling ni comprensión de instrucciones en texto.
+- Sin datos sobre sesgos, seguridad física ni límites de fuerza del robot; el despliegue requiere supervisión y límites de seguridad en el hardware.
+- El modelo no informa de idiomas soportados ni de cuantizaciones disponibles; el repo pesa 0,4 GB y contiene safetensors con los pesos completos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/masato-ka/act-hil1-omx-red-blocks-in-the-cup
-- Dataset de entrenamiento: https://huggingface.co/datasets/masato-ka/act-omx-red-blocks-in-the-cup-hil1
-- Visualizador del dataset: https://huggingface.co/spaces/lerobot/visualize_dataset?path=masato-ka/act-omx-red-blocks-in-the-cup-hil1
-- Paper de ACT: https://huggingface.co/papers/2304.13705 (arXiv:2304.13705)
-- Repositorio LeRobot: https://github.com/huggingface/lerobot
-- Guía de ACT en LeRobot: https://huggingface.co/docs/lerobot/main/en/act
+- Hugging Face (modelo): https://huggingface.co/masato-ka/act-hil1-omx-red-blocks-in-the-cup
+- Dataset: https://huggingface.co/datasets/masato-ka/omx-red-blocks-in-the-cup-hil1
+- Visualizador del dataset: https://huggingface.co/spaces/lerobot/visualize_dataset?path=masato-ka/omx-red-blocks-in-the-cup-hil1
+- Paper ACT (arXiv 2304.13705): https://huggingface.co/papers/2304.13705
+- LeRobot (repositorio): https://github.com/huggingface/lerobot
+- Guía ACT de LeRobot: https://huggingface.co/docs/lerobot/main/en/act
 - Documentación de LeRobot: https://huggingface.co/docs/lerobot/index
-- Guía de instalación: https://huggingface.co/docs/lerobot/main/en/installation
+- Instalación de LeRobot: https://huggingface.co/docs/lerobot/main/en/installation
 - Guía de hardware: https://huggingface.co/docs/lerobot/main/en/hardware_guide
-- Guía de grabación y entrenamiento: https://huggingface.co/docs/lerobot/en/il_robots
-- Cheat-sheet de CLI: https://huggingface.co/docs/lerobot/main/en/cheat-sheet
-- Documentación de inferencia y rollout: https://huggingface.co/docs/lerobot/main/en/inference
+- Grabación de datos y entrenamiento: https://huggingface.co/docs/lerobot/en/il_robots
+- Cheat-sheet de comandos: https://huggingface.co/docs/lerobot/main/en/cheat-sheet
+- Documentación de inferencia/rollout: https://huggingface.co/docs/lerobot/main/en/inference

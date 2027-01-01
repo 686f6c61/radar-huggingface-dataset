@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 23,
+  "downloads_30d": 28,
   "trending_score": 0,
   "parameters": 110025216,
   "parameters_human": "110.0M",
@@ -50,8 +50,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "FabrykaAI/GoLLeM-110M-PL-v3",
+  "renamed_at": "2027-01-01T06:22:08.946Z",
   "benchmarks": [],
   "sources": [
     {

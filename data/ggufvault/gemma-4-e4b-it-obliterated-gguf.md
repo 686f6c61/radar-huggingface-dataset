@@ -1,52 +1,55 @@
 # ggufvault/gemma-4-E4B-it-OBLITERATED-GGUF
 
 ## Resumen
-`ggufvault/gemma-4-E4B-it-OBLITERATED-GGUF` es un repositorio de cuantizaciones estáticas GGUF (Q6_K, Q5_K_M y Q4_K_M) generadas con llama.cpp a partir del modelo multimodal `OBLITERATUS/gemma-4-E4B-it-OBLITERATED`, una variante "abliterated" (eliminación de mecanismos de rechazo) de `google/gemma-4-E4B-it`. El repositorio lo publica el usuario ggufvault y está pensado para despliegue local en Ollama, llama.cpp, LM Studio, Jan y Open WebUI.
 
-El modelo subyacente pertenece a la familia Gemma 4 de Google, con arquitectura declarada `Gemma4ForConditionalGeneration` y 8.000 millones de parámetros según la model card (el Hub reporta 7.518.069.290 parámetros en los pesos). Es multimodal —texto e imagen, con soporte declarado en la matriz de benchmarks de la familia para audio— y está etiquetado como `image-text-to-text`.
+`gemma-4-E4B-it-OBLITERATED-GGUF` es una redistribución en formato GGUF de cuantización estática de un modelo multimodal de la familia Gemma 4, concretamente la variante E4B "instruction-tuned" (it) en su versión OBLITERATED, una modificación que elimina los mecanismos de rechazo (refusal-removal / abliterated). El paquete GGUF lo publica el usuario `ggufvault` a partir del modelo base `OBLITERATUS/gemma-4-E4B-it-OBLITERATED`, que a su vez deriva de `google/gemma-4-E4B-it`.
 
-Su relevancia práctica es doble: permite ejecutar una variante sin rechazos del modelo en hardware de consumo y ofrece archivos `mmproj` para el proyector visual, además de un chat template Gemma 4 Turn Format con soporte de tool calling. El repo pesa 19,9 GB y no registra descargas ni likes en el momento de la consulta.
+Se distribuye con cuantizaciones de tipo K (`Q6_K`, `Q5_K_M`, `Q4_K_M`) generadas con `llama.cpp` e incluye el fichero `mmproj` necesario para la torre de visión, por lo que el modelo conserva capacidad `image-text-to-text`. La arquitectura es `Gemma4ForConditionalGeneration`, con aproximadamente 7.518 millones de parámetros según los metadatos del Hub (la model card indica "8.00B"). Está pensado para despliegue local en Ollama, llama.cpp, LM Studio, Jan y Open WebUI.
+
+La relevancia de esta publicación radica en que ofrece una versión multimodal y sin restricciones de rechazo en un formato directamente consumible por herramientas de inferencia locales, con licencia Apache-2.0 declarada en el repositorio. Conviene señalar que se trata de una cuantización de terceros sobre un derivado comunitario, no de una publicación oficial de Google.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `Gemma4ForConditionalGeneration` (transformer multimodal, familia Gemma 4) |
-| Parametros totales | 8.00B (la card indica 8.00B; el Hub reporta 7.518.069.290) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (la matriz de benchmarks de la familia incluye MRCR v2 a 128k, pero la card no fija el contexto oficial de E4B) |
-| Tipos de cuantizacion | Q6_K, Q5_K_M, Q4_K_M (estáticas); IQ4_NL, IQ4_XS, IQ3_M en el repo i1-GGUF aparte |
-| Idiomas soportados | no disponible |
+| Arquitectura | Gemma4ForConditionalGeneration (transformer multimodal texto+visión) |
+| Parametros totales | 7.518.069.290 según metadatos del Hub (la model card declara 8.00B) |
+| Parametros activos | no disponible (no consta que sea MoE) |
+| Longitud de contexto | no disponible (la referencia upstream evalúa MRCR v2 a 128k, pero no se confirma la ventana nominal de esta variante) |
+| Tipos de cuantizacion | Q6_K, Q5_K_M, Q4_K_M (GGUF estáticos); cuantizaciones ponderadas IQ iMatrix en repositorio separado |
+| Idiomas soportados | no disponible (los metadatos del Hub no listan idiomas) |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp) + `mmproj` para la torre de visión |
-
-Otros datos técnicos: el repositorio se publica con la librería `transformers`, pipeline `image-text-to-text` y el chat template Gemma 4 Turn Format (16.317 caracteres, compatible con `--jinja`). Defaults de muestreo del modelo base: `temperature=1.0`, `top_p=0.95`, `top_k=64`. Tokens de parada: `<turn|>` y `<eos>`.
+| Formato de pesos | GGUF (más `mmproj` para visión); el modelo base en Transformers |
 
 ## Arquitectura y entrenamiento
-La arquitectura declarada es `Gemma4ForConditionalGeneration`, el contenedor condicional de la familia Gemma 4 para modelos multimodales: una torre de lenguaje con proyección de medios separada (`mmproj` en CPython/GGUF) para procesar imágenes. La card no detalla número de capas, cabezales, tamaño de embedding ni si la atención usa mecanismos híbridos o lineales, por lo que esos datos figuran como no disponibles.
 
-El repositorio no es un entrenamiento original, sino una cuantización de terceros: `ggufvault` convierte el checkpoint de `OBLITERATUS/gemma-4-E4B-it-OBLITERATED`, que a su vez deriva de `google/gemma-4-E4B-it`. La calibración usa el corpus "GGUFVault v6 Hybrid (Chat + Tool + Code + CoT)", compuesto por `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`, con el fin de preservar rendimiento en chat multi-turno, tool calling, razonamiento matemático y código. El proceso automático de abliteration (eliminación de direcciones de rechazo) procede de la variante OBLITERATED upstream y no se describe en detalle en esta ficha. No hay datos publicados sobre número de tokens de entrenamiento, composición del dataset original de Google ni etapa de RLHF/DPO.
+La arquitectura declarada es `Gemma4ForConditionalGeneration`, esto es, un modelo generativo condicional de la familia Gemma 4 con capacidad multimodal imagen-texto. El repositorio no detalla la composición interna (número de capas, dimensión oculta, mecanismo de atención, uso de atención lineal o híbrida), por lo que esos datos no están disponibles. La cuantización se realizó con `llama.cpp` en modo estático, y el corpus de calibración empleado fue `bartowski_v6` (denominado "GGUFVault v6 Hybrid: Chat + Tool + Code + CoT"), compuesto por `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`. No se documenta en esta ficha información sobre el entrenamiento original del modelo base (número de tokens, composición del dataset, fases de RLHF o DPO), ya que la model card del repositorio GGUF no lo incluye.
+
+La innovación diferencial de esta variante es la eliminación de rechazos ("abliteration" / OBLITERATED) heredada de `OBLITERATUS/gemma-4-E4B-it-OBLITERATED`, que modifica los pesos para reducir la probabilidad de respuestas de negativa ante peticiones sensibles. Se incluye además una plantilla de chat propia del linaje Gemma 4 ("Gemma 4 Turn Format"), embebida en el GGUF y compatible con `--jinja`, con tokens de parada `<turn|>` y `<eos>`.
 
 ## Capacidades
-- Generación de texto conversacional multi-turno con el chat template Gemma 4 Turn Format.
-- Comprensión de imagen y texto (`image-text-to-text`) mediante el proyector `mmproj` incluido en el repo.
-- Soporte de tool calling / function calling: el chat template Jinja incluye macros `format_parameters` y `format_argument`, con formato de descripción y tipo para herramientas.
-- Compatibilidad con el formato de "thinking" de la familia Gemma 4 (los benchmarks de la tabla comparan Gemma 4 E4B con y sin razonamiento frente a Gemma 3 27B "no think").
-- Capacidades audio declaradas en la matriz de benchmarks de la familia (CoVoST 35,54 y FLEURS 0,08 en E4B), si bien la pipeline del repo es `image-text-to-text` y no hay confirmación de que el GGUF incluya el proyector de audio.
-- Multilingüismo indirecto: la matriz incluye MMMLU (76,6% en E4B), pero el repo no lista idiomas soportados.
-- Modo sin rechazos: la variante OBLITERATED elimina las direcciones de negativa del modelo base, por lo que no aplica filtrado de contenido en tiempo de inferencia.
+
+- Generación de texto conversacional multi-turno con plantilla de chat propia.
+- Comprensión de imágenes junto con texto (pipeline `image-text-to-text`, con fichero `mmproj`).
+- Razonamiento matemático y de código (la referencia upstream evalúa AIME, LiveCodeBench, Codeforces y GSM8K dentro del corpus de calibración).
+- Capacidad de tool calling / function calling implícita en la plantilla de chat Jinja (define macros de formato de parámetros) y en la composición del corpus de calibración.
+- Capacidades multilingües: no disponibles en los metadatos del Hub; la referencia upstream reporta MMMLU y MMMLU Pro, lo que sugiere cobertura multilingüe, pero no se especifican idiomas.
+- Comportamiento "sin rechazos" por la modificación OBLITERATED, orientado a reducir respuestas de negativa.
+- Compatible con despliegue en `llama.cpp`, Ollama, LM Studio, Jan y Open WebUI.
 
 ## Casos de uso
-- Atención al cliente con imágenes adjuntas: el modelo puede procesar capturas, capturas de pantalla y fotos de producto junto al historial de conversación mediante la torre de visión `mmproj`, sin depender de APIs externas.
-- Clasificación y extracción de datos de documentos escaneados: combinando el pipeline `image-text-to-text` con el template de Gemma 4 se puede extraer tablas y campos de facturas o formularios, ejecutando el modelo completo en local con llama.cpp.
-- Agentes locales con tool calling: el chat template trae el formato de parámetros y argumentos de herramientas, lo que permite conectarlo a servidores MCP o funciones locales (calendario, sistema de archivos) desde Ollama o LM Studio.
-- Asistente de código offline: la calibración incluye instrucciones de código Python y el modelo base obtiene 52,0% en LiveCodeBench v6, suficiente para autocompletar, explicar y revisar fragmentos en un IDE con privacidad total.
-- Análisis de imágenes técnico y matemático: con 59,5% en MATH-Vision y 52,6% en MMMU Pro en el modelo base, es utilizable para resolver problemas de geometría o interpretar gráficas en entornos de estudio y prototipado.
-- Investigación sobre seguridad y refusal: al ser una variante abliterated, sirve para auditar cómo cambian las respuestas al eliminar las direcciones de rechazo, comparando salidas con `google/gemma-4-E4B-it` en el mismo prompt.
-- Evaluación de cuantizaciones: los tres niveles (Q6_K, Q5_K_M, Q4_K_M) permiten medir la degradación de calidad frente al checkpoint original en tareas de chat, código y visión.
+
+- **Asistente local de escritorio con visión:** integrar el modelo en Ollama o LM Studio para analizar capturas de pantalla, diagramas o fotografías junto con instrucciones en texto, sin envío de datos a terceros.
+- **Procesado de documentos con OCR descriptivo:** aprovechar la torre de visión para extraer y resumir información de formularios o recibos en entornos donde no se permite salida a la nube.
+- **Generación de código asistida en IDE local:** con cuantización Q5_K_M o Q6_K, servir un asistente de autocompletado y explicación de código en un portátil o estación con GPU consumer.
+- **Investigación en seguridad de modelos:** estudiar el efecto de la eliminación de rechazos comparando esta variante OBLITERATED con el modelo oficial `google/gemma-4-E4B-it` en tareas de red-teaming y evaluación de sesgos.
+- **Pipelines de agentes con tool calling:** la plantilla de chat incluye macros de función, lo que permite conectar el modelo a herramientas externas mediante el servidor de `llama.cpp` o `Ollama` con soporte de herramientas.
+- **Prototipado de asistentes de atención al cliente sin filtros corporativos estrictos:** para pruebas internas de flujo conversacional, siempre que se asuma la ausencia de filtros de seguridad del modelo.
+- **Evaluación comparativa de cuantizaciones:** el repositorio ofrece tres niveles (Q4_K_M, Q5_K_M, Q6_K) que permiten medir el compromiso calidad/memoria en un mismo modelo.
 
 ## Benchmarks y rendimiento
-Los únicos datos disponibles son los del modelo base `google/gemma-4-E4B-it` antes de la cuantización, copiados en la model card. No hay benchmarks del modelo abliterated ni de los GGUF publicados.
+
+Los datos disponibles en la model card corresponden a las cifras del modelo base `google/gemma-4-E4B-it`, copiadas como referencia previa a la cuantización. No se han publicado resultados de benchmarks específicos para la versión cuantizada GGUF ni para la variante OBLITERATED.
 
 | Benchmark | Gemma 4 E4B | Gemma 4 E2B | Gemma 3 27B (no think) |
 |---|---|---|---|
@@ -58,47 +61,51 @@ Los únicos datos disponibles son los del modelo base `google/gemma-4-E4B-it` an
 | Tau2 (media de 3) | 42.2% | 24.5% | 16.2% |
 | BigBench Extra Hard | 33.1% | 21.9% | 19.3% |
 | MMMLU | 76.6% | 67.4% | 70.7% |
-| MMMU Pro (vision) | 52.6% | 44.2% | 49.7% |
+| MMMU Pro (visión) | 52.6% | 44.2% | 49.7% |
 | OmniDocBench 1.5 (menor es mejor) | 0.181 | 0.290 | 0.365 |
 | MATH-Vision | 59.5% | 52.4% | 46.0% |
-| MedXPertQA MM | 28.7% | 23.5% | - |
+| MedXPertQA MM | 28.7% | 23.5% | no disponible |
+| CoVoST (audio) | 35.54 | 33.47 | no disponible |
+| FLEURS (audio, menor es mejor) | 0.08 | 0.09 | no disponible |
 | MRCR v2 8 needle 128k | 25.4% | 19.1% | 13.5% |
 
-No se han publicado resultados de benchmarks del modelo abliterated ni de las cuantizaciones Q6_K/Q5_K_M/Q4_K_M en la información disponible.
+Nota: estas cifras provienen del modelo base sin cuantizar y sin la modificación OBLITERATED; el impacto de la cuantización y de la eliminación de rechazos en el rendimiento no está medido en la información disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para un modelo de ~8B en GGUF: aproximadamente 6,5–7 GB en Q6_K, 5,5–6 GB en Q5_K_M y 4,5–5 GB en Q4_K_M, más overhead de contexto KV (el coste crece con la ventana efectiva) y la torre `mmproj` (unos cientos de MB adicionales).
-- GPU recomendadas: RTX 4090, RTX 4080, RTX 3090, L40S o A100/H100 para lotes grandes; una RTX 4070 de 12 GB permite Q6_K con contexto moderado.
-- Consumer GPU: cabe en tarjetas de 8 GB en Q4_K_M con contexto reducido y en 12–16 GB con Q5_K_M/Q6_K; también es viable en CPU con llama.cpp, aunque con latencia notablemente mayor.
-- Despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI y cualquier runtime compatible con GGUF; el repo incluye `mmproj` para visión.
-- Latencia y throughput: no disponibles en la información proporcionada.
+
+- **VRAM estimada para inferencia:** aproximadamente 5,3 GB en Q4_K_M, 5,8 GB en Q5_K_M y 6,6 GB en Q6_K (cálculo estimado sobre 7.518 millones de parámetros y bits por peso; la model card no publica cifras). Añadir el margen del `mmproj` de visión.
+- **GPU recomendadas:** RTX 3060 12 GB, RTX 4060 Ti 16 GB o RTX 4090 para holgura; A100 y H100 no son necesarias para este tamaño y resultan sobredimensionadas.
+- **Cabe en consumer GPU:** sí; entra en GPUs de 8 GB con Q4_K_M y en 12 GB con Q6_K sin desbordar a CPU.
+- **Opciones de despliegue:** llama.cpp, Ollama, LM Studio, Jan, Open WebUI (según la model card); también servidor de `llama.cpp` con `--jinja` para tool calling.
+- **Latencia y throughput:** no disponible; la model card no publica mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | MMLU Pro | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Capacidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ggufvault/gemma-4-E4B-it-OBLITERATED-GGUF | 8.00B | no disponible | 69.4% (base) | apache-2.0 | GGUF en HF |
-| google/gemma-4-E4B-it (base sin abliterar) | 8.00B | no disponible | 69.4% | apache-2.0 (según repo) | HF (safetensors) |
-| Gemma 4 E2B | no disponible | no disponible | 60.0% | apache-2.0 (según repo) | HF |
-| Gemma 3 27B (no think) | 27B | no disponible | 67.6% | no disponible | HF |
+| gemma-4-E4B-it-OBLITERATED-GGUF (este) | ~7.5B (metadatos Hub) | no disponible | Texto y visión (mmproj) | apache-2.0 (según el repositorio) | GGUF en Hugging Face |
+| google/gemma-4-E4B-it (oficial) | ~8B | no disponible | Texto y visión | no verificada en la fuente | Hugging Face |
+| Gemma 4 E2B (oficial) | no disponible | no disponible | Texto y visión | no verificada en la fuente | Hugging Face |
+| Gemma 3 27B (no think) | 27B | 128k (según benchmarks MRCR) | Texto y visión | no verificada en la fuente | Hugging Face |
 
-Frente a la familia Gemma 4 clásica, este repo solo cubre la variante E4B abliterated y cuantizada; el resto de comparativas de la matriz proceden de la card de Google y no reflejan el efecto de la eliminación de rechazos ni de la cuantización.
+No hay datos publicados de la variante OBLITERATED cuantizada frente a las versiones oficiales, por lo que la comparación se limita a parámetros, linaje y licencia declarada.
 
 ## Limitaciones y advertencias
-- La abliteration elimina de forma deliberada el comportamiento de rechazo: el modelo puede responder a solicitudes que el modelo base rechazaría. Requiere moderación externa en producción.
-- No se han publicado evaluaciones del modelo abliterated, por lo que el impacto de la intervención sobre MMLU, código o visión es desconocido; la degradación puede ser significativa.
-- Las cifras de benchmarks de la card corresponden al modelo original de Google antes de abliteration y cuantización, no a este repositorio.
-- La cuantización Q4_K_M/Q5_K_M/Q6_K introduce pérdidas de calidad no medidas; la card no publica perplejidad ni comparativas frente al safetensors.
-- El repositorio no declara idiomas soportados ni longitud de contexto oficial: es necesario verificar el `config.json` del upstream antes de fijar ventanas largas.
-- La licencia apache-2.0 declarada en este repo puede no reflejar los términos originales de la familia Gemma, que suelen tener su propia Gemma Terms of Use; conviene revisar la licencia del modelo base `google/gemma-4-E4B-it` antes de uso comercial.
-- El soporte de audio figura en la matriz de benchmarks pero no se confirma en la pipeline `image-text-to-text` ni en los archivos del repo.
-- Cero descargas y cero likes: no hay evidencia comunitaria de que las cuantizaciones funcionen correctamente; el autor es un tercero no verificado.
-- El template de chat ocupa 16.317 caracteres y depende de `--jinja`: runtimes sin soporte Jinja pueden romper el formato de herramientas.
+
+- **Ausencia de filtros de rechazo:** la modificación OBLITERATED reduce las negativas de seguridad, lo que implica un riesgo alto de producir contenido dañino, ilegal o éticamente problemático sin aviso; no es apta para despliegue público sin capa de moderación externa.
+- **Riesgo de alucinación:** propio de modelos de este tamaño; el impacto de la cuantización K-quant también puede degradar la coherencia en tareas exigentes.
+- **Licencia contradictoria:** el repositorio declara Apache-2.0, pero el modelo base deriva de Google Gemma 4, cuyos términos de uso originales no se verifican en la información disponible. Antes de uso comercial conviene confirmar la licencia efectiva del linaje completo.
+- **Sin datos de contexto nominal:** la ventana de contexto oficial del modelo no se indica; no se debe asumir 128k por los benchmarks upstream.
+- **Idiomas no especificados:** no hay lista confirmada de idiomas ni garantía de calidad multilingüe fuera del inglés.
+- **Repositorio comunitario:** no es una publicación oficial de Google; la procedencia de pesos y la calidad de la cuantización dependen del autor.
+- **Compatibilidad de tool calling:** depende de la plantilla Jinja embebida; funciona con `llama.cpp --jinja` y Ollama actuales, pero puede fallar en versiones antiguas.
+- **Calibración específica:** el corpus de calibración está orientado a chat, tool, código y CoT; el rendimiento en dominios no cubiertos (documentos médicos, legales, etc.) no está garantizado.
 
 ## Enlaces
-- Repositorio GGUF: https://huggingface.co/ggufvault/gemma-4-E4B-it-OBLITERATED-GGUF
-- Modelo base abliterated: https://huggingface.co/OBLITERATUS/gemma-4-E4B-it-OBLITERATED
-- Modelo original de Google: https://huggingface.co/google/gemma-4-E4B-it
-- Cuantizaciones i1 alternativas: https://huggingface.co/ggufvault/gemma-4-E4B-it-OBLITERATED-i1-GGUF
-- Perfil del autor: https://huggingface.co/ggufvault
+
+- GGUF en Hugging Face: https://huggingface.co/ggufvault/gemma-4-E4B-it-OBLITERATED-GGUF
+- Modelo base OBLITERATED: https://huggingface.co/OBLITERATUS/gemma-4-E4B-it-OBLITERATED
+- Modelo oficial upstream: https://huggingface.co/google/gemma-4-E4B-it
+- Cuantizaciones IQ alternativas: https://huggingface.co/ggufvault/gemma-4-E4B-it-OBLITERATED-i1-GGUF
+- Repositorio del autor: https://huggingface.co/ggufvault
 - llama.cpp: https://github.com/ggml-org/llama.cpp

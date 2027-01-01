@@ -1,0 +1,65 @@
+{
+  "schema": 2,
+  "id": "b2z/NVIDIA-Nemotron-3.5-Decision-8B-oQ6e",
+  "slug": "b2z-nvidia-nemotron-3-5-decision-8b-oq6e",
+  "author": "b2z",
+  "url": "https://huggingface.co/b2z/NVIDIA-Nemotron-3.5-Decision-8B-oQ6e",
+  "created_at": "2026-12-31T17:10:21.000Z",
+  "updated_at": "2026-12-31T18:27:34.000Z",
+  "license": "openmdw-1.1",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "mlx",
+  "languages": [
+    "en",
+    "multilingual"
+  ],
+  "tags": [
+    "mlx",
+    "safetensors",
+    "ministral3",
+    "nvidia",
+    "nemotron-3.5",
+    "decision-model",
+    "classification",
+    "structured-output",
+    "oqe",
+    "custom_code",
+    "en",
+    "multilingual",
+    "base_model:nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16",
+    "base_model:quantized:nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16",
+    "license:openmdw-1.1",
+    "6-bit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 8489553920,
+  "parameters_human": "8.49B",
+  "storage_bytes": 7127078380,
+  "storage_human": "7.1 GB",
+  "context_length": null,
+  "base_model": "nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16",
+  "formats": [
+    "mlx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "GitHub - mh0rst/PacProxy: PacProxy - A HTTP proxy driven by a PAC …",
+      "url": "https://github.com/mh0rst/PacProxy",
+      "snippet": "This tool provides a HTTP proxy server that routes requests based on the decisions of a given PAC file. A PAC file contains a …"
+    }
+  ]
+}

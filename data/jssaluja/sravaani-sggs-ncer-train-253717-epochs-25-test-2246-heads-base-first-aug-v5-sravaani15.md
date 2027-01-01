@@ -2,76 +2,85 @@
 
 ## Resumen
 
-`sravaani-sggs-ncer-train-253717-epochs-25-test-2246-heads-base-first-aug-v5-sravaani15` es un repositorio de pesos publicado en Hugging Face por el usuario `jssaluja`. No se dispone de documentación, model card descriptiva ni resultados de benchmarks en la información proporcionada, por lo que no es posible determinar con rigor qué modelo concreto contiene ni para qué tarea está entrenado. El nombre del repositorio sugiere un entrenamiento experimental con 25 épocas sobre un conjunto de datos denominado `sravaani-sggs-ncer-train-253717`, con 2246 elementos de test, aumento de datos (aug) versión 5 y una cabecera de clasificación (heads) sobre una arquitectura base; se trata de una interpretación del identificador, no de un dato confirmado.
+SraVaani-1.5 (checkpoint afinado por el usuario jssaluja a partir de ARTPARK-IISc/SraVaani-1.5) es un modelo de reconocimiento automático del habla (ASR) en formato NeMo, orientado a la transcripción de voz. Se distribuye como un repositorio de 8,7 GB con pesos en formato NeMo y está pensado para ser ejecutado con la librería NVIDIA NeMo.
 
-El repositorio ocupa 560.3 GB, lo que indica que contiene pesos de gran tamaño y/o numerosos checkpoints o ficheros intermedios. Está etiquetado con `tensorboard`, lo que sugiere que incluye o acompaña registros de entrenamiento. No hay información sobre arquitectura, parámetros, contexto, licencia, idiomas ni formato de pesos.
+El modelo deriva de ARTPARK-IISc/SraVaani-1.5 y ha sido reentrenado (fine-tuning) durante 25 épocas sobre un conjunto de datos denominado en el propio identificador como «sggs-ncer-train-253717», con evaluación sobre «test-2246» y cabezas («heads») ajustadas. El sufijo «aug-v5» sugiere el uso de aumentado de datos en la quinta versión del pipeline de entrenamiento.
 
-Es relevante como referencia únicamente por su volumen y por el patrón de nomenclatura de experimentos de entrenamiento; no hay evidencia pública de que sea un modelo listo para producción.
+Es relevante porque los modelos ASR de la familia SraVaani están orientados a lenguas índicas (el tag «pan» aparece en los metadatos, y el nombre SraVaani-1.5 se asocia a variedades del hindi), lo que los convierte en alternativas open source a los sistemas ASR comerciales para idiomas con menor cobertura. El acceso está restringido en Hugging Face y requiere aceptar condiciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible |
+| Arquitectura | No disponible (modelo NeMo de tipo ASR, derivado de ARTPARK-IISc/SraVaani-1.5) |
 | Parametros totales | No disponible |
-| Parametros activos | No disponible (no se indica que sea MoE) |
+| Parametros activos | No disponible |
 | Longitud de contexto | No disponible |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
+| Idiomas soportados | No disponibles (el tag «pan» aparece en los metadatos; el modelo base se asocia a lengua hindi) |
 | Licencia | No disponible |
-| Formato de pesos | No disponible (el repo pesa 560.3 GB) |
+| Formato de pesos | NeMo (NVIDIA NeMo); tamano del repositorio 8,7 GB |
+| Tarea | Reconocimiento automatico del habla (automatic-speech-recognition) |
+| Libreria | NeMo |
+| Modelo base | ARTPARK-IISc/SraVaani-1.5 |
+| Acceso | Restringido (gated), requiere aceptar condiciones |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo en el repositorio. El identificador indica que fue entrenado durante 25 épocas sobre un conjunto denominado `sravaani-sggs-ncer-train-253717`, con 2246 elementos de test, y que aplica un esquema de aumento de datos versionado como `aug-v5`. La referencia a `heads-base-first` sugiere una cabecera específica de la tarea montada sobre una arquitectura base preexistente, pero no hay confirmación.
-
-No se dispone de datos sobre el número de tokens de entrenamiento, composición del dataset, método de alineación (RLHF, DPO u otros) ni innovaciones técnicas. La etiqueta `tensorboard` indica que se registraron métricas de entrenamiento, pero dichas métricas no están resumidas en la información disponible.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo base ni del checkpoint afinado. El identificador del repositorio y los metadatos indican que se ha realizado un fine-tuning de 25 épocas sobre un conjunto de entrenamiento identificado como «sggs-ncer-train-253717», con un conjunto de prueba de «test-2246» y ajuste de cabezas («heads»). El sufijo «aug-v5» apunta a un pipeline de aumentado de datos en su quinta versión. No se documenta el numero de tokens de audio, la composicion del dataset, ni si hubo tecnicas como RLHF o DPO (no aplicables directamente en ASR, pero no se aporta informacion al respecto).
 
 ## Capacidades
 
-- No se dispone de información sobre capacidades publicadas.
-- No hay constancia de soporte de generación de texto, código, matemáticas, visión, audio, tool calling, agentes o razonamiento multi-paso.
-- No hay constancia de capacidades multilingües ni de un modo de razonamiento específico.
-- El nombre del repositorio apunta a una tarea de clasificación con cabecera (`heads`), pero la tarea concreta no está especificada.
+- Transcripcion de voz a texto en tareas de ASR.
+- Ejecutable dentro del ecosistema NVIDIA NeMo (formato NeMo, compatible con `nemo.collections.asr`).
+- Ajuste especializado mediante fine-tuning sobre el corpus «sggs-ncer» con augmentacion de datos y gestion de cabezas de salida.
+- Soporte de evaluation sobre un conjunto de prueba propio («test-2246»).
+- No se dispone de informacion sobre deteccion de idioma, diarizacion, marcas de tiempo, puntuacion o tool calling.
 
 ## Casos de uso
 
-- Evaluación experimental de un checkpoint de entrenamiento: el repositorio puede servir para reproducir o inspeccionar un experimento concreto de 25 épocas, consultando los registros de TensorBoard si están incluidos.
-- Fine-tuning posterior: si los pesos corresponden a una arquitectura conocida identificada por inspección de los ficheros (`config.json`, safetensors), podrían usarse como punto de partida para nuevos ajustes, siempre que la licencia lo permita (no disponible).
-- Reproducción de métricas sobre el split de test de 2246 elementos: útil para comparar variantes de aumento de datos (`aug-v5`) frente a otras versiones.
-- Análisis de pipelines de aumento de datos: el sufijo `aug-v5` permite situar el experimento dentro de una serie de iteraciones y analizar el efecto del preprocesado.
-- Base para evaluación interna de modelos base: dado el sufijo `base-first`, podría servir para comparar el efecto de añadir cabeceras de clasificación.
-- Archivado y trazabilidad de experimentos: por el tamaño y la nomenclatura, el repositorio funciona como registro de un entrenamiento concreto.
-
-Nota: no es posible recomendar estos pesos para despliegue en producción, atención al cliente, generación de código ni otras aplicaciones habituales, porque no hay especificaciones, licencia ni benchmarks que lo respalden.
+- Transcripcion de grabaciones de aula o seminarios: el modelo, afinado sobre un corpus específico (sggs-ncer), es adecuado para transcribir audio de una misma fuente o dominio tras reentrenamiento con NeMo.
+- Servicio de subtitulado en idiomas índicos: la familia SraVaani se orienta a variedades del hindi; el checkpoint puede integrarse en pipelines de subtitulado automático con reconocimiento de voz.
+- Procesado de audio en entornos NVIDIA: el formato NeMo facilita la integracion con Triton Inference Server y la exportacion a TensorRT para despliegues de bajo coste computacional.
+- Evaluacion comparativa frente al modelo base: al haberse ajustado sobre un corpus concreto, permite medir la mejora frente a ARTPARK-IISc/SraVaani-1.5 en el mismo conjunto de prueba («test-2246»).
+- Investigacion de aumentado de datos en ASR: el sufijo «aug-v5» indica un historial de versiones de augmentacion; el checkpoint sirve como referencia reproducible para comparar politicas de aumentado.
+- Prototipado en notebooks: puede cargarse con `nemo` y `pytorch` para pruebas de transcripcion en un entorno de desarrollo o de investigación.
+- Base para fine-tuning adicional: al estar gated, requiere aceptar condiciones, pero sirve como punto de partida para dominios específicos que necesiten transcripcion en contextos ruidosos o con acento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El campo `model-index` de la model card aparece con la lista `results` vacia, por lo que no hay métricas declaradas por el autor.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El repositorio ocupa 560.3 GB, lo que sugiere que los pesos completos en precisión de entrenamiento no caben en GPUs de consumo; no se conoce cuántos ficheros corresponden a pesos finales, checkpoints intermedios o logs.
-- GPU recomendadas: no disponible.
-- Cabida en GPU de consumo: no determinable con los datos disponibles.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; depende del formato de pesos, que no se ha especificado.
-- Latencia y throughput: no disponible.
+- VRAM estimada: no disponible. El tamano del repositorio (8,7 GB) da una cota superior del peso en disco en precision nativa, pero no se especifica la arquitectura ni el numero de parametros.
+- GPU recomendadas: no disponibles. Al tratarse de un modelo NeMo, se recomiendan GPU NVIDIA compatibles con CUDA; para construccion de E/S y decoding de audio, una RTX 4090 o A100/H100 será suficiente en la mayoria de configuraciones.
+- Consumer GPU: no se proporcionan datos sobre si cabe en una GPU de consumo; el tamano de pesos (8,7 GB) sugiere que es viable en una GPU con al menos 12-16 GB de VRAM en precision de inferencia, pero no hay estimaciones oficiales.
+- Despliegue: NeMo, Triton Inference Server, TensorRT; no se documentan despliegues con vLLM, llama.cpp u Ollama (no aplicables en un pipeline ASR NeMo).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible: no hay información suficiente (arquitectura, tamaño, tarea, licencia) para identificar modelos comparables.
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SraVaani-1.5 (base) | ASR | No disponible | No disponible | No disponible | Gated |
+| SraVaani-1.5 (checkpoint jssaluja) | ASR afinado | No disponible | No disponible | No disponible | Gated |
+| Whisper (OpenAI) | ASR multilingue | No disponible en esta ficha | No disponible en esta ficha | No disponible en esta ficha | No disponible |
+
+No se dispone de información suficiente para una comparativa rigurosa con modelos de la misma categoría (same ASR task and same language family). Cualquier comparación numérica no estaría respaldada por la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no se puede verificar qué modelo es, cómo se entrenó ni para qué sirve.
-- Licencia no disponible: no se puede asumir uso comercial ni redistribución.
-- Idiomas no disponibles: no se puede asumir cobertura multilingüe.
-- Riesgo de alucinación y sesgos: no evaluables sin documentación ni benchmarks; cualquier uso generativo debe considerarse no validado.
-- El tamaño de 560.3 GB puede incluir múltiples checkpoints o ficheros de log; el contenido exacto no está verificado.
-- Repositorio con 0 descargas y 1 like: sin validación por parte de la comunidad.
-- Los parámetros del nombre (épocas, tamaño de train/test, versión de augmentation) provenienen del identificador y no de documentación oficial.
+- Licencia no disponible: no se especifica si permite uso comercial; debe consultarse en la model card oficial o en el repositorio del modelo base.
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar el modelo.
+- Sesgo de dominio: al haberse afinado sobre un corpus específico («sggs-ncer-train-253717»), su rendimiento puede degradarse fuera de ese dominio (otro ruido, otros acentos u otros canales).
+- Riesgo de alucinacion en transcripcion: los modelos ASR pueden producir texto cuando no hay habla o inventar palabras en segmentos de ruido; no se documenta un mecanismo de mitigacion.
+- No se documentan las condiciones de entrenamiento ni evaluaciones de robustez (ruido, reverberacion, acentos).
+- El repositorio tiene 8,7 GB; el almacenamiento y la descarga en entornos con cuotas reducidas deben tenerse en cuenta.
+- La informacion sobre idiomas soportados no está disponible más allá de indicios indirectos en los metadatos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/jssaluja/sravaani-sggs-ncer-train-253717-epochs-25-test-2246-heads-base-first-aug-v5-sravaani15
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/jssaluja/sravaani-sggs-ncer-train-253717-epochs-25-test-2246-heads-base-first-aug-v5-sravaani15
+- Modelo base: https://huggingface.co/ARTPARK-IISc/SraVaani-1.5
+- Libreria NeMo: https://github.com/NVIDIA/NeMo

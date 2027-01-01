@@ -1,95 +1,92 @@
 # tezcatl-iztli/Quetzal-Qwen4-35B-A3B-q4
 
 ## Resumen
-Quetzal-Qwen4-35B-A3B-q4 es una cuantización a 4 bits de los pesos de Qwen4-35B-A3B, un modelo MoE multimodal (image-text-to-text) de Qwen, redistribuida por el usuario tezcatl-iztli para el motor de inferencia Quetzal, que ejecuta modelos en CPU. El paquete modifica y reempaqueta las matrices de expertos, la atención lineal, las capas densas, la torre visual y el tokenizador en formatos propios del motor (`.nexllm`, `.q4e`, `.q4c`, `.ngv`, `.ngc`), con un total de 43,6 GB.
 
-El objetivo es permitir el despliegue de un modelo MoE de 35 mil millones de parámetros totales y 3 mil millones activos (A3B) en equipos sin GPU, únicamente con un procesador x86-64 con AVX2, unos 7 GB de RAM y 44 GB de disco. Es relevante para entornos de investigación y desarrollo con recursos limitados donde la infraestructura GPU no está disponible.
+Quetzal-Qwen4-35B-A3B-q4 es una cuantización a 4 bits de Qwen4-35B-A3B, un modelo MoE multimodal (image-text-to-text) desarrollado originalmente por Qwen. La publicación corre a cargo del usuario tezcatl-iztli, que ha convertido y empaquetado los pesos en un formato propietario para su motor de inferencia en CPU llamado Quetzal. El modelo resuelve la ejecución de un MoE de 35B parámetros totales en hardware de consumo sin GPU: el repositorio ocupa 43,6 GB en disco y el motor requiere unos 7 GB de RAM.
 
-Al ser una redistribución cuantizada, no es compatible con transformers, llama.cpp ni vLLM; requiere el motor Quetzal. Los pesos derivan de Qwen4-35B-A3B (Apache-2.0), pero esta versión modificada se publica bajo AGPL-3.0.
+La relevancia de esta ficha radica en su especialización: no es una cuantización estándar (GGUF o similar), sino un formato cerrado (`nexllm`, `q4e`, `q4c`, `ngc`) que sólo carga el motor Quetzal. No es compatible con transformers ni con llama.cpp. El modelo base está publicado bajo Apache-2.0, pero esta versión modificada se distribuye bajo AGPL-3.0, con atribución al proyecto original y aviso de modificación.
+
+Incluye cuantización mixta: expertos a 4 bits con 16 niveles no uniformes (Lloyd–Max), atención lineal con `q`/`v`/`z` a 5 bits y `k` a 4 bits, y capas densas, normas y embeddings a int8 agrupados de 64 en 64. La torre visual también está empaquetada, por lo que conserva capacidades image-text-to-text.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE multimodal con atención lineal (torre visual + capas MoE); detalles completos de la arquitectura base no disponibles |
-| Parametros totales | 35B (según el identificador del modelo base Qwen4-35B-A3B) |
-| Parametros activos | 3B (A3B según identificador; confirmado por el diseño MoE 40 capas × 256 expertos) |
+| Arquitectura | MoE con atención lineal (según cambios descritos en la model card: "atención lineal", 40 capas × 256 expertos) |
+| Parametros totales | 35B (modelo base Qwen4-35B-A3B) |
+| Parametros activos | no disponible (la model card no detalla el número activo; el sufijo A3B sugiere ~3B activos) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits en expertos (16 niveles no uniformes, Lloyd-Max); 4/5 bits en atención lineal (q y v a 5 bits, k a 4 bits, z a 5 bits); 8 bits en grupos de 64 para atención, normas, MLP densa y embebido; `lm_head` en tabla de dos etapas |
+| Tipos de cuantizacion | Mixta: expertos a 4 bits (16 niveles Lloyd–Max); atención lineal q/v/z a 5 bits y k a 4 bits; atención restante, normas, MLP densa y embeddings a int8 en grupos de 64; `lm_head` en tabla de dos etapas |
 | Idiomas soportados | es, en |
-| Licencia | AGPL-3.0 (pesos modificados); modelo base Apache-2.0 |
-| Formato de pesos | Formatos propios del motor Quetzal: `.ngc`, `.nexllm`, `.q4e`, `.q4c`, `.tabla`, `.ngv`, `.json` |
+| Licencia | AGPL-3.0 (pesos modificados); Apache-2.0 para el modelo base original |
+| Formato de pesos | Propietario del motor Quetzal: `.nexllm`, `.q4e`, `.q4c`, `.ngc`, `.ngv`, `.tabla` (no compatible con transformers ni llama.cpp) |
 
 ## Arquitectura y entrenamiento
-El modelo base Qwen4-35B-A3B es un modelo de mezcla de expertos (MoE) multimodal que procesa entrada imagen-texto. La cuantización aquí aplicada divide los pesos en componentes específicos: 40 capas de 256 expertos cada una, cuantizadas a 4 bits con cuantización escalar no uniforme de 16 niveles mediante Lloyd-Max; la atención lineal con `q` y `v` a 5 bits, `k` a 4 bits y `z` a 5 bits; y el resto de componentes densos (atención, normas, MLP densa, embebido) a enteros de 8 bits en grupos de 64.
 
-La cuantización se calibra mediante el archivo `metacognicion.cal` (266 bytes) que registra "calibración de las dudas". Los archivos de n-gramas, la torre visual y el tokenizador también se empaquetan en formatos propios para el motor Quetzal. No se dispone de información sobre el entrenamiento original del modelo base (dataset, tokens de entrenamiento, RLHF/DPO), ya que este repositorio únicamente aloja la versión cuantizada.
+El modelo base es Qwen4-35B-A3B, un MoE multimodal (entrada imagen + texto, salida texto) con 40 capas y 256 expertos por capa, según los cambios de cuantización listados. Integra una torre visual (`visual_qwen4.ngv`, 893.599.744 bytes) y una atención lineal cuya peculiaridad en esta versión es la cuantización diferenciada por proyección (`q`, `v`, `z` a 5 bits; `k` a 4 bits). La model card no aporta datos sobre tokens de entrenamiento, composición del dataset ni etapas de RLHF/DPO del modelo base; esa información no está disponible en la fuente.
+
+La modificación de tezcatl-iztli afecta exclusivamente a la representación de los pesos y al empaquetado para el motor Quetzal. Se incluyen dos "índices" (`qwen4_lloyd_qkvqv5_z5.ngc` como configuración por defecto y `qwen4_lloyd_lineal8.ngc` como modo de más calidad con toda la atención lineal a 8 bits, que el motor activa con `-Dinamico`). También se distribuye un archivo de calibración de "dudas" (`metacognicion.cal`, 266 bytes) y una tabla de n-gramas empaquetada (`ngramas.nexllm`, 21,7 GB). La model card documenta calidad medida frente a una copia int8 del mismo modelo sobre 2.196 tokens: KL de 0,0825 con una coincidencia de elección de token del 90,16% (0,0738 de KL en modo línea-dinámica, a 1,03× de tiempo).
 
 ## Capacidades
-- Procesamiento de entrada imagen-texto (pipeline `image-text-to-text` con torre visual incluida en `visual_qwen4.ngv`).
-- Generación de texto autoregresiva en español e inglés.
-- Razonamiento mediante mezcla de expertos (3B parámetros activos por token).
-- Capacidades multimodales limitadas a la torre visual presente en el paquete.
-- Atención lineal en el mecanismo de atención (según el diseño de cuantización).
-- Soporte de tool calling, agentes, multi-step reasoning y thinking mode: no disponible en la información proporcionada (no se documentan en la model card de esta versión cuantizada).
+
+- Generación de texto multimodal: procesa imagen y texto (pipeline `image-text-to-text`), heredando la torre visual del modelo base.
+- Razonamiento y conversación multilingüe en es y en.
+- Ejecución íntegra en CPU x86-64 con AVX2 sin GPU, lo que permite desplegar un MoE de 35B en equipos de gama baja.
+- Uso de tablas de n-gramas empaquetadas para acelerar la decodificación en el motor Quetzal.
+- Modo de calidad alternativo (`-Dinamico`) con toda la atención lineal a 8 bits a cambio de ~3.000 MB extra de RAM y 1,03× de tiempo.
+- No se documentan en la model card capacidades de tool calling, function calling, agentes o multi-step reasoning; se consideran no disponibles.
 
 ## Casos de uso
-- Despliegue de LLM en entornos sin GPU: el modelo corre en CPU con 7 GB de RAM y ~0,25–0,8 s/token, adecuado para estaciones de trabajo, laboratorios o servidores sin aceleradores.
-- Prototipado offline de aplicaciones de imagen-texto: la torre visual empaquetada permite extraer descripciones de imágenes y responder preguntas sobre ellas localmente sin conexión a la nube.
-- Herramientas de accesibilidad en español: generación de descripciones de imágenes y resúmenes en castellano para usuarios con discapacidad visual, aprovechando el soporte de español e inglés.
-- Automatización de tareas de análisis documental: procesamiento de documentos con imágenes (formularios, capturas, PDFs renderizados) para extracción de información estructural.
-- Investigación en cuantización de MoE: el paquete incluye métricas de calidad (KL de 0,0825 frente a la copia de 8 bits sobre 2.196 tokens, 90,16% de coincidencia en la palabra elegida), útil para estudiar el impacto de la cuantización Lloyd-Max en modelos MoE.
-- Evaluación de motores de inferencia en CPU: el rendimiento medido (0,25–0,8 s/token en un AMD Ryzen 3 7320U de 4 núcleos con 7,2 GB de RAM) sirve como referencia para comparar motores en hardware de bajo consumo.
-- Optimización de costes en inferencia por lotes: la reducción del peso total a 43,6 GB frente a los tamaños típicos de bf16/fp16 permite almacenar y ejecutar el modelo en discos de 50 GB sin infraestructura GPU.
+
+- Asistente multimodal en portátil de gama baja: con 7 GB de RAM y un Ryzen 3 7320U (4 núcleos) el modelo responde en 0,25–0,8 s/token; útil para prototipos internos de visión + texto sin presupuesto de GPU.
+- Descripción y análisis de imágenes en servidores sin GPU: la torre visual empaquetada permite clasificar, resumir o etiquetar capturas y documentos con un pipeline `image-text-to-text` desplegado en un servidor modesto.
+- Pruebas de concepto de MoE multimodal en CPU: permite evaluar el comportamiento de un 35B/3B activos en entornos aislados antes de escalar a una instalación con GPU.
+- Investigación sobre cuantización agresiva: el repositorio incluye datos medidos (KL 0,0825, coincidencia 90,16% frente a int8) y archivos de calibración, lo que sirve como referencia para estudios de cuantización de MoE.
+- Chat y resumen multilingüe es/en en entornos con regulaciones de software libre: la licencia AGPL-3.0 encaja en despliegues donde el código fuente ya se libera.
+- Evaluación de latencia en CPU en distintos modos: el doble índice (`-Dinamico` y valor por defecto) permite comparar velocidad y calidad en el mismo equipo con un simple cambio de parámetro.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
-Métricas declaradas por el autor frente a la copia a 8 bits del mismo modelo, sobre 2.196 tokens:
-
-| Métrica | Valor |
-|---|---|
-| Distancia KL entre distribuciones | 0,0825 |
-| Coincidencia en la palabra elegida | 90,16 % |
-| Velocidad (AMD Ryzen 3 7320U, 4 núcleos, 7,2 GB RAM) | 0,25–0,8 s/token |
-| Contextos largos | más lento (valor no especificado) |
-
-Nota: la comparación es frente a una copia a 8 bits del mismo modelo, no frente al modelo original sin cuantizar, y no se han realizado pruebas públicas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente reporta métricas internas de cuantización (KL de 0,0825 y coincidencia de palabra de 90,16% frente a una copia int8 del mismo modelo, sobre 2.196 tokens; 0,0738 y 1,03× de tiempo en modo `-Dinamico`) y velocidad de 0,25–0,8 s/token en AMD Ryzen 3 7320U con 7,2 GB de RAM. No se midió contra el modelo original sin cuantizar ni con pruebas públicas.
 
 ## Requisitos de hardware
-- CPU: procesador x86-64 con AVX2.
-- RAM: ~7 GB.
-- Disco: 44 GB.
-- No requiere GPU; no cabe considerarse "cabe en consumer GPU" porque está diseñado exclusivamente para CPU.
-- GPU recomendadas: no disponibles (no aplica a este formato).
-- Despliegue: exclusivamente el motor Quetzal (`github.com/tezcatl-iztli/quetzal`); incompatible con vLLM, llama.cpp, Ollama, TGI y transformers.
-- Descarga: el motor, al arrancar por primera vez, descarga los archivos automáticamente y verifica su CRC32C; también pueden descargarse manualmente a `modelos/qwen4/` o a la carpeta indicada con `-Pesos`.
-- Latencia/throughput: 0,25–0,8 s/token en Ryzen 3 7320U de 4 núcleos con 7,2 GB de RAM; se degrada con contextos largos.
+
+- CPU: x86-64 con AVX2 (obligatorio).
+- RAM: unos 7 GB para el modo por defecto; el modo `-Dinamico` (atención lineal completa a 8 bits) parte de 3.000 MB adicionales para el motor.
+- Disco: 44 GB para los pesos y archivos asociados.
+- VRAM: no se requiere GPU; el motor Quetzal es CPU-only.
+- GPU recomendadas: no aplica en esta versión; la model card no documenta soporte acelerado por GPU.
+- Cabe en hardware de consumo: sí, en procesadores de portátil de gama baja con 7 GB de RAM (el ejemplo documentado es un AMD Ryzen 3 7320U con 7,2 GB).
+- Opciones de despliegue: exclusivamente el motor Quetzal (github.com/tezcatl-iztli/quetzal). No es cargable en vLLM, llama.cpp, Ollama, TGI ni transformers.
+- Latencia: 0,25–0,8 s/token en Ryzen 3 7320U (4 núcleos), variable según carga del sistema y tamaño de contexto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros totales | Activos | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Quetzal-Qwen4-35B-A3B-q4 (este) | 35B | 3B | no disponible | 90,16% coincidencia vs copia 8-bit sobre 2.196 tokens; KL 0,0825 | AGPL-3.0 (modificada); base Apache-2.0 | Solo motor Quetzal (Google/CPU) |
-| Qwen4-35B-A3B original | 35B | 3B | no disponible | no disponible (no se comparó contra él) | Apache-2.0 | Libro de pesos original publicado por Qwen |
-| Copia de Qwen4-35B-A3B a 8 bits | 35B | 3B | no disponible | referencia de la comparación | depende del distribuidor | no disponible |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad / formato |
+|---|---|---|---|---|
+| Quetzal-Qwen4-35B-A3B-q4 (esta ficha) | 35B totales (MoE, ~3B activos por nomenclatura) | no disponible | AGPL-3.0 | Sólo motor Quetzal (CPU) |
+| Qwen4-35B-A3B (base, original) | 35B totales (MoE) | no disponible | Apache-2.0 | Publicado por Qwen; formatos estándar |
+| Cuantizaciones GGUF de modelos MoE similares | no disponible (no se identifica un comparable exacto en la búsqueda) | no disponible | depende del modelo base | llama.cpp / GGUF |
 
-No se dispone de otros modelos comparables en la información proporcionada (mismo tamaño o tarea) con datos verificables.
+No se dispone de otros modelos directamente comparables en la información proporcionada (misma arquitectura MoE de 35B y cuantización a 4 bits para CPU). La diferencia clave frente al base es la licencia (AGPL-3.0 frente a Apache-2.0) y la portabilidad nula fuera del motor Quetzal.
 
 ## Limitaciones y advertencias
-- Incompatibilidad total con herramientas estándar (transformers, llama.cpp, vLLM, Ollama, TGI): solo funciona con el motor Quetzal.
-- Licencia AGPL-3.0 en los pesos modificados: el uso en redes o servicios puede obligar a liberar el código derivado bajo la misma licencia; se debe revisar el cumplimiento antes de uso comercial.
-- Restricción de atribución: se conservan LICENSE-APACHE y NOTICE del modelo base; el autor original (Qwen) no respalda ni está afiliado a esta redistribución.
-- Calidad: la comparación es frente a una copia a 8 bits, no frente al modelo original sin cuantizar, y no hay benchmarks públicos (MMLU, HumanEval, etc.).
-- Riesgo de alucinación no cuantificado en la documentación; el archivo de calibración de dudas (`metacognicion.cal`) existe pero no se detallan sus efectos.
-- Idiomas limitados a español e inglés según tags; no se documentan otros idiomas.
-- Rendimiento degradado con contextos largos; la longitud de contexto no está documentada.
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- El repositorio tiene 0 descargas y 0 likes, creado y actualizado el 29 de diciembre de 2026: es un artefacto reciente sin validación comunitaria.
-- La velocidad de 0,25–0,8 s/token se midió en un hardware concreto (Ryzen 3 7320U, 7,2 GB RAM) y varía según la carga del sistema.
+
+- Formato propietario: no es compatible con transformers, llama.cpp, vLLM, Ollama ni TGI; sólo carga con el motor Quetzal.
+- Licencia AGPL-3.0 sobre los pesos modificados: cualquier uso en servicio de red obliga a liberar el código asociado; el uso comercial del código del motor exige la licencia comercial separada.
+- Idiomas limitados a es y en (model card); puede degradar en otras lenguas.
+- No hay benchmarks públicos ni comparación con el modelo sin cuantizar; la calidad se ha medido sólo contra una copia int8 del propio modelo en 2.196 tokens.
+- La cuantización a 4 bits de los expertos y a 4–5 bits de la atención lineal introduce divergencia respecto al original (KL 0,0825 frente a int8; y previsiblemente mayor frente al full precision).
+- Contextos largos degradan la latencia (0,25–0,8 s/token en el ejemplo y "más lento" con contextos largos).
+- Riesgo de alucinación y sesgos del modelo base no documentados en la model card; no se han publicado evaluaciones.
+- El repositorio tiene 0 descargas y 1 "like" en el momento de la consulta, por lo que el ecosistema de la comunidad es mínimo.
+- La model card no detalla longitudes de contexto máximas ni número de parámetros activos; conviene verificar la ficha del modelo base Qwen/Qwen4-35B-A3B antes de producción.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/tezcatl-iztli/Quetzal-Qwen4-35B-A3B-q4
-- Repositorio del motor Quetzal: https://github.com/tezcatl-iztli/quetzal
-- Modelo base (referenciado): Qwen/Qwen4-35B-A3B (no se proporciona URL directa en la información disponible)
-- Papers, blogs y demos adicionales: no disponibles en la información proporcionada.
+
+- Repositorio Hugging Face: https://huggingface.co/tezcatl-iztli/Quetzal-Qwen4-35B-A3B-q4
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Motor Quetzal: https://github.com/tezcatl-iztli/quetzal
+- Licencia del repositorio: https://huggingface.co/tezcatl-iztli/Quetzal-Qwen4-35B-A3B-q4/blob/main/LICENSE
+- Licencia Apache-2.0 heredada: https://huggingface.co/tezcatl-iztli/Quetzal-Qwen4-35B-A3B-q4/blob/main/LICENSE-APACHE
+- Aviso de modificación: https://huggingface.co/tezcatl-iztli/Quetzal-Qwen4-35B-A3B-q4/blob/main/NOTICE

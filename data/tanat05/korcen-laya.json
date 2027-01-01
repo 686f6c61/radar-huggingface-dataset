@@ -1,0 +1,84 @@
+{
+  "schema": 2,
+  "id": "Tanat05/Korcen-Laya",
+  "slug": "tanat05-korcen-laya",
+  "author": "Tanat05",
+  "url": "https://huggingface.co/Tanat05/Korcen-Laya",
+  "created_at": "2026-12-02T03:21:53.000Z",
+  "updated_at": "2027-01-01T10:49:50.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "pytorch",
+  "languages": [
+    "ko"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "korean",
+    "toxicity-detection",
+    "hate-speech",
+    "profanity-filter",
+    "content-moderation",
+    "multi-label-classification",
+    "modernbert",
+    "discord-moderation",
+    "safety",
+    "text-classification",
+    "ko",
+    "dataset:Tanat05/korcen-laya-korean-toxicity-benchmark",
+    "base_model:convaiinnovations/laya-multilingual",
+    "base_model:finetune:convaiinnovations/laya-multilingual",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 4983067337,
+  "storage_human": "5.0 GB",
+  "context_length": null,
+  "base_model": "convaiinnovations/laya-multilingual",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Multi-Label Korean Toxicity & Safety Moderation",
+      "dataset": "8-Dataset Open Korean Toxicity Benchmark (10,000 samples)",
+      "metric": "F1-Score (%)",
+      "value": 79.2
+    },
+    {
+      "task": "Multi-Label Korean Toxicity & Safety Moderation",
+      "dataset": "8-Dataset Open Korean Toxicity Benchmark (10,000 samples)",
+      "metric": "Accuracy (%)",
+      "value": 78.7
+    },
+    {
+      "task": "Multi-Label Korean Toxicity & Safety Moderation",
+      "dataset": "8-Dataset Open Korean Toxicity Benchmark (10,000 samples)",
+      "metric": "Precision (%)",
+      "value": 77.5
+    },
+    {
+      "task": "Multi-Label Korean Toxicity & Safety Moderation",
+      "dataset": "8-Dataset Open Korean Toxicity Benchmark (10,000 samples)",
+      "metric": "Recall (%)",
+      "value": 81.1
+    }
+  ],
+  "sources": []
+}

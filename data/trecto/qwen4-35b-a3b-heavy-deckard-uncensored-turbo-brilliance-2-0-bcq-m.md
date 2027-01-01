@@ -2,95 +2,107 @@
 
 ## Resumen
 
-Trecto/Qwen4-35B-A3B-Heavy-Deckard-UNCENSORED-Turbo-Brilliance-2.0-BCQ-M es una cuantizacion en formato BCQ-M (nivel medio) del fine-tune uncensored/abliterated de DavidAU sobre la arquitectura Qwen4-35B-A3B. El modelo original es un MoE de 35.000 millones de parametros totales con 3.000 millones activos por token, y este repositorio solo cambia el formato de pesos: no reentrena ni modifica los pesos en logica de modelo, sino que aplica la receta `--preset bcq-m` propietaria de Trecto.
+Qwen4-35B-A3B-Heavy-Deckard-UNCENSORED-Turbo-Brilliance-2.0-BCQ-M es una cuantización en formato BCQ-M (nivel medio) del fine-tune de DavidAU sobre `Qwen/Qwen4-35B-A3B`, un modelo de mezcla de expertos con aproximadamente 35.000 millones de parámetros totales y 3.000 millones activos por token. El modelo base ha sido sometido a un proceso de abliteración que elimina las capas de rechazo, por lo que responde a instrucciones que la versión original declina, sin ninguna capa de seguridad añadida.
 
-Su relevancia reside en que BCQ es un formato nativo para la placa AMD BC-250 (con tarjeta grafica integrada basada en RDNA y memoria unificada), gestionado mediante el runtime PreonStar (`p36`) con backend Vulkan. No es un GGUF: no funciona en llama.cpp ni en Ollama, y requiere una version concreta de PreonStar. Incluye soporte multimodal via modulo de vision y una cabeza MTP (multi-token prediction) para decodificacion especulativa.
+La relevancia de esta ficha radica en que introduce un formato de pesos propietario, BCQ (v4), que no es GGUF y requiere el runtime PreonStar (`p36`) con soporte Vulkan. Según la model card, BCQ v4 mantiene el mismo tamaño que v3 pero reduce la divergencia KL frente a BF16 de 0,0178 a 0,0142 en tokens de asistente. El repositorio ocupa 61,1 GB e incluye cuantizaciones opcionales de la torre de visión y de la tabla de embeddings PLE.
 
-El modelo base (Deckard 2.0) elimina las capas de rechazo del Qwen4 original y anade la plantilla de chat Turbo-Brilliance 2.0 con modos de razonamiento configurables. Con 223 descargas y 0 likes en el momento de redactar esta ficha, es un artefacto muy niche.
+El interés práctico está en su orientación al hardware AMD BC-250: es la primera cuantización BCQ-M de esta familia pensada para ejecutarse de forma nativa en esa placa mediante Vulkan, algo que los formatos GGUF convencionales no ofrecen con este rendimiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atencion indexada hibrida (linear_attn + self_attn) segun metadatos `indexed_attention` de Qwen4 |
-| Parametros totales | 20.480.458.752 (metadatos Hub de pesos completos); el nombre indica 35B-A3B, discrepancia no resuelta |
-| Parametros activos | ~3.000 millones (segun nombre A3B, no confirmado en model card) |
-| Longitud de contexto | 65.536 tokens en el ejemplo de arranque (`-c 65536`), no confirmado como maximo oficial |
-| Tipos de cuantizacion | BCQ-M (nivel medio, receta `--preset bcq-m`); variante opcional Q8_0 para PLE (tabla n-gram, 20,27 GiB en mmap de host) y vision en q6r (338 MiB) o q8r (444 MiB) |
-| Idiomas soportados | ar, zh, en, fr, de, hi, id, it, ja, ko, pl, pt, ru, es, th, vi, multilingual |
-| Licencia | Apache-2.0 |
-| Formato de pesos | BCQ v3 (propietario de Trecto, no GGUF); vision en safetensors; PLE en GGUF Q8_0 |
+| Arquitectura | Mezcla de expertos (MoE) tipo transformer, con cabeza de borrador MTP incluida |
+| Parametros totales | 20.480.458.752 (según metadatos del Hub); ~35B según el nombre del modelo |
+| Parametros activos | ~3B (indicado por el sufijo A3B del nombre) |
+| Longitud de contexto | No especificada de forma oficial; el ejemplo de arranque usa `-c 65536` |
+| Tipos de cuantizacion | BCQ-M (tier medio, formato BCQ v4); PLE opcional en Q8_0; visión en q6r o q8r |
+| Idiomas soportados | ar, zh, en, fr, de, hi, id, it, ja, ko, pl, pt, ru, es, th, vi y multilingüe |
+| Licencia | Apache 2.0 |
+| Formato de pesos | BCQ (propietario, no GGUF); `trunk.safetensors`, `experts/`, `bcq.json`; visión en safetensors; PLE en GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura Qwen4-35B-A3B: un transformer MoE con atencion hibrida compuesta por capas `linear_attn` (atencion lineal) y `self_attn` (atencion estandar), ademas de expertos compartidos, hyper-connections y una cabeza MTP (multi-token prediction) para decodificacion especulativa. El `config.json` usa `"indexed_attention"` (nombre canonico en transformers 5.26+).
+El modelo subyacente es `Qwen/Qwen4-35B-A3B`, una arquitectura de mezcla de expertos con aproximadamente 35B parámetros totales y alrededor de 3B activos por token. DavidAU ha realizado un fine-tune abliterado (eliminación de direcciones de rechazo) bautizado como Heavy Deckard 2.0 / Turbo-Brilliance 2.0, que también incluye una cabeza de borrador MTP actualizada para decodificación especulativa. El repositorio de Trecto solo modifica el formato de pesos, no los pesos lógicos.
 
-Auditoria tensor a tensor del repositorio frente al Qwen4 stock (1.466 tensores, weight_map identica): shards 1-10 (tabla PLE de n-gramas) son identicos bit a bit al stock; shards 11-33 tienen 675 tensores modificados y 671 sin cambios. Cambian los 80/80 expertos, 150/270 de `linear_attn`, 40/90 de `self_attn`, 402 tensores de shared experts y hyper-connections, `embed_tokens` y 2 de 17 proyecciones `ple`. Permanece identico bit a bit `lm_head`, `mtp` (31/31, version previa al 2026-12-07), los 333 tensores de vision, los 40 del router y los 81 de `norm_hc`. El fine-tune de DavidAU aplica abliteration y un ajuste especifico para seguir instrucciones que el Qwen4 stock rechaza; la model card indica que DavidAU incluye una cabeza MTP actualizada de 2026-12-07, pero el checkpoint de este repo en realidad arrastra la version previa.
-
-La cuantizacion BCQ-M aplica la receta `--preset bcq-m`, compartida con otros repos como Qwen4-35B-A3B-BCQ-M y Qwen4-35B-A3B-Unbound-2.0-BCQ-M. El autor no detalla el algoritmo interno de BCQ, aunque los tags (`xcoal`, `bcq`) y el repo `bcq-quant` apuntan a un esquema de compresion propio del proyecto PreonStar. No hay informacion disponible sobre datos de entrenamiento del modelo base ni sobre el token count empleado por DavidAU.
+La cuantización BCQ-M aplica el mismo recetario v4 que `Trecto/Qwen4-35B-A3B-BCQ-M`, con un tamaño equivalente al tier medio de BCQ. Según la model card, la KL frente a BF16 en tokens de asistente medida con `eval6` pasa de 0,0178 en v3 a 0,0142 en v4. El runtime PreonStar detecta automáticamente la plantilla de chat de DavidAU (modos `{REASON:...}`), aunque puede desactivarse con `--chat-template off`. No se han publicado detalles sobre el número de tokens de entrenamiento ni sobre el proceso de RLHF/DPO en la información disponible.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno con contexto declarado de hasta 65.536 tokens.
-- Razonamiento con modos configurables via la plantilla Turbo-Brilliance 2.0: etiquetas `{REASON:...}` incluyendo `{REASON:007}`, `{REASON:x007}` y `{REASON:xhigh}`.
-- Multimodalidad (image-text-to-text) mediante modulo de vision BCQ-nativo (`q6r` o `q8r`, compatibles tambien con mmproj GGUF).
-- Decodificacion especulativa via la cabeza MTP (`--mtp-draft 5 --mtp-margin 1.0` en el ejemplo de arranque).
-- Multilingue amplio: 16 idiomas declarados (ar, zh, en, fr, de, hi, id, it, ja, ko, pl, pt, ru, es, th, vi).
-- Sin capas de seguridad activas: el modelo acepta instrucciones que el Qwen4 stock declina (uncensored/abliterated).
-- No se documentan en la model card capacidades de tool calling, function calling, agentes ni audio.
+- Generación de texto y conversación multi-turno con ventana de hasta 65 536 tokens en el ejemplo de arranque.
+- Razonamiento y modo de pensamiento controlado mediante plantilla Turbo-Brilliance (`{REASON:...}`, incluidos los modos `{REASON:007}`, `{REASON:x007}` y `{REASON:xhigh}`).
+- Comprensión de imagen y texto (pipeline `image-text-to-text`) mediante la torre de visión BCQ-native (`mmproj-Qwen4-35B-A3B-q6r.safetensors` o `q8r`).
+- Capacidades multilingües en 16 idiomas (ar, zh, en, fr, de, hi, id, it, ja, ko, pl, pt, ru, es, th, vi).
+- Modo sin censura: responde a instrucciones que el modelo original rechaza, sin capa de seguridad.
+- Decodificación especulativa mediante la cabeza MTP incluida (parámetros `--mtp-draft 5 --mtp-margin 1.0`).
+- Compatible con el runtime PreonStar (v2026.12.30 o superior para v4; v2026.12.24 para v3) sobre Vulkan.
+- Soporte de tool calling y agentes: no disponible explícitamente en la model card.
+- Capacidad de audio: no disponible.
 
 ## Casos de uso
 
-- Inferencia local en hardware AMD BC-250: es el caso de uso disenado, con backend Vulkan en PreonStar y cuantizacion BCQ-M especifica para esa placa, que no puede ejecutar GGUF de este tamano sin swap.
-- Investigacion sobre modelos abliterated: permite estudiar la transferibilidad del procedimiento de abliteration comparando el repo contra el Qwen4 stock con la misma auditoria tensor a tensor que publica el autor.
-- Analisis de imagenes en entornos con presupuesto de VRAM bajo: el modulo de vision q6r ocupa 338 MiB y reduce el coste de encoder de imagen ~2x respecto al mmproj GGUF de 586 MiB.
-- Generacion de codigo y texto sin filtros de contenido para pipelines internos que ya disponen de su propia capa de moderacion (el autor advierte que no debe exponerse a usuarios finales sin moderacion).
-- Experimentos de decodificacion especulativa con MTP: el ejemplo de arranque (`--mtp-draft 5 --mtp-margin 1.0`) permite medir throughput con y sin cabeza de draft en Qwen4.
-- Chat multilingue europeo: los idiomas es, fr, de, it, pt y pl estan cubiertos, lo que sirve para pruebas de calidad multilingue en idiomas europeos.
-- Entornos de investigacion que necesitan ejecutar un MoE de ~20-35B sin GPUs NVIDIA: el stack PreonStar + BCQ es una alternativa auditable frente a GGUF+llama.cpp.
+- Inferencia local en placas AMD BC-250: es el caso de uso central del repositorio; el formato BCQ-M está optimizado para Vulkan en esa placa y evita la sobrecarga de GGUF. Se arranca con `./p36-server --vulkan -m ../Deckard-2.0-BCQ-M -c 65536`.
+- Investigación de alineación y seguridad: permite estudiar el comportamiento de modelos abliterados frente a los originales, útil para equipos que analizan mecanismos de rechazo en MoE.
+- Generación de texto creativo sin restricciones editoriales: la naturaleza uncensored permite redactar narrativa o guiones sin filtros, algo útil en prototipos artísticos.
+- Procesamiento multimodal en local: cargando la torre `mmproj-Qwen4-35B-A3B-q6r.safetensors` (338 MiB, ~2x más rápido que GGUF) se obtiene descripción de imágenes y VQA sobre un contexto de 65 536 tokens.
+- Evaluación de decodificación especulativa: la cabeza MTP incluida y los parámetros `--mtp-draft` / `--mtp-margin` permiten medir el rendimiento de la especulación sobre arquitecturas MoE.
+- Traducción y asistentes multilingües: 16 idiomas cubiertos, útil para prototipos de traducción técnica o atención al público.
+- Experimentación con plantillas de razonamiento: los modos `{REASON:...}` de la plantilla jinja permiten comparar razonamiento extendido frente a respuestas directas en una misma ejecución.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
-La model card no incluye datos de MMLU, HumanEval, GSM8K ni comparativas numericas. Solo se documentan el ejemplo de arranque con contexto de 65.536 tokens, `--mtp-draft 5` y el ratio del encoder de imagen (~2x mas rapido que el mmproj GGUF), sin valores absolutos de latencia o throughput.
+El único dato numérico proporcionado es la divergencia KL medida con `eval6` en tokens de asistente:
+
+| Version | KL vs BF16 (menor es mejor) |
+|---|---|
+| BCQ v3 | 0,0178 |
+| BCQ v4 | 0,0142 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en cifras exactas. El repo pesa 48,1 GB; el modelo apunta a placas con memoria unificada (BC-250) donde el sistema y el modelo comparten RAM. El PLE opcional Q8_0 anade 20,27 GiB en mmap de host.
-- GPU recomendadas: la placa objetivo declarada es AMD BC-250 con backend Vulkan (runtime PreonStar). No se documentan resultados con GPU NVIDIA ni con otras AMD.
-- Cabe en GPU consumer: no hay informacion sobre ejecucion en RTX 4090, 3090 u otras consumer. El formato BCQ no esta soportado por llama.cpp, vLLM ni Ollama, asi que el abanico es PreonStar y solo PreonStar.
-- Opciones de despliegue: PreonStar `p36`, commit `4882b3d` o posterior (bucketed head), `9c7d94e` o posterior (Q8_0 PLE) y `v2026.12.24` o posterior para autodeteccion de la plantilla jinja. Arranque tipico: `./p36-server --vulkan -m <dir> -c 65536 --mtp-draft 5 --mtp-margin 1.0`.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: el repositorio ocupa 61,1 GB en disco; con BCQ-M el tier medio reduce el peso, pero no se detalla la VRAM exacta. La PLE opcional en Q8_0 requiere 20,27 GiB de mmap en host.
+- GPU recomendadas: AMD BC-250 (placa objetivo, vía Vulkan). Para `--cuda` solo es posible usar BCQ v3, ya que v4 no carga por esa vía.
+- Cabe en GPU de consumo: no disponible (solo se documenta la BC-250; el modelo es de 35B y el runtime `p36-server` es compatible solo con Vulkan en v4).
+- Opciones de despliegue: PreonStar (`p36-server`) con `--vulkan`; tarball Linux x86-64 en `v2026.12.30`. No hay soporte documentado de llama.cpp, vLLM, Ollama ni TGI, ya que el formato BCQ no es GGUF.
+- Latencia y throughput: no disponibles. La model card no publica cifras, aunque usa `--mtp-draft 5 --mtp-margin 1.0` como valores recomendados.
+- Vision: `mmproj-Qwen4-35B-A3B-q6r.safetensors` (338 MiB, ~2x más rápido que el GGUF de 586 MiB) o `q8r` (444 MiB).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Formato | Tamano | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Trecto/Qwen4-35B-A3B-Heavy-Deckard-UNCENSORED-Turbo-Brilliance-2.0-BCQ-M | 20,48B en metadata Hub (nombre 35B-A3B) | 65.536 (arranque) | BCQ-M | Apache-2.0 | Solo PreonStar V1.0, abliterated |
-| DavidAU/Qwen4-35B-A3B-Heavy-Deckard-UNCENSORED-Turbo-Brilliance-2.0-200x | 35B-A3B (nombre) | No disponible | Safetensors (modelo base) | No disponible en la ficha | Fine-tune uncensored original; fuente del audited checkpoint |
-| Trecto/Qwen4-35B-A3B-BCQ-M | No disponible | No disponible | BCQ-M | Apache-2.0 | Sin abliteration; misma receta `bcq-m` |
-| Trecto/Qwen4-35B-A3B-Unbound-2.0-BCQ-M | No disponible | No disponible | BCQ-M | Apache-2.0 | Otro fine-tune abliterated; comparte `ple/`, `mtp` y `vision` bit a bit |
+| Trecto/Qwen4-35B-A3B-Heavy-Deckard-UNCENSORED-Turbo-Brilliance-2.0-BCQ-M | BCQ-M (v4) | 35B / 3B activos | No especificado (ejemplo 65 536) | Apache 2.0 | Solo runtime PreonStar |
+| DavidAU/Qwen4-35B-A3B-Heavy-Deckard-UNCENSORED-Turbo-Brilliance-2.0-200x | Safetensors (BF16) | 35B | No disponible | Apache 2.0 | HF, runtime estándar |
+| Trecto/Qwen4-35B-A3B-BCQ-M | BCQ-M (v4) | 35B | No disponible | Apache 2.0 | Solo runtime PreonStar |
+| Qwen/Qwen4-35B-A3B (original) | Safetensors | 35B | No disponible | Apache 2.0 | Amplia, con censura |
+
+El diferenciador técnico del modelo de esta ficha es la cuantización BCQ-M, que reduce el tamaño de descarga respecto al tensor BF16 y mantiene la KL a 0,0142, frente a lo que se obtendría en Safetensors. Como contrapartida, solo se puede ejecutar en PreonStar con Vulkan (o v3 con CUDA), por lo que la anchura de herramientas es mucho menor que la de vLLM, llama.cpp o Ollama.
 
 ## Limitaciones y advertencias
 
-- Modelo uncensored/abliterated: no aplica filtros de rechazo de Qwen stock. La model card advierte explicitamente que no debe exponerse a usuarios finales sin una capa de moderacion propia. Riesgo significativo de contenido inapropiado o peligroso en produccion.
-- Riesgo de alucinacion: no se documentan evaluaciones de fiabilidad o factualidad; al ser un fine-tune que altera pesos de atencion y expertos, la degradacion respecto al Qwen4 stock es plausible aunque no cuantificada.
-- Requisito de runtime rigido: no es GGUF. Solo funciona en PreonStar con versiones minimas de commit concretas. La autodeteccion de la plantilla jinja requiere `v2026.12.24` o superior. Esto invalida vLLM, TGI, llama.cpp, Ollama y la mayoria de stacks estandar.
-- Discrepancia de parametros: los metadatos del Hub reportan 20.480.458.752 pesos, mientras que el nombre comercial indica 35B-A3B. No hay explicacion del autor.
-- MTP desactualizado: la model card reconoce que la cabeza MTP del checkpoint corresponde al Qwen4 stock previo al 2026-12-07, mientras que DavidAU anuncia una MTP actualizada en esa fecha. La decodificacion especulativa puede rendir peor de lo anunciado.
-- Discrepancia en la auditoria: la card dice que los 31 tensores `mtp` son identicos al stock y a la vez dice que DavidAU trae la actualizacion del 2026-12-07; ambas afirmaciones no son reconciliables sin mas datos.
-- Vision opcional: por defecto el script de descarga recomendado excluye `ple/ple_ngram_q8_0.gguf` y `vision/*`, por lo que el modelo arranca sin multimodalidad ni PLE Q8_0 salvo descarga explicita.
-- Comunidad muy pequena: 223 descargas y 0 likes en el momento de redactar, sin discusiones tecnicas salvo un PR upstream citado. No hay validacion independiente de calidad o estabilidad.
-- Licencia Apache-2.0 heredada del Qwen4 base, pero el autor de la cuantizacion no anade terminos adicionales documentados; el uso comercial queda sujeto solo a lo que permite Apache-2.0.
+- Modelo sin censura (abliterado): responde a instrucciones que el modelo original rechaza. No lo expongas a usuarios finales sin una capa de moderación propia.
+- Sesgos desconocidos: no hay documentación de evaluación de sesgos en la información disponible.
+- Riesgo de alucinación: inherente a un modelo de 35B/3B activos, agravado por la falta de benchmarks publicados.
+- Contexto máximo no documentado de forma oficial: el ejemplo de arranque usa 65 536 tokens y no se indica el límite real de la ventana efectiva.
+- Licencia Apache 2.0 en el repositorio, pero la model card no aclara restricciones de uso comercial más allá de la licencia del modelo base de DavidAU y de Qwen; verifica la procedencia del fine-tune antes de producción.
+- Formato BCQ propietario: depende de PreonStar (v2026.12.30 o superior para v4). No se puede cargar en llama.cpp, vLLM, Ollama ni TGI. v4 tampoco carga con `--cuda`; para CUDA usa la rama `v3`.
+- Tamaño de repositorio de 61,1 GB: requiere más de 60 GB de disco libre y descarga selectiva.
+- Visión opcional: si no se descarga el `mmproj`, las entradas de imagen no funcionan; la torre de visión es compartida con otros packs Qwen4 BCQ, pero es necesario descargarla aparte.
+- La plantilla de chat Turbo-Brilliance introduce una diferencia de cuatro líneas respecto a la plantilla original de Qwen (modo emitido como turno de sistema en lugar de delante de cada mensaje); un cambio de plantilla puede alterar el comportamiento del modelo.
+- No hay soporte documentado de tool calling ni de uso agente; los casos de uso con herramientas pueden requerir ingeniería adicional.
+- No se dispone de cifras de latencia o throughput publicadas para estimar cargas de producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Trecto/Qwen4-35B-A3B-Heavy-Deckard-UNCENSORED-Turbo-Brilliance-2.0-BCQ-M
+- Rama v4: https://huggingface.co/Trecto/Qwen4-35B-A3B-Heavy-Deckard-UNCENSORED-Turbo-Brilliance-2.0-BCQ-M/tree/v4
+- Rama v3: https://huggingface.co/Trecto/Qwen4-35B-A3B-Heavy-Deckard-UNCENSORED-Turbo-Brilliance-2.0-BCQ-M/tree/v3
 - Modelo base (DavidAU): https://huggingface.co/DavidAU/Qwen4-35B-A3B-Heavy-Deckard-UNCENSORED-Turbo-Brilliance-2.0-200x
-- Repositorio del runtime PreonStar: https://github.com/Trecto34/PreonStar
-- Repositorio de la cuantizacion BCQ: https://github.com/Trecto34/bcq-quant
-- Documentacion de la placa AMD BC-250 en PreonStar: https://github.com/Trecto34/PreonStar/blob/main/docs/hardware/bc250.md
-- PR upstream sobre la plantilla Turbo-Brilliance: https://huggingface.co/DavidAU/Qwen4-35B-A3B-Heavy-Deckard-UNCENSORED-Turbo-Brilliance-2.0-200x/discussions/6
-- Cuantizacion hermana sin abliteration: https://huggingface.co/Trecto/Qwen4-35B-A3B-BCQ-M
-- Cuantizacion hermana Unbound 2.0: https://huggingface.co/Trecto/Qwen4-35B-A3B-Unbound-2.0-BCQ-M
+- Discusión sobre la plantilla de chat: https://huggingface.co/DavidAU/Qwen4-35B-A3B-Heavy-Deckard-UNCENSORED-Turbo-Brilliance-2.0-200x/discussions/6
+- Repo cuantización BCQ: https://github.com/Trecto34/bcq-quant
+- Runtime PreonStar: https://github.com/Trecto34/PreonStar
+- Documentación de la placa BC-250: https://github.com/Trecto34/PreonStar/blob/main/docs/hardware/bc250.md
+- Release PreonStar v2026.12.30: https://github.com/Trecto34/PreonStar/releases/tag/v2026.12.30
+- Repo hermano BCQ-M (Qwen4 base): https://huggingface.co/Trecto/Qwen4-35B-A3B-BCQ-M

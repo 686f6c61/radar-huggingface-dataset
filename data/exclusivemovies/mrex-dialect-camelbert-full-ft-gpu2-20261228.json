@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "ExclusiveMovies/mrex-dialect-camelbert-full-ft-gpu2-20261228",
+  "slug": "exclusivemovies-mrex-dialect-camelbert-full-ft-gpu2-20261228",
+  "author": "ExclusiveMovies",
+  "url": "https://huggingface.co/ExclusiveMovies/mrex-dialect-camelbert-full-ft-gpu2-20261228",
+  "created_at": "2026-12-28T07:26:05.000Z",
+  "updated_at": "2026-12-28T22:39:53.000Z",
+  "license": "proprietary-exclusive-movies-ltd",
+  "license_family": "non-commercial",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [
+    "ar"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "bert",
+    "text-classification",
+    "mrex",
+    "arabic",
+    "dialect",
+    "classification",
+    "ar",
+    "license:other",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 5,
+  "trending_score": 0,
+  "parameters": 109085189,
+  "parameters_human": "109.1M",
+  "storage_bytes": 436364284,
+  "storage_human": "436 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

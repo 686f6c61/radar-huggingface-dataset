@@ -2,119 +2,105 @@
 
 ## Resumen
 
-NX-Retriever es un sistema de recuperación visual de documentos (visual document retrieval) desarrollado por NebuIA, diseñado específicamente para buscar páginas dentro de expedientes escaneados en español (legales, notariales, corporativos y financieros). No es un único modelo, sino un par de componentes que se comparan mediante late interaction con MaxSim: un codificador de páginas basado en visión (ViT derivado de C-RADIOv4-SO400M, 456 M de parámetros) y un lector de preguntas textual (encoder estilo ModernBERT fine-tuneado desde ColNanoVDR, 149 M de parámetros).
+NX-Retriever es un sistema de recuperación de documentos visuales (visual document retrieval) de tipo late-interaction, desarrollado por NebuIA y publicado en Hugging Face. Está diseñado para buscar páginas dentro de expedientes escaneados en español (legales, notariales, corporativos y financieros) sin necesidad de OCR ni de un modelo visión-lenguaje en tiempo de búsqueda.
 
-La relevancia actual reside en su enfoque: no requiere un modelo visión-lenguaje en el momento de la búsqueda. Cada página se convierte en unos 1.330 vectores de 128 dimensiones (uno por celda de 32×32 píxeles), y cada pregunta en unas 50 vectores; la puntuación es el MaxSim entre ambos conjuntos. Esto permite indexar una página con ~340 KB en bf16 y consultar en CPU (27–35 ms por pregunta), mientras que la codificación de páginas se hace en GPU (unas 22 páginas/s en una RTX 4090).
+El sistema se compone de dos partes: un codificador de páginas basado en un ViT derivado de C-RADIOv4-SO400M (456 M de parámetros) que convierte cada página en una matriz de vectores de 128 dimensiones por celda de 32×32 píxeles, y un lector de preguntas de estilo ModernBERT con cabeza ColBERT (149 M de parámetros) que transforma cada consulta en unos 50 vectores. La puntuación se calcula mediante MaxSim entre ambas representaciones.
 
-El modelo está orientado a un dominio concreto: documentos empresariales en español. El propio autor advierte que no ha sido evaluado en benchmarks públicos como ViDoRe, por lo que debe tratarse como un modelo de dominio y no como un recuperador de propósito general.
+Es relevante porque ofrece una alternativa ligera y rápida a los retriever multimodales de gran tamaño: no requiere VLM en inferencia, el lector puede ejecutarse en CPU y todo el par cabe en unos 3 GB de VRAM en GPU. Tiene licencia NVIDIA Open Model License y soporta español e inglés.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Late interaction multi-vector (ColBERT/MaxSim): ViT de 27 bloques y 1152 dimensiones para páginas + encoder textual ModernBERT con cabeza ColBERT para preguntas |
-| Parámetros totales | 456.142.838 (metadatos Hub; el codificador de páginas informa 456 M y el lector 149 M) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible (pesos en f32 en `model.safetensors`, convertidos a bf16 al cargar; vectores almacenables en bf16) |
-| Idiomas soportados | Español (es), inglés (en) |
-| Licencia | `other` – NVIDIA Open Model License (junio 2024) |
-| Formato de pesos | safetensors (`model.safetensors` + `config.json`; carpeta `reader/` con layout sentence-transformers) |
-| Pipeline | `visual-document-retrieval` |
-| Modelo base | nvidia/C-RADIOv4-SO400M y nanovdr/ColNanoVDR-Q-Ettin150M-EVIE45B-2048-ML |
-| Tamaño del repositorio | 3,6 GB |
-| Dimensión del embedding | 128 (por vector); ~1.330 vectores por página tamaño carta; ~50 vectores por pregunta |
-| Puntuación | MaxSim (suma, sobre los vectores de la pregunta, del mejor producto escalar contra los de la página) |
+| Arquitectura | Late-interaction multi-vector (ColBERT): ViT (page encoder, 27 bloques, 1152-d) + ModernBERT (query reader) con cabeza ColBERT |
+| Parametros totales | 456.142.838 (metadatos Hub); página 456 M + lector 149 M según model card |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en f32, convertidos a bf16 al cargar) |
+| Idiomas soportados | es, en |
+| Licencia | nvidia-open-model-license (other) |
+| Formato de pesos | safetensors (page encoder en `model.safetensors`; reader en carpeta `reader/` con layout sentence-transformers) |
 
 ## Arquitectura y entrenamiento
 
-El codificador de páginas parte del ViT de C-RADIOv4-SO400M (27 bloques, 1152 dimensiones) y le añade un merge de tokens 2×2, tres bloques de mezcla y una cabeza lineal. Se entrenó por destilación de conocimiento: aprende a reproducir, celda a celda, los vectores de página de tencent/EVIE-4.5B, y después se refinó con pares pregunta–página. Cada página se representa como un vector L2-normalizado de 128 dimensiones por cada celda de 32×32 píxeles.
+El codificador de páginas es un ViT de 27 bloques y dimensión 1152 derivado de nvidia/C-RADIOv4-SO400M, con un merge de tokens 2×2, tres bloques mixer y una cabeza lineal. Cada página se representa como un vector L2-normalizado de 128 dimensiones por cada celda de 32×32 píxeles (aproximadamente 1.330 vectores para una página tamaño carta, unos 340 KB en bf16). El lector de preguntas parte de nanovdr/ColNanoVDR-Q-Ettin150M-EVIE45B-2048-ML y produce unos 50 vectores de 128 dimensiones por consulta. La puntuación se obtiene por MaxSim: suma, para cada vector de la pregunta, del mejor producto escalar contra los vectores de la página.
 
-El lector de preguntas arranca de nanovdr/ColNanoVDR-Q-Ettin150M-EVIE45B-2048-ML (encoder textual estilo ModernBERT con cabeza ColBERT) y se fine-tuneó contra los vectores de página de este codificador, de modo que ambas piezas solo funcionan juntas. Se aplicaron dos actualizaciones posteriores únicamente al lector: el 2026-12-21 con 609 preguntas reales de búsqueda cuyas páginas correctas se decidieron leyendo los documentos, y el 2026-12-22 con páginas correctas decididas mirando las imágenes, con el objetivo de distinguir el acto en sí de páginas que solo se le parecen (un artículo de ley citado, una escritura anterior transcrita, un resguardo de registro). El codificador de páginas no cambió en esas actualizaciones, por lo que los vectores y los índices existentes siguen siendo válidos.
-
-El preprocesado es parte contractual del pipeline: las páginas se redimensionan para que su área no supere 1.835.008 píxeles, con lados múltiplos de 32, usando decodificación JPEG compatible con Pillow y remuestreo bicúbico. Pequeñas diferencias de píxel pueden alterar desempates en el ranking, así que otros pipelines deben replicar exactamente ese preprocesado. La implementación de referencia es el motor en Rust Crane (`model_type: page_student`), que usa las primeras 128 dimensiones de la salida del lector; la carga del lector desde Python no está probada contra Crane.
+El page encoder se entrenó por destilación de conocimiento, reproduciendo celda a celda los vectores de página de tencent/EVIE-4.5B, y se refinó después con pares pregunta-página. El reader se ajustó contra los vectores de este page encoder concreto, de modo que ambas partes solo funcionan juntas. Las actualizaciones del 21 y 22 de diciembre de 2026 ajustaron el reader con 609 preguntas reales de búsqueda y con páginas decididas visualmente; el 31 de diciembre se ajustó el page encoder contra el reader congelado, entrenando dos copias (una para maximizar la probabilidad de primer acierto y otra para ampliar el margen frente a páginas parecidas) y promediando sus pesos, con una similitud coseno media de 0,997 respecto a los vectores previos.
 
 ## Capacidades
 
-- Recuperación visual de páginas de documentos escaneados (sin OCR previo) representadas como conjuntos de vectores de 128 dimensiones.
-- Búsqueda de preguntas en lenguaje natural con late interaction (MaxSim) sobre las representaciones de página.
-- Encoder textual pequeño (149 M) que puede ejecutarse en CPU, permitiendo búsqueda sin GPU una vez indexado el corpus.
-- Indexación compacta: ~340 KB por página en bf16 y ~1.330 vectores por página tamaño carta.
-- Soporte bilingüe español–inglés, con entrenamiento mayoritario en documentos empresariales españoles.
-- No es un modelo generativo: no redacta respuestas, solo puntúa la relevancia de páginas.
-- No incluye tool calling, capacidades de agente, modo de razonamiento ni visión generativa; las etiquetas think no están presentes en su documentación.
-- Integrable en el servicio nebuia-embs mediante la variable de entorno `MODEL_PATH`.
+- Búsqueda de páginas de documentos escaneados a partir de consultas en texto (visual document retrieval) sin emplear VLM ni OCR en tiempo de búsqueda.
+- Representación multi-vector con interacción tardía (late interaction) de tipo ColBERT, puntuada mediante MaxSim.
+- Preguntas gestionadas por un lector de texto pequeño que puede ejecutarse en CPU (27-35 ms con 8 hilos según la model card).
+- Soporte para expedientes legales, notariales, corporativos y financieros escaneados.
+- Multilingüe: español e inglés (entrenado mayoritariamente con documentos empresariales en español).
+- Distinción entre el acto real y páginas que lo imitan (artículo legal citado, escritura anterior transcrita, ficha registral), según la actualización del 22 de diciembre de 2026.
+- No ofrece generación de texto, razonamiento, código, herramientas ni capacidades de agente.
 
 ## Casos de uso
 
-- Localización de escrituras y actas notariales: indexar un protocolo notarial completo y recuperar la página de apertura o de constitución preguntando por "fecha de constitución de la sociedad", sin depender de OCR ni de metadatos manuales.
-- Búsqueda dentro de expedientes legales escaneados: recuperar la página exacta de una cláusula o de un acto concreto en miles de folios, utilizando la búsqueda por pregunta con ~2,3 ms por consulta sobre 100 páginas en CPU.
-- Gestión documental corporativa: búsqueda por descripciones de campo ("cifra de capital social", "apoderado vigente") sobre registros mercantiles, función para la que el lector fue ajustado específicamente.
-- Due diligence financiera: localizar en informes escaneados las páginas con balance, avales o garantías, aprovechando que el modelo distingue el documento principal de páginas que solo lo mencionan.
-- Desambiguación de documentos aparentemente similares: separar el acto original de copias transcritas, artículos de ley citados o resguardos de registro, gracias al último ajuste del lector.
-- Pipeline de búsqueda sobre corpus sin GPU: generar los vectores de página una vez en GPU (22 páginas/s en RTX 4090) y atender las consultas en CPU en 27–35 ms con 8 hilos, válido para servicios con presupuesto de cómputo limitado.
-- Integración en aplicaciones Rust de gestión documental mediante Crane, cargando el modelo con `ColEmbedder::from_local` y llamando a `encode_images` y `encode_queries`.
+- Buscador de expedientes notariales: el par codifica páginas escaneadas y permite localizar escrituras concretas a partir de descripciones textuales, aprovechando la representación por celdas de 32×32 píxeles que capta la disposición visual de sellos y firmas.
+- Localización de cláusulas en contratos financieros escaneados: el reader procesa la consulta con coste muy bajo y MaxSim puntúa las páginas sin necesitar OCR.
+- Archivística corporativa multilingüe: soporsi español e inglés permite recuperar páginas de expedientes bilingües con una única consulta.
+- Integración en motores de búsqueda propios con Crane: el formato safetensors y el `model_type: page_student` permiten desplegar el par en un servicio en Rust (nebuia-embs).
+- Búsqueda de registros notariales con mejora incremental: las actualizaciones del reader no invalidan los índices existentes; la actualización del page encoder mantiene los vectores previos con coseno medio 0,997, de modo que se pueden mezclar índices antiguos y nuevos.
+- Filtrado de falsos positivos legales: el ajuste de diciembre de 2026 permite discriminar el documento original de un artículo de ley citado o una ficha registral parecida.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks públicos (como ViDoRe) en la información disponible. Las únicas evaluaciones son conjuntos privados del autor (búsquedas sobre registros notariales y corporativos españoles), con el porcentaje de acierto en la primera página correcta:
+No se han publicado resultados de benchmarks públicos en la información disponible. La model card indica explícitamente que el modelo no se ha evaluado en ViDoRe y que solo existen evaluaciones en conjuntos privados del dominio (búsquedas notariales y corporativas en español), donde el par rinde en línea con su teacher.
+
+Datos de rendimiento del conjunto de evaluación privado (efecto de las actualizaciones del reader, con los mismos vectores de página):
 
 | Conjunto privado | Primera versión | 2026-12-21 | 2026-12-22 |
 |---|---|---|---|
-| Preguntas reales, páginas verificadas a mano (236 preguntas, 10 documentos) | 75,4 % | 83,5 % | 87,7 % |
+| Preguntas reales, páginas revisadas a mano (236 preguntas, 10 documentos) | 75,4 % | 83,5 % | 87,7 % |
 | Páginas abiertas por agentes de búsqueda (463 búsquedas) | 71,3 % | 71,9 % | 72,6 % |
-| Descripciones de campo en registros corporativos (234 preguntas) | 71,8 % | 76,1 % | 80,3 % |
-
-Advertencias del propio autor sobre estas cifras: el primer conjunto no compartió documentos con el entrenamiento, pero cerca de dos tercios de sus preguntas repiten formulaciones vistas en entrenamiento; el tercer conjunto también comparte formulaciones; las variaciones del segundo están dentro del ruido; y los conjuntos se usaron para elegir entre candidatos. El tercer conjunto contiene además algunas claves de respuesta erróneas (se rereadieron las 21 preguntas en las que los dos últimos lectores discreparon).
-
-Rendimiento medido con Crane en una RTX 4090 (limitada a 500 W) y un Ryzen 9 5900X:
-
-| Paso | Tiempo |
-|---|---|
-| Página, decodificación + redimensionado (1 núcleo) | ~7 ms |
-| Página, encoding en GPU | 44–46 ms (~22 páginas/s) |
-| Pregunta, GPU | ~6 ms |
-| Pregunta, CPU (8 hilos) | 27–35 ms |
-| MaxSim sobre 100 páginas, CPU | ~2,3 ms |
 
 ## Requisitos de hardware
 
-- VRAM estimada: unos 3 GB con ambos componentes cargados (dato medido para el par completo en GPU).
-- GPU recomendada: RTX 4090 como referencia medida (22 páginas/s); cualquier GPU CUDA es válida para el codificador de páginas, cuyo coste es de decenas de milisegundos por página. No se informan datos para A100 ni H100.
-- Cabe en GPU de consumo: sí, con ~3 GB de VRAM, por lo que cabe en cualquier GPU consumer moderna (RTX 3060 o superior en cuanto a memoria).
-- El codificador de páginas requiere una GPU CUDA; el lector de preguntas y la búsqueda MaxSim no la necesitan y funcionan en CPU.
-- Opciones de despliegue: Crane (implementación de referencia, en Rust) y el servicio nebuia-embs (`MODEL_PATH=page-student`). No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, dado que no es un modelo generativo.
-- Latencia y throughput: ~22 páginas/s en RTX 4090, ~6 ms por pregunta en GPU y 27–35 ms en CPU con 8 hilos, ~2,3 ms de MaxSim sobre 100 páginas en CPU.
+- VRAM estimada: aproximadamente 3 GB con ambas partes cargadas, según la model card.
+- El page encoder necesita GPU CUDA; el reader y la búsqueda MaxSim pueden ejecutarse en CPU.
+- Velocidades medidas con Crane en una RTX 4090 limitada a 500 W y un Ryzen 9 5900X:
+  - Decodificación y redimensionado de página (1 núcleo): ~7 ms.
+  - Codificación de página en GPU: 44-46 ms (unas 22 páginas/s).
+  - Codificación de pregunta en GPU: ~6 ms.
+  - Codificación de pregunta en CPU (8 hilos): 27-35 ms.
+  - MaxSim sobre 100 páginas en CPU: ~2,3 ms.
+- Despliegue: Crane (implementación en Rust de referencia, con CUDA) y el servicio nebuia-embs (`MODEL_PATH=page-student`). No se documentan vLLM, llama.cpp, Ollama ni TGI.
+- No hay implementación de carga en Python verificada contra Crane para el page encoder.
+- GPU recomendadas: RTX 4090 (medición oficial); no se han publicado mediciones en A100, H100 ni otras.
+- No se ha publicado una estimación de si cabe en GPU de consumo distintas de la RTX 4090; por los ~3 GB de VRAM el modelo es compatible con tarjetas de consumo actuales, aunque no hay cifras oficiales.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Evaluación pública | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Evaluación pública |
 |---|---|---|---|---|---|
-| NX-Retriever (NebuIA) | 456 M (páginas) + 149 M (lector) | No disponible | No (solo conjuntos privados) | NVIDIA Open Model License | Hugging Face: NebuIA/nx-retriever |
-| tencent/EVIE-4.5B (profesor de destilación) | ~4,5 B (según nombre del modelo) | No disponible | No disponible en la información | No disponible en la información | Hugging Face: tencent/EVIE-4.5B |
-| nanovdr/ColNanoVDR-Q-Ettin150M-EVIE45B-2048-ML (base del lector) | 150 M (según nombre del modelo) | 2048 (según nombre del modelo) | No disponible en la información | No disponible en la información | Hugging Face: nanovdr/ColNanoVDR-Q-Ettin150M-EVIE45B-2048-ML |
+| NX-Retriever (NebuIA) | 456 M + 149 M | no disponible | es, en | nvidia-open-model-license | no evaluado en ViDoRe |
+| tencent/EVIE-4.5B (teacher) | no disponible en la información | no disponible | no disponible | no disponible | no disponible |
+| nanovdr/ColNanoVDR-Q-Ettin150M-EVIE45B-2048-ML | 149 M (lector) | no disponible | no disponible | no disponible | no disponible |
+| ColQwen / ColPali | no disponible en la información | no disponible | no disponible | no disponible | no disponible |
 
-Los vectores de NX-Retriever no son intercambiables con los de EVIE ni con los de ningún modelo ColQwen/ColPali: un índice construido con otro modelo debe reconstruirse.
+La model card advierte que los vectores de NX-Retriever no son intercambiables con los de EVIE ni con los de ningún modelo ColQwen/ColPali.
 
 ## Limitaciones y advertencias
 
-- No ha sido evaluado en benchmarks públicos (ViDoRe y similares): tratarlo como modelo de dominio, no como recuperador generalista.
-- Entrenado mayoritariamente con documentos empresariales españoles; el rendimiento fuera de ese dominio (otras tipologías documentales, otros idiomas) es desconocido.
-- Sesgos documentales: el ajuste se hizo sobre expedientes notariales y corporativos españoles, por lo que la representación puede estar sesgada hacia esas plantillas, formularios y terminología.
-- Riesgo de falsos positivos por similitud documental: el autor admite que el lector hubo de ajustarse para distinguir el acto original de páginas que solo lo mencionan (leyes citadas, transcripciones, resguardos), señal de que sigue siendo un punto delicado.
-- Las métricas publicadas provienen de conjuntos privados con solapamiento de formulaciones entre entrenamiento y evaluación, y con claves de respuesta parcialmente erróneas; deben interpretarse con cautela.
-- El preprocesado de imagen debe replicarse exactamente (área máxima de 1.835.008 píxeles, lados múltiplos de 32, decodificación JPEG compatible con Pillow, remuestreo bicúbico); diferencias mínimas de píxel pueden alterar el orden del ranking.
-- Acoplamiento de pares: el lector solo funciona con este codificador de páginas; mezclar versiones o modelos invalida los índices.
-- La carga del lector desde Python no está probada contra Crane, que es la implementación de referencia y solo consume las 128 primeras dimensiones de la salida del lector.
-- Licencia NVIDIA Open Model License: es necesario revisar sus condiciones antes de un uso comercial, ya que el Hub no la marca como licencia permisiva estándar.
-- El tamaño del repositorio (3,6 GB) es considerable para su número de parámetros; conviene verificar el espacio de almacenamiento antes de descargarlo.
-- El modelo no genera texto ni respuestas: cualquier flujo de pregunta-respuesta debe combinar la recuperación con un generador posterior.
+- No está evaluado en benchmarks públicos como ViDoRe; debe tratarse como modelo de dominio, no como retriever de propósito general.
+- Las evaluaciones existentes son privadas y parte de ellas emplea descripciones de campos que el reader vio durante el entrenamiento (en documentos no vistos).
+- Los vectores no son intercambiables con EVIE ni con ColQwen/ColPali; cualquier índice creado con otro modelo debe reconstruirse.
+- Las páginas indexadas antes de la actualización del 31 de diciembre de 2026 mantienen la calidad de ranking antigua hasta que se reindexen.
+- El redimensionado debe coincidir con la preprocesación oficial (área ≤ 1.835.008 píxeles con lados múltiplos de 32, decodificación JPEG compatible con Pillow y reescalado bicúbico): pequeñas diferencias de píxeles pueden alterar desempates en el ranking.
+- El page encoder necesita GPU CUDA; el reader y la búsqueda no.
+- No existe código de carga en Python probado para el page encoder; Crane es la implementación de referencia y usa las primeras 128 dimensiones de la salida del reader.
+- Licencia NVIDIA Open Model License: deben revisarse sus términos antes de uso comercial; la etiqueta del Hub figura como `other`.
+- Sesgos conocidos y riesgo de alucinación: no documentados en la información disponible (el modelo no genera texto, por lo que el riesgo de alucinación se limita a errores de ranking).
+- Longitud máxima de secuencia y límites de idioma más allá de es e en: no disponibles.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/NebuIA/nx-retriever
-- Motor Crane (Rust): https://github.com/xellDart/Crane
+- Repositorio Crane: https://github.com/xellDart/Crane
 - Servicio nebuia-embs: https://github.com/xellDart/nebuia-embs
-- Modelo profesor EVIE-4.5B: https://huggingface.co/tencent/EVIE-4.5B
-- Modelo base del lector ColNanoVDR: https://huggingface.co/nanovdr/ColNanoVDR-Q-Ettin150M-EVIE45B-2048-ML
-- Licencia NVIDIA Open Model License (junio 2024): https://developer.download.nvidia.com/licenses/nvidia-open-model-license-agreement-june-2024.pdf
+- Licencia NVIDIA Open Model License: https://developer.download.nvidia.com/licenses/nvidia-open-model-license-agreement-june-2024.pdf
+- Teacher EVIE-4.5B: https://huggingface.co/tencent/EVIE-4.5B
+- Modelo base del reader: https://huggingface.co/nanovdr/ColNanoVDR-Q-Ettin150M-EVIE45B-2048-ML

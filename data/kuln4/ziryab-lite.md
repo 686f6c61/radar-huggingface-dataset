@@ -2,124 +2,123 @@
 
 ## Resumen
 
-Ziryab Lite es un modelo de reconocimiento automático del habla (ASR) especializado en dariya marroquí conversacional, es decir, el árabe dialectal de Marruecos tal como se habla en la calle, con cambios de código frecuentes hacia el francés y el inglés dentro de la misma frase. Lo desarrolla el autor independiente kuln4 como un ajuste fino (fine-tune) del modelo base Qwen3-ASR-0.6B de Alibaba, y se distribuye bajo licencia MIT. Su relevancia radica en que ataca un nicho poco cubierto por los modelos ASR multilingües genéricos: el dariya no tiene ortografía estandarizada y los modelos entrenados en árabe estándar moderno fallan de forma sistemática en él.
+Ziryab Lite es un modelo de reconocimiento automático del habla (ASR) especializado en dariya marroquí conversacional, desarrollado por el usuario kuln4 como un ajuste fino de Qwen3-ASR-0.6B. Resuelve un problema concreto: transcribir habla informal y rápida en la que los hablantes alternan entre dariya, francés e inglés a mitad de frase, un escenario habitual en Marruecos y mal cubierto por los modelos multilingües genéricos.
 
-El modelo tiene 782 millones de parámetros (0,6B nominales) y una arquitectura derivada de Qwen3-ASR, un transformer encoder-decoder orientado a transcripción con soporte de etiquetas de no-habla. Se ofrece en pesos safetensors para transformers y en cuantizaciones GGUF (Q8_0 y Q4_K_M) para inferencia en CPU mediante transcribe.cpp, lo que permite despliegue en dispositivo con un peso de tan solo 850 MB en 8 bits.
+Con 0,6B de parámetros, el modelo está pensado para ejecutarse en dispositivo (on-device) y para conversación. Según los datos del autor, iguala en WER a MoulSot v0.3 (1,7B) y reduce significativamente los errores de carácter frente a Voxtral Mini Realtime Arabic (4,4B), con un tercio del tamaño. Cuantizado a 8 bits ocupa 850 MB sin pérdida medible de precisión.
 
-Su principal argumento es la eficiencia: según la model card, iguala en tasa de error de palabras (WER) a MoulSot v0.3 (1,7B) y comete menos errores de carácter que Voxtral Mini Realtime Arabic (4,4B), con un tercio o un séptimo del tamaño respectivamente, sobre un conjunto de evaluación conversacional propio. Es, por tanto, una opción interesante para transcripción de audio real de bajo recursos y para despliegue on-device en entornos marroquíes.
+Su relevancia actual radica en que demuestra que un modelo pequeño, entrenado sobre conversaciones reales y con cuantización GGUF para CPU, puede ofrecer una calidad competitiva en un idioma de bajos recursos como el dariya, donde los modelos grandes no necesariamente rinden mejor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (derivada de Qwen3-ASR) |
-| Parametros totales | 782.426.112 (0,6B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (entrenado con clips de hasta 28 s; se recomiendan segmentos de 1 a 20 s) |
-| Tipos de cuantizacion | safetensors (bf16), GGUF Q8_0, GGUF Q4_K_M |
+| Arquitectura | No disponible (fine-tune de Qwen3-ASR-0.6B) |
+| Parametros totales | 0,6B (según nombre y model card; recuento no verificado) |
+| Parametros activos | No disponible (no es MoE según la información disponible) |
+| Longitud de contexto | No disponible (entrenado con clips de hasta 28 s; se recomiendan segmentos de 1 a ~20 s) |
+| Tipos de cuantizacion | GGUF Q8_0 (850 MB) y Q4_K_M (590 MB); bfloat16 en transformers |
 | Idiomas soportados | ary (dariya marroquí), ar (árabe), fr (francés), en (inglés) |
 | Licencia | MIT |
 | Formato de pesos | safetensors, GGUF |
 
 ## Arquitectura y entrenamiento
 
-Ziryab Lite es un fine-tune del modelo Qwen3-ASR-0.6B, que emplea una arquitectura transformer encoder-decoder para reconocimiento automático del habla. El modelo base está diseñado para transcripción con soporte de etiquetas de eventos no verbales; Ziryab Lite hereda esa estructura y la especializa en dariya conversacional. La model card no detalla la composición exacta de capas ni la dimensión oculta, pero el recuento de parámetros (782 millones) es coherente con el tamaño 0,6B del modelo base.
+Ziryab Lite es un ajuste fino de Qwen3-ASR-0.6B orientado a reconocimiento de voz. La información disponible no detalla la arquitectura interna del modelo base (tipo de transformer, mecanismo de atención, etc.) ni el número exacto de tokens de entrenamiento.
 
-El entrenamiento se realizó principalmente sobre audio conversacional real en dariya, con etiquetas transcritas manualmente y múltiples pasadas de revisión. La model card menciona una tabla de fuentes de datos que incluye "audio conversacional en dariya" con una cantidad que aparece truncada en la información disponible ("hundre..."), por lo que no se puede confirmar el número exacto de horas. El conjunto de evaluación held-out consta de 650 clips (aproximadamente 1 hora) procedentes de 25 grabaciones conversacionales nunca vistas en entrenamiento, transcritas desde cero por un hablante nativo. No se documenta en la información proporcionada si hubo RLHF, DPO u otras fases de alineación.
-
-Una innovación destacable es la recomendación de decodificación con detección de bucles: como muchos modelos seq2seq de habla, Ziryab Lite puede repetir una frase hasta alcanzar el límite de tokens, especialmente en clips largos y música. La model card propone un fallback que redecodifica con `repetition_penalty=1.05` cuando menos de la mitad de las secuencias de 3 palabras son distintas o cuando se alcanza el límite de tokens. También se recomienda segmentar con detección de actividad de voz (VAD) en lugar de cortes fijos de 30 segundos.
+El entrenamiento se realizó mayoritariamente sobre conversaciones reales de dariya marroquí, con clips de hasta 28 segundos. La evaluación se hizo sobre un conjunto held-out de 650 clips (aproximadamente 1 hora) procedentes de 25 grabaciones conversacionales no vistas en entrenamiento, transcritas por un hablante nativo con múltiples pasadas de revisión. El modelo puede emitir etiquetas de eventos no verbales como `[ضحك]` (risas), `[موسيقى]` (música) o `[غير مفهوم]` (ininteligible).
 
 ## Capacidades
 
-- Transcripción de voz a texto en dariya marroquí conversacional, incluyendo habla rápida e informal.
-- Manejo de cambios de código (code-switching) entre dariya, francés e inglés dentro de la misma frase.
-- Soporte de árabe, francés e inglés además del dariya.
-- Emisión de etiquetas de no-habla como `[ضحك]` (risa), `[موسيقى]` (música) y `[غير مفهوم]` (ininteligible), que pueden eliminarse si solo se desean palabras.
-- Inferencia en CPU sin Python mediante transcribe.cpp con pesos GGUF.
-- Inferencia en GPU mediante la librería qwen-asr y transformers con dtype bfloat16.
-- No se documenta soporte de tool calling, function calling, agentes, visión ni audio más allá de la transcripción.
+- Transcripción de voz a texto en dariya marroquí conversacional, árabe, francés e inglés.
+- Manejo de code-switching (cambio de idioma a mitad de frase) entre dariya, francés e inglés.
+- Procesamiento por lotes de clips de audio mediante la librería `qwen-asr`.
+- Ejecución en CPU sin Python mediante GGUF con transcribe.cpp.
+- Emisión de etiquetas de eventos no verbales (risas, música, ininteligible), que pueden eliminarse del texto final.
+- Pensado para segmentos cortos (1 a ~20 s); no está orientado a grabaciones largas sin segmentación previa.
+- No se menciona soporte de tool calling, agentes, visión ni modo de razonamiento en la información disponible.
 
 ## Casos de uso
 
-- Transcripción de conversaciones telefónicas en centros de atención al cliente marroquíes: el modelo está entrenado específicamente con audio conversacional real y maneja cambios de código dariya-francés, lo que lo hace adecuado para transcribir llamadas de soporte donde el cliente alterna idiomas.
-- Subtitulado de contenido audiovisual marroquí: series, podcasts y vídeos de redes sociales donde el habla es informal y mezcla dariya con francés; se recomienda segmentar con VAD y aplicar el fallback de repetición.
-- Despliegue on-device en aplicaciones móviles o dispositivos embebidos: la cuantización Q8_0 ocupa 850 MB y mantiene una precisión prácticamente idéntica al modelo completo (WER 0,605 frente a 0,602 en transcribe.cpp), lo que permite transcripción local sin conexión.
-- Generación de actas y notas de reuniones en entornos empresariales marroquíes: con segmentos de 1 a 20 segundos y limpieza de etiquetas de no-habla, puede alimentar pipelines de resumen posteriores.
-- Investigación lingüística y creación de corpus de dariya: el modelo facilita la transcripción a gran escala de grabaciones conversacionales para estudios sociolingüísticos o para construir datasets de habla marroquí.
-- Accesibilidad para personas con discapacidad auditiva en contextos donde el dariya es la lengua vehicular: transcripción en tiempo casi real en dispositivos de bajo consumo gracias a su tamaño reducido.
-- Prototipado rápido de asistentes de voz para el mercado marroquí: su licencia MIT y su despliegue sencillo con transformers o transcribe.cpp permiten integrarlo en pruebas de concepto sin coste de licencia.
+- Transcripción de conversaciones telefónicas de atención al cliente en Marruecos: el modelo maneja cambios de dariya a francés a mitad de frase, típicos en este contexto, y con 0,6B puede desplegarse en servidores modestos o incluso en el dispositivo del agente.
+- Subtitulado de contenido audiovisual informal: vídeos de redes sociales o entrevistas en dariya conversacional, segmentando previamente con detección de actividad de voz (VAD) para evitar bucles de repetición.
+- Notas de voz y mensajería de voz en aplicaciones móviles: con la versión GGUF Q8_0 (850 MB) el modelo puede ejecutarse en el propio teléfono o en un portátil con CPU, sin depender de la nube, lo que también evita enviar audio sensible a terceros.
+- Resumen de reuniones o grupos de trabajo donde se mezclan dariya, francés e inglés: transcribiendo clips cortos por turnos de habla y posteriormente pasando el texto a un modelo de lenguaje para resumir.
+- Investigación lingüística y creación de corpus de dariya: el modelo permite transcribir grandes volúmenes de grabaciones a bajo coste, con la advertencia de que el dariya carece de ortografía estándar y el texto generado requiere revisión.
+- Asistencia a personas con discapacidad auditiva en entornos donde el habla es informal: el despliegue on-device con transcribe.cpp permite transcripción en tiempo casi real en un portátil sin GPU.
+- Evaluación comparativa de ASR en árabe dialectal: como referencia ligera y de código abierto (MIT) para comparar con modelos de mayor tamaño en tareas de conversación.
 
 ## Benchmarks y rendimiento
 
-Los datos siguientes proceden de la model card del autor. El conjunto held-out de dariya conversacional consta de 650 clips (aproximadamente 1 hora) de 25 grabaciones no vistas en entrenamiento.
+Los siguientes resultados proceden de la model card del autor (no verificados en el model-index). La evaluación held-out usa 650 clips conversacionales (aprox. 1 hora) de 25 grabaciones no vistas en entrenamiento, normalización de texto común y decodificación greedy.
 
-| Modelo | Tamano | WER [IC 95%] | CER | Salidas vacias |
+### Audio conversacional held-out
+
+| Modelo | Tamaño | WER [IC 95%] | CER | Salidas vacías |
 |---|---|---|---|---|
-| Ziryab (research preview) | 1,7B | 0,567 [0,538; 0,594] | 0,324 | 0 |
+| Ziryab | 1,7B | 0,567 [0,538; 0,594] | 0,324 | 0 |
 | Voxtral Mini Realtime Arabic | 4,4B | 0,567 [0,542; 0,590] | 0,364 | 57 |
 | **Ziryab Lite** | **0,6B** | **0,603 [0,575; 0,628]** | **0,342** | **0** |
 | MoulSot v0.3 | 1,7B | 0,627 [0,587; 0,684] | 0,374 | 0 |
 | Qwen3-ASR-0.6B (base) | 0,6B | 0,959 [0,942; 0,977] | 0,640 | 0 |
 
-Benchmarks públicos (WER, entre paréntesis MTNRA):
+El autor señala que los números absolutos son altos para todos los modelos porque el audio es difícil (habla rápida, solapamientos, risas, code-switching) y porque el dariya no tiene ortografía estándar.
 
-| Modelo | Casablanca | MGB-5 | Omnilingual | MoulSot test |
-|---|---|---|---|---|
-| Ziryab (research preview) | 0,500 (0,442) | 0,561 (0,521) | 0,550 (0,503) | 0,353 (0,289) |
-| Voxtral Mini Realtime Arabic | 0,521 (0,455) | 0,549 (0,504) | 0,531 (0,492) | 0,338 (0,268) |
-| MoulSot v0.3 | 0,535 (0,470) | 0,581 (0,549) | 0,589 (0,537) | 0,348 (0,297) |
-| **Ziryab Lite** | **0,569 (0,517)** | **0,635 (0,605)** | **0,595 (0,557)** | **0,457 (0,396)** |
-| Qwen3-ASR-0.6B (base) | 0,891 (0,860) | 0,819 (0,799) | 0,823 (0,807) | 0,787 (0,743) |
+### Con cuantización GGUF (transcribe.cpp)
 
-Notas de la model card: MoulSot v0.3 fue entrenado con datos de MoulSot (ventaja de familiaridad); Ziryab Lite nunca vio ese conjunto. El split de entrenamiento de Omnilingual forma parte de los datos de entrenamiento de Ziryab Lite. Los números absolutos son altos para todos los modelos porque el audio es difícil (habla rápida, solapamientos, risas, code-switching) y porque el dariya no tiene ortografía estándar.
-
-Resultados de cuantización GGUF en transcribe.cpp:
-
-| Fichero | Tamano | WER held-out | CER held-out |
+| Fichero | Tamaño | WER held-out | CER held-out |
 |---|---|---|---|
-| `gguf/ziryab-lite-Q8_0.gguf` (recomendado) | 850 MB | 0,605 | 0,350 |
-| `gguf/ziryab-lite-Q4_K_M.gguf` (menor) | 590 MB | 0,620 | 0,352 |
+| `ziryab-lite-Q8_0.gguf` (recomendado) | 850 MB | 0,605 | 0,350 |
+| `ziryab-lite-Q4_K_M.gguf` | 590 MB | 0,620 | 0,352 |
 
-El 8 bits no difiere significativamente de la precisión completa (0,602 WER en transcribe.cpp); el 4 bits pierde unos 2 puntos de WER.
+El autor indica que 8 bits no difiere significativamente de precisión completa (0,602 WER en transcribe.cpp) y que 4 bits pierde aproximadamente 2 puntos de WER.
+
+### Habla con code-switching y técnica (DarijaCS)
+
+La model card menciona que en habla técnica con code-switching Ziryab Lite es mucho más débil que modelos mayores y que fihrIA 0.6B, pero la tabla aparece truncada en la información disponible: solo se muestran resultados parciales (fihrIA 1.7B: Prism WER 0,128, CER 0,059, Probe WER 0,163, CER 0,078; fihrIA 0.6B: Prism WER 0,159, CER 0,075, Probe WER 0,189, CER 0,089). Los valores de Ziryab Lite en DarijaCS no están disponibles en el texto proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: aproximadamente 1,6 GB para los pesos (782M parámetros a 2 bytes por parámetro), más overhead de activaciones y caché; en la práctica cabe en cualquier GPU con 4 GB o más.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es suficiente; en entornos de servidor, A100 o H100 no son necesarias pero funcionan. El modelo está pensado para ser ligero.
-- Cabe en GPU consumer: sí, en todas las GPU con al menos 4 GB de VRAM en bf16; en cuantización GGUF Q8_0 (850 MB) cabe incluso en dispositivos de gama baja.
-- Despliegue: transformers con la librería qwen-asr (GPU, bf16), transcribe.cpp (CPU, sin Python, con GGUF), y potencialmente vLLM según la model card (mencionado para la decodificación de la evaluación). No se documenta soporte explícito de Ollama, llama.cpp o TGI en la información disponible.
-- Latencia y throughput: no disponibles en la información proporcionada. La model card solo indica que la cuantización Q8_0 no introduce pérdida medible de precisión y que el modelo está pensado para ejecución on-device.
+- El modelo tiene 0,6B de parámetros; según la model card, la versión cuantizada a 8 bits ocupa 850 MB y "cabe en el dispositivo". El tamaño del repositorio completo es de 3,0 GB (incluye safetensors y GGUF).
+- No se proporcionan estimaciones de VRAM para inferencia en GPU. Por el tamaño no verificado de 0,6B, es previsible que quepa en GPUs de consumo, pero este dato no aparece en la información disponible y no se calcula.
+- Despliegue en GPU con la librería `qwen-asr` (ejemplo con `device_map="cuda:0"` y `dtype=torch.bfloat16`, `max_new_tokens=448`).
+- Despliegue en CPU sin Python mediante transcribe.cpp y los ficheros GGUF.
+- La model card menciona que la evaluación con Ziryab, MoulSot y el modelo base se hizo con vLLM (greedy), lo que sugiere soporte de vLLM, aunque no se detalla.
+- No se publican cifras de latencia ni throughput.
+- Recomendación del autor: procesar clips de 1 a ~20 s y cortar con detección de actividad de voz, no a marcas fijas de 30 s, para evitar bucles de repetición.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / audio | WER held-out dariya | CER held-out dariya | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| **Ziryab Lite** | 0,6B | clips hasta 28 s (recomendado 1-20 s) | 0,603 | 0,342 | MIT | Hugging Face (safetensors + GGUF) |
-| Ziryab (research preview) | 1,7B | no disponible | 0,567 | 0,324 | no disponible | Hugging Face (demo en Spaces) |
-| MoulSot v0.3 | 1,7B | no disponible | 0,627 | 0,374 | no disponible | Hugging Face |
-| Voxtral Mini Realtime Arabic | 4,4B | no disponible | 0,567 | 0,364 | no disponible | Hugging Face |
-| Qwen3-ASR-0.6B (base) | 0,6B | no disponible | 0,959 | 0,640 | no disponible | Hugging Face |
+| Modelo | Tamaño | WER held-out | CER held-out | Licencia | Disponible en HF |
+|---|---|---|---|---|---|
+| Ziryab Lite | 0,6B | 0,603 | 0,342 | MIT | Sí (kuln4/ziryab-lite) |
+| Ziryab | 1,7B | 0,567 | 0,324 | No disponible | Sí (kuln4/ziryab) |
+| MoulSot v0.3 | 1,7B | 0,627 | 0,374 | No disponible | Sí (atlasia/moulsot.v0.3) |
+| Voxtral Mini Realtime Arabic | 4,4B | 0,567 | 0,364 | No disponible | Sí (mistralai/Voxtral-Mini-4B-Realtime-Arabic) |
+| Qwen3-ASR-0.6B (base) | 0,6B | 0,959 | 0,640 | No disponible | Sí (Qwen/Qwen3-ASR-0.6B) |
+| fihrIA 0.6B | 0,6B | No disponible en la información (solo DarijaCS: Prism WER 0,159, Probe WER 0,189) | Prism CER 0,075, Probe CER 0,089 | No disponible | Sí (fihriaLab/fihrIA-ASR-0.6B) |
 
-Ziryab Lite destaca por su relación tamaño-rendimiento: con 0,6B iguala en WER a MoulSot v0.3 (1,7B) y supera en CER a Voxtral Mini Realtime Arabic (4,4B), aunque este último obtiene mejor WER. Frente a su modelo base Qwen3-ASR-0.6B, la mejora es drástica (WER de 0,959 a 0,603), lo que confirma el valor del ajuste fino en dariya.
+Resumen de la comparación según el autor: Ziryab Lite está a la par de MoulSot v0.3 (1,7B) en WER y comete menos errores de carácter, con aproximadamente un tercio del tamaño. Frente a Voxtral Mini Realtime (4,4B) comete menos errores de carácter pero más errores de palabra; además, Voxtral produce 57 salidas vacías frente a 0 de Ziryab Lite. En habla técnica con code-switching, fihrIA 0.6B supera a Ziryab Lite.
 
 ## Limitaciones y advertencias
 
-- El WER absoluto es alto (0,603) incluso para el mejor modelo, debido a la dificultad del audio conversacional y a la ausencia de ortografía estándar en dariya; una palabra correctamente oída pero escrita de forma distinta cuenta como error.
-- Riesgo de bucles de decodificación: el modelo puede repetir una frase hasta alcanzar el límite de tokens, especialmente en clips largos y música. Se recomienda aplicar el fallback con `repetition_penalty=1.05` descrito en la model card.
-- El modelo puede emitir etiquetas de no-habla (`[ضحك]`, `[موسيقى]`, `[غير مفهوم]`) que deben eliminarse si solo se desean palabras.
-- Se recomienda alimentar segmentos cortos (1 a 20 segundos) y segmentar con VAD en lugar de cortes fijos de 30 segundos.
-- No se documentan sesgos específicos en la información proporcionada, pero al ser un modelo entrenado con audio conversacional real, puede reflejar sesgos de los hablantes y contextos presentes en el corpus.
-- La licencia MIT permite uso comercial sin restricciones conocidas, pero el modelo base Qwen3-ASR-0.6B puede tener sus propias condiciones que conviene verificar.
-- El tamaño del repo (3,0 GB) incluye los pesos safetensors y los GGUF; la descarga completa no es necesaria si solo se usa una cuantización.
-- No se documenta soporte de tool calling, agentes ni otras capacidades más allá de la transcripción.
-- La información sobre el número exacto de horas de entrenamiento está truncada en la model card disponible.
+- Débil en habla técnica y con code-switching intensivo: el propio autor indica que es "mucho más débil" que modelos mayores y que fihrIA 0.6B en ese escenario.
+- Bucles de repetición: como muchos modelos secuencia-a-secuencia de voz, puede repetir una frase hasta alcanzar el límite de tokens, sobre todo en clips largos y música. El autor recomienda un mecanismo de respaldo que reelabora el clip con `repetition_penalty=1.05` si menos de la mitad de las secuencias de 3 palabras son distintas o si se alcanza el límite de tokens.
+- Segmentación necesaria: entrenado con clips de hasta 28 s; para grabaciones largas hay que cortar con VAD. Cortar a marcas fijas de 30 s favorece los bucles.
+- Etiquetas no verbales: puede emitir `[ضحك]`, `[موسيقى]` o `[غير مفهوم]`, que deben eliminarse si solo se quieren palabras.
+- Ortografía no estandarizada del dariya: el WER absoluto es alto porque variantes de escritura correctas cuentan como error frente a la referencia.
+- Riesgo de alucinación no evaluado de forma específica; las métricas publicadas son WER y CER, ambas no verificadas oficialmente.
+- Recuento de parámetros no verificado: la información de Hugging Face indica que el recuento no está verificado; no se deben inferir tamaños de pesos ni VRAM a partir de él.
+- Licencia MIT: permite uso comercial, pero conviene revisar la licencia del modelo base Qwen3-ASR-0.6B, no disponible en la información proporcionada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/kuln4/ziryab-lite
-- Modelo base Qwen3-ASR-0.6B: https://huggingface.co/Qwen/Qwen3-ASR-0.6B
-- Modelo Ziryab (1,7B) y demo: https://huggingface.co/spaces/mpterk/ziryab
-- Articulo sobre construccion y evaluacion: https://huggingface.co/spaces/kuln4/ziryab-article
-- Repositorio transcribe.cpp: https://github.com/handy-computer/transcribe.cpp
-- Modelo MoulSot v0.3: https://huggingface.co/atlasia/moulsot.v0.3
-- Modelo Voxtral Mini Realtime Arabic: https://huggingface.co/mistralai/Voxtral-Mini-4B-Realtime-Arabic
+- Modelo base: https://huggingface.co/Qwen/Qwen3-ASR-0.6B
+- Ziryab (1,7B): https://huggingface.co/kuln4/ziryab
+- Demo de Ziryab: https://huggingface.co/spaces/mpterk/ziryab
+- Artículo sobre construcción y evaluación: https://huggingface.co/spaces/kuln4/ziryab-article
+- MoulSot v0.3: https://huggingface.co/atlasia/moulsot.v0.3
+- Voxtral Mini Realtime Arabic: https://huggingface.co/mistralai/Voxtral-Mini-4B-Realtime-Arabic
+- fihrIA ASR 0.6B: https://huggingface.co/fihriaLab/fihrIA-ASR-0.6B
+- Dataset DarijaCS: https://huggingface.co/datasets/Morocco-MITNRA-Labs/DarijaCS-asr-eval
+- transcribe.cpp: https://github.com/handy-computer/transcribe.cpp

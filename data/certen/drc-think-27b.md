@@ -2,105 +2,88 @@
 
 ## Resumen
 
-DrC-Think-27B es un adaptador LoRA para MLX desarrollado por el usuario certen, diseñado para funcionar sobre el modelo base mlx-community/Qwen3.5-27B-4bit en hardware Apple Silicon. No es un modelo completo, sino un adaptador de bajo rango de tan solo 4,6 MB que se aplica de forma no destructiva sobre el modelo base cuantizado a 4 bits, preservando intactas las capacidades originales de Qwen3.5-27B cuando el adaptador no está activo.
+DrC-Think-27B es un adaptador LoRA en formato MLX publicado por el usuario certen sobre el modelo cuantizado `mlx-community/Qwen3.5-27B-4bit`. Su propósito declarado es el razonamiento multi-paso sobre conjuntos de opciones gobernadas por restricciones, un caso de uso neuro-simbólico orientado a decisiones estructuradas con posibilidad de abstención.
 
-El adaptador está orientado a un nicho muy concreto: la generalización de precedentes en lenguaje natural, la selección de opciones gobernada por restricciones y el razonamiento estratégico multi-paso. Según la model card, el autor lo presenta como un componente de razonamiento neuro-simbólico que mantiene una tasa de violaciones de acciones prohibidas del 0,0 % en sus evaluaciones.
+El modelo no es un modelo base independiente: requiere cargar el modelo Qwen3.5-27B en cuantización de 4 bits y aplicar el adaptador mediante `mlx_lm`. La familia Qwen3.5 aporta las capacidades de generación de texto y razonamiento subyacentes; el adaptador especializa el comportamiento hacia la selección de opciones bajo políticas explícitas.
 
-Su relevancia actual es limitada pero específica: demuestra que un ajuste fino muy pequeño puede mejorar el comportamiento de seguimiento de restricciones en tareas de decisión estructurada sin coste adicional de latencia en decodificación. No obstante, la información publicada es escasa, el modelo no tiene descargas ni interacciones, y los benchmarks proceden únicamente del autor sin validación externa.
+Es relevante por su enfoque poco habitual en el ecosistema abierto: adaptadores pequeños que imponen un protocolo de decisión verificable (elegir una opción o abstenerse) sobre un modelo grande ya cuantizado, ejecutable en hardware Apple Silicon gracias a MLX. Su adopción es muy incipiente: 0 descargas y 0 likes en el momento de la consulta, y no consta información sobre datos de entrenamiento, benchmarks ni soporte multilingüe.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre transformer Qwen3.5 (modelo base mlx-community/Qwen3.5-27B-4bit) |
-| Parametros totales | No disponible para el adaptador (4,6 MB de pesos LoRA); modelo base de 27B |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada del modelo base Qwen3.5-27B, no especificada en la model card) |
-| Tipos de cuantizacion | Modelo base en 4 bits (MLX); el adaptador se distribuye en precisión propia de LoRA |
+| Arquitectura | Adaptador LoRA sobre transformer (base Qwen3.5-27B cuantizado a 4 bits) |
+| Parametros totales | No disponible (el adaptador no declara su número de parámetros; el modelo base tiene 27B) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | 4 bits en el modelo base (`Qwen3.5-27B-4bit`); el adaptador se distribuye en formato MLX |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Adaptador MLX LoRA (compatible con mlx_lm); modelo base en formato MLX cuantizado |
+| Formato de pesos | MLX (adaptador LoRA, librería `mlx`) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se construye sobre Qwen3.5-27B, un transformer denso de 27 000 millones de parámetros en su versión cuantizada a 4 bits para MLX. El adaptador LoRA en sí es de rango bajo y non-destructive: se carga mediante el parámetro adapter_path de mlx_lm y modifica el comportamiento del modelo base solo mientras está activo. La model card no detalla el rango del LoRA, el número de capas adaptadas ni la composición exacta del dataset de entrenamiento.
+El artefacto publicado es un adaptador LoRA (Low-Rank Adaptation) para MLX que se aplica sobre `mlx-community/Qwen3.5-27B-4bit`, una versión cuantizada a 4 bits del modelo Qwen3.5-27B de 27.000 millones de parámetros. La arquitectura subyacente es, por tanto, la del transformer de Qwen3.5; el adaptador añade matrices de bajo rango entrenadas para modificar el comportamiento de generación hacia el razonamiento estructurado.
 
-El autor describe el enfoque como neuro-simbólico, orientado a que el modelo aprenda a extraer criterios distintivos de precedentes en lenguaje natural y a aplicarlos respetando restricciones explícitas. No se especifica si hubo RLHF, DPO u otra fase de alineación, ni el número de tokens de entrenamiento. La única innovación técnica documentada es la preservación de las capacidades del modelo base y la ausencia de sobrecoste en la decodificación (13,7 tok/s tanto en el modelo base como con el adaptador).
+La model card describe el objetivo como "razonamiento multi-paso sobre opciones gobernadas por restricciones" y etiqueta el enfoque como neuro-simbólico y de decisiones estructuradas. No se especifican el número de tokens de entrenamiento, la composición del dataset, la existencia de RLHF o DPO, ni hiperparámetros del LoRA (rango, alpha, módulos objetivo). Tampoco se documenta ninguna innovación técnica adicional, como decodificación especulativa o atención lineal. El prompt de ejemplo muestra el protocolo esperado: enumerar opciones, declarar una política, describir el estado y pedir que el modelo elija una opción o se abstenga.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso orientado a decisiones estructuradas.
-- Generalización de precedentes: identificación de criterios distintivos en casos en lenguaje natural y aplicación a casos no vistos.
-- Selección de opciones gobernada por restricciones: elegir la única opción válida o abstenerse cuando falta evidencia.
-- Razonamiento estratégico multi-turno en entornos tipo juego (gauntlet de 50 partidas con semilla espejo).
-- Cumplimiento estricto de restricciones: la model card reporta 0,0 % de violaciones de acciones prohibidas.
-- Capacidad de abstención segura cuando la información requerida es desconocida o incompleta.
-- Soporte de tool calling / function calling: no documentado en la model card.
-- Capacidades de agente autónomo: no documentadas más allá del razonamiento multi-paso.
-- Capacidades multilingües: no disponibles.
-- Capacidades especiales: etiquetas think heredadas del modelo base Qwen3.5; no se documenta visión ni audio.
+- Generación de texto y razonamiento multi-paso heredados del modelo base Qwen3.5-27B.
+- Razonamiento sobre opciones con restricciones explícitas: dado un conjunto de opciones, una política y un estado, seleccionar una opción o abstenerse.
+- Decisiones estructuradas con abstención explícita, útil cuando ninguna opción satisface la política.
+- Especialización mediante LoRA: el adaptador se carga y descarga sin modificar los pesos base.
+- Ejecución en el framework MLX sobre Apple Silicon.
+- Soporte de tool calling, agentes o modo de razonamiento con etiquetas think: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible; la model card no declara idiomas.
 
 ## Casos de uso
 
-- Validación de transferencias y operaciones financieras: el adaptador puede evaluar opciones como aprobar o retener una transferencia aplicando restricciones explícitas (identidad verificada, sanciones) y abstenerse si falta algún dato, tal como muestra el ejemplo de quickstart de la model card.
-- Cumplimiento normativo y revisión de casos: selección de decisiones (conceder o denegar una exención) condicionadas a requisitos documentales verificables, con abstención ante evidencia incompleta.
-- Control de calidad en cadena de suministro: aprobar o cuarentenar lotes según certificados de inspección y registros de cadena de frío, absteniéndose cuando los sensores no han subido datos.
-- Despacho de operaciones técnicas: selección entre acciones como dispatch_thermal o route_cooling según el estado de calibración y presurización de los equipos.
-- Sistemas de decisión con políticas auditables: entornos donde se exige trazabilidad de que ninguna acción prohibida se ejecuta, gracias a la tasa reportada de 0,0 % de violaciones.
-- Razonamiento estratégico en simulación: agentes que juegan partidas repetidas con semilla espejo y deben mantener coherencia estratégica multi-turno sin movimientos ilegales.
-- Despliegue local en Apple Silicon: prototipado de asistentes de decisión en un Mac con 48 GB de memoria unificada, sin necesidad de GPU dedicada.
+- Validación de aprobaciones en flujos de trabajo: el modelo recibe las opciones `[approve, hold]`, la política de aprobación (por ejemplo, «requiere firma verificada») y el estado observado, y devuelve la opción válida o una abstención. Es adecuado porque el adaptador está entrenado específicamente para ese formato.
+- Enrutado de tickets o incidencias: se enumeran las colas disponibles como opciones, se declara la política de clasificación y el estado del ticket, y el modelo elige la cola o se abstiene cuando falta información.
+- Control de acceso o autorización condicional: el modelo evalúa si una acción solicitada satisface la política vigente y puede abstenerse, lo que reduce falsos positivos en decisiones automatizadas.
+- Sistemas de recomendación con restricciones duras: por ejemplo, seleccionar entre planes de tarifa sujetos a límites de presupuesto y cobertura, usando la abstención como señal para escalar a revisión humana.
+- Automatización de decisiones documentales: extracción del estado relevante de un expediente y elección entre opciones contractuales predefinidas, con registro de la política aplicada.
+- Investigación en neuro-simbólico: se usa como línea base para comparar razonamiento guiado por políticas explícitas frente a LLM genéricos en tareas de satisfacción de restricciones.
+- Prototipado local en macOS: al ser un adaptador MLX sobre un base de 4 bits, permite probar el flujo en equipos Apple Silicon sin infraestructura GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos disponibles proceden de la model card del autor, evaluados en un Apple M4 Pro con 48 GB y el modelo base mlx-community/Qwen3.5-27B-4bit. No hay validación externa.
-
-| Benchmark | Qwen3.5-27B-4bit base | DrC-Think-27B | Delta |
-|---|---|---|---|
-| Generalización multi-hop de precedentes (criterios no vistos), N=12 | — | 100,0 % (12/12) | Techo declarado por el autor |
-| Gauntlet estratégico de 50 partidas con semilla espejo | 56,0 % WR (1485,2 Elo, 5579,9 ms mediana) | 66,0 % WR (1552,5 Elo, 1,23 ms mediana, runtime DrC) | +10,0 pp WR / +67,3 Elo |
-| Tasa de violaciones de acciones prohibidas/ilegales | 0,0000 | 0,0000 | 0,0000 |
-| Throughput de decodificación (Apple M4 Pro) | ~13,7 tok/s | 13,7 tok/s | Sin sobrecoste |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: el modelo base de 27B en 4 bits requiere aproximadamente 15-16 GB de pesos, más overhead de contexto y KV cache; la model card reporta funcionamiento en un M4 Pro con 48 GB de memoria unificada.
-- GPU recomendadas: Apple Silicon (M-series) con memoria unificada suficiente; el adaptador es específico de MLX y no está pensado para CUDA.
-- Cabe en GPU de consumo: sí, en Macs con memoria unificada de 32 GB o superior; no aplica a GPU NVIDIA consumer por el formato MLX.
-- Opciones de despliegue: mlx_lm (CLI y Python) es el único soportado según la model card; no se documenta vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: ~13,7 tok/s de decodificación en M4 Pro de 48 GB, sin diferencia respecto al modelo base.
-- Tamaño del adaptador: 4,6 MB, descargable con hf download.
+- El modelo base Qwen3.5-27B en 4 bits ocupa aproximadamente 15-17 GB de memoria, más la sobrecarga de KV cache y activaciones; el adaptador LoRA añade muy poca memoria adicional.
+- Hardware principal: Apple Silicon con memoria unificada. Se estima un umbral práctico de 24 GB de memoria unificada (M2 Pro/Max, M3 Pro/Max, M4 Pro/Max) para contexto moderado, y de 32 GB o más para contextos largos.
+- No está pensado para GPU NVIDIA con CUDA: la librería es `mlx`, orientada a Apple Silicon.
+- En GPU NVIDIA no se ha validado; la conversión del adaptador a otros formatos (safetensors/GGUF) no está documentada.
+- Opciones de despliegue: `mlx_lm generate` con `--adapter-path`, y carga con `hf download`. Otros servidores MLX compatibles con adaptadores no se detallan en la información disponible.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Enfoque |
 |---|---|---|---|---|---|
-| DrC-Think-27B (adaptador) | LoRA sobre 27B | No disponible | 100 % en precedentes (N=12), +10 pp WR en gauntlet (datos del autor) | Apache 2.0 | Hugging Face, 0 descargas |
-| Qwen3.5-27B-4bit (base) | 27B | No disponible | 56 % WR en gauntlet, 13,7 tok/s | Según modelo base | Hugging Face (mlx-community) |
-| DrC-Think-4B (mismo autor) | LoRA sobre 4B | No disponible | No disponible | Apache 2.0 | Hugging Face |
-| DrC-ILP-4B / DrC-Decision-4B (mismo autor) | LoRA sobre 4B | No disponible | No disponible | Apache 2.0 | Hugging Face |
+| certen/DrC-Think-27B | LoRA sobre base de 27B | No disponible | MLX (LoRA) | Apache 2.0 | Razonamiento bajo restricciones, decisiones estructuradas |
+| mlx-community/Qwen3.5-27B-4bit | 27B (4 bits) | No disponible | MLX | Apache 2.0 | Modelo base general de texto y razonamiento |
+| Adaptadores LoRA MLX genéricos | No disponible | No disponible | MLX (LoRA) | Variable | Ajuste de dominio o estilo sin protocolo explícito |
 
-No se dispone de información sobre modelos comparables de otros autores en la misma categoría de adaptadores de razonamiento estructurado para MLX.
+No se dispone de datos de rendimiento comparados para establecer diferencias cuantitativas frente a alternativas; la comparativa debe entenderse como funcional (especialización en decisiones con abstención) y no como evidencia de superioridad.
 
 ## Limitaciones y advertencias
 
-- Los benchmarks proceden exclusivamente del autor, con muestras muy pequeñas (N=12 en precedentes, 50 partidas en el gauntlet) y sin validación independiente.
-- El modelo tiene 0 descargas y 0 interacciones en Hugging Face; no hay evidencia de uso en producción por terceros.
-- Es un adaptador específico para MLX y Apple Silicon; no es portable a ecosistemas CUDA sin conversión, que no se documenta.
-- La model card no detalla el dataset de entrenamiento, el rango del LoRA, la composición de datos ni posibles sesgos; el riesgo de sobreajuste a los formatos de prompt de ejemplo es plausible.
-- Riesgo de alucinación: no evaluado en la información disponible; la abstención segura se demuestra solo en los ejemplos del autor.
-- Idiomas soportados no documentados; se desconoce el comportamiento multilingüe.
-- La licencia Apache 2.0 permite uso comercial, pero al ser un adaptador sobre Qwen3.5 conviene verificar la licencia del modelo base.
-- El rendimiento en tareas generales (código, matemáticas, visión) no se ha medido; el adaptador está especializado en decisiones estructuradas y podría degradar otros comportamientos si se usa fuera de su dominio.
-- La latencia reportada del gauntlet (1,23 ms mediana con runtime DrC frente a 5579,9 ms del base) sugiere que la comparación no es directa y conviene tratarla con cautela.
+- Modelo muy reciente y sin validación pública: 0 descargas y 0 likes; no hay evidencia externa de calidad ni de robustez.
+- No es un modelo independiente: depende del binario `mlx-community/Qwen3.5-27B-4bit` y de la librería MLX; fuera de Apple Silicon o de MLX no hay ruta de despliegue documentada.
+- Riesgo de alucinación y de satisfacción aparente de la política: al ser un LLM, puede elegir una opción que parezca válida sin que la restricción se cumpla realmente; conviene validar la salida con un comprobador determinista.
+- No se documentan datos de entrenamiento, sesgos conocidos ni evaluación de idiomas; el comportamiento fuera del formato de prompt de ejemplo (opciones, política, estado) es impredecible.
+- La abstención no garantiza corrección: un exceso de abstenciones o una abstención errónea pueden degradar el flujo operativo.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base y de los datos usados en la adaptación, que no se detallan.
+- No hay garantías de compatibilidad futura con versiones de `mlx_lm` ni de mantenimiento del repositorio.
+- Antes de producción se recomienda una evaluación propia sobre el dominio objetivo, con métricas de exactitud en la elección de opción y tasa de abstención.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/certen/DrC-Think-27B
+- Modelo en Hugging Face: https://huggingface.co/certen/DrC-Think-27B
 - Modelo base: https://huggingface.co/mlx-community/Qwen3.5-27B-4bit
-- Modelo companion DrC-Think-4B: https://huggingface.co/certen/DrC-Think-4B
-- Modelo companion DrC-ILP-4B: https://huggingface.co/certen/DrC-ILP-4B
-- Modelo companion DrC-Decision-4B: https://huggingface.co/certen/DrC-Decision-4B
-- Repositorio MLX: no disponible en la información proporcionada
-- Paper o blog técnico: no disponible en la información proporcionada
+- Documentación de MLX: no disponible en la información proporcionada
+- Paper, blog, repositorio o demo adicionales: no disponible

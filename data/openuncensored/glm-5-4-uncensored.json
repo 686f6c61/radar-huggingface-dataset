@@ -5,7 +5,7 @@
   "author": "OpenUncensored",
   "url": "https://huggingface.co/OpenUncensored/GLM-5.4-Uncensored",
   "created_at": "2026-12-23T14:17:48.000Z",
-  "updated_at": "2026-12-26T01:53:00.000Z",
+  "updated_at": "2026-12-31T20:05:58.000Z",
   "license": "glm-5.4",
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
@@ -32,7 +32,7 @@
     "mxfp8",
     "region:us"
   ],
-  "likes": 285,
+  "likes": 286,
   "downloads_30d": 1994,
   "trending_score": 23.099999999999998,
   "parameters": 753985860610,

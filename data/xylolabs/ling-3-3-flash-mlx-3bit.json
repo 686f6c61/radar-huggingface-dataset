@@ -34,7 +34,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 347,
+  "downloads_30d": 363,
   "trending_score": 0,
   "parameters": 564013730368,
   "parameters_human": "564.01B",
@@ -55,5 +55,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Amazon Launches In-Garage Delivery Service - PCMag",
+      "url": "https://www.pcmag.com/news/amazon-launches-in-garage-delivery-service",
+      "snippet": "Apr 23, 2019 · With Amazon Key for Garage, you won't have to worry about porch pirates stealing your packages – as long as you're …"
+    }
+  ]
 }

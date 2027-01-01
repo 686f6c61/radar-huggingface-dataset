@@ -1,99 +1,102 @@
 # Younicorn/nsfw-classifier-ONNX
 
 ## Resumen
+`Younicorn/nsfw-classifier-ONNX` es un paquete de grafos ONNX derivados de `onnx-community/nsfw-classifier-ONNX`, un clasificador de imágenes basado en Vision Transformer (ViT) orientado a tareas de moderación de contenido NSFW. Lo publica el usuario Younicorn y reúne en un único repositorio todas las precisiones disponibles de la conversión, con pesos externos adjuntos (`*.onnx_data`).
 
-`Younicorn/nsfw-classifier-ONNX` es un repositorio de grafos ONNX cuantizados de un clasificador de imagenes para deteccion de contenido NSFW (no apto para todo publico), derivado de `onnx-community/nsfw-classifier-ONNX`. Lo publica el usuario Younicorn y su proposito es ofrecer el mismo modelo en varias precisiones (fp16, q8f16, int16 y q8) dentro de un unico repositorio, de modo que cualquier runtime de ONNX Runtime (Python, C++, C#, transformers.js, WebGPU o WASM) pueda cargarlo directamente.
+La relevancia práctica del paquete es operativa: una sola descarga (0,4 GB) permite integrar el clasificador en cualquier runtime ONNX (Python, C++, C#, transformers.js) y en navegador mediante WebGPU o WASM con onnxruntime-web 1.30 o superior. El autor documenta métricas de fidelidad y velocidad por precisión, lo que facilita elegir el equilibrio entre memoria, rendimiento y calidad.
 
-El modelo base emplea una arquitectura ViT (Vision Transformer) para clasificacion de imagenes, segun las etiquetas del repositorio. El repo ocupa 0,4 GB e incluye los pesos externos (`*.onnx_data`) junto a cada grafo. La relevancia practica esta en la modularidad de precisiones: permite elegir entre maxima fidelidad (fp16) y minimo consumo (q8, 87 MB y 114 MB de memoria en carga ligera) segun el entorno de despliegue, incluido el navegador.
-
-No se dispone de informacion sobre el numero de parametros del modelo, los idiomas soportados ni la composicion del dataset de entrenamiento en la informacion proporcionada.
+No se dispone de información sobre el tamaño en parámetros, la longitud de contexto (irrelevante en clasificación de imágenes) ni los idiomas soportados, ya que la model card se centra exclusivamente en las variantes cuantizadas y en cómo cargarlas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ViT (Vision Transformer) para clasificacion de imagenes |
+| Arquitectura | Vision Transformer (ViT), segun los tags del repositorio |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, clasificacion de imagen) |
-| Tipos de cuantizacion | fp16, q8f16 (pesos int8, computo fp16), int16 (activaciones int16, pesos int8, A16W8), q8 (int8 dinamico en pesos y activaciones) |
-| Idiomas soportados | no disponible (clasificador de imagenes) |
-| Licencia | other / base-model-licence (heredada de `onnx-community/nsfw-classifier-ONNX`) |
-| Formato de pesos | ONNX con pesos externos (`*.onnx_data`) |
-| Tamano del repo | 0,4 GB |
-| Pipeline | image-classification |
-| Libreria | onnx |
+| Parametros activos | no se aplica (no es un modelo MoE) |
+| Longitud de contexto | no se aplica (clasificacion de imagenes) |
+| Tipos de cuantizacion | `fp16`, `q8f16` (pesos 8 bits, computo float16), `int16` (activaciones int16 y pesos int8, A16W8), `q8` (int8 dinamico) |
+| Idiomas soportados | no disponible |
+| Licencia | `other`, denominada `base-model-licence`, heredada de onnx-community/nsfw-classifier-ONNX |
+| Formato de pesos | ONNX con pesos externos (`*.onnx_data`), ficheros `onnx/{component}_{precision}.onnx` |
+
+Detalle de las variantes publicadas:
+
+| Precision | Tamano | Ejecuta en | Calidad (nsfw-coco, aciertos, %) | Fidelidad frente a float32 | Velocidad | Memoria |
+|---|---|---|---|---|---|---|
+| `fp16` | 172 MB | GPU, CPU, WebGPU, WASM | 72,50 | 1,000 | 135,2 imagenes/s (GPU) | 453 MB |
+| `q8f16` | 92 MB | GPU, CPU, WebGPU, WASM | 72,50 | 1,000 | 129,5 imagenes/s (GPU) | 361 MB |
+| `int16` | 89 MB | NPU, CPU, WebNN, WASM | 72,67 | 1,000 | no disponible | no disponible |
+| `q8` | 87 MB | CPU, WASM | 73,50 | 0,999 | 13,9 imagenes/s | 114 MB |
+
+El autor indica que las variantes que perdian calidad o no aportaban nada fueron eliminadas; los grafos float32 son la referencia de partida y no se publican.
 
 ## Arquitectura y entrenamiento
+El modelo es un clasificador de imágenes de arquitectura ViT, segun los tags del repositorio y la etiqueta de pipeline `image-classification`. Este paquete no contiene el entrenamiento original, sino la conversión a ONNX de `onnx-community/nsfw-classifier-ONNX` en distintas precisiones, cada una con su grafo y sus pesos externos. No se detalla en la información disponible el número de capas, la dimensión de los embeddings, la resolución de entrada ni el tamaño en parámetros del backbone.
 
-El modelo es un clasificador de imagenes basado en Vision Transformer (ViT), segun las etiquetas del repositorio. El autor no documenta en la model card el numero de capas, dimensiones ocultas, resolucion de entrada ni el procedimiento de entrenamiento del modelo base. Tampoco se indica si hubo ajuste fino, RLHF/DPO (no aplicable en un clasificador) ni la composicion del dataset.
-
-La innovacion tecnica destacable de este repositorio concreto es la ingenieria de cuantizacion y empaquetado: se publican cuatro precisiones en un mismo repo con pesos externos, y se eliminaron las variantes que perdian calidad o no aportaban ganancia. El autor reporta fidelidad medida como similitud coseno frente al grafo float32 de referencia (que no se publica) y calidad medida en el conjunto `moderation nsfw-coco` (porcentaje de acierto en la clase NSFW). Las mediciones se hicieron en una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29.
+Tampoco se documentan los datos de entrenamiento (número de tokens o de imágenes, composición del dataset, técnicas de ajuste como RLHF o DPO) ni innovaciones técnicas más allá de la cuantización. Las variantes `q8f16`, `int16` y `q8` se presentan con métricas de fidelidad calculadas como similitud coseno de las salidas frente al grafo float32 sobre entradas reales; el autor reporta fidelidad 1,000 para `fp16`, `q8f16` e `int16` y 0,999 para `q8`.
 
 ## Capacidades
-
-- Clasificacion binaria o de moderacion de imagenes en la categoria NSFW (contenido no apto para todo publico).
-- Inferencia en GPU (CUDA), CPU, WebGPU y WASM mediante ONNX Runtime.
-- Ejecucion en navegador con `onnxruntime-web` 1.30 o superior; el proveedor WebGPU requiere importar `onnxruntime-web/webgpu` y crear la sesion con `executionProviders: ["webgpu"]`.
-- Ejecucion en NPU mediante la variante `int16` (A16W8) con WebNN.
-- No dispone de generacion de texto, razonamiento, codigo, tool calling ni capacidades multilingues: es exclusivamente un clasificador de imagenes.
-- No se documentan modos especiales (thinking, vision generativa, audio) porque el modelo es un clasificador visual.
+- Clasificación binaria o multietiqueta de imágenes para detección de contenido NSFW (la model card menciona la métrica de moderación sobre `nsfw-coco`).
+- Ejecución en cualquier runtime ONNX: Python, C++, C#, transformers.js.
+- Ejecución en navegador con WebGPU y WASM mediante onnxruntime-web 1.30 o superior; alternativamente en NPU y WebNN con la variante `int16`.
+- Cuantización de 8 bits con pérdida de fidelidad mínima (0,999-1,000) respecto a float32.
+- No se describe soporte de tool calling, agentes, razonamiento multi-paso, visión generativa ni otras modalidades que no sean clasificación de imágenes.
 
 ## Casos de uso
-
-- Moderacion de contenido en plataformas UGC: el clasificador puede filtrar imagenes subidas por usuarios antes de publicarlas, usando la variante `fp16` en GPU (135,2 imagenes/s) o `q8` en CPU (13,9 imagenes/s) segun el presupuesto de infraestructura.
-- Moderacion en el navegador (edge): con `q8f16` (92 MB) o `fp16` (172 MB) y WebGPU, la comprobacion puede ejecutarse en el cliente antes de subir la imagen al servidor, reduciendo coste de ancho de banda y latencia.
-- Filtrado previo en pipelines de entrenamiento de modelos generativos: descartar imagenes NSFW de un dataset antes de alimentar un modelo de difusion o un VLM, usando la variante `q8` en CPU por su bajo consumo (114 MB).
-- Clasificacion por lotes en servidores sin GPU: la variante `q8` (87 MB, 13,9 imagenes/s en un i7-8700K) permite procesar volumenes moderados en CPU dedicada.
-- Despliegue en dispositivos de borde con NPU: la variante `int16` (A16W8, 89 MB) esta pensada para NPU, WebNN y WASM, adecuada para aplicaciones moviles o embebidas.
-- Integracion en aplicaciones de escritorio multiplataforma: al ser grafos ONNX con pesos externos, pueden cargarse desde C++, C# o Python con ONNX Runtime sin dependencias de framework de deep learning.
-- Auditoria de contenido en foros y comunidades: clasificacion automatica de imagenes adjuntas con umbral configurable por el operador, aprovechando la calidad reportada del 72,50-73,50 % en `moderation nsfw-coco`.
+- Moderación de contenido en plataformas UGC: el clasificador puntúa imágenes subidas por usuarios antes de almacenarlas o publicarlas; la variante `q8f16` ofrece 129,5 imágenes/s en GPU con 92 MB de pesos, adecuada para picos de tráfico.
+- Filtrado en navegador antes de la subida: con WebGPU o WASM y onnxruntime-web 1.30, la inferencia se ejecuta en el cliente y evita enviar imágenes no deseadas al servidor; útil en aplicaciones web donde la privacidad del remitente es prioritaria.
+- Moderación en el borde (edge) o en dispositivos sin GPU: la variante `q8` ocupa 87 MB, consume 114 MB de proceso y funciona solo con CPU y WASM, permitiendo desplegar el clasificador en entornos con memoria restringida.
+- Integración en servidores de moderación existentes en Python o C#: al ser grafos ONNX estándar con pesos externos, se cargan desde aplicaciones con ONNX Runtime sin conversión adicional; encaja en servicios de clasificación por lotes.
+- Procesamiento en NPU o WebNN: la variante `int16` (activaciones int16 y pesos int8) está pensada para NPU y WebNN, útil en portátiles o dispositivos con aceleradores dedicados donde no hay GPU discreta.
+- Higiene de datasets de entrenamiento: filtrar imágenes NSFW de corpus rastreados antes de entrenar modelos de visión o multimodal; la clasificación rápido en `q8` (13,9 imágenes/s en CPU) permite barrer lotes grandes en máquinas modestas.
+- Moderación de marketplace o mensajería de imágenes: puntuar automáticamente fotos de productos o adjuntos antes de la revisión humana, reduciendo la cola de revisión al enviar solo las puntuaciones dudosas.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks en la información disponible. La única métrica reportada es la calidad del clasificador en `nsfw-coco`, expresada como porcentaje de aciertos y comparada entre variantes:
 
-El autor reporta calidad (acierto en la clase NSFW del conjunto `moderation nsfw-coco`, en %) y rendimiento de cada precision. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) porque no aplican a un clasificador de imagenes.
+| Variante | Calidad (nsfw-coco, %) | Fidelidad frente a float32 |
+|---|---|---|
+| `fp16` | 72,50 | 1,000 |
+| `q8f16` | 72,50 | 1,000 |
+| `int16` | 72,67 | 1,000 |
+| `q8` | 73,50 | 0,999 |
 
-| Precision | Tamano | Ejecuta en | Calidad (nsfw-coco, %) | Velocidad | Memoria |
-|---|---|---|---|---|---|
-| fp16 | 172 MB | GPU, CPU, WebGPU, WASM | 72,50 | 135,2 imagenes/s (GPU) | 453 MB |
-| q8f16 | 92 MB | GPU, CPU, WebGPU, WASM | 72,50 | 129,5 imagenes/s (GPU) | 361 MB |
-| int16 | 89 MB | NPU, CPU, WebNN, WASM | 72,67 | no medida | no medida |
-| q8 | 87 MB | CPU, WASM | 73,50 | 13,9 imagenes/s (CPU) | 114 MB |
-
-Mediciones realizadas en una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29. La memoria corresponde a la carga ligera del proceso; lotes mayores o el pool de memoria por defecto de ONNX Runtime consumen mas. La fidelidad frente al grafo float32 no se reporta como numero en la tabla; el autor indica que las variantes que perdian calidad o no aportaban ganancia fueron eliminadas.
+No se reportan valores de MMLU, HumanEval, GSM8K ni otros benchmarks estándar, ni comparaciones con clasificadores alternativos.
 
 ## Requisitos de hardware
-
-- VRAM estimada: no se reporta VRAM especifica; la memoria de proceso en carga ligera es de 453 MB (`fp16`) y 361 MB (`q8f16`) en GPU. La variante `q8` usa 114 MB en CPU.
-- GPU recomendadas: el autor midio en una NVIDIA RTX 4070 Ti (12 GB) con CUDA. Cualquier GPU con soporte CUDA y al menos ~0,5 GB de memoria libre deberia poder cargar las variantes `fp16` y `q8f16`.
-- Cabe en GPU de consumo: si, las variantes `fp16` (172 MB) y `q8f16` (92 MB) son ligeras y caben en GPUs de consumo como la RTX 4070 Ti medida; no se reportan pruebas en GPUs de gama inferior.
-- Opciones de despliegue: ONNX Runtime (Python, C++, C#), `onnxruntime-web` 1.30+ para WebGPU y WASM, WebNN para NPU. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un clasificador ONNX.
-- Latencia y throughput: 135,2 imagenes/s (`fp16`, GPU), 129,5 imagenes/s (`q8f16`, GPU) y 13,9 imagenes/s (`q8`, CPU) en el hardware medido. Para `int16` no se reportan velocidad ni memoria.
+- VRAM estimada: no reportada directamente; el autor indica el consumo de memoria total del proceso bajo carga ligera: 453 MB con `fp16`, 361 MB con `q8f16` y 114 MB con `q8`. Para `int16` la memoria no fue medida. Un lote mayor o el pool de memoria por defecto de ONNX Runtime incrementan el uso.
+- GPU recomendadas: el autor midió sobre una NVIDIA RTX 4070 Ti (12 GB), lo que sugiere que cualquier GPU con soporte CUDA y varias decenas de MB de memoria libre es suficiente. No hay datos para A100, H100 u otras GPUs.
+- Cabe en GPU de consumo: si, con gran holgura. El `fp16` ocupa 172 MB de pesos y 453 MB de proceso; el `q8f16` reduce a 92 MB y 361 MB. Cualquier GPU de gama media reciente con CUDA puede ejecutar el modelo.
+- CPU: el autor midió con un Intel i7-8700K con ONNX Runtime 1.29, obteniendo 13,9 imágenes/s con `q8`.
+- Opciones de despliegue: ONNX Runtime (Python, C++, C#, WebGPU, WebNN), onnxruntime-web 1.30 o superior para navegador; llama.cpp, Ollama o TGI no son aplicables a un clasificador de imágenes ONNX.
+- Nota de navegador: el proveedor WebGPU antiguo del import `onnxruntime-web` no carga las capas de 8 bits (`q8f16`) y produce salidas incorrectas en algunos grafos `fp16`; es necesario el import `onnxruntime-web/webgpu` con `executionProviders: ["webgpu"]`.
+- Latencia y throughput: en GPU, 135,2 imágenes/s con `fp16` y 129,5 imágenes/s con `q8f16`; en CPU, 13,9 imágenes/s con `q8`. No se ofrecen latencias en milisegundos ni mediciones para `int16`.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de otros clasificadores NSFW en la informacion proporcionada para establecer una comparativa cuantitativa. La unica referencia directa es el modelo base del que deriva:
+| Modelo | Arquitectura | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Younicorn/nsfw-classifier-ONNX | ViT (ONNX, cuantizado) | no disponible | no se aplica | 72,5-73,5% en nsfw-coco; 129,5 imagenes/s en `q8f16` (GPU) | other (base-model-licence) | Hugging Face, 94 descargas |
+| onnx-community/nsfw-classifier-ONNX | ViT (modelo base) | no disponible | no se aplica | no disponible | la de la base (other) | Hugging Face |
+| Alternativas de clasificacion NSFW no comparecidas en la informacion disponible | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Formato | Precisiones | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Younicorn/nsfw-classifier-ONNX | ONNX (pesos externos) | fp16, q8f16, int16, q8 | other / base-model-licence | Hugging Face (79 descargas) |
-| onnx-community/nsfw-classifier-ONNX (base) | ONNX | no disponible | other / base-model-licence | Hugging Face |
-
-No se conocen en la informacion proporcionada alternativas comparables de otros autores.
+El único punto de comparación documentado es el modelo base; no se han encontrado datos de modelos alternativos en la información proporcionada.
 
 ## Limitaciones y advertencias
-
-- Es un clasificador de moderacion con calidad reportada del 72,50-73,50 % en `moderation nsfw-coco`: el margen de error es significativo (aproximadamente 1 de cada 4 imagenes podria clasificarse incorrectamente en ese conjunto), por lo que no debe usarse como unico filtro en produccion sin revision humana o umbrales calibrados.
-- Riesgo de falsos positivos y falsos negativos en contenido ambiguo, artistico o medico; no se documentan sesgos especificos.
-- La licencia es `other` con nombre `base-model-licence` y enlace al modelo base: las condiciones exactas de uso comercial no estan detalladas en la model card y deben consultarse en el repositorio de `onnx-community/nsfw-classifier-ONNX`.
-- El grafo float32 de referencia no se publica; las variantes cuantizadas son las unicas disponibles.
-- En navegador, la variante `q8f16` no carga con el proveedor WebGPU antiguo del import `onnxruntime-web` estandar, y algunos grafos `fp16` dan salidas incorrectas en ese caso; es obligatorio usar `onnxruntime-web/webgpu` 1.30 o superior para WebGPU.
-- La variante `q8` solo esta pensada para CPU y WASM (no GPU); `int16` esta orientada a NPU, CPU, WebNN y WASM.
-- No se documentan idiomas ni resolucion de entrada; el modelo es exclusivamente visual y no procesa texto.
-- El repositorio tiene muy poca traccion (79 descargas, 0 likes) y fue actualizado en diciembre de 2026; no hay evidencia de mantenimiento continuado.
+- La información disponible no describe sesgos concretos; al ser un clasificador de imágenes NSFW, se conocen en general riesgos de falsos positivos en anatomía, arte o fotografías familiares, pero no hay datos del propio autor al respecto.
+- La calidad reportada es del 72,5-73,5 % en el conjunto de moderación `nsfw-coco`, cifra que no es perfecta; conviene aplicar umbrales conservadores y revisión humana en casos límite.
+- La licencia es `other`, identificada como `base-model-licence` y enlazada al repositorio base; no se detal la en el paquete, por lo que debe consultarse antes de cualquier uso comercial.
+- La variante `q8` tiene una fidelidad de 0,999, ligeramente inferior al resto; en aplicaciones sensibles conviene validar la misma que `fp16`/`q8f16`.
+- Para navegador es imprescindible onnxruntime-web 1.30 o superior y el import `onnxruntime-web/webgpu`; versiones anteriores dan resultados incorrectos con `q8f16` y algunos grafos `fp16`.
+- No hay datos sobre tamaño en parámetros, resolución de entrada ni idiomas; la model card no documenta cuantos datos o imágenes se usaron para entrenar el modelo base.
+- No se han publicado mediciones para la variante `int16` en velocidad y memoria; conviene medir en el hardware objetivo antes de desplegarla.
+- El repositorio tiene 0 likes y 94 descargas en la fecha de consulta; la adopción y el soporte de la comunidad son limitados.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/Younicorn/nsfw-classifier-ONNX
+- Hugging Face del paquete: https://huggingface.co/Younicorn/nsfw-classifier-ONNX
 - Modelo base: https://huggingface.co/onnx-community/nsfw-classifier-ONNX
-- Enlace de licencia declarado: https://huggingface.co/onnx-community/nsfw-classifier-ONNX
+- Licencia del modelo base: https://huggingface.co/onnx-community/nsfw-classifier-ONNX
+- ONNX Runtime: no disponible en la información proporcionada
+- Paper o articulo tecnico: no disponible en la información proporcionada
+- Repositorio de codigo o demo: no disponible en la información proporcionada

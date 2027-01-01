@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "Tiendat88/EraX-WoW-Turbo-V1.0-mlx-4bit",
+  "slug": "tiendat88-erax-wow-turbo-v1-0-mlx-4bit",
+  "author": "Tiendat88",
+  "url": "https://huggingface.co/Tiendat88/EraX-WoW-Turbo-V1.0-mlx-4bit",
+  "created_at": "2027-01-01T06:09:25.000Z",
+  "updated_at": "2027-01-01T06:10:21.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "mlx",
+  "languages": [
+    "vi"
+  ],
+  "tags": [
+    "mlx",
+    "whisper",
+    "vietnamese",
+    "4-bit",
+    "automatic-speech-recognition",
+    "vi",
+    "base_model:erax-ai/EraX-WoW-Turbo-V1.0",
+    "base_model:quantized:erax-ai/EraX-WoW-Turbo-V1.0",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 463462815,
+  "storage_human": "463 MB",
+  "context_length": null,
+  "base_model": "erax-ai/EraX-WoW-Turbo-V1.0",
+  "formats": [
+    "mlx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -1,106 +1,101 @@
 # lastlaugh/AeroTutor-Qwen3-4B-E8-GGUF
 
 ## Resumen
+AeroTutor-Qwen3-4B-E8 es un adaptador LoRA en formato GGUF para llama.cpp, entrenado sobre el modelo base Qwen/Qwen3-4B. Lo publica el usuario lastlaugh dentro del proyecto AeroTutor, una aplicación que reproduce vuelos grabados y explica lecturas de instrumentación apoyándose en pasajes de manuales de la FAA. No es un modelo completo: el repositorio solo contiene el adaptador (66 MB), no los pesos del modelo base.
 
-AeroTutor E8 es un adaptador LoRA en formato GGUF para el modelo base Qwen/Qwen3-4B, desarrollado por el usuario lastlaugh como parte del proyecto AeroTutor, una aplicación que reproduce vuelos grabados y explica lecturas de instrumentación apoyándose en pasajes del manual de la FAA. El adaptador no contiene el modelo base: es un fichero de 66 MB que se aplica sobre Qwen3-4B cuantizado en Q4_K_M y se ejecuta con llama.cpp.
+El adaptador está orientado a educación y simulación aeronáutica en inglés. El proyecto lo presenta como una alternativa seleccionable dentro de AeroTutor, pero el modelo base sin modificar sigue siendo la opción por defecto porque E8 no completó más tareas y sus citas fueron más débiles. Con 389 ejemplos de entrenamiento y 78 de validación, el ajuste es muy pequeño y los resultados son exploratorios: no muestran una mejora global frente al base.
 
-El modelo resuelve un problema muy acotado: responder preguntas de aviación y telemetría de vuelo en inglés, citando fragmentos de manuales y reconociendo cuándo la evidencia disponible no permite responder. Se entrenó con QLoRA (4-bit NF4 con doble cuantización) sobre 389 ejemplos de entrenamiento y 78 de validación procedentes de SQuAD 2.0, Dolly 15K, preguntas del manual FAA-H-8083-25C y lecturas de telemetría del dataset NGAFID GATS y de grabaciones de X-Plane.
+Su relevancia es acotada: sirve como ejemplo de adaptación ligera con QLoRA sobre un modelo de 4B ejecutable en consumo, pero las propias métricas del autor advierten de que el adaptador empeora la fidelidad de las citas y añade rechazos innecesarios.
 
-Su relevancia es limitada y de nicho: es un ejemplo de adaptación de bajo coste (26 minutos en una NVIDIA T4) de un modelo de 4B para un dominio técnico concreto, pero la propia model card advierte de que la evaluación es exploratoria y no muestra una mejora global frente al modelo base. Está pensado exclusivamente para educación y simulación, no para decisiones reales de vuelo.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | LoRA (rank 16, alpha 16, dropout 0.05) sobre Qwen/Qwen3-4B; el adaptador se distribuye en GGUF para llama.cpp |
-| Parametros totales | No disponible para el adaptador; el modelo base es Qwen3-4B (tamaño no verificado en la información proporcionada) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | El adaptador se probó con el base en GGUF Q4_K_M; el entrenamiento usó QLoRA 4-bit NF4 con doble cuantización |
-| Idiomas soportados | Inglés (en) |
-| Licencia | CC BY-SA 4.0 para el adaptador; el modelo base Qwen3-4B es Apache 2.0 |
-| Formato de pesos | GGUF (adapter.gguf, 66 MB) |
+| Arquitectura | Adaptador LoRA sobre transformer Qwen/Qwen3-4B (revisión `1cfa9a7208912126459214e8b04321603b3df60c`) |
+| Parámetros totales | No disponible para el adaptador; el modelo base Qwen3-4B tiene aproximadamente 4B parámetros (el recuento no está verificado en el repo) |
+| Parámetros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible en la información proporcionada |
+| Tipos de cuantización | GGUF; probado con Qwen3-4B en GGUF Q4_K_M; el adaptador se entrenó con QLoRA 4-bit NF4 con doble cuantización |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | CC BY-SA 4.0 para el adaptador; el base Qwen3-4B es Apache 2.0 |
+| Formato de pesos | GGUF (`adapter.gguf`, 66 MB) para llama.cpp |
+
+Otros datos: el repo ocupa 0,1 GB; el adaptador tiene rango 16; creado el 2026-12-29; 60 descargas y 1 like en Hugging Face.
 
 ## Arquitectura y entrenamiento
+El adaptador se aplica sobre Qwen/Qwen3-4B, un transformer de unos 4B parámetros, mediante LoRA de rango 16 con alfa 16 y dropout 0,05 en todas las capas de atención y feed-forward. El entrenamiento fue un ajuste supervisado con QLoRA en 4-bit NF4 con doble cuantización, calculando la pérdida solo sobre los tokens de respuesta. Se usaron 389 ejemplos de entrenamiento y 78 de validación, con 3 épocas, tasa de aprendizaje 2e-4, 10 % de warm-up, 8 ejemplos por actualización y semilla 42. El checkpoint elegido fue el de la época 2, con la menor pérdida de validación (0,805; secuencia 0,851, 0,805, 0,829).
 
-El adaptador se aplica sobre Qwen/Qwen3-4B (revisión `1cfa9a7208912126459214e8b04321603b3df60c`) mediante LoRA de rank 16, alpha 16 y dropout 0.05 en todas las capas de atención y feed-forward. El entrenamiento fue un ajuste supervisado con QLoRA en 4-bit NF4 con doble cuantización, calculando la pérdida únicamente sobre los tokens de respuesta. Se usó una tasa de aprendizaje de 2e-4, un 10 % de warm-up, 8 ejemplos por actualización, 3 épocas y semilla 42. El checkpoint elegido fue el de la época 2 (la de menor pérdida de validación: 0.851, 0.805 y 0.829 en las tres épocas). Todo el entrenamiento se completó en 26 minutos sobre una única NVIDIA T4, con Transformers 5.24.1, PEFT 0.22.0, bitsandbytes 0.51.0 y el conversor de llama.cpp.
-
-Los datos de entrenamiento son 389 ejemplos de entrenamiento y 78 de validación: 100 de SQuAD 2.0 (40 sin respuesta), 200 de Dolly 15K en modalidad closed QA, 36 preguntas del manual FAA-H-8083-25C y 53 de telemetría. Las preguntas sin respuesta de SQuAD recibieron una frase fija de rechazo, y la telemetría se redujo a extractos cortos de seis lecturas con cambios calculados por código. La model card indica que la mayoría de los enunciados de aviación y telemetría se redactaron con ChatGPT y fueron revisados por el propietario del proyecto, y que Claude ayudó a escribir el código de entrenamiento y el formateo de lecturas, sin redactar ninguna respuesta de entrenamiento.
+El entrenamiento se realizó en una única NVIDIA T4 durante 26 minutos con Transformers 5.24.1, PEFT 0.22.0, bitsandbytes 0.51.0 y el convertidor de llama.cpp. Los datos provienen de SQuAD 2.0 (100 ejemplos de entrenamiento, 40 sin respuesta), Dolly 15K cerrado (200), preguntas de manuales de la FAA (36, con pasajes del FAA-H-8083-25C) y preguntas de telemetría (53, a partir de NGAFID GATS y grabaciones de X-Plane). Las preguntas sin respuesta de SQuAD recibieron una frase fija de rechazo y la telemetría se redujo a extractos de seis lecturas. La mayoría de los enunciados de FAA y telemetría se redactaron con ChatGPT y los revisó el autor. Los scripts de entrenamiento, los datasets y el pipeline de evaluación no se distribuyen.
 
 ## Capacidades
-
-- Generación de texto en inglés orientada a preguntas y respuestas de aviación y telemetría de vuelo.
-- Respuesta a preguntas sobre pasajes del manual de la FAA y sobre lecturas de instrumentación.
-- Reconocimiento parcial de evidencia insuficiente: en la evaluación, el adaptador identificó la falta de evidencia en 5 de 9 casos (frente a 6 de 9 del base).
-- Citación de fragmentos de manual, aunque con calidad limitada (puntuación de 0.30 en la métrica de que la cita respalde la afirmación).
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento.
-- Capacidad multilingüe: no disponible; solo inglés.
+- Generación de texto y respuesta a preguntas cerradas en inglés, orientada a contenido aeronáutico.
+- Explicación de lecturas de instrumentación a partir de extractos breves de telemetría (seis lecturas con cambios calculados por código).
+- Uso de pasajes de manuales de la FAA como evidencia para responder, aunque la calidad de las citas es baja según la evaluación del autor.
+- Reconocimiento de evidencia ausente: el adaptador contestó correctamente en 5 de 9 casos de este tipo (el base, en 6 de 9), con 2 rechazos innecesarios frente a 0 del base.
+- Integración en llama.cpp mediante Vulkan y en la aplicación AeroTutor, donde se selecciona como alternativa al modelo base.
+- No hay información sobre tool calling, function calling, razonamiento multi-paso ni capacidades de visión o audio.
 
 ## Casos de uso
-
-- Formación en cabina con AeroTutor: el adaptador se selecciona como alternativa al modelo base para explicar lecturas de instrumentos durante la reproducción de vuelos grabados, apoyándose en pasajes del manual FAA-H-8083-25C.
-- Estudio de procedimientos de aviación: preguntas y respuestas sobre contenidos del manual de la FAA, útil en entornos de simulación y aula.
-- Análisis de telemetría de vuelo en educación: interpretación de extractos de seis lecturas del dataset NGAFID GATS y de grabaciones de X-Plane, con cambios calculados por código.
-- Investigación sobre adaptación de bajo coste: el repositorio incluye `run.json` con la configuración completa, el historial de pérdidas y los hashes, lo que permite reproducir el experimento en una sola T4.
-- Evaluación de metodologías QLoRA en dominios técnicos: sirve como caso de estudio de ajuste fino con pérdida solo en tokens de respuesta y validación por hashes.
-- Integración en pipelines locales con llama.cpp: al ser un GGUF de 66 MB sobre un base cuantizado Q4_K_M, se puede desplegar en equipos modestos con Vulkan para demos y pruebas internas.
-- No se recomienda su uso como asistente general ni para asesoramiento operativo real, según la propia model card.
+- Simulación de vuelo con explicación de instrumentación: dentro de AeroTutor, el adaptador reproduce vuelos grabados y explica lecturas de instrumentos usando pasajes de manuales. Solo como herramienta educativa, nunca como soporte a decisiones reales de vuelo.
+- Formación en aeronáutica para estudiantes: responder a preguntas cerradas del manual FAA-H-8083-25C con pasajes de referencia. Adecuado por su bajo coste de inferencia, pero hay que verificar manualmente las citas.
+- Investigación sobre ajuste fino de LLM pequeños: el adaptador sirve como ejemplo reproducible de QLoRA (rango 16, 3 épocas, T4) con registro completo de ajustes en `run.json`.
+- Evaluación de fidelidad de citas en sistemas RAG: el caso contrasta un adaptador que mejora la corrección factual (0,80 frente a 0,71) pero reduce el apoyo de la cita (0,30 frente a 0,74), útil para estudiar el equilibrio entre ambos.
+- Detección de rechazo ante evidencia insuficiente: el adaptador evita inventar respuestas cuando falta evidencia en 5 de 9 casos, aunque también rechaza en 2 de 15 casos respondibles.
+- Pruebas de despliegue de adaptadores GGUF en llama.cpp: permite validar el flujo de carga de LoRA en GGUF, verificación por SHA-256 y servidor local con Vulkan en hardware moderado.
+- Demostración de aplicaciones educativas offline: el adaptador pesa 66 MB, se añade a Qwen3-4B en Q4_K_M y puede ejecutarse en local sin conexión para demostraciones en aula.
 
 ## Benchmarks y rendimiento
+El autor evalúa el modelo base y E8 sobre las mismas 24 pruebas congeladas antes del entrenamiento, con prompts, evidencia y ajustes idénticos. Un asistente de IA puntuó las respuestas sin conocer el modelo.
 
-Evaluación exploratoria sobre 24 casos de prueba de AeroTutor congelados antes del entrenamiento, con prompts, evidencia y ajustes idénticos para el modelo base y para E8, puntuados por un asistente de IA sin conocer los nombres de los modelos:
-
-| Métrica (puntuación asistida por IA) | Modelo base | E8 |
+| Puntuación asistida por IA | Modelo base | E8 |
 |---|---:|---:|
-| Respuestas con afirmación no respaldada | 10 de 24 | 7 de 24 |
-| Finalización de tarea (0 a 1) | 0.71 | 0.69 |
-| Corrección factual de las conclusiones (0 a 1) | 0.71 | 0.80 |
-| La cita respalda la afirmación (0 a 1) | 0.74 | 0.30 |
-| Reconoce evidencia ausente | 6 de 9 | 5 de 9 |
-| Rechaza sin necesidad | 0 de 15 | 2 de 15 |
+| Respuestas con afirmación no respaldada | 10 de 24 | **7 de 24** |
+| Finalización de la tarea (0 a 1) | **0,71** | 0,69 |
+| Corrección factual de las conclusiones (0 a 1) | 0,71 | **0,80** |
+| La cita respalda la afirmación (0 a 1) | **0,74** | 0,30 |
+| Reconoce evidencia ausente | **6 de 9** | 5 de 9 |
+| Rechazo innecesario | **0 de 15** | 2 de 15 |
 
-El propietario del proyecto puntuó además cuatro respuestas de cada modelo: las afirmaciones no respaldadas fueron iguales (2 de 4 en ambos) y la finalización de tarea fue 0.75 para E8 frente a 0.50 para el base. La model card concluye que los resultados son exploratorios y no muestran una mejora global; por ese motivo, el modelo base sin modificar es la opción por defecto en AeroTutor.
+En una segunda evaluación manual sobre 4 respuestas de cada modelo, las afirmaciones no respaldadas fueron iguales (2 de 4 en ambos) y la finalización de la tarea fue 0,75 para E8 frente a 0,50 del base. El autor concluye que los resultados son exploratorios y no muestran una mejora global. No se han publicado resultados de MMLU, HumanEval, GSM8K u otros benchmarks estándar en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: no disponible de forma explícita. El adaptador pesa 66 MB y se aplica sobre Qwen3-4B en GGUF Q4_K_M; el requisito real lo marca el modelo base cuantizado, cuyo tamaño de pesos no se detalla en la información proporcionada.
-- GPU recomendadas: el entrenamiento se realizó en una NVIDIA T4; la inferencia se probó con llama.cpp y Vulkan, sin GPU concreta especificada.
-- GPU de consumo: no se indica compatibilidad con GPU de consumo específicas; al ser un base de 4B en Q4_K_M es plausible que quepa en GPU de consumo, pero no hay datos confirmados en la información disponible.
-- Opciones de despliegue: llama.cpp (probado con Vulkan) y el servidor de inferencia incluido en AeroTutor (`scripts.run_inference_server`); no se documenta soporte de vLLM, Ollama ni TGI.
+- VRAM estimada: no disponible como cifra en la información proporcionada. Al ser un adaptador sobre Qwen3-4B, la memoria necesaria corresponde al modelo base. Con GGUF Q4_K_M de un modelo de ~4B suele quedar en el entorno de unos pocos GB de VRAM, aunque el autor no publica medidas concretas.
+- GPU recomendadas: el único hardware documentado es una NVIDIA T4 para el entrenamiento (26 minutos con QLoRA 4-bit). No se indican GPU recomendadas para inferencia.
+- Consumer GPU: no hay confirmación oficial. El autor solo indica que la inferencia se probó con llama.cpp y Vulkan; por el tamaño del base en Q4_K_M es razonable que quepa en GPU de consumo, pero es una inferencia no verificada.
+- Despliegue: llama.cpp con Vulkan y la aplicación AeroTutor (servidor de inferencia `scripts.run_inference_server` y backend FastAPI en `backend.app`, con UI en http://127.0.0.1:8000). No se documentan vLLM, TGI ni Ollama.
 - Latencia y throughput: no disponibles.
+- Descarga de los ficheros de ejecución: `adapter.gguf` y `run.json` mediante `huggingface_hub` en la revisión `33755ec5efbf4190c31ba0365ae0cb540e16abd2`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| AeroTutor E8 (adaptador sobre Qwen3-4B) | Base Qwen3-4B + LoRA rank 16 | No disponible | Evaluación exploratoria en 24 casos; sin mejora global frente al base | CC BY-SA 4.0 (adaptador); Apache 2.0 (base) | Hugging Face, GGUF para llama.cpp |
-| Qwen/Qwen3-4B (modelo base) | 4B (tamaño no verificado) | No disponible | Mejor finalización de tarea (0.71 frente a 0.69) y mejor calidad de citas (0.74 frente a 0.30) en la evaluación de AeroTutor | Apache 2.0 | Hugging Face |
-| Alternativas de ajuste fino de dominio | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Base | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| AeroTutor-Qwen3-4B-E8 | Qwen/Qwen3-4B | Adaptador LoRA sobre ~4B | No disponible | Preguntas aeronáuticas en inglés con citas | CC BY-SA 4.0 (adaptador); Apache 2.0 base | Hugging Face, 66 MB, 60 descargas |
+| Qwen/Qwen3-4B (base) | — | ~4B | No disponible | Uso general | Apache 2.0 | Modelo completo en Hugging Face |
+| `ziksy/faa-aviation-training` | — | No disponible | No disponible | Conjunto de preguntas de aviación de la FAA | Apache 2.0 | Dataset en Hugging Face |
 
-No se dispone de datos de otros modelos comparables en la información proporcionada.
+El modelo base Qwen3-4B queda por delante de E8 en finalización de tarea (0,71 frente a 0,69) y en fidelidad de citas (0,74 frente a 0,30), mientras E8 mejora la corrección factual (0,80 frente a 0,71) y reduce las afirmaciones no respaldadas (7/24 frente a 10/24). No se identifican otros adaptadores comparables en la información disponible.
 
 ## Limitaciones y advertencias
-
-- Las citas a menudo no respaldan la afirmación que acompañan (puntuación de 0.30 frente a 0.74 del base).
-- Tiende a rechazar preguntas generales que el modelo base sí responde, especialmente cuando los pasajes suministrados no encajan; rechazó sin necesidad en 2 de 15 casos.
-- Puede presentar una lectura antigua como actual y no detecta conflictos entre instrumentos.
-- Entrenado con solo 89 ejemplos de aviación en una única ejecución y evaluado con muy pocos casos; los resultados son exploratorios.
-- Solo inglés; no hay soporte multilingüe documentado.
-- Uso exclusivamente educativo y de simulación: no es un producto de aviación certificado y no debe usarse para decisiones reales de vuelo ni como asesoramiento operativo.
-- No está pensado como asistente general.
-- Restricciones de licencia: el adaptador es CC BY-SA 4.0, lo que implica obligaciones de atribución y compartir igual; el modelo base es Apache 2.0 y se distribuye por separado (no incluido en el repositorio).
-- Riesgo de alucinación en un dominio técnico donde una respuesta incorrecta puede ser peligrosa; la evaluación muestra 7 de 24 respuestas con afirmaciones no respaldadas.
-- La model card advierte de que ni los autores de los datos, ni la FAA, ni Qwen respaldan este adaptador.
-- Parte de los enunciados de entrenamiento se redactaron con asistencia de IA y fueron revisados por el propietario del proyecto.
+- Solo para educación y simulación: no es un producto aeronáutico certificado y no debe usarse para decisiones reales de vuelo.
+- Las citas a menudo no respaldan la afirmación que siguen: puntuación de 0,30 frente a 0,74 del base.
+- No muestra una mejora global frente al base y el autor lo recomienda solo como alternativa, no por defecto.
+- Añade rechazos innecesarios (2 de 15 frente a 0 del base) y a veces rechaza preguntas generales que el base responde.
+- Solo inglés; no se documenta soporte multilingüe.
+- Sesgos: los datos de FAA y telemetría tienen enunciados redactados con ChatGPT revisados por una persona; SQuAD y Dolly proceden de Wikipedia, con los sesgos de esas fuentes.
+- Riesgo de alucinación: persisten 7 de 24 respuestas con afirmaciones no respaldadas; y la telemetría se redujo a extractos de seis lecturas.
+- Restricciones de licencia: el adaptador es CC BY-SA 4.0 (obliga a compartir igual y atribuir) y el base Apache 2.0; hay que cumplir ambas al redistribuir.
+- Dependencia de fijar el modelo base a la revisión `1cfa9a7208912126459214e8b04321603b3df60c`; el autor no firma versiones posteriores.
+- Los scripts de entrenamiento, datasets y pipeline de evaluación no se publican, lo que limita la reproducibilidad completa.
+- El repositorio no contiene el modelo base; sin Qwen3-4B en GGUF el adaptador no ejecuta nada.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/lastlaugh/AeroTutor-Qwen3-4B-E8-GGUF
-- Repositorio AeroTutor: https://github.com/thelastlaughstandstrong/LLM-based-AI-training-Copilot
-- Modelo base Qwen/Qwen3-4B: https://huggingface.co/Qwen/Qwen3-4B
-- Dataset SQuAD 2.0: https://rajpurkar.github.io/SQuAD-explorer/
-- Dataset Databricks Dolly 15K: https://huggingface.co/datasets/databricks/databricks-dolly-15k
-- Dataset ziksy/faa-aviation-training: https://huggingface.co/datasets/ziksy/faa-aviation-training
-- Dataset NGAFID GATS: https://huggingface.co/datasets/NGAFID2025ANON/NGAFID-LOCI-GATS-Anonymous
+- Adaptador en Hugging Face: https://huggingface.co/lastlaugh/AeroTutor-Qwen3-4B-E8-GGUF
+- Modelo base: https://huggingface.co/Qwen/Qwen3-4B
+- Repositorio AeroTutor en GitHub: https://github.com/thelastlaughstandstrong/LLM-Assistant-for-Aviation-Training
+- SQuAD: https://rajpurkar.github.io/SQuAD-explorer/
+- Dolly 15K: https://huggingface.co/datasets/databricks/databricks-dolly-15k
+- Preguntas de aviación de la FAA: https://huggingface.co/datasets/ziksy/faa-aviation-training
 - Manual FAA-H-8083-25C: https://www.faa.gov/regulations_policies/handbooks_manuals/aviation/phak
-- Grabaciones de X-Plane (Emy Arts, DLR): https://doi.org/10.5281/zenodo.11126713
+- Telemetría NGAFID GATS: https://huggingface.co/datasets/NGAFID2025ANON/NGAFID-LOCI-GATS-Anonymous
+- Grabaciones de X-Plane (Zenodo, Emy Arts, DLR): https://doi.org/10.5281/zenodo.11126713

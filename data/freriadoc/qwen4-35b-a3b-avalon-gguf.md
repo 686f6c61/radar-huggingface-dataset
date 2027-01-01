@@ -2,112 +2,113 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Avalon-GGUF es una cuantización en formato GGUF del modelo Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario freriadoc. No se trata de un modelo nuevo, sino de una receta de cuantización específica diseñada para funcionar exclusivamente con Avalon, un fork de llama.cpp desarrollado por el mismo autor que permite ejecutar modelos MoE de gran tamaño en una única GPU de 20 GB manteniendo los expertos en RAM del sistema y una caché de expertos en GPU. El modelo base es un transformer MoE con 256 expertos enrutados (8 activos) más 1 compartido por capa, 40 capas, y una tabla de embeddings n-gram por capa (PLE) de 20.500 millones de valores, con contexto nativo de 1M de tokens (medido aquí a 256k).
+Qwen4-35B-A3B-Avalon-GGUF es un paquete de pesos cuantizados en formato GGUF del modelo Qwen4-35B-A3B, publicado por el usuario freriadoc. Está diseñado específicamente para Avalon, un fork de llama.cpp que permite ejecutar modelos MoE grandes en una única GPU de 20 GB manteniendo los expertos en memoria del sistema y un caché de expertos en la GPU.
 
-La relevancia de esta ficha radica en que demuestra una vía práctica para servir un MoE de ~43.800 millones de parámetros totales en hardware de consumo, algo que las cuantizaciones convencionales de llama.cpp no permiten con esta arquitectura. La receta prioriza calidad sobre compresión: los expertos enrutados se cuantizan a IQ4_K/IQ5_K/IQ6_K (5,09 bits por peso de media, 20,5 GB) y el resto del modelo a Q8_0, logrando un 92,37 % de agreement top-1 y una divergencia KL de 0,0627 frente a BF16, superando a la alternativa Strata Balanced en su propio test de calidad.
+El modelo base es un MoE de 256 expertos enrutados (8 activos) más 1 compartido por capa, 40 capas, con una tabla de embeddings n-gram por capa (PLE) de 20.500 millones de valores y un contexto nativo de 1M (medido en 256k en esta implementación). Los archivos usan tipos de cuantización propietarios de Avalon (IQ4_K, IQ5_K, IQ6_K) portados desde ik_llama.cpp, con GPTQ aplicado a cada experto enrutado.
 
-El modelo se publicó el 5 de diciembre de 2026 y se actualizó el 13 de diciembre de 2026. Acumula 8.791 descargas y 4 likes. La licencia es Apache 2.0, heredada del modelo base.
+Es relevante porque demuestra que es posible ejecutar un modelo MoE de ~43.900 millones de parámetros totales en hardware de consumo con una degradación de calidad muy baja (KL medio de 0,0507 frente a BF16, con un 92,97 % de coincidencia top-1). Solo es compatible con Avalon desde el commit `32e1250dd` (5 de diciembre de 2026).
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con 256 expertos enrutados (8 activos) + 1 compartido por capa; 40 capas; tabla PLE por capa; hyper-connections |
-| Parámetros totales | 43.815.957.632 (metadatos del Hub); ~35B nominales en el nombre del modelo base |
-| Parámetros activos | 8 de 256 expertos enrutados + 1 compartido por capa (no se especifica el total activo exacto) |
-| Longitud de contexto | 1M nativo en el modelo base; medido a 256k en esta publicación |
-| Tipos de cuantización | Expertos enrutados: IQ4_K (gate/up capas 4-33), IQ5_K (down capas 4-33; gate/up capas 0-3 y 34-39), IQ6_K (down capas 0-3 y 34-39); parte densa: Q8_0; normas: F32; tabla PLE: Q5_1; cabecera MTP: Q8_0 |
-| Idiomas soportados | No disponible (la model card menciona pruebas en inglés y francés, pero no declara lista de idiomas) |
+| Arquitectura | MoE con tabla de embeddings n-gram por capa (PLE) y mecanismo MTP para decodificación especulativa |
+| Parametros totales | 43.857.900.672 |
+| Parametros activos | 3B (según nomenclatura A3B; no confirmado en los datos) |
+| Longitud de contexto | 1M nativo; medido a 256k en esta implementación |
+| Tipos de cuantizacion | IQ4_K, IQ5_K, IQ6_K (expertos); Q8_0 (parte densa y hyper-connection FFN); BF16 (opción en `hc-bf16/`); Q5_1 (tabla PLE); F32 (normas); GPTQ en expertos enrutados |
+| Idiomas soportados | no disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (tres particiones para el modelo principal + tabla PLE separada + cabecera MTP opcional) |
+| Formato de pesos | GGUF (safetensors no disponible en este repo) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de tipo mixture-of-experts con 40 capas, 256 expertos enrutados por capa de los cuales se activan 8, más un experto compartido por capa. Incorpora dos elementos poco habituales: una tabla de embeddings n-gram por capa (PLE) de 20.500 millones de valores, que se lee desde RAM fila a fila, y pesos de hyper-connection FFN (120 tensores) que se leen completos en cada capa y en cada token. El modelo base soporta contexto nativo de 1M de tokens.
+El modelo base Qwen4-35B-A3B es una arquitectura MoE con 256 expertos enrutados, de los cuales se activan 8 por token, más un experto compartido por capa, a lo largo de 40 capas. Incluye una tabla de embeddings n-gram por capa (PLE) de 20.500 millones de valores que se almacena aparte. Los pesos densos (atención, routers, expertos compartidos, embeddings, LM head y hyper-conexiones) se cuantizan a Q8_0 y las normas a F32 (3,1 GB).
 
-Sobre el entrenamiento del modelo base no se proporciona información en la documentación disponible: no se detallan el número de tokens, la composición del dataset ni si hubo RLHF o DPO. La model card de esta cuantización se centra en el proceso de cuantización, no en el entrenamiento.
+El proceso de cuantización aplica GPTQ a cada experto enrutado, usando una matriz de importancia de Unsloth y una calibración de 163.840 tokens (web multilingüe, diálogos, código, tool calls, JSON y matemáticas), sin 12-gramas en común con el conjunto de calidad. La asignación por capas es: capas 0–3 con gate y up en IQ5_K y down en IQ6_K; capas 4–13 con gate, up y down en IQ5_K; capas 14–39 con gate y up en IQ4_K y down en IQ5_K. Los expertos se empaquetan por capa (up | gate | down contiguos) para que el llenado del caché de GPU sea una sola copia por experto.
 
-La innovación técnica de esta publicación es la receta de cuantización y el runtime que la soporta. Los expertos enrutados usan tres tipos (IQ4_K, IQ5_K, IQ6_K) portados desde ik_llama.cpp con los mismos formatos de bloque pero con identificadores de tipo propios de Avalon, y se empaquetan por capa (up | gate | down contiguos) para que el llenado de la caché de GPU sea una sola copia por experto. Las capas de los extremos (0-3 y 34-39) reciben cuantización más alta (5,88 bits) que las centrales (4,83 bits), siguiendo el patrón de los paquetes de Strata. La parte densa va en Q8_0 y las normas en F32. La tabla PLE se cuantiza a Q5_1 (15,4 GB, RMSE relativo de 0,038 frente a BF16). Se incluye además una cabecera MTP (multi-token prediction) para decodificación especulativa de 2 tokens, derivada del fichero Q8_0 de ggml-org sin sus embeddings ni LM head, que Avalon toma del modelo principal y construye al cargar a partir de una lista de tokens por idioma (FR-Spec). Desde el 14 de diciembre de 2026 los pesos de hyper-connection FFN pasan de BF16 a Q8_0, lo que según las mediciones del autor mejora la velocidad de decodificación entre un 2,4 % y un 4,8 % en una RX 6800 XT y entre un 3,0 % y un 5,7 % en generación en una RX 7800 XT, a costa de una pérdida mínima de calidad (top-1 de 92,51 % a 91,87 %, KL de 0,0643 a 0,0651).
+Incluye un cabeza borrador MTP (multi-token prediction) en Q8_0 de 0,93 GB para decodificación especulativa con 2 tokens de borrador, tomada de ggml-org/Qwen4-35B-A3B-GGUF (revisión `a13293c`, pesos del 7 de diciembre de 2026), sin sus token embeddings ni LM head, que Avalon toma prestados del modelo principal. También incorpora soporte FR-Spec para listas de vocabulario por idioma (`--spec-draft-vocab`).
 
 ## Capacidades
 
-- Generación de texto conversacional: el modelo está etiquetado como "conversational" y se ha evaluado en chat corto, prompts largos y contextos de hasta 250k tokens.
-- Razonamiento y contexto largo: soporta ventanas de hasta 256k tokens medidos (1M nativo en el modelo base), con velocidad de prefill estable (en torno a 5.000 t/s en la RX 7900 XT de referencia).
-- Decodificación especulativa: incluye cabecera MTP de 2 tokens de borrador, con listas de vocabulario por idioma (inglés, francés) para acelerar la generación.
-- Capacidades multilingües: la model card reporta pruebas en inglés y francés, pero no se declara una lista formal de idiomas soportados.
-- No se documentan en la información disponible capacidades de tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito (etiquetas think).
-- Compatibilidad con endpoints: la etiqueta `endpoints_compatible` sugiere integración con la infraestructura de endpoints de Hugging Face, aunque no se detalla el alcance.
+- Generación de texto conversacional y razonamiento en un modelo MoE de gran escala.
+- Codificación y tareas de matemáticas, con calibración específica incluyendo código, JSON y matemáticas.
+- Tool calling y function calling (incluido en el conjunto de calibración).
+- Razonamiento agéntico multietapa: el modelo muestra un KL medio de 0,1432 en textos de tipo "agent", el más alto de las categorías, lo que indica mayor sensibilidad a la cuantización en este dominio.
+- Capacidades multilingües: la calibración incluye web multilingüe y el conjunto de calidad reporta una categoría "multilingual" con KL medio de 0,0260.
+- Decodificación especulativa mediante cabeza MTP (2 tokens de borrador) con FR-Spec para vocabularios por idioma.
+- Contexto extenso: 1M nativo, medido a 256k en esta implementación.
 
 ## Casos de uso
 
-- Servicio de chat de contexto largo en una sola GPU de consumo: con 256k tokens de contexto medidos y un prefill de ~5.000 t/s, el modelo puede gestionar conversaciones multi-turno con documentos extensos adjuntos en una estación de trabajo con una RX 7900 XT de 20 GB y 64 GB de RAM.
-- Asistente de código en local: la receta mantiene la parte densa en Q8_0 y los expertos en 4-6 bits, lo que preserva calidad en generación de código; se puede integrar en editores o pipelines de CI/CD mediante el servidor de Avalon compatible con la API de llama.cpp.
-- Análisis de repositorios y documentación técnica: la ventana de 256k permite ingerir ficheros completos o varios documentos y hacer preguntas sobre ellos sin trocear, con velocidad de prefill suficiente para uso interactivo.
-- Traducción y redacción asistida en inglés y francés: la cabecera MTP incluye listas de vocabulario específicas por idioma que aceleran la decodificación en esos idiomas (hasta un 7 % en francés según el autor).
-- Despliegue en hardware AMD con ROCm: la model card documenta el rendimiento en RDNA3 con ROCm 10.2, por lo que es una opción realista para equipos con GPU AMD que no pueden usar CUDA.
-- Experimentación e investigación en cuantización: el paquete sirve como referencia reproducible para estudiar el equilibrio entre bits por peso de expertos, calidad (agreement top-1, KL) y velocidad en MoE, con comparaciones directas frente a Strata Balanced y Compact.
-- Inferencia de bajo coste en una sola máquina: al mantener los expertos en RAM del sistema y solo una caché en GPU, permite servir un MoE de ~43.800 millones de parámetros sin clúster ni GPUs de datacenter.
+- Asistente de código en local: el modelo puede ejecutarse en una GPU de 20 GB con los expertos en RAM, integrable en un flujo de desarrollo que requiere tool calling y generación de código, con un KL de 0,0129 en la categoría de código.
+- Atención al cliente multilingüe: su KL de 0,0260 en textos multilingües y el soporte conversacional permiten gestionar conversaciones multi-turno con contexto largo (hasta 256k medidos) sin necesidad de GPU de gama alta.
+- Automatización de agentes con tool calling: aunque la categoría "agent" es la más sensible a la cuantización (KL 0,1432), sigue mejorando respecto a los archivos de diciembre de 14 (0,1998) y a Strata Balanced (0,1944); puede usarse en pipelines de agente con llamadas a funciones.
+- Análisis de documentos extensos: con 256k de contexto medido, es adecuado para resumir o extraer información de documentos largos directamente en el equipo local.
+- Investigación sobre cuantización y MoE: el repositorio incluye comparativas de KL por tipo de texto y por tipo de cuantización, lo que lo convierte en material para experimentar con decodificación especulativa (MTP) y caché de expertos en GPU.
+- Despliegue en hardware ROCm: el soporte de ROCm y las mediciones en RX 6800 XT, RX 7800 XT y RX 7900 XT permiten usar el modelo en entornos AMD con mejoras de velocidad de decodificación del 3–5,7 % según la tarjeta.
 
 ## Benchmarks y rendimiento
 
-Calidad frente a BF16 (tabla PLE a Q8_0) en el test de calidad de Strata (`quant_quality`, 5 × 1.000 tokens):
+La model card reporta métricas de fidelidad de cuantización (divergencia KL frente a BF16) en lugar de benchmarks de tareas estándar como MMLU o HumanEval. Conjunto de calidad de Strata (`quant_quality`, 5 textos, 4.995 posiciones):
 
-| Cuantización | Ficheros (pesos + PLE) | Agreement top-1 | KL media |
-|---|---|---|---|
-| Este modelo | 23,7 + 15,4 GB | 92,37 % | 0,0627 |
-| Strata Balanced | 22,6 + 21,8 GB | 91,71 / 91,87 % | 0,0676 / 0,0678 |
-| Strata Compact | 11,5 + 21,8 GB | 79,42 % | 0,342 |
+| Cuantización | Archivos (pesos + PLE) | KL medio | KL mediana | KL p99 | Coincidencia top-1 |
+|---|---|---|---|---|---|
+| Este modelo (GPTQ, 31 dic) | 23,7 + 15,4 GB | 0,0507 | 0,0062 | 0,83 | 92,97 % |
+| Este modelo, archivos del 14 dic | 23,6 + 15,4 GB | 0,0651 | 0,0074 | 1,16 | 91,87 % |
+| Strata Balanced (dos ejecuciones) | 22,6 + 21,8 GB | 0,0676 / 0,0678 | 0,0085 / 0,0082 | 1,15 / 1,07 | 91,71 / 91,87 % |
+| Unsloth UD-Q4_K_XL | 24,7 + 11,5 GB | 0,0723 | 0,0089 | 1,31 | 91,25 % |
+| Unsloth UD-Q3_K_XL | no disponible | 0,0920 | 0,0138 | 1,35 | 89,61 % |
+| Strata Compact | 11,5 + 21,8 GB | 0,342 | 0,0931 | 4,20 | 79,42 % |
 
-Velocidad en RX 7900 XT 20 GB (RDNA3, PCIe 3.0 x16), Ryzen 7 3800XT, 64 GB DDR4-3200, ROCm 10.2, contexto 256k, MTP de 2 tokens, KV q8_0/q4_0:
+KL medio por tipo de texto:
 
-| Caso | Generación Avalon | Prefill Avalon | Generación Strata Compact | Prefill Strata Compact |
+| Tipo | Este modelo (GPTQ) | Archivos del 14 dic | Strata Balanced (1.ª ejec.) | Unsloth UD-Q4_K_XL |
 |---|---|---|---|---|
-| Chat corto | 122,2 t/s | — | 87,8 t/s | — |
-| Prompt de 19k | 133,6 t/s | 5.245 t/s | 83,9 t/s | 1.100 t/s |
-| Contexto 32k | 146,5 t/s | 5.232 t/s | 85,2 t/s | 1.041 t/s |
-| Contexto 131k | 136,5 t/s | 5.149 t/s | 65,3 t/s | 566 t/s |
-| Contexto 250k | 123,0 t/s | 4.952 t/s | 47,3 t/s | 304 t/s |
+| Code | 0,0129 | 0,0136 | 0,0226 | 0,0175 |
+| Docs | 0,0263 | 0,0316 | 0,0369 | 0,0351 |
+| English | 0,0448 | 0,0517 | 0,0492 | 0,0598 |
+| Multilingual | 0,0260 | 0,0290 | 0,0347 | 0,0269 |
+| Agent | 0,1432 | 0,1998 | 0,1944 | 0,2222 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks de tareas estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM: el paquete está diseñado para una GPU de 20 GB. Los pesos principales ocupan 23,7 GB (partes 1 y 2 más la tabla PLE de 15,4 GB, que se lee desde RAM), por lo que la GPU solo mantiene una caché de expertos; se recomienda al menos 20 GB de VRAM y 64 GB de RAM de sistema.
-- GPU documentadas: RX 7900 XT 20 GB (RDNA3, ROCm 10.2) como referencia principal; también se reportan mediciones en RX 6800 XT y RX 7800 XT. No se documentan pruebas en A100, H100 ni RTX 4090.
-- GPU de consumo: sí cabe en GPUs de consumo de 20 GB con el runtime Avalon; no es compatible con llama.cpp estándar ni con ik_llama.cpp, que rechazan los tipos de cuantización de los expertos.
-- Despliegue: exclusivamente mediante Avalon (fork de llama.cpp), desde el commit `32e1250dd` del 5 de diciembre de 2026. El instalador de Avalon permite seleccionar los pesos de hyper-connection en BF16 con `AVALON_HC_BF16=1`.
-- Latencia y throughput: generación de 122-146 t/s y prefill de ~5.000 t/s en la configuración de referencia con MTP de 2 tokens; la velocidad de generación con MTP depende de la previsibilidad del texto.
+- VRAM estimada para inferencia: el diseño de Avalon permite ejecutar el modelo en una única GPU de 20 GB, manteniendo los expertos en RAM del sistema y usando la VRAM para el caché de expertos, la atención y el borrador MTP.
+- GPU recomendadas por medición reportada: RX 6800 XT (mejora de paso de decodificación de −2,4 a −4,8 % con hyper-connection FFN en Q8_0), RX 7800 XT (generación +3,0 a +5,7 %) y RX 7900 XT (−1,5 % de paso). No se reportan mediciones en NVIDIA (A100, H100, RTX 4090).
+- Compatibilidad con GPU de consumo: sí, con el fork Avalon y una GPU de 20 GB o más.
+- Opciones de despliegue: exclusivamente Avalon (fork de llama.cpp), desde el commit `32e1250dd`. llama.cpp estándar e ik_llama.cpp rechazan estos archivos porque los expertos usan tipos de cuantización IQ4_K, IQ5_K e IQ6_K con IDs propios de Avalon.
+- Latencia y throughput: no se reportan cifras absolutas de tokens por segundo; solo mejoras relativas por tarjeta gráfica (ver arriba).
+- Tamaño total del repositorio: 88,2 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Calidad (top-1 / KL) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Calidad (KL medio) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Avalon (este) | 43,8B totales, 8+1 expertos activos | 256k medidos (1M nativo) | 92,37 % / 0,0627 | Apache 2.0 | GGUF solo para Avalon |
-| Strata Balanced (Qwen4-35B-A3B) | Mismo modelo base | 256k | 91,71-91,87 % / 0,0676-0,0678 | Apache 2.0 (heredada) | Paquete Strata |
-| Strata Compact (Qwen4-35B-A3B) | Mismo modelo base | 256k | 79,42 % / 0,342 | Apache 2.0 (heredada) | Paquete Strata |
-| ggml-org/Qwen4-35B-A3B-GGUF | Mismo modelo base | 256k | No disponible | Apache 2.0 (heredada) | GGUF para llama.cpp estándar (sin estos tipos de experto) |
+| Qwen4-35B-A3B-Avalon-GGUF (este) | 43,86B totales, ~3B activos | 1M nativo, 256k medido | 0,0507 | Apache 2.0 | Solo Avalon |
+| Strata Balanced | no disponible | no disponible | 0,0676 / 0,0678 | no disponible | Paquete GGUF |
+| Unsloth UD-Q4_K_XL | no disponible | no disponible | 0,0723 | no disponible | GGUF |
+| Strata Compact | no disponible | no disponible | 0,342 | no disponible | GGUF |
 
-La comparación se limita a variantes del mismo modelo base porque no se dispone de datos de benchmarks frente a otros MoE de tamaño similar en la información proporcionada.
+Nota: todas las comparativas se evalúan sobre el mismo conjunto de calidad de Strata (`quant_quality`, 4.995 posiciones). Los modelos comparados son cuantizaciones del mismo modelo base; no hay datos de modelos de otra familia en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Compatibilidad restringida: los ficheros solo cargan en Avalon; llama.cpp estándar e ik_llama.cpp los rechazan por los identificadores de tipo de experto propios. Esto limita el ecosistema de herramientas disponibles.
-- Requiere Avalon desde el commit `32e1250dd` (5 de diciembre de 2026); versiones anteriores no cargan el modelo.
-- Riesgo de alucinación: no se documenta ninguna evaluación de veracidad ni de tasas de alucinación en la información disponible.
-- Sesgos: no se documentan sesgos conocidos del modelo base ni de la cuantización.
-- Idiomas: no se declara una lista formal de idiomas soportados; las pruebas se limitan a inglés y francés, por lo que el rendimiento en castellano u otros idiomas no está verificado.
-- Contexto: aunque el modelo base declara 1M nativo, esta publicación solo mide hasta 256k; más allá de esa longitud el comportamiento no está documentado.
-- Licencia Apache 2.0: permite uso comercial, pero al ser una cuantización de un modelo de terceros conviene verificar los términos del modelo base Qwen4-35B-A3B.
-- Calidad de la cuantización: la pérdida frente a BF16 es medible (92,37 % de agreement top-1, KL 0,0627), aceptable para la mayoría de usos pero no despreciable en tareas sensibles a la precisión.
-- Dependencia de la RAM del sistema: el rendimiento depende del ancho de banda de la memoria DDR4/DDR5 y del bus PCIe; los números reportados corresponden a DDR4-3200 dual channel y PCIe 3.0 x16, y pueden variar en otras configuraciones.
-- Los pesos de hyper-connection en Q8_0 (desde el 14 de diciembre de 2026) introducen una pequeña pérdida adicional de calidad frente a la variante BF16 en `hc-bf16/`.
+- Compatibilidad restringida: los archivos solo cargan en Avalon desde el commit `32e1250dd`; llama.cpp estándar e ik_llama.cpp los rechazan por el uso de tipos de cuantización IQ4_K/IQ5_K/IQ6_K con IDs propios.
+- Riesgo de alucinación: no se han publicado evaluaciones de fiabilidad factual; las métricas KL solo miden fidelidad frente a BF16, no corrección.
+- Sensibilidad en dominios agénticos: el KL medio en textos de tipo "agent" es 0,1432, el más alto de todas las categorías, lo que indica mayor deriva respecto a BF16 en tareas agénticas.
+- Idiomas: la información no especifica la lista completa de idiomas soportados; la calibración y el conjunto de calidad incluyen categorías multilingüe y English.
+- Licencia: Apache 2.0, permisiva para uso comercial, pero sujeta a la disponibilidad del runtime Avalon (fork de llama.cpp).
+- Requisitos de infraestructura: el diseño presupone un sistema con suficiente RAM del sistema para mantener los expertos (20,6 GB de expertos enrutados) y una GPU de 20 GB para el caché y la parte densa.
+- Contexto: aunque el modelo tiene 1M nativo, la medición reportada en esta implementación es de 256k.
+- El tamaño total del repositorio (88,2 GB) incluye archivos alternativos (opción `hc-bf16/` y MTP completo), no todos necesarios para la inferencia.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/freriadoc/Qwen4-35B-A3B-Avalon-GGUF
-- Repositorio de Avalon: https://github.com/freriadoc/Avalon
-- Issue #148 de Avalon (mediciones de hyper-connection FFN en Q8_0): https://github.com/freriadoc/Avalon/issues/148
+- Repositorio Hugging Face: https://huggingface.co/freriadoc/Qwen4-35B-A3B-Avalon-GGUF
+- Runtime Avalon (fork de llama.cpp): https://github.com/freriadoc/Avalon
+- Issue de Avalon sobre hyper-connection FFN: https://github.com/freriadoc/Avalon/issues/148
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- GGUF de ggml-org con la cabecera MTP: https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF
-- Imagen del proyecto: https://huggingface.co/freriadoc/Qwen4-35B-A3B-Avalon-GGUF/resolve/main/avalon-qwen4.jpg
-- Póster comparativo de generación: https://huggingface.co/freriadoc/Qwen4-35B-A3B-Avalon-GGUF/resolve/main/poster-1of2.jpg
+- MTP draft head de ggml-org: https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF
+- Revisión anterior de los archivos: https://huggingface.co/freriadoc/Qwen4-35B-A3B-Avalon-GGUF/revision/dadca510e986

@@ -2,99 +2,99 @@
 
 ## Resumen
 
-FLUX.2-klein-base-4B-ConvRot es una familia de checkpoints de difusion cuantizados en un solo fichero (single-file) derivados del modelo base black-forest-labs/FLUX.2-klein-base-4B, un modelo de generacion y edicion de imagenes de aproximadamente 4B de parametros desarrollado por Black Forest Labs. La publicacion corre a cargo del usuario SUSSYEATING y ofrece tres niveles de cuantizacion (INT8, INT6 e INT4) mediante la tecnica ConvRot, todos ellos con un ancho de bit uniforme en las 80 capas lineales de los bloques DiT (grupo de cuantizacion de 256).
+FLUX.2-klein-base-4B-ConvRot es un conjunto de checkpoints de difusion cuantizados en un unico archivo (single-file) derivados de `black-forest-labs/FLUX.2-klein-base-4B`, publicados por el usuario SUSSYEATING. Se trata de versiones cuantizadas mediante ConvRot en tres niveles —INT8 (`int8_tensorwise`), INT6 (`w6a8_int8`) e INT4 (`asym_w4a8_int8`)— pensadas para ejecutarse de forma nativa en ComfyUI sobre los kernels CUDA de `comfy-kitchen`, sin nodos personalizados.
 
-El objetivo es reducir el peso de 7,75 GB en BF16 a 4,07 GB (INT8), 3,38 GB (INT6) o 2,46 GB (INT4), manteniendo las capacidades completas del modelo original: text-to-image en resoluciones cuadradas y no cuadradas, edicion con una referencia y edicion con multiples referencias. Los ficheros son drop-in nativos para ComfyUI y se ejecutan sobre los kernels CUDA de comfy-kitchen sin nodos personalizados.
+El modelo resuelve un problema concreto: reducir huella de memoria y tiempo de inferencia del modelo base FLUX.2 Klein de 4B manteniendo calidad visual y soporte completo de text-to-image, edicion con una imagen de referencia y edicion con multiples referencias. Cada tier aplica un unico ancho de bits a las 80/80 capas lineales de los bloques DiT (`convrot_groupsize=256`), sin capas de respaldo en precision mixta.
 
-Su relevancia actual radica en que permite desplegar FLUX.2 Klein en GPUs de consumo con VRAM limitada: el pico medido baja de 10,21 GB (BF16) a 6,58 GB (INT8), 5,91 GB (INT6) y 4,99 GB (INT4) en una NVIDIA L4 de 24 GB, con tiempos de generacion aproximadamente un 27 % menores que la linea base BF16. La licencia Apache 2.0 facilita el uso comercial.
+Es relevante ahora porque permite desplegar un modelo de difusion de calidad en GPUs consumer y en GPUs de 24 GB con margen de sobra (el tier INT4 consume 2,46 GB en disco frente a los 7,75 GB del BF16), manteniendo un pipeline identico al del modelo original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DiT (diffusion transformer) con 80 bloques lineales; modelo base FLUX.2-klein-base-4B |
-| Parametros totales | aproximadamente 4B (segun el nombre del modelo base) |
+| Arquitectura | DiT (diffusion transformer, FLUX.2 Klein) con cuantizacion ConvRot en bloques lineales |
+| Parametros totales | 4B (segun nombre del modelo base) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de difusion; no aplica ventana de contexto textual) |
-| Tipos de cuantizacion | INT8 (`int8_tensorwise`), INT6 (`w6a8_int8`), INT4 (`asym_w4a8_int8`); `convrot_groupsize=256` |
-| Idiomas soportados | no disponible (prompts de texto; el text encoder es Qwen3-4B) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | INT8 (`int8_tensorwise`), INT6 (`w6a8_int8`), INT4 (`asym_w4a8_int8`); grupo ConvRot de 256 |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors single-file para ComfyUI (`diffusion-single-file`) |
+| Formato de pesos | safetensors (single-file para ComfyUI) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es FLUX.2-klein-base-4B, un modelo de difusion basado en transformer (DiT) de unos 4B de parametros. Esta publicacion no entrena un modelo nuevo: cuantiza los pesos del checkpoint original `flux-2-klein-base-4b.safetensors` (7,75 GB en BF16) mediante ConvRot, una tecnica de cuantizacion de pesos con rotacion y agrupacion (`convrot_groupsize=256`). Cada tier mantiene un unico ancho de bit en las 80 de 80 capas lineales de los bloques DiT, sin capas de fallback en precision mixta.
+El modelo es una cuantizacion post-entrenamiento del checkpoint `flux-2-klein-base-4b.safetensors` de FLUX.2 Klein base (4B), un modelo de difusion basado en transformer (DiT). No se ha reentrenado: la modificacion consiste en empaquetar las 80 capas lineales de los bloques DiT de cada checkpoint con cuantizacion ConvRot de tamano de grupo 256, aplicando un unico ancho de bits por tier (80/80 capas) para evitar capas en precision superior mezcladas.
 
-No se dispone de informacion sobre el dataset de entrenamiento del modelo base, el numero de tokens de imagen o si hubo etapas de ajuste (RLHF, DPO u otras). La innovacion tecnica destacable de esta publicacion es la cuantizacion uniforme por tier con kernels CUDA especificos (comfy-kitchen) que permiten ejecutar los pesos INT8/INT6/INT4 directamente en ComfyUI sin nodos personalizados, conservando las capacidades de T2I, edicion con una referencia y edicion con dos referencias.
+Los detalles adicionales de entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF/DPO o metodos de guiado como flow matching) no estan disponibles en la informacion proporcionada. El tier INT8 tiene un tamano de archivo de 4,07 GB (-47,4 % respecto a BF16), INT6 de 3,38 GB (-56,3 %) e INT4 de 2,46 GB (-68,2 %). El modelo base utilizado para el encoder de texto en ComfyUI es Qwen3-4B y el VAE es el oficial de FLUX.2.
 
 ## Capacidades
 
-- Generacion de imagenes texto-a-imagen (text-to-image) en resoluciones cuadradas (1024x1024) y no cuadradas (1344x768, 768x1344).
-- Edicion de imagenes con una imagen de referencia (single-reference image editing).
-- Edicion de imagenes con multiples referencias (multi-reference, validado con 2 referencias).
-- Control de estilo, composicion y tipografia mediante prompts de texto.
-- Integracion directa en ComfyUI mediante `Load Diffusion Model`, con text encoder Qwen3-4B (tipo `flux2`) y VAE oficial de FLUX.2.
-- Ejecucion sobre kernels CUDA de comfy-kitchen sin nodos personalizados.
-- No se documentan capacidades de tool calling, agentes ni razonamiento multi-paso (no aplica a un modelo de difusion).
+- Generacion de imagenes text-to-image en formato cuadrado (1024x1024) y no cuadrado (1344x768, 768x1344).
+- Edicion de imagen con una referencia (single-reference image editing).
+- Edicion de imagen con multiples referencias (evaluado con 2 referencias).
+- Ejecucion nativa en ComfyUI mediante el nodo estandar `Load Diffusion Model`, sin nodos personalizados.
+- Compatible con workflows estandar de FLUX.2 Klein (ComfyUI >= v0.45.0, GPU CUDA con `comfy-kitchen`).
+- Acepta parametros recomendados de 20-50 pasos y CFG 4,0-5,0.
+- No se documentan capacidades de tool calling, agentes, vision, audio ni razonamiento textual: es un modelo de difusion de imagenes.
 
 ## Casos de uso
 
-- Generacion de imagenes en produccion con VRAM limitada: el tier INT8 (4,07 GB) o INT6 (3,38 GB) permite ejecutar FLUX.2 Klein en GPUs de 8-12 GB con un pico de 5,91-6,58 GB, adecuado para servidores de inferencia economicos.
-- Edicion de imagenes por lotes con una referencia: el modelo conserva la edicion single-reference (PSNR de 37,4-40,0 dB en INT8 frente a BF16), util para retoques automatizados de catalogo de producto o fotografia.
-- Composicion con multiples referencias: la edicion 2-ref permite combinar dos imagenes de entrada (por ejemplo, un objeto y un entorno) para generar variaciones, con tiempos de 47-80 s por muestra segun el tier.
-- Prototipado rapido en ComfyUI: al ser drop-in single-file sin nodos extra, se puede sustituir el checkpoint BF16 por el cuantizado en flujos existentes de FLUX.2 Klein cambiando solo el fichero en `ComfyUI/models/diffusion_models/`.
-- Generacion de material grafico y tipografia: los ejemplos de la model card incluyen prompts de tipografia y posters, utiles para borradores de diseno grafico.
-- Despliegue en estaciones de trabajo con RTX 4090 o L4: el tier INT4 (2,46 GB, pico 4,99 GB) permite inferencia en GPUs de consumo con margen amplio de VRAM, a costa de una perdida de calidad notable (SSIM medio 0,7979, LPIPS 0,1420).
-- Evaluacion comparativa de cuantizaciones: los informes de metricas incluidos (coseno, SSIM, PSNR, LPIPS, tiempos y VRAM) sirven para elegir el tier segun el compromiso calidad/recursos en un pipeline concreto.
+- Generacion de imagenes de producto en 1024x1024 con el tier INT8: la perdida de calidad medida es minima (SSIM medio 0,9328, LPIPS medio 0,0352) y el tiempo en estado estacionario por T2I es de 21,1 s frente a 30,6 s del BF16.
+- Edicion de imagenes con una referencia en flujos de ComfyUI: el modelo mantiene edicion single-reference y permite cargar el archivo directamente en `ComfyUI/models/diffusion_models/` sin nodos adicionales.
+- Edicion con dos referencias para composicion creativa: evaluado con 2 casos, con PSNR en ediciones de 37,4-40,0 dB en INT8 y 36,3-38,5 dB en INT6.
+- Despliegue en GPUs de 24 GB (por ejemplo, L4): el tier INT4 alcanza un pico de VRAM de 4,99 GB, dejando espacio para el encoder de texto Qwen3-4B y el VAE.
+- Ejecucion en GPUs consumer con presupuesto de VRAM ajustado: los checkpoints INT6 e INT4 (3,38 GB y 2,46 GB en disco) reducen los requisitos frente al BF16 de 7,75 GB.
+- Entornos de produccion con requisito de licencia permisiva: el modelo se distribuye bajo Apache 2.0, al igual que el modelo base, con NOTICE de atribucion al upstream.
+- Prototipado rapido en ComfyUI: se pueden descargar los workflows T2I y de edicion en JSON/PNG incluidos y reutilizarlos directamente sobre cada tier.
 
 ## Benchmarks y rendimiento
 
-Mediciones publicadas por el autor sobre NVIDIA L4 24 GB, 20 pasos, CFG=5.0, frente a BF16 de referencia (6 casos T2I, 2 ediciones 1-ref, 2 ediciones 2-ref):
+Evaluacion publicada por el autor frente a BF16 (20 pasos, CFG=5,0) en una NVIDIA L4 de 24 GB, sobre 6 prompts T2I (1024x1024, 1344x768, 768x1344), 2 ediciones con una referencia y 2 ediciones con dos referencias. No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K, etc.) porque el modelo es generativo de imagenes.
 
-| Tier | Coseno medio / minimo | SSIM medio / minimo | PSNR medio / ediciones | LPIPS medio / ediciones | Tiempo estable T2I / 1-ref / 2-ref | Tiempo medio en caliente | VRAM pico |
+| Tier | Cosine medio/min | SSIM medio/min | PSNR medio / ediciones | LPIPS medio / ediciones | Tiempo T2I / 1-Ref / 2-Ref | Tiempo medio en caliente | VRAM pico |
 |---|---|---|---|---|---|---|---|
 | BF16 baseline | referencia | referencia | referencia | referencia | 30,6 s / 65,2 s / 107,2 s | 55,35 s | 10,21 GB |
 | INT8 ConvRot | 0,99390 / 0,9836 | 0,9328 / 0,8146 | 30,50 dB / 37,4-40,0 dB | 0,0352 / 0,0028-0,0037 | 21,1 s / 48,1 s / 79,9 s | 40,15 s (-27 %) | 6,58 GB |
 | INT6 ConvRot | 0,98877 / 0,9695 | 0,8943 / 0,7427 | 27,94 dB / 36,3-38,5 dB | 0,0612 / 0,0035-0,0048 | 21,7 s / 47,3 s / 79,9 s | 40,32 s (-27 %) | 5,91 GB |
 | INT4 ConvRot | 0,96922 / 0,9068 | 0,7979 / 0,5127 | 22,18 dB / 27,2-32,1 dB | 0,1420 / 0,0141-0,0366 | 21,6 s / 47,3 s / 79,9 s | 40,30 s (-27 %) | 4,99 GB |
 
-No se han publicado resultados de benchmarks estandar (FID, CLIP score, MMLU, etc.) en la informacion disponible; las metricas anteriores son comparativas frente al BF16 del mismo modelo.
-
 ## Requisitos de hardware
 
-- VRAM pico medida en NVIDIA L4 24 GB: 6,58 GB (INT8), 5,91 GB (INT6), 4,99 GB (INT4), frente a 10,21 GB en BF16. Hay que anadir la memoria del text encoder Qwen3-4B y del VAE de FLUX.2, no cuantificados en esta publicacion.
-- GPU recomendadas: NVIDIA L4 24 GB (entorno de medida), RTX 4090 y GPUs con 12 GB o mas para INT8/INT6; el tier INT4 (2,46 GB de pesos) es el mas adecuado para GPUs de consumo de 8 GB, siempre que la suma con text encoder y VAE quepa en memoria.
-- Cabe en GPU de consumo: si, en particular el tier INT4; INT8/INT6 requieren comprobar el presupuesto total de VRAM con Qwen3-4B y el VAE.
-- Opciones de despliegue: ComfyUI >= v0.45.0 con CUDA y comfy-kitchen (unico soportado oficialmente por el autor); no se documentan vLLM, llama.cpp, Ollama ni TGI, ya que es un modelo de difusion.
-- Latencia y throughput: 21,1-21,7 s por imagen T2I de 1024x1024, 47,3-48,1 s por edicion 1-ref y 79,9 s por edicion 2-ref en L4 (20 pasos), aproximadamente un 27 % mas rapido que BF16.
+- VRAM pico medida en NVIDIA L4 (24 GB): 6,58 GB (INT8), 5,91 GB (INT6), 4,99 GB (INT4), 10,21 GB (BF16 baseline). Debe sumarse el consumo del encoder de texto Qwen3-4B y del VAE FLUX.2.
+- GPU recomendada para pruebas: NVIDIA L4 24 GB, entorno sobre el que se han publicado las metricas.
+- GPUs consumer: con los picos de VRAM medidos (4,99-6,58 GB solo el DiT), los tiers son aptos para GPUs consumer de 8-12 GB de VRAM si se dimensiona el resto del pipeline; el modelo card no detalla GPUs consumer concretas.
+- Despliegue: nativo en ComfyUI >= v0.45.0 con `comfy-kitchen` (kernels CUDA), usando `Load Diffusion Model`, `Load CLIP` tipo `flux2` (Qwen3-4B) y `Load VAE` (FLUX.2 VAE). No se documenta soporte en vLLM, llama.cpp, Ollama ni TGI porque no es un modelo de lenguaje.
+- Latencia y throughput conocidos (L4, 20 pasos, CFG=5,0): en estado estacionario, 21,1 s (INT8) frente a 30,6 s (BF16) para T2I; 47,3-48,1 s (cuantizados) frente a 65,2 s (BF16) para edicion con una referencia; 79,9 s frente a 107,2 s para edicion con dos referencias. Reduccion de tiempo medio en caliente del 27 %.
+- Tamano de artefacto: 4,07 GB (INT8), 3,38 GB (INT6), 2,46 GB (INT4), frente a 7,75 GB del BF16.
+- Herramientas de edicion recomendadas: 20-50 pasos y CFG 4,0-5,0.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / resolucion | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| FLUX.2-klein-base-4B (BF16) | ~4B | T2I hasta 1344x768 / 768x1344 | Referencia: 30,6 s T2I, 10,21 GB VRAM | Apache 2.0 | Hugging Face (black-forest-labs) |
-| FLUX.2-klein-base-4B-ConvRot INT8 | ~4B | Igual que el base | Coseno 0,9939; SSIM 0,9328; 21,1 s; 6,58 GB | Apache 2.0 | Este repositorio |
-| FLUX.2-klein-base-4B-ConvRot INT6 | ~4B | Igual que el base | Coseno 0,9888; SSIM 0,8943; 21,7 s; 5,91 GB | Apache 2.0 | Este repositorio |
-| FLUX.2-klein-base-4B-ConvRot INT4 | ~4B | Igual que el base | Coseno 0,9692; SSIM 0,7979; 21,6 s; 4,99 GB | Apache 2.0 | Este repositorio |
+| Modelo | Parametros | Formato / cuantizacion | VRAM pico en el mismo entorno | Calidad frente a BF16 | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| FLUX.2-klein-base-4B (BF16 original) | 4B | safetensors BF16, 7,75 GB | 10,21 GB (L4) | referencia | Apache 2.0 | Hugging Face (black-forest-labs) |
+| FLUX.2-klein-base-4B-ConvRot INT8 | 4B | safetensors `int8_tensorwise`, 4,07 GB | 6,58 GB (L4) | Cosine 0,99390, SSIM 0,9328, PSNR 30,50 dB | Apache 2.0 | Hugging Face (SUSSYEATING) |
+| FLUX.2-klein-base-4B-ConvRot INT6 | 4B | safetensors `w6a8_int8`, 3,38 GB | 5,91 GB (L4) | Cosine 0,98877, SSIM 0,8943, PSNR 27,94 dB | Apache 2.0 | Hugging Face (SUSSYEATING) |
+| FLUX.2-klein-base-4B-ConvRot INT4 | 4B | safetensors `asym_w4a8_int8`, 2,46 GB | 4,99 GB (L4) | Cosine 0,96922, SSIM 0,7979, PSNR 22,18 dB | Apache 2.0 | Hugging Face (SUSSYEATING) |
 
-No se dispone de datos de otros modelos de difusion comparables en la informacion proporcionada.
+No se dispone de comparativa con otros modelos de la misma categoria (otras cuantizaciones de FLUX.2 Klein o modelos de difusion alternativos de 4B) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion INT4 degrada la calidad de forma apreciable: SSIM minimo 0,5127, LPIPS medio 0,1420 y PSNR minimo en ediciones de 27,2 dB; no es recomendable para produccion con requisitos altos de fidelidad.
-- El tier INT6 tambien pierde detalle (SSIM minimo 0,7427, LPIPS 0,0612); el INT8 es el unico que mantiene metricas muy cercanas al BF16 (coseno minimo 0,9836, SSIM minimo 0,8146).
-- Los picos de VRAM publicados corresponden solo al checkpoint de difusion; hay que sumar la memoria de Qwen3-4B y del VAE oficial de FLUX.2, que pueden elevar el requisito total notablemente.
-- Dependencia de ComfyUI >= v0.45.0 con CUDA y los kernels comfy-kitchen; no hay soporte documentado para otros runtimes.
-- El autor es un usuario individual (SUSSYEATING) con 0 descargas y 0 likes en el momento de la consulta; no hay validacion independiente de las metricas publicadas.
-- No se documentan sesgos, idiomas del text encoder ni comportamiento con prompts fuera de dominio.
-- No se proporciona informacion sobre el dataset de entrenamiento del modelo base ni sobre riesgos de alucinacion visual o sesgos de generacion.
-- Aunque la licencia es Apache 2.0, el uso comercial debe verificar tambien las condiciones del modelo base y de los componentes auxiliares (Qwen3-4B, VAE).
+- La evaluacion publicada se limita a 6 prompts T2I y 4 casos de edicion (2 de una referencia, 2 de dos referencias), por lo que las metricas son un indicador acotado y no una evaluacion exhaustiva.
+- En el tier INT4 la degradacion es notable: SSIM minimo de 0,5127, PSNR medio de 22,18 dB y LPIPS medio de 0,1420 frente a 0,0352 en INT8. En ediciones con una referencia el PSNR baja a 27,2-32,1 dB. Para uso donde la fidelidad visual sea critica, conviene usar INT8 o INT6.
+- Los tiers cuantizados requieren ComfyUI >= v0.45.0 con `comfy-kitchen`, GPU CUDA y el encoder de texto Qwen3-4B mas el VAE FLUX.2; no hay ruta documentada para otras librerias.
+- No se detallan sesgos conocidos del modelo base ni riesgos de alucinacion o de atributos en imagenes generadas en la informacion disponible.
+- No se documentan limitaciones de contexto de texto, idiomas soportados ni requisitos de idioma de los prompts.
+- La licencia Apache 2.0 se mantiene respecto al modelo base, pero el autor incluye un `NOTICE` con la atribucion upstream y el resumen de modificaciones que debe conservarse al redistribuir.
+- La cuantizacion es post-entrenamiento: no se ha reentrenado el modelo, por lo que los efectos en dominios no evaluados (por ejemplo, tipografia fina, texto denso en imagenes o ediciones complejas) no estan cuantificados.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/SUSSYEATING/FLUX.2-klein-base-4B-ConvRot
+- Hugging Face: https://huggingface.co/SUSSYEATING/FLUX.2-klein-base-4B-ConvRot
 - Modelo base: https://huggingface.co/black-forest-labs/FLUX.2-klein-base-4B
-- Informe de metricas: `metrics/flux2_klein_base_4b_eval_summary.json` (dentro del repositorio)
-- Comparativas visuales: carpeta `comparisons/` del repositorio
-- Licencia: `LICENSE.md` del repositorio
-- Atribucion: `NOTICE` del repositorio
+- Licencia del repositorio: https://huggingface.co/SUSSYEATING/FLUX.2-klein-base-4B-ConvRot/blob/main/LICENSE.md
+- Aviso de atribucion: https://huggingface.co/SUSSYEATING/FLUX.2-klein-base-4B-ConvRot/blob/main/NOTICE
+- Informe de metricas: https://huggingface.co/SUSSYEATING/FLUX.2-klein-base-4B-ConvRot/blob/main/metrics/flux2_klein_base_4b_eval_summary.json
+- Workflow text-to-image (JSON): https://huggingface.co/SUSSYEATING/FLUX.2-klein-base-4B-ConvRot/blob/main/workflows/flux2_klein_base_4b_t2i.json
+- Workflow edicion (JSON): https://huggingface.co/SUSSYEATING/FLUX.2-klein-base-4B-ConvRot/blob/main/workflows/flux2_klein_base_4b_edit.json

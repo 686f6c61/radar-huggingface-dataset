@@ -9,9 +9,10 @@
   "license": "kimi-k3.1-pro",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
-  "library": null,
+  "library": "hyperflare",
   "languages": [],
   "tags": [
+    "hyperflare",
     "safetensors",
     "kimi_k31",
     "kimi-k3.1",
@@ -24,7 +25,6 @@
     "multimodal",
     "quantized",
     "flare",
-    "hyperflare",
     "gb202",
     "image-text-to-text",
     "custom_code",
@@ -35,7 +35,7 @@
     "region:us"
   ],
   "likes": 6,
-  "downloads_30d": 502,
+  "downloads_30d": 509,
   "trending_score": 0,
   "parameters": 57369533184,
   "parameters_human": "57.37B",

@@ -1,94 +1,85 @@
 # Xylolabs/LFM2.5-1.2B-Instruct-QC
 
 ## Resumen
+LFM2.5-1.2B-Instruct-QC es una cuantización específica para NPU Qualcomm Hexagon del modelo instructivo LiquidAI/LFM2.5-1.2B-Instruct, publicada por Xylolabs. El modelo original es un decodificador híbrido de 16 capas que combina convolución corta con atención GQA, pensado para generación de texto multilingüe (inglés, coreano, chino, japonés y otros). Esta variante transforma los pesos originales en binarios de contexto QNN para ejecutarse mediante ONNX Runtime QNN en aceleradores Hexagon, con cuantización W4A16 y caché KV en UINT8.
 
-LFM2.5-1.2B-Instruct-QC es una cuantizacion del modelo instructivo LiquidAI/LFM2.5-1.2B-Instruct preparada por Xylolabs para su ejecucion sobre la NPU Hexagon de Qualcomm. El artefacto distribuido no son pesos en safetensors, sino contextos binarios QNN (ONNX Runtime con el backend onnxruntime-qnn) compilados para el HTP v68 de la plataforma QCS6490 DragonWing. El modelo base es un decoder hibrido de 16 capas que combina convolucion corta y atencion GQA, cuantizado en W4A16 con cache KV en UINT8 y una longitud de contexto configurada de 1024 tokens.
-
-La relevancia de este repositorio es de despliegue: permite ejecutar un modelo de 1,2 mil millones de parametros en hardware de borde de bajo consumo (el benchmark del autor reporta 130 MB de RSS y 51,5 grados Celsius sobre QCS6490) sin GPU dedicada. El paquete pesa 1,5 GB en el repositorio y los binarios individuales declarados son de 658 MB (AR=1) y 526 MB (AR=64).
-
-Se trata de un proyecto comunitario independiente, no afiliado ni patrocinado por Qualcomm, con 85 descargas y 0 likes en el momento de redactar esta ficha. Los pesos del modelo base estan bajo la licencia LFM Open License v1.0.
+La relevancia de esta ficha radica en que empaqueta un LLM de 1.200 millones de parámetros en un formato desplegable sobre hardware embebido de Qualcomm, lejos de GPUs convencionales. La model card reporta 658 MB en modo AR=1 y 526 MB en AR=64, un contexto efectivo de 1.024 tokens y métricas medidas sobre un QCS6490 DragonWing. Es un ejemplo de portabilidad de modelos abiertos a NPUs de borde mediante ONNX Runtime.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Decoder hibrido de 16 capas con convolucion corta y atencion GQA (por herencia del modelo base) |
-| Parametros totales | 1,2B (segun la denominacion del modelo base) |
-| Parametros activos | No aplica (no es MoE en la informacion disponible) |
-| Longitud de contexto | 1024 tokens (ctx_len de los binarios QNN) |
-| Tipos de cuantizacion | W4A16 con cache KV en UINT8; contextos binarios QNN para Hexagon NPU |
-| Idiomas soportados | Ingles, coreano, chino, japones y multilingue |
-| Licencia | LFM Open License v1.0 (campo license: other, license_name: lfm1.0) |
-| Formato de pesos | Contextos binarios QNN (ONNX Runtime QNN) para Qualcomm Hexagon; no se distribuyen safetensors ni GGUF en este repo |
+| Arquitectura | Decodificador híbrido de 16 capas: convolución corta (short-convolution) + atención GQA |
+| Parametros totales | 1.200 millones (según nombre del modelo base LFM2.5-1.2B) |
+| Parametros activos | No aplica; no es MoE |
+| Longitud de contexto | 1.024 tokens (`ctx_len=1024`) en esta cuantización |
+| Tipos de cuantizacion | W4A16 con KV en UINT8; binarios de contexto QNN |
+| Idiomas soportados | Inglés, coreano, chino, japonés y multilingüe |
+| Licencia | lfm1.0 (LFM Open License v1.0) |
+| Formato de pesos | ONNX / binarios de contexto QNN (Context Binaries) para Qualcomm Hexagon NPU |
 
 ## Arquitectura y entrenamiento
+La arquitectura heredada del modelo base es un decodificador de 16 capas que mezcla capas de convolución corta con mecanismos de atención agrupada por cabezas (GQA). Esta combinación busca reducir coste de memoria y cómputo manteniendo capacidad de modelado de lenguaje instructivo. La variante QC conserva esa topología y la traduce a grafo QNN ejecutable en el Hexagon Tensor Processor (HTP) mediante ONNX Runtime QNN.
 
-El modelo base, LiquidAI/LFM2.5-1.2B-Instruct, es un decoder de 16 capas que alterna convolucion corta con atencion de grupo de consultas (GQA), una combinacion habitual en la familia LFM2 para reducir el coste de atencion manteniendo capacidad de modelado local. El repositorio QC no reentrena el modelo: toma la revision `b9d816ab510f` del modelo base y genera contextos compilados para la NPU Hexagon mediante el flujo de cuantizacion de Xylolabs.
-
-La cuantizacion aplicada es W4A16 (pesos en 4 bits, activaciones en 16 bits) con cache KV en UINT8, y los binarios estan especializados en dos configuraciones de longitud de generacion: AR=1 y AR=64, lo que implica dos artefactos distintos optimizados para distintos regimenes de inferencia. La ventana de contexto de los binarios es de 1024 tokens. No se dispone en la informacion proporcionada de detalles sobre el corpus de entrenamiento del modelo base, el numero de tokens vistos, ni si se aplico RLHF, DPO o un modo de razonamiento con etiquetas think.
+La información disponible no detalla el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO en el modelo base. Tampoco se documentan innovaciones adicionales como decodificación especulativa en esta variante. Lo que sí está documentado es el proceso de cuantización: pesos en W4A16, caché KV en UINT8 y binarios de contexto asociados a una revisión concreta del modelo base (`b9d816ab510f`). El script `run_lfm25_qc.py` sustituido el 29 de diciembre de 2026 termina con error si la NPU rechaza un archivo de pesos y declara los archivos que omite cuando falta alguno.
 
 ## Capacidades
-
-- Generacion de texto autoregresiva en ingles, coreano, chino y japones, con declaracion de soporte multilingue.
-- Uso como modelo instructivo: sigue instrucciones y mantiene conversaciones de un solo turno o multiturno dentro de la ventana de 1024 tokens.
-- Ejecucion en NPU Hexagon mediante ONNX Runtime QNN, sin requerir GPU dedicada.
-- Dos modos de generacion precompilados (AR=1 y AR=64) que permiten ajustar huella de memoria frente a paralelismo de generacion.
-- Inferencia en flujo de prefilling y decodificacion medido en hardware real (pp128 y tg32 en el benchmark del autor).
-- No se documentan en la informacion disponible capacidades de vision, audio, tool calling, function calling ni agentes multi-paso.
+- Generación de texto instructivo multilingüe en inglés, coreano, chino, japonés y lenguas adicionales.
+- Ejecución en NPU Qualcomm Hexagon HTP mediante ONNX Runtime QNN, sin necesidad de GPU discreta.
+- Inferencia con ventana de 1.024 tokens, adecuada a tareas de contexto corto o iterativo.
+- Despliegue por línea de comandos con `run_lfm25_qc.py` sobre hardware de borde (por ejemplo, QCS6490 DragonWing con HTP v68).
+- Soporte declarado en la librería onnxruntime con pipeline `text-generation`.
+- Capacidades de razonamiento, código, matemáticas y uso de herramientas no documentadas en la información disponible.
 
 ## Casos de uso
-
-- Asistentes locales en dispositivos de borde: el modelo cabe en un binario de 526-658 MB y consume 130 MB de RSS en QCS6490, por lo que es adecuado para aplicaciones de texto en equipos embebidos con NPU Hexagon y memoria limitada.
-- Clasificacion y extraccion de informacion en el dispositivo: tareas de etiquetado, resumen corto o extraccion de campos sobre entradas de hasta 1024 tokens, evitando enviar datos a la nube.
-- Traduccion y atencion multilingue de frases cortas: el modelo declara soporte de ingles, coreano, chino y japones, lo que encaja en interfaces de usuario de dispositivos vendidos en esos mercados.
-- Prototipado de aplicaciones de voz a texto con LLM de posprocesado: con una ventana de 1024 tokens se pueden procesar transcripciones breves y generar respuestas o comandos en el propio dispositivo.
-- Validacion de pipelines QNN en laboratorio: el repositorio sirve para medir prestaciones reales de la NPU (475,40 tokens/s en pp128 y 20,54 tokens/s en tg32 con AR=1/64) antes de portar modelos mayores.
-- Generacion de respuestas en modulos de accesibilidad o automatizacion industrial: con 51,5 grados Celsius en carga y 130 MB de RSS, el modelo es viable en entornos sin refrigeracion activa y sin GPU.
+- Asistentes locales en dispositivos embebidos: un agente embebido en un panel industrial o dispositivo IoT con NPU Hexagon puede atender preguntas de operador con contexto de 1.024 tokens, evitando salida a la nube y manteniendo la latencia dentro de un entorno controlado.
+- Automatización de atención al cliente en modalidad offline o edge: puestos de atención con hardware Qualcomm pueden servir respuestas multilingües (inglés, coreano, chino, japonés) con modelos desplegados por ONNX Runtime QNN, sin necesidad de GPU.
+- Clasificación y resumen de texto corto en tiempo real: con 1.024 tokens de contexto el modelo es apropiado para resumir textos breves o clasificar mensajes en una cadena de decisión en el borde.
+- Prototipado y evaluación de modelos abiertos en placas de desarrollo: sobre placas QCS6490 DragonWing, este paquete permite probar el comportamiento del modelo base en un acelerador embebido sin reexportar el modelo.
+- Generación de respuestas en aplicaciones de robótica móvil o automoción embebida: tareas de diálogo breve con control de temperatura (la model card reporta 51,5 °C) y memoria limitada (RSS de 130 MB).
+- Investigación sobre cuantización W4A16 y KV en UINT8: permite analizar calidad frente al modelo base sin cuantizar y comparar throughput entre modos AR=1 y AR=64 en inferencia embebida.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor en la model card, medidos sobre QCS6490 DragonWing (Hexagon HTP v68, modo `burst`, `ctx_len=1024`):
-
-| Hardware | Precision | Binario (AR=1 / AR=64) | pp128 (tokens/s) | tg32 (tokens/s) | RSS / Temp |
+| Hardware | Precision | Binary (AR=1 / AR=64) | pp128 (tokens/s) | tg32 (tokens/s) | RSS / Temp |
 |---|---|---:|---:|---:|---|
-| QCS6490 DragonWing | W4A16 + UINT8 KV | 658 MB / 526 MB | 475,40 | 20,54 | 130 MB / 51,5 °C |
+| QCS6490 DragonWing (Hexagon HTP v68, `burst`, `ctx_len=1024`) | W4A16 + UINT8 KV | 658 MB / 526 MB | 475,40 | 20,54 | 130 MB / 51,5 °C |
 
-No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K u otros) del modelo base ni de esta cuantizacion en la informacion disponible.
+No se han publicado resultados de benchmarks de calidad de modelo (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: no aplica en el sentido habitual; el modelo se ejecuta en NPU Hexagon y el benchmark reporta 130 MB de RSS en el SoC.
-- GPU recomendadas: no disponible; el artefacto esta compilado para Hexagon HTP v68 (QCS6490) y no es un formato portable a GPU.
-- Cabe en hardware de consumo: si, en plataformas con NPU Hexagon compatibles (referencia medida: QCS6490 DragonWing). No se documenta compatibilidad con otras plataformas de consumo.
-- Opciones de despliegue: ONNX Runtime con el paquete `onnxruntime-qnn`, siguiendo el script `run_lfm25_qc.py` incluido en el repositorio. No se soportan en este repo vLLM, llama.cpp, Ollama ni TGI, que requieren pesos en formatos habituales.
-- Latencia y throughput: 475,40 tokens/s en prefill de 128 tokens (pp128) y 20,54 tokens/s en generacion de 32 tokens (tg32) con AR=1/64 en QCS6490.
+- VRAM/VRAM equivalente: no aplica en GPUs convencionales; esta cuantización está destinada a NPU Qualcomm Hexagon.
+- GPU recomendadas: NPU Hexagon HTP v68 (validado en QCS6490 DragonWing); otras NPU Hexagon no documentadas en la información disponible.
+- Almacenamiento requerido: binarios de 658 MB en modo AR=1 o 526 MB en AR=64; el repositorio completo ocupa 1,5 GB.
+- Memoria residente observada: 130 MB RSS en el benchmark del DragonWing.
+- Opciones de despliegue: ONNX Runtime QNN; `fastrpc` 1.0.7 y opcionalmente `fastrpc-dev` según la model card. vLLM, llama.cpp, Ollama y TGI no están soportados en esta variante QNN.
+- Latencia y throughput del benchmark en modo `burst`: 475,40 tokens/s en prefill `pp128` y 20,54 tokens/s en generación `tg32`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato de despliegue | Licencia | Estado en el repositorio |
-|---|---:|---:|---|---|---|
-| LFM2.5-1.2B-Instruct-QC (este) | 1,2B | 1024 tokens (ctx_len QNN) | Contextos binarios QNN para Hexagon NPU | LFM Open License v1.0 | 85 descargas, 0 likes |
-| LiquidAI/LFM2.5-1.2B-Instruct | 1,2B | No disponible en la informacion | Pesos del modelo base (no detallado aqui) | LFM Open License v1.0 | Modelo de referencia, revision b9d816ab510f |
-| Otras cuantizaciones para NPU Hexagon de modelos de ~1B | No disponible | No disponible | QNN | Variable | No disponible |
+| Modelo | Parametros | Contexto | Formato de despliegue | Licencia | Notas |
+|---|---|---|---|---|---|
+| LFM2.5-1.2B-Instruct-QC | 1.200 M | 1.024 tokens | ONNX/QNN para NPU Hexagon | lfm1.0 | Cuantizado W4A16, KV UINT8 |
+| LiquidAI/LFM2.5-1.2B-Instruct | 1.200 M | No disponible en la información | Pesos originales del modelo base | lfm1.0 | Referencia sin cuantizar para comparar calidad y throughput en GPU/CPU |
+| Alternativas embebidas de 1B con soporte QNN | No disponible | No disponible | No disponible | No disponible | No hay datos proporcionados |
 
-No se dispone en la informacion proporcionada de comparativas de rendimiento frente a otros modelos de tamano similar; los unicos numeros son los benchmarks propios sobre QCS6490.
+La comparativa directa se limita al modelo base del cual deriva esta versión. No se dispone de datos de otros modelos comparables en la información suministrada.
 
 ## Limitaciones y advertencias
-
-- El artefacto esta compilado para Hexagon HTP v68 y la plataforma QCS6490; no es portable a GPU o CPU sin recompilar desde el modelo base.
-- La longitud de contexto efectiva es de 1024 tokens: insuficiente para documentos largos, historiales extensos o tareas de recuperacion con muchos pasajes.
-- La cuantizacion W4A16 y el cache KV en UINT8 pueden degradar la calidad frente al modelo base en tareas sensibles a precision numerica; no se publican evaluaciones comparativas.
-- Riesgo de alucionacion no cuantificado: no hay benchmarks de fidelidad ni de tasas de error en la informacion disponible.
-- Idiomas: solo se declaran ingles, coreano, chino y japones; el castellano no figura entre los idiomas soportados.
-- Licencia LFM Open License v1.0: revisar NOTICE y los terminos antes de uso comercial, ya que el campo de licencia figura como `other`.
-- Es un proyecto comunitario independiente, no afiliado ni patrocinado por Qualcomm; las marcas Qualcomm, Dragonwing y Hexagon pertenecen a Qualcomm Incorporated.
-- El script `run_lfm25_qc.py` fue reemplazado el 2026-12-29: la version anterior podia bloquear la placa si la NPU rechazaba un archivo de pesos. Usar la version actual.
-- No se documentan capacidades de tool calling, agentes ni modo de razonamiento con etiquetas think.
+- Contexto reducido a 1.024 tokens en esta cuantización: no es adecuada para conversaciones largas ni documentos extensos.
+- La cuantización W4A16 con KV UINT8 puede degradar calidad respecto al modelo base; no se proporcionan medidas de calidad comparativa.
+- Modelo orientado exclusivamente a NPU Qualcomm Hexagon HTP; no se ejecuta en GPUs convencionales ni en CPU sin adaptación.
+- Riesgo de alucinación presente como en cualquier modelo instructivo de 1.200 millones de parámetros; no se documentan mitigaciones específicas.
+- Sesgos: no se han publicado análisis de sesgos en la información disponible.
+- Licencia lfm1.0 (LFM Open License v1.0): es responsabilidad del usuario revisar los términos del LICENSE y NOTICE antes del uso comercial.
+- Proyecto comunitario independiente: no está afiliado a Qualcomm Incorporated; Qualcomm, Dragonwing y Hexagon son marcas registradas de Qualcomm.
+- El runner actualizado debe usarse; la versión previa de `run_lfm25_qc.py` podía bloquear la placa si la NPU rechazaba un archivo de pesos.
+- Es necesario alinear la revisión del modelo base (`b9d816ab510f`) con la de los binarios de contexto para evitar incompatibilidades.
+- Se requiere `fastrpc` 1.0.7 en la placa y, opcionalmente, `fastrpc-dev` mediante `apt`.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/Xylolabs/LFM2.5-1.2B-Instruct-QC
-- Modelo base: https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct/tree/b9d816ab510f9a28dca37cb182e9da8b0226e13c
-- Guia del Model Zoo de Xylolabs: https://modelzoo.xylolabs.com/m/lfm2.5-1.2b-instruct-qc/
-- Benchmarks de NPU de Xylolabs: https://github.com/XylolabsInc/npu-benchmarks
-- Repositorio de cuantizacion bfp-gptq de Xylolabs: https://raw.githubusercontent.com/XylolabsInc/tensix-bfp-gptq/main/assets/
+- Repositorio en Hugging Face: https://huggingface.co/Xylolabs/LFM2.5-1.2B-Instruct-QC
+- Modelo base: https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct
+- Model Zoo run guide: https://modelzoo.xylolabs.com/m/lfm2.5-1.2b-instruct-qc/
+- Benchmarks NPU: https://github.com/XylolabsInc/npu-benchmarks
+- Repositorio de herramientas de cuantización (tensix-bfp-gptq): https://github.com/XylolabsInc/tensix-bfp-gptq

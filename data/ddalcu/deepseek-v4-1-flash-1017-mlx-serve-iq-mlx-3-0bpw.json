@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 28,
-  "downloads_30d": 3322,
+  "downloads_30d": 3211,
   "trending_score": 11,
   "parameters": 66715052754,
   "parameters_human": "66.72B",
@@ -50,8 +50,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "ddalcu/OLD-DeepSeek-V4.1-Flash-1017-MLX-Serve-iQ-MLX-3.0bpw",
+  "renamed_at": "2027-01-01T09:08:44.453Z",
   "benchmarks": [],
   "sources": []
 }

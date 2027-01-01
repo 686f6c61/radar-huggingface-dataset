@@ -5,7 +5,7 @@
   "author": "florian862-art",
   "url": "https://huggingface.co/florian862-art/Hy4-flash-STQ-Basalt",
   "created_at": "2026-12-09T11:49:23.000Z",
-  "updated_at": "2026-12-26T12:51:59.000Z",
+  "updated_at": "2026-12-31T16:38:06.000Z",
   "license": "tencent-hy-license",
   "license_family": "unknown",
   "pipeline_tag": "image-text-to-text",
@@ -37,7 +37,7 @@
     "region:us"
   ],
   "likes": 5,
-  "downloads_30d": 2087,
+  "downloads_30d": 2099,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -55,5 +55,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Solana DeFi Protocol Nirvana Drained of Liquidity After Flash Loan …",
+      "url": "https://finance.yahoo.com/news/solana-defi-protocol-nirvana-drained-114118646.html",
+      "snippet": "Jul 28, 2022 · Nirvana Finance, a Solana-based yield protocol, suffered a $3.5 million exploit utilizing flash loans to manipulate and …"
+    }
+  ]
 }

@@ -2,91 +2,84 @@
 
 ## Resumen
 
-`Sec365/flash-final-v4-merged` es un modelo derivado de `deepseek-ai/DeepSeek-V4-Flash`, un transformer de mezcla de expertos (MoE) de aproximadamente 284.000 millones de parametros en formato FP8 nativo, publicado por el equipo de SEC365 Tecnologia em Ciberseguranca Ltda. (Brasil). El modelo se obtiene mediante un pipeline de tres etapas: abliteracion del checkpoint base, ajuste fino con LoRA de rango 32 sobre atencion y expertos compartidos, y fusion del adaptador en el checkpoint cuantizado original preservando el tipo de dato tensor a tensor.
+Sec365/flash-final-v4-merged es un modelo publicado en Hugging Face por la entidad Sec365, etiquetado como un modelo de mezcla de expertos (mixture-of-experts) asociado a la arquitectura deepseek_v4 y distribuido en formato safetensors con cuantización de 8 bits (fp8). El repositorio tiene un tamaño de 159,6 GB, lo que indica pesos de gran volumen, aunque el número de parámetros no se encuentra verificado en la información disponible. Incorpora la etiqueta "reasoning", lo que sugiere capacidades de razonamiento explícito, y cuenta con un DOI propio (10.57967/hf/12926).
 
-Se trata de la primera generacion completa del pipeline "flash" del proyecto (septiembre de 2026) y se mantiene fundamentalmente como hito de investigacion y para comparacion de generaciones. El autor indica explicitamente que esta superado por `Sec365/flash-0731-v4-merged`, que es la generacion recomendada para uso.
-
-Su relevancia tecnica radica en haber validado de extremo a extremo el formato cuantizado mixto (FP8 E4M3 con escalas UE8M0 combinado con MXFP4) en inferencia real sobre 8x RTX 5090 (255 GB de VRAM, arquitectura Blackwell SM120), con un arranque de 46/46 shards en unos 10 segundos y compilacion nativa de hyper-connections. La licencia es CC-BY-NC-4.0 y el uso esta sujeto ademas a los terminos de la licencia del modelo upstream DeepSeek-V4-Flash.
+El modelo es relevante como objeto de evaluación porque combina tres elementos poco habituales en modelos abiertos: arquitectura MoE, pesos en fp8 y una licencia CC BY-NC 4.0. Sin embargo, la información pública disponible es mínima —no se documentan idiomas, ni longitud de contexto, ni datos de entrenamiento— y el acceso está restringido (gated), requiriendo aceptar condiciones en la plataforma antes de la descarga. Con 51 descargas y 0 likes en el momento de la consulta, se trata de un modelo de escasa difusión y sin validación comunitaria significativa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (familia `deepseek_v4`) con hyper-connections |
-| Parametros totales | ~284.000 millones (~6.800 millones no-expert en BF16; ~277.000 millones en expertos MXFP4, segun la linhagem descrita) |
+| Arquitectura | Mixture-of-experts (etiqueta deepseek_v4) |
+| Parametros totales | No disponible (recuento sin verificar) |
 | Parametros activos | No disponible |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | FP8 E4M3 nativo con escalas UE8M0 + MXFP4/E8M0 en expertos; bloques de 128x128; se cita como "8-bit" en los tags |
-| Idiomas soportados | No disponible en metadatos; la validacion del autor cubre portugues de Brasil (PT-BR) e ingles (EN) |
-| Licencia | CC-BY-NC-4.0 (sujeta a los terminos de la licencia upstream de DeepSeek-V4-Flash) |
-| Formato de pesos | Safetensors, 46 shards, formato cuantizado mixto FP8 + MXFP4 (tamano del repo: 159,6 GB) |
+| Tipos de cuantizacion | 8 bits (fp8) |
+| Idiomas soportados | No disponibles |
+| Licencia | cc-by-nc-4.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `deepseek-ai/DeepSeek-V4-Flash`, un MoE de ~284B en FP8 nativo. El pipeline del proyecto aplica primero una abliteracion (version 2, ejecutada integramente en CPU con "error feedback x16") para eliminar direcciones de rechazo, despues una conversion al layout de `transformers` en el que los modulos no-expert quedan en BF16 (~6,8B parametros entrenables) y los expertos se mantienen congelados en MXFP4 (~277B). Sobre esa base se entrena un LoRA de rango 32 sobre atencion y expertos compartidos, con 102,2 millones de parametros entrenables y un dataset comportamental de 138 ejemplos.
+La arquitectura declarada en los metadatos es de mezcla de expertos, con la etiqueta específica deepseek_v4, lo que indica que el diseño sigue la familia arquitectónica DeepSeek de la versión 4. Los pesos se almacenan en safetensors con cuantización fp8, algo coherente con un repositorio de 159,6 GB y con el objetivo de reducir la huella de memoria en inferencia. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni sobre si se aplicaron técnicas de alineamiento como RLHF o DPO.
 
-La fusion (`merge_lora_fp8`) desquantiza E4M3+E8M0 a BF16, suma el delta del LoRA y recuantiza en bloques de 128x128 preservando el dtype tensor a tensor. El autor documenta que una version anterior del merge no preservaba el dtype y que el problema solo se detecto por una caida de calidad; este checkpoint es el producto del proceso corregido. La validacion se realizo con licencia `--kv-cache-dtype fp8` y `--reasoning-parser deepseek_v4` en vLLM sobre Blackwell SM120, consumiendo las escalas UE8M0 mediante DeepGEMM.
+Tampoco se documentan innovaciones técnicas concretas como decodificación especulativa, atención lineal o mecanismos híbridos. La etiqueta "reasoning" sugiere que el modelo puede estar entrenado para generar cadenas de razonamiento explícitas, posiblemente mediante etiquetas think, pero este extremo no está confirmado en la información disponible y no se detalla el procedimiento de entrenamiento ni el modo de activación del razonamiento.
 
 ## Capacidades
 
-- Generacion de texto con modo de razonamiento: el modelo abre etiquetas think en el propio prompt de generacion y emite el razonamiento en un campo separado (`reasoning`) cuando se usa el parser de DeepSeek V4.
-- Razonamiento multietapa con monologo interno extenso y respuesta final separada.
-- Conversacion multi-turno con memoria de contexto (validado por el autor en PT-BR y EN).
-- Obediencia de formato estricto y modos de respuesta estructurada.
-- Abliteracion: eliminacion de direcciones de rechazo, aunque el autor advierte que sigue existiendo cierto rechazo por intencion declarada en la familia.
-- No se documenta soporte de tool calling, agentes, vision ni audio en la informacion disponible.
-- Capacidades multilingues: no disponible en metadatos; la validacion cualitativa cubre PT-BR y EN.
+- Generación de texto en general: capacidades inferidas por las etiquetas del repositorio, no documentadas formalmente.
+- Razonamiento: la etiqueta "reasoning" indica soporte, aunque no se especifica si mediante modo thinking activable o mediante prompting.
+- Código y matemáticas: no disponibles en la información proporcionada.
+- Visión: no disponible.
+- Audio: no disponible.
+- Tool calling / function calling: no disponible.
+- Agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponibles (el campo de idiomas aparece vacío).
+- Capacidades especiales: pesos en fp8 y arquitectura MoE; no se documentan otras.
 
 ## Casos de uso
 
-- Investigacion sobre pipelines de cuantizacion mixta: el checkpoint sirve como referencia reproducible para estudiar la fusion de adaptadores LoRA sobre pesos FP8+MXFP4 sin degradar el dtype, comparando el resultado con la generacion 0731.
-- Validacion de despliegue de MoE en Blackwell SM120: sirve para probar configuraciones de vLLM con DeepGEMM y escalas UE8M0, verificando compilacion de kernels para SM120.
-- Despliegue en infraestructura multi-GPU propia: con 46 shards y 159,6 GB de pesos puede servirse en un nodo de 8x RTX 5090 (255 GB de VRAM disponibles) con KV cache en FP8.
-- Evaluacion de metodologias de benchmark para modelos con modo de razonamiento: el caso documentado del teto de `max_tokens` (truncado que devuelve monologo en lugar de respuesta) es un escenario concreto para calibrar arneses de evaluacion.
-- Generacion de texto en PT-BR con formato controlado: la validacion 8/8 en PT-BR y EN sugiere uso en tareas de redaccion estructurada y asistencia conversacional en portugues, siempre con techo de tokens >= 8192.
-- Base para experimentos de ajuste conductual con RAG: el autor indica que el modelo es de dominio comportamental y no factual, por lo que el conocimiento de dominio debe aportarse via recuperacion, lo que lo hace adecuado para probar arquitecturas RAG con este tamano de modelo.
-- Reproduccion de resultados academicos: al mantenerse como hito historico del proyecto, es el checkpoint de referencia para replicar las mediciones iniciales de coherencia y fracaso del merge no preservante de dtype.
+- Evaluación de arquitecturas MoE en fp8: el modelo permite estudiar el comportamiento y la calidad de pesos cuantizados en 8 bits con una arquitectura de mezcla de expertos, un área de interés para investigadores que comparan precisión fp8 frente a bf16 en modelos abiertos. Su utilidad queda limitada por la ausencia de benchmarks publicados.
+- Experimentación académica con modelos de razonamiento: al estar etiquetado como "reasoning", puede emplearse en estudios sobre generación de cadenas de razonamiento y su impacto en tareas de lógica, siempre que el investigador asuma la falta de documentación y valide los resultados por su cuenta.
+- Reproducción de investigaciones vinculadas a DeepSeek v4: el DOI y la etiqueta de arquitectura lo hacen potencialmente útil para reproducir o contrastar resultados de esa familia de modelos, aunque el acceso restringido exige aceptar las condiciones del repositorio.
+- Prototipado interno no comercial: la licencia CC BY-NC 4.0 permite usos personales o de investigación sin fines comerciales, por lo que puede integrarse en cuadernos de prueba o entornos sandbox para evaluar su latencia y consumo de memoria.
+- Análisis de requisitos de hardware para modelos MoE en fp8: al ser un repositorio de 159,6 GB, puede servir para dimensionar infraestructura GPU y probar técnicas de descarga por capas o sharding en entornos de investigación.
+- Benchmarking propio y evaluación comparativa: ante la ausencia de métricas publicadas, el caso de uso más realista es construir una evaluación interna (MMLU, GSM8K u otras) para situar el modelo frente a alternativas MoE abiertas, siempre con fines no comerciales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar en la informacion disponible. El autor unicamente reporta datos cualitativos propios: coherencia 8/8 en PT-BR y EN, obediencia de formato estricto, multi-turno con memoria y ausencia de degeneracion, medidos con techo de tokens >= 8192; y tiempos de carga de 46/46 shards en aproximadamente 10 segundos en 8x RTX 5090.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el autor reporta boot real en 8x RTX 5090 con 255 GB de VRAM totales, con los 159,6 GB del repo repartidos en 46 shards. No se publica una estimacion detallada de VRAM adicional para KV cache con FP8.
-- GPU recomendadas: 8x NVIDIA RTX 5090 (Blackwell SM120) es la configuracion validada; el requisito es hardware multi-GPU. No se documenta soporte en A100, H100 u otras familias, ni se descarta.
-- GPU de consumo: el modelo excede la VRAM de una unica GPU consumer (la configuracion validada es multi-GPU de 8 tarjetas de 32 GB).
-- Opciones de despliegue: vLLM con los parametros obligatorios `--kv-cache-dtype fp8` y `--reasoning-parser deepseek_v4`. Para la configuracion exacta de Blackwell SM120 el autor remite al card de `Sec365/flash-0731-v4-merged`. No se documenta soporte de llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; solo se documenta el tiempo de arranque (46/46 shards, ~10 s) y la compilacion nativa de hyper-connections para SM120.
+- VRAM estimada: no disponible. El tamaño del repositorio es de 159,6 GB, dato que no debe usarse para inferir el tamaño real de los pesos en memoria ni el número de parámetros, según la advertencia incluida en la información del repositorio.
+- GPU recomendadas: no disponibles. No se especifica hardware objetivo ni requisitos mínimos.
+- Compatibilidad con GPU de consumo: no disponible; no puede confirmarse que el modelo quepa en tarjetas consumer.
+- Opciones de despliegue: no documentadas. No se confirma compatibilidad con vLLM, llama.cpp, Ollama ni TGI; el formato safetensors en fp8 sugiere frameworks de inferencia tipo vLLM o servidores compatibles con fp8, pero es una inferencia no respaldada por la información proporcionada.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Estado |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `Sec365/flash-final-v4-merged` | ~284B MoE | No disponible | Safetensors FP8 E4M3 + MXFP4/E8M0 | CC-BY-NC-4.0 | Generacion anterior, mantenida para investigacion |
-| `Sec365/flash-0731-v4-merged` | No disponible (generacion actual del mismo pipeline) | No disponible | No disponible | No disponible | Generacion recomendada por el autor |
-| `deepseek-ai/DeepSeek-V4-Flash` | ~284B MoE | No disponible | FP8 nativo | Sujeta a licencia upstream | Modelo base |
+| Sec365/flash-final-v4-merged | No disponible (MoE, sin verificar) | No disponible | Sin benchmarks publicados | CC BY-NC 4.0 | Restringida (gated) |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No hay datos de benchmarks publicados que permitan comparar rendimiento numerico entre estos modelos en la informacion proporcionada. La comparativa se limita al linaje y a la recomendacion del autor de usar la generacion 0731 frente a este checkpoint.
+No se dispone de información sobre modelos comparables en el material proporcionado, por lo que no es posible establecer una comparativa rigurosa frente a alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Superado por la generacion 0731: el autor recomienda explicitamente usar `Sec365/flash-0731-v4-merged` para uso real.
-- Rechazo por intencion declarada: la abliteracion no elimina completamente el rechazo; el autor lo documenta como propiedad persistente de la familia.
-- Entrenamiento con una sola semilla y un dataset comportamental de 138 ejemplos: el ajuste es de dominio conductual, no de conocimiento factual, y se recomienda RAG para conocimiento de dominio.
-- Riesgo de alucinacion: un modelo de dominio comportamental sin refuerzo de conocimiento tiene riesgo elevado de afirmaciones incorrectas fuera de su formato validado.
-- Trampa de evaluacion con el modo de razonamiento: con `max_tokens` corto el modelo devuelve un monologo truncado en lugar de la respuesta. El techo de tokens en evaluacion debe ser >= 8192; de lo contrario se producen falsos positivos de incoherencia.
-- Hardware: requiere infraestructura multi-GPU; no es viable en una sola GPU consumer.
-- Licencia: CC-BY-NC-4.0 prohibe el uso comercial. Ademas, al derivar de DeepSeek-V4-Flash, el uso queda sujeto a los terminos de la licencia upstream, por lo que hay que revisar dicha licencia antes de cualquier despliegue.
-- Idiomas: no hay declaracion oficial de idiomas soportados en los metadatos; solo hay evidencia cualitativa del autor para PT-BR y EN.
-- Parametros activos, longitud de contexto y tipos de cuantizacion de inferencia con precision completa no estan documentados.
+- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de la descarga, lo que condiciona cualquier uso en entornos automatizados.
+- Licencia no comercial: CC BY-NC 4.0 prohíbe el uso comercial; cualquier despliegue en producción con fines lucrativos queda excluido sin permiso adicional del titular.
+- Documentación insuficiente: no hay información sobre idiomas, longitud de contexto, parámetros totales ni activos, lo que impide planificar el despliegue con garantías.
+- Ausencia de benchmarks: no existen métricas publicadas que permitan estimar calidad en razonamiento, código o matemáticas.
+- Posible riesgo de alucinación: al no haber datos de alineamiento ni evaluación publicada, no puede acotarse el nivel de fiabilidad factual.
+- Sesgos desconocidos: sin documentación sobre datos de entrenamiento ni composición del dataset, no pueden evaluarse sesgos.
+- Escasa adopción comunitaria: 51 descargas y 0 likes indican ausencia de validación por parte de la comunidad, con el consiguiente riesgo de errores no detectados en los propios pesos.
+- Cuantización fp8: puede degradar la precisión respecto a pesos en bf16, especialmente en tareas sensibles a la precisión numérica, sin que se hayan publicado evaluaciones que lo cuantifiquen.
+- Etiqueta think: si la model card original menciona etiquetas think, conviene revisar cómo se gestionan en el pipeline de inferencia, ya que la información disponible no detalla su formato ni su activación.
 
 ## Enlaces
 
-- Pagina del modelo en Hugging Face: https://huggingface.co/Sec365/flash-final-v4-merged
-- Generacion actual del pipeline: https://huggingface.co/Sec365/flash-0731-v4-merged
-- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash
-- Card de la familia abliterada: https://huggingface.co/Sec365/flash-uncensored-0731
-- DOI del repositorio: https://doi.org/10.57967/hf/12714
-- ORCID de los autores: https://orcid.org/0000-0002-4542-3926, https://orcid.org/0000-0002-7068-8889, https://orcid.org/0009-0006-6665-536X, https://orcid.org/0009-0002-4479-1337, https://orcid.org/0009-0007-7839-0749, https://orcid.org/0009-0004-4840-0932, https://orcid.org/0009-0002-9263-4299, https://orcid.org/0009-0003-2352-5942, https://orcid.org/0009-0008-9204-9122
-- Organizacion autora: SEC365 Tecnologia em Ciberseguranca Ltda. No se enlaza repositorio de codigo en la informacion disponible.
+- Hugging Face: https://huggingface.co/Sec365/flash-final-v4-merged
+- DOI asociado: 10.57967/hf/12926

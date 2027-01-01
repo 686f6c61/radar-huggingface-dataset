@@ -2,114 +2,99 @@
 
 ## Resumen
 
-`chanind-goodfire/bsf-inkling-2-mini` es un conjunto de block-sparse featurizers (BSF, una variante de autoencoder disperso por bloques) entrenados sobre las entradas de las capas MLP del modelo base `thinkingmachines/Inkling-2-Mini-Base`. Lo publica el usuario `chanind-goodfire` y se distribuye en formato compatible con la libreria SAELens (version 6.61.0 o superior), con un total de ocho variantes entrenadas en dos capas distintas (layer 1 y layer 10 en numeracion "desenrollada" del modelo).
+`chanind-goodfire/bsf-inkling-2-mini` es un conjunto de block-sparse featurizers (BSF) —una variante de autoencoder disperso con estructura de bloques— entrenados sobre las activaciones de entrada de la capa MLP del modelo `thinkingmachines/Inkling-2-Mini-Base`. Lo desarrolla el usuario `chanind-goodfire` y se publica bajo la librería SAELens, con 1.627 descargas registradas en el momento de la consulta. No es un modelo generativo: es una herramienta de interpretabilidad mecanicista que descompone activaciones del MLP en características dispersas legibles.
 
-No es un modelo generativo: es una herramienta de interpretabilidad mecanistica que descompone activaciones internas en un diccionario de 16.384 bloques, cada uno con 4, 8 o 12 latentes segun la variante, permitiendo auditar las representaciones internas del MLP de Inkling-2-Mini. Es relevante ahora porque Inkling-2-Mini usa una arquitectura con capas reutilizadas en bucle (24 capas de pesos, 48 pasadas efectivas por token), lo que aprueba un caso no trivial de extraccion de activaciones que este repositorio resuelve con convenciones de numeracion explicitas y ejemplos de captura funcionando con hooks de PyTorch.
+El problema que resuelve es el de identificar qué unidades semánticas se activan dentro de un MLP concreto de un modelo grande, en el punto de gancho que SAEDashboard y Neuronpedia denominan `blocks.N.mlp.hook_in` (la entrada del módulo `mlp` de una capa decodificadora, después de su `post_attention_layernorm`). La relevancia actual viene de que el modelo base evaluado emplea una arquitectura con bucles de capas: tiene 24 capas de pesos, pero ejecuta las capas 6-17 tres veces, de modo que cada token atraviesa 48 capas efectivas, algo poco común y de interés para estudios de comportamiento y trazabilidad.
 
-El repo ocupa 19,3 GB y no presenta descargas ni likes en la informacion disponible, por lo que es material reciente y poco validado por la comunidad.
+El repositorio ocupa 241,7 GB y contiene numerosas variantes (carpetas por capa desenrollada, tamaño de bloques y nivel de dispersión L0), con latentes de hasta 393.216 unidades y valores FVU en torno a 0,08-0,45 según variante.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Block-sparse featurizer (autoencoder disperso por bloques) entrenado sobre MLP inputs de `thinkingmachines/Inkling-2-Mini-Base` |
-| Parametros totales | No disponible (el tamaño de cada featurizer no se detalla en la model card) |
-| Parametros activos | No disponible (no es MoE) |
-| Longitud de contexto | No disponible (depende del modelo base Inkling-2-Mini, no documentado en la ficha) |
+| Arquitectura | Block-sparse featurizer (BSF) sobre activaciones de entrada de MLP; entrenado con arquitectura tipo SAE de bloques (JumpReLU) |
+| Parametros totales | No disponible (depende de la variante; número de latentes entre 65.536 y 393.216 por carpeta) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible (es una herramienta de interpretabilidad, no un modelo generativo) |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
+| Idiomas soportados | No disponibles |
 | Licencia | No disponible |
-| Formato de pesos | Compatible con SAELens (`SAE.from_pretrained`), formato nativo de la libreria; detalles de serializacion (safetensors u otro) no disponibles |
-| Hook de activacion | `blocks.N.mlp.hook_in` (input del modulo `mlp` tras `post_attention_layernorm`) |
-| Variantes publicadas | 8 (layer 1 y layer 10; block size 4, 8 y 12; L0 8 y 32) |
-| Numero de bloques | 16.384 por variante |
-| Latentes por variante | 65.536 / 131.072 / 196.608 segun block size (4 / 8 / 12) |
-| Libreria | saelens (>= 6.61.0) |
-| Modelo base | `thinkingmachines/Inkling-2-Mini-Base` |
+| Formato de pesos | No disponible en la información proporcionada (cargable con SAELens 6.61.0 o posterior) |
 
 ## Arquitectura y entrenamiento
 
-Cada variante es un Block-Sparse Featurizer (JumpReLU con estructura por bloques) que descompone las activaciones del input MLP en bloques de tamaño fijo (4, 8 o 12 dimensiones). Se publican ocho configuraciones con dos niveles de activaciones activas por token (L0 = 8 y L0 = 32 bloques), entrenadas en dos capas del modelo base: la unrolled layer 1 (equivale a weights layer 1) y la unrolled layer 10 (primera pasada de weights layer 10).
+Cada BSF es un block-sparse featurizer de tipo JumpReLU entrenado sobre las activaciones del punto de gancho `blocks.N.mlp.hook_in`, es decir, la entrada del módulo `mlp` de una capa del modelo `thinkingmachines/Inkling-2-Mini-Base` tras su normalización `post_attention_layernorm`. El repositorio agrupa variantes por capa desenrollada (`layer_N`), número de bloques (`blocks_16k`, `blocks_32k`, `blocks_65k`), tamaño de bloque (`size_4`, `size_8`, `size_12`) y nivel de dispersión objetivo (`l0_8`, `l0_32`). El número de latentes por variante va desde 65.536 (16k bloques × tamaño 4) hasta 393.216 (32k bloques × tamaño 12), con L0 medido entre aproximadamente 7,98 y 32,00 bloques activos, lo que corresponde a 31,9-384,0 latentes activos por token.
 
-La metrica de calidad se documenta con FVU (varianza residual sobre varianza total) y dCE (incremento de cross-entropy en nats/token al sustituir la activacion por su reconstruccion, sobre tokens de held-out). En layer 1 las metricas son: FVU 0,177 (size 8, L0 8), 0,122 (size 8, L0 32), 0,153 (size 12, L0 8), 0,097 (size 12, L0 32), con dCE en torno a 0,000 nats. En layer 10: FVU 0,454/0,353/0,399/0,297 respectivamente y dCE de 0,001 nats. Los valores bajos de dCE indican que la reconstruccion apenas perturba la prediccion del modelo.
+La numeración de capas es el detalle técnico más relevante: el modelo base tiene 24 capas de pesos pero ejecuta las capas 6-17 tres veces, por lo que cada token pasa por 48 capas. El autor numera estas 48 capas "desenrolladas" de 0 a 47 en orden de ejecución, de modo que `layer_10`, `layer_22` y `layer_34` corresponden a la capa de pesos 10 en su primera, segunda y tercera pasada respectivamente, y `layer_44` es la capa de pesos 20. Un gancho en una capa en bucle se dispara tres veces por pasada hacia adelante, por lo que hay que seleccionar la llamada correcta; el código de la model card proporciona una función `locate()` que mapea capa desenrollada a (capa de pesos, pasada de bucle) y un ejemplo de captura mediante `register_forward_pre_hook`. El escalado de entrada está plegado en los pesos, por lo que se deben pasar las activaciones en bruto.
 
-El detalle tecnico clave es que Inkling-2-Mini-Base tiene 24 capas de pesos pero ejecuta las capas 6-17 tres veces, de modo que cada token atraviesa 48 capas efectivas. La ficha usa numeracion "unrolled" 0-47 siguiendo la convencion de Neuronpedia: layers 0-5 corresponden a weights 0-5, 6-17 a weights 6-17 en primera pasada, 18-29 a weights 6-17 en segunda pasada, 30-41 a weights 6-17 en tercera pasada y 42-47 a weights 18-23. Un hook en una capa en bucle se dispara tres veces por forward, por lo que el codigo de la model card muestra como seleccionar la pasada correcta con un contador y tambien menciona `LoopedHookedProxyLM` de SAEDashboard.
-
-El entrenamiento de los featurizers se hace sobre tokens del corpus del modelo base sin BOS prepended (`prepend_bos: false` en la config de SAELens), y el escalado de la entrada esta plegado en los pesos, por lo que se deben pasar activaciones en bruto.
+El entrenamiento se realizó con SAELens (se requiere 6.61.0 o posterior) y los resultados se miden con FVU, dCE en nats, porcentaje de latentes muertos (`dead %`) y porcentaje de latentes inertes (`inert %`). El autor advierte que en este sitio de gancho sustituir la activación por su media eleva la pérdida de siguiente token en `mean_ablation_dce_nats`, un múltiplo pequeño del dCE propio del BSF, lo que indica que la entrada del MLP tiene un efecto pequeño sobre la salida del modelo.
 
 ## Capacidades
 
-- Extraccion de caracteristicas dispersas sobre activaciones internas de la capa MLP de Inkling-2-Mini-Base.
-- Analisis de interpretabilidad mecanistica: inspeccion de representaciones por capa y por pasada del bucle.
-- Deteccion y categorizacion de bloques muertos (`dead` = bloques que nunca se activan en held-out) e inertes (`inert` = activan en menos de 1e-5 de tokens). Por variante: entre 0 y 20 bloques muertos y entre 0 y 133 inertes.
-- Integracion con SAELens 6.61.0+ y con SAEDashboard mediante la convencion de hooks `blocks.N.mlp.hook_in`.
-- Compatibilidad con el modelo tambien en `transformers` via `AutoModelForImageTextToText`, lo que permite cargarlo en `bfloat16` sobre CUDA.
-- No es un modelo de generacion de texto, codigo, razonamiento, vision ni tool calling por si mismo; su proposito es analizar un modelo base.
-- Capacidades multilingues: no disponibles, depende del modelo base sobre el que se entrenaron.
+- Extracción de características dispersas interpretables a partir de activaciones del MLP del modelo base.
+- Soporte de ganchos de capa intermedia mediante SAELens (`SAELens 6.61.0+`) y del proxy `LoopedHookedProxyLM` de SAEDashboard para resolver nombres de capas en bucle.
+- Descomposición en bloques contiguos de características, con tamaños de bloque de 4, 8 y 12; no es un SAE de neuronas individuales.
+- Variantes con niveles de dispersión calibrados (L0 de bloques 8 o 32) para explorar el compromiso entre reconstrucción (FVU) y selectividad.
+- Integración con flujos de trabajo de interpretabilidad existentes: SAEDashboard, Neuronpedia y la librería `sae_lens`.
+- No es un modelo generativo: no produce texto, código, matemáticas ni visión.
+- No dispone de tool calling, agentes ni capacidades multilingües, al ser un componente de análisis.
+- El contexto de aplicación depende del modelo base (`thinkingmachines/Inkling-2-Mini-Base`), no de la herramienta de interpretabilidad en sí.
 
 ## Casos de uso
 
-- Auditoria de interpretabilidad de Inkling-2-Mini-Base: dado un prompt y una capa (por ejemplo layer 10), ejecutar el featurizer y obtener la lista de bloques activos para caracterizar que features estan disparandose en el MLP.
-- Investigacion de representaciones en arquitecturas con capas en bucle: comparar las representaciones activadas por el mismo weights layer (por ejemplo layer 10) en primera, segunda y tercera pasada, usando layer_10, layer_22 y layer_34 respectivamente.
-- Evaluacion de seguridad neuronal: aprovechar la metrica de dead/inert blocks para detectar features subutilizadas y cuantificar la cobertura real del diccionario antes de usar los featurizers en pipeline de monitorizacion.
-- Estudio de efectos de ablacion: la propia ficha documenta `mean_ablation_dce_nats`, lo que permite cuantificar la contribucion de una capa MLP concreta al siguiente token, aunque el autor advierte que el efecto del MLP input es pequeno.
-- Benchmarking de variantes: seleccionar entre las ocho configuraciones publicadas (block size 4/8/12 y L0 8/32) segun el trade-off FVU vs. capacidad del diccionario, para ajustar la fidelidad de reconstruccion a la tasa de activacion.
-- Construccion de pipelines reproducibles con SAEDashboard: usar SAE.from_pretrained con la libreria y la convencion de layers unrolled para integrar los featurizers en dashboards de analisis de modelos.
-- Formacion de equipos de research: servir como ejemplo de referencia de captura de activaciones en modelos con reutilizacion de capas, incluyendo la funcion `locate()` y la gestion de hooks en ficheros de ejemplo de la model card.
+- Análisis de mecanismos del MLP en un modelo con capas en bucle: entrenar y consultar BSFs sobre `blocks.N.mlp.hook_in` para separar el efecto de la primera, segunda y tercera pasada de las capas 6-17 y comprender cómo el modelo reutiliza circuitos a lo largo de la profundidad.
+- Auditoría de características en Neuronpedia: servir los BSFs mediante SAELens para inspeccionar qué bloques de características se activan ante prompts concretos, con el objetivo de documentar unidades semánticas.
+- Detección de características tóxicas o sesgadas: analizar los latentes activos en dominios concretos (por ejemplo, género o nacionalidad) para localizar bloques asociados a estereotipos y aplicar técnicas de ablación dirigida.
+- Monitorización de producción en modelos base: usar BSFs de baja L0 (`l0_8`) con FVU moderado (0,13-0,45) para señalar activaciones anómalas en tiempo de inferencia, siempre teniendo en cuenta el pequeño dCE observado en este sitio.
+- Investigación de razonamiento multi-paso: elegir variantes de capas desenrolladas intermedias (`layer_10`, `layer_22`, `layer_34`) para rastrear cómo la información se transforma entre pasadas del bucle en tareas de razonamiento.
+- Comparación metodológica SAE vs BSF: usar el mismo punto de gancho que los SAE de Neuronpedia para evaluar si la estructura por bloques reduce el FVU frente a la dispersión por neuronas individuales.
+- Educación y divulgación técnica: emplear la captura de activaciones con `register_forward_pre_hook` y `SAE.from_pretrained(...)` como ejemplo reproducible de interpretabilidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la informacion disponible: los numeros publicados son solo metricas de calidad del autoencoder. Se reproducen a continuacion:
+No se han publicado resultados de benchmarks en la información disponible (no se proporcionan métricas de MMLU, HumanEval, GSM8K ni similares, al no ser un modelo generativo). Los datos cuantitativos disponibles son las métricas de reconstrucción de cada BSF, resumidas de forma representativa:
 
-| Variante | Layer unrolled | Weights layer | Blocks | Block size | Latentes | L0 blocks | L0 latents | FVU | dCE (nats) | Dead | Inert |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| `layer_1/blocks_16k_size_8/l0_8` | 1 | 1 | 16.384 | 8 | 131.072 | 7,98 | 63,9 | 0,177 | 0,000 | 3 | 63 |
-| `layer_1/blocks_16k_size_8/l0_32` | 1 | 1 | 16.384 | 8 | 131.072 | 31,93 | 255,4 | 0,122 | -0,000 | 7 | 25 |
-| `layer_1/blocks_16k_size_12/l0_8` | 1 | 1 | 16.384 | 12 | 196.608 | 7,98 | 95,8 | 0,153 | -0,000 | 20 | 133 |
-| `layer_1/blocks_16k_size_12/l0_32` | 1 | 1 | 16.384 | 12 | 196.608 | 31,97 | 383,6 | 0,097 | 0,000 | 15 | 32 |
-| `layer_10/blocks_16k_size_4/l0_8` | 10 | 10 | 16.384 | 4 | 65.536 | 8,00 | 32,0 | 0,454 | 0,001 | 0 | 0 |
-| `layer_10/blocks_16k_size_4/l0_32` | 10 | 10 | 16.384 | 4 | 65.536 | 31,92 | 127,7 | 0,353 | 0,001 | 0 | 0 |
-| `layer_10/blocks_16k_size_8/l0_8` | 10 | 10 | 16.384 | 8 | 131.072 | 8,00 | 64,0 | 0,399 | 0,001 | 0 | 0 |
-| `layer_10/blocks_16k_size_8/l0_32` | 10 | 10 | 16.384 | 8 | 131.072 | 31,93 | 255,4 | 0,297 | 0,001 | 0 | 0 |
-
-`FVU` = residuo / varianza total; `dCE` = incremento de cross-entropy del siguiente token (nats/token) al insertar la reconstruccion solo en esa llamada; ambos sobre tokens de held-out. `Dead` = bloques que nunca se activan; `Inert` = bloques que se activan en menos de 1e-5 de documentos de held-out (incluye los muertos).
+| Carpeta | Capa | Latentes | L0 bloques | L0 latentes | FVU | dCE (nats) | dead % | inert % |
+|---|---|---|---|---|---|---|---|---|
+| `layer_1/blocks_16k_size_4/l0_8` | 1 | 65.536 | 7,98 | 31,9 | 0,224 | 0,000 | 0,01 | 0,23 |
+| `layer_1/blocks_32k_size_12/l0_32` | 1 | 393.216 | 32,00 | 384,0 | 0,082 | 0,000 | 0,10 | 0,70 |
+| `layer_10/blocks_16k_size_4/l0_8` | 10 | 65.536 | 8,00 | 32,0 | 0,454 | 0,001 | 0,00 | 0,00 |
+| `layer_10/blocks_32k_size_8/l0_32` | 10 | 262.144 | 31,91 | 255,3 | 0,277 | 0,001 | 0,00 | 0,00 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para los featurizers: no disponible explicitamente; el repo completo ocupa 19,3 GB y contiene las ocho variantes, por lo que un featurizer individual debe cargarse de forma selectiva con `SAE.from_pretrained(..., "<variante>")` para no reservar todos los pesos.
-- El codigo de ejemplo de la model card usa `device="cuda"` tanto para el modelo base (en `bfloat16`) como para el SAE; no se especifica un minimo de VRAM. Un modelo base de 24 capas de pesos en bfloat16 requiere espacio adicional para los pesos y las activaciones del forward, fuera del alcance de esta ficha.
-- GPU recomendadas por modelo: no disponibles en la informacion proporcionada. Se asume una GPU CUDA con VRAM suficiente para Inkling-2-Mini-Base en `bfloat16` mas el featurizer seleccionado; no se detalla si cabe en consumer (RTX 4090, etc.).
-- Opciones de despliegue: SAELens >= 6.61.0 (via `SAE.from_pretrained`), y carga del base con `transformers` (`AutoModelForImageTextToText`) en `bfloat16`. La model card tambien menciona SAEDashboard con `LoopedHookedProxyLM` para la gestion de capas en bucle. No se documentan soportes para llama.cpp, Ollama, vLLM ni TGI (no aplican a un featurizer de interpretabilidad).
-- Latencia y throughput: no disponibles. La captura requiere un forward completo del modelo base mas una pasada de `sae.encode`; al menos es un solo forward sin cache (`use_cache=False`).
+- VRAM estimada: no disponible de forma explícita; el repositorio completo ocupa 241,7 GB y cada variante cargable puede contener entre 65.536 y 393.216 latentes, con 16.384-65.536 bloques y tamaños de bloque de 4-12.
+- GPU recomendadas: se recomienda una GPU con memoria suficiente para el tamaño del diccionario y las activaciones del modelo base; el ejemplo de la model card usa `device="cuda"` con `dtype=torch.bfloat16` y `device_map="cuda"`.
+- Cabeza en GPU de consumo: no se aportan datos; se requiere comprobar la variante y el modelo base antes de asumir que cabe.
+- Opciones de despliegue: `sae_lens` 6.61.0 o posterior con `SAE.from_pretrained("chanind-goodfire/bsf-inkling-2-mini", ...)`, y soporte de `LoopedHookedProxyLM` de SAEDashboard para resolver capas en bucle.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Capas cubiertas | Bloques / latentes | Metricas | Licencia |
+| Modelo | Tipo | Punto de gancho | Latentes | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `chanind-goodfire/bsf-inkling-2-mini` | Block-sparse featurizer (JumpReLU por bloques) | unrolled layers 1 y 10 de Inkling-2-Mini-Base | 16.384 bloques; 65.536-196.608 latentes segun variante | FVU 0,097-0,454; dCE 0,000-0,001 nats | no disponible |
-| SAEs de Neuronpedia para Inkling 2 Mini (`neuronpedia/inkling-2-mini-saes`, referenciado en la ficha) | SAEs por capa | Mismo modelo base, convencion de 48 capas unrolled | no disponible en la informacion proporcionada | no disponible | no disponible |
-| SAEs clasicos de SAELens (por ejemplo sobre otros modelos base) | Sparse autoencoders (no block-sparse) | segun modelo base | habitualmente miles a millones de latentes | no disponible comparativo | variable segun autor |
+| `chanind-goodfire/bsf-inkling-2-mini` | BSF (block-sparse featurizer) | `blocks.N.mlp.hook_in` | 65.536-393.216 | no disponible | Hugging Face, 1.627 descargas |
+| `neuronpedia/inkling-2-mini-saes` | SAE | mismo punto de gancho (referencia del autor) | no disponible | no disponible | Hugging Face (referenciado) |
+| Otros BSF/SAE de SAELens | SAE/BSF | segun modelo base | no disponible | no disponible | ecosistema SAELens |
 
-La comparativa detallada frente a los SAEs de Neuronpedia no es posible con los datos disponibles; la ficha solo menciona que comparten convencion de numeracion de las 48 capas unrolled.
+La alternativa directa citada por el autor son los SAE de Neuronpedia para el mismo modelo base, que comparten numeración de capas desenrolladas y permiten comparar la reconstrucción por neuronas individuales frente a la estructura por bloques.
 
 ## Limitaciones y advertencias
 
-- Es un featurizer de interpretabilidad, no un modelo de lenguaje: no genera texto, codigo ni respuestas. Usarlo como si fuera un LLM es incorrecto.
-- Cobertura parcial del modelo: solo se entrenan variantes para dos capas (unrolled layer 1 y 10). No hay cobertura documentada del resto de capas (incluidas las pasadas segunda y tercera de las capas en bucle).
-- Advertencia sobre el hook en modelos con bucle: un hook sobre una capa en bucle se dispara tres veces por forward; si no se selecciona la pasada correcta con logica como la funcion `locate()` de la model card, se leen activaciones equivocadas.
-- Tokenizacion: hay que evitar anteponer `<|begin_of_text|>`. La config de SAELens usa `prepend_bos: false`; el modelo base no vio BOS al inicio de las secuencias y la perdida empeora con el.
-- Escalado de activaciones: el input scaling esta plegado en los pesos del SAE, por lo que se deben pasar activaciones sin normalizar (raw).
-- Bloques muertos e inertes: en layer 1 hay variantes con hasta 133 bloques inertes (de los cuales hasta 20 muertos), lo que reduce la cobertura efectiva del diccionario. En layer 10 todas las variantes publicadas tienen cero muertos e inertes, pero los FVU son mas altos (hasta 0,454).
-- Riesgo de alucinacion del LLM subyacente: las representaciones extraidas reflejan el comportamiento del modelo base Inkling-2-Mini-Base; los sesgos y artefactos del base se propagan a cualquier analisis que se haga con estos featurizers.
-- Licencia no disponible: no se especifican terminos de uso comercial ni condiciones de redistribucion. Es un riesgo legal relevante antes de integrar los pesos en productos o publicaciones; conviene verificar la licencia del modelo base `thinkingmachines/Inkling-2-Mini-Base` de forma independiente.
-- Idiomas soportados: no disponibles en la informacion proporcionada; dependen del corpus con el que se entrenaron y del modelo base.
-- Tamano del repo (19,3 GB) y falta de descargas/likes: material muy reciente y sin validacion de la comunidad.
-- No se publica informacion sobre cuantizacion, optimizacion de inferencia ni requisitos de hardware concretos para produccion.
+- No es un modelo generativo: no debe emplearse para tareas de texto, código o multimodalidad; su uso fuera de la interpretabilidad carece de sentido.
+- Licencia no disponible: no se puede confirmar el permiso para uso comercial ni las obligaciones de atribución.
+- El efecto del sitio de gancho sobre la salida es pequeño: el autor indica que sustituir la activación por su media eleva la pérdida de siguiente token en un múltiplo pequeño del dCE del BSF, así que las ablaciones deben interpretarse con cautela.
+- Capas en bucle: un gancho sobre una capa 6-17 se dispara tres veces por forward pass; usar el índice incorrecto produce características de la pasada equivocada. Es imprescindible aplicar `locate()` o usar `LoopedHookedProxyLM`.
+- El escalado de entrada está plegado en los pesos: pasar activaciones ya escaladas altera la reconstrucción.
+- Tamaño de diccionario muy elevado en las variantes grandes: hasta 393.216 latentes, con FVU muy diferentes entre capas (0,082 en `layer_1` frente a 0,454 en `layer_10`).
+- Dependencia de versión: se requiere SAELens 6.61.0 o superior.
+- Riesgo de interpretar características de forma excesivamente literal; los porcentajes `dead %` y `inert %` indican que algunas unidades no son útiles (por ejemplo, 1,30 % de inertes en `layer_1/blocks_65k_size_4/l0_8`).
+- No se han publicado datos de sesgo, alucinación ni evaluación multilingüe del propio BSF; cualquier conclusión sobre el modelo base debe validarse con otras herramientas.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/chanind-goodfire/bsf-inkling-2-mini
-- Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini-Base
-- SAEs de Neuronpedia para Inkling 2 Mini (referenciados en la ficha): https://huggingface.co/neuronpedia/inkling-2-mini-saes
-- Libreria SAELens: https://github.com/safety-research/sae-lens
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.
+- [Hugging Face: chanind-goodfire/bsf-inkling-2-mini](https://huggingface.co/chanind-goodfire/bsf-inkling-2-mini)
+- [Neuronpedia: Inkling 2 Mini SAEs](https://huggingface.co/neuronpedia/inkling-2-mini-saes)
+- [Modelo base: thinkingmachines/Inkling-2-Mini-Base](https://huggingface.co/thinkingmachines/Inkling-2-Mini-Base)
+- [SAELens (librería)](https://github.com/safety-research/sae-lens)
+- [SAEDashboard](https://github.com/safety-research/sae-dashboard)

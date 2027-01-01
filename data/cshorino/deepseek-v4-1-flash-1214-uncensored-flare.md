@@ -2,95 +2,92 @@
 
 ## Resumen
 
-Este repositorio publica un paquete de ejecucion firmado para el runtime Flare, un motor de inferencia nativo en Rust desarrollado por NVIDIA (`NVIDIA/hyperflare-inference`). El paquete esta preparado especificamente para un cluster de 4 unidades NVIDIA DGX Spark (GB10 / SM121) con paralelismo tensorial `TP=4` sobre RoCEv2, y encapsula los pesos ya preparados, kernels compilados, grafos de ejecucion capturados y metadatos firmados.
+DeepSeek-V4.1-Flash-1214-Uncensored-FLARE es un paquete de runtime firmado para Flare, el motor de inferencia nativo en Rust de NVIDIA (`NVIDIA/hyperflare-inference`), derivado del checkpoint `OpenUncensored/DeepSeek-V4.1-Flash-1214-Uncensored`, una variante "abliterated" (sin las capas de rechazo habituales) de `deepseek-ai/DeepSeek-V4.1-Flash-1214`. El paquete lo publica el usuario `cshorino` y está preparado específicamente para un clúster de 4× NVIDIA DGX Spark (GB10, SM121) con tensor-parallel 4 sobre RoCEv2.
 
-El checkpoint de origen es `OpenUncensored/DeepSeek-V4.1-Flash-1214-Uncensored`, una variante modificada (abliterada, sin censura) de `deepseek-ai/DeepSeek-V4.1-Flash-1214`, con la misma arquitectura y disposicion de tensores. El modelo sirve tareas de texto e imagen (`image-text-to-text`) con una ventana de contexto declarada de 1.048.576 tokens.
+No es un checkpoint en el sentido tradicional: contiene pesos preparados, kernels compilados, grafos de ejecución capturados y metadatos firmados, además de cuantización MXFP4. Según la model card, Transformers, vLLM, SGLang y llama.cpp no pueden cargar este formato. La única revisión operativa es `gb10`, con despliegue `gb10-tp4-cluster` y nombre servido `DeepSeek-V4.1-Flash`.
 
-Su relevancia es limitada y muy especifica: no es un modelo nuevo ni una cuantizacion generalista, sino un empaquetado de despliegue para un hardware concreto. Transformers, vLLM, SGLang y llama.cpp no pueden cargar este formato, por lo que su utilidad queda restringida a quien disponga exactamente de ese cluster y del runtime Flare.
+La relevancia de esta ficha radica en que documenta un caso de empaquetado de inferencia de largo contexto (1.048.576 tokens, texto e imágenes) orientado a hardware Blackwell de NVIDIA en un formato propietario y cerrado a otros runtimes. El modelo subyacente es multimodal image-text-to-text y está bajo licencia MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible en la informacion proporcionada (heredada de DeepSeek-V4.1-Flash-1214) |
+| Arquitectura | No disponible en la informacion proporcionada (checkpoint derivado de DeepSeek-V4.1-Flash-1214 con el mismo layout tensorial) |
 | Parametros totales | No disponible |
 | Parametros activos | No disponible |
 | Longitud de contexto | 1.048.576 tokens (texto e imagenes) |
-| Tipos de cuantizacion | MXFP4 (tag `mxfp4`); no se detallan otras variantes |
+| Tipos de cuantizacion | MXFP4 (tag `mxfp4`); pesos preparados en formato Flare con kernels compilados |
 | Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | Paquete propietario de Flare (pesos preparados, kernels compilados y grafos de ejecucion); no es safetensors ni GGUF |
-
-Datos adicionales del repositorio: tamano de 515,3 GB, pipeline `image-text-to-text`, revision principal con la model card y una revision `gb10` con el paquete desplegable. El checkpoint de origen se fija al commit `2d1d634fd464e987ab41fbe4ce073468192d064b`.
+| Formato de pesos | Paquete Flare de `NVIDIA/hyperflare-inference` (pesos preparados, kernels compilados, grafos de ejecucion capturados y metadatos firmados); no compatible con safetensors, GGUF, vLLM, SGLang, llama.cpp ni Transformers |
 
 ## Arquitectura y entrenamiento
 
-La model card no documenta la arquitectura interna del modelo (tipo de transformer, atencion, capas, dimensiones ni regimen MoE), y remite a la model card del checkpoint de origen para esos detalles. Lo que si se detalla es la cadena de herramientas de empaquetado: la receta `deepseek41` del repositorio `local-inference-lab/hyperflare-blackwell-recipes`, ejecutada con `NVIDIA/hyperflare-inference` y un fork de `flashinfer` de `local-inference-lab`, todo fijado por commit.
+La model card no proporciona detalles de la arquitectura interna del modelo base (`DeepSeek-V4.1-Flash-1214`), salvo que este paquete mantiene la misma arquitectura y layout tensorial que su fuente. El checkpoint de origen es `OpenUncensored/DeepSeek-V4.1-Flash-1214-Uncensored` en el commit `2d1d634fd464e987ab41fbe4ce073468192d064b`, una variante modificada ("uncensored"/abliterated) del modelo `deepseek-ai/DeepSeek-V4.1-Flash-1214`.
 
-El proceso de preparacion genera un artefacto con pesos ya adaptados al formato del runtime, kernels compilados para SM121, grafos de ejecucion capturados y metadatos firmados. La receta y los ajustes de exportacion son los mismos que se usaron en el despliegue `gb10-tp4-cluster` del paquete `local-inference-lab/DeepSeek-V4.1-Flash-1214-FLARE`; la unica diferencia es el checkpoint fuente. No se aporta informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni procesos de RLHF o DPO, ya que este repositorio no entrena el modelo, solo lo empaqueta.
+El empaquetado se realizó con la receta `deepseek41` del repositorio `local-inference-lab/hyperflare-blackwell-recipes` (commit `2bbdfb347d726d26f37083049ef38ed71ca7cbae`), usando `NVIDIA/hyperflare-inference` (commit `73a95ac8c240535f869a648079dcdf17b6620189`) y `local-inference-lab/flashinfer` (commit `9d3763e91776df5762e4cef6bd63b273a67e8d3e`). La receta es idéntica a la usada en el despliegue `gb10-tp4-cluster` de `local-inference-lab/DeepSeek-V4.1-Flash-1214-FLARE`; solo cambia el checkpoint de origen. No se detallan en la información proporcionada datos sobre número de tokens de entrenamiento, composición del dataset ni etapas de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto con ventana de 1.048.576 tokens, segun la model card.
-- Procesamiento conjunto de texto e imagen (`image-text-to-text`), aunque no se detallan tareas concretas de vision.
-- Variante "uncensored" / "abliterated": el autor indica que se ha modificado el checkpoint para reducir rechazos, sin especificar la tecnica ni su alcance.
-- Ejecucion distribuida con paralelismo tensorial `TP=4` sobre 4 rangos, uno por DGX Spark, comunicados por RoCEv2 a 200 Gb/s.
-- No se documenta soporte de tool calling, function calling, agentes, modo de razonamiento ni capacidades de audio.
-- Idiomas soportados: no disponibles en la informacion proporcionada.
+- Generacion de texto y procesamiento de imagenes (pipeline `image-text-to-text`).
+- Contexto de 1.048.576 tokens, tanto para texto como para imagenes.
+- Modelo "uncensored"/"abliterated": las capas de rechazo del modelo original han sido modificadas.
+- Inferencia distribuida con tensor-parallel 4 (TP=4) sobre 4 rangos, uno por DGX Spark.
+- Compatible con el runtime Flare de NVIDIA, que captura grafos de ejecución y usa kernels precompilados.
+- Capacidades de tool calling, agentes, código, matemáticas, razonamiento o modo thinking: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inferencia de contexto muy largo en un cluster DGX Spark: el despliegue `gb10-tp4-cluster` permite servir hasta 1.048.576 tokens, adecuado para analisis de documentacion extensa o repositorios completos cuando ya se dispone de ese hardware.
-- Procesamiento de documentos con imagenes: al estar etiquetado como `image-text-to-text`, puede alimentarse con paginas escaneadas o capturas junto a texto, siempre que el pipeline cliente del runtime Flare lo soporte.
-- Evaluacion de modelos abliterados: util para investigadores que quieran medir el efecto de la eliminacion de rechazos frente al `deepseek-ai/DeepSeek-V4.1-Flash-1214` original en las mismas condiciones de ejecucion.
-- Reproduccion de despliegues: al fijar receta, toolchain y checkpoint por commit, el paquete sirve como referencia reproducible para validar el runtime `hyperflare-inference` en SM121.
-- Pruebas de rendimiento de tensor parallel en GB10: con `TP=4` y RoCEv2, es un artefacto de banco de pruebas para medir latencia y throughput en clusters de 4 DGX Spark.
-- Investigacion sobre cuantizacion MXFP4: el tag `mxfp4` lo hace interesante para estudiar el comportamiento de pesos de 4 bits en un modelo de contexto de un millon de tokens, dentro del runtime Flare.
+- Despliegue en clúster propio con 4× NVIDIA DGX Spark (GB10) conectados por RoCEv2 a 200 Gb/s: el paquete está precompilado para esa topología y evita el trabajo de exportar y compilar kernels, que requeriría conocer la receta `deepseek41` y las versiones exactas de `hyperflare-inference` y `flashinfer`.
+- Procesamiento de documentos largos con imagenes intercaladas: la ventana de 1.048.576 tokens y el soporte image-text-to-text permiten pasar informes completos con figuras y tablas en una sola pasada sin chunking, siempre que el caso no requiera las capacidades de seguridad eliminadas del modelo.
+- Experimentacion con modelos sin filtros de rechazo: útil en entornos de investigación controlados donde se necesita estudiar el comportamiento del modelo cuando no aplica capas de seguridad, con la responsabilidad de uso exclusivamente del operador.
+- Reproduccion de benchmarks sobre DeepSeek-V4.1-Flash-1214: el paquete sirve como referencia de inferencia determinista al haber capturado los grafos de ejecución y fijado las versiones de las herramientas.
+- Integracion en pipelines internos concretos de NVIDIA Blackwell: para equipos con acceso a DGX Spark y que ya usan `sparkrun`, el comando `sparkrun run @spark-arena/9ba30c60-2df0-40ed-8eb8-0c131eb65d3c` levanta el servicio sin trabajo adicional de compilación.
+- Despliegue con nombre de modelo fijo `DeepSeek-V4.1-Flash`: clientes que esperan ese identificador pueden conectarse sin cambios, aunque conviene verificar con el author del paquete las garantías de servicio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye metricas de MMLU, HumanEval, GSM8K ni de latencia o throughput, y remite a la model card del checkpoint de origen para evaluaciones.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Hardware de destino unico: 4 x NVIDIA DGX Spark (GB10 / SM121) sobre Linux ARM64, con enlace RoCEv2 de 200 Gb/s.
-- Tamano del repositorio: 515,3 GB, lo que implica almacenamiento y ancho de banda distribuidos entre los 4 nodos.
-- Paralelismo: `TP=4`, un rango por DGX Spark. No existe paquete para `TP=3`, `gb202` ni `gb300` en este repositorio.
-- VRAM exacta por nodo: no disponible en la informacion proporcionada.
-- No cabe en GPUs de consumo: el formato Flare no es cargable por Transformers, vLLM, SGLang ni llama.cpp, y el despliegue esta definido solo para el cluster GB10.
-- Opciones de despliegue: exclusivamente el runtime `NVIDIA/hyperflare-inference` con la receta de empaquetado correspondiente.
-- Latencia y throughput: no disponibles. La comunicacion entre rangos se realiza sobre RoCEv2 a 200 Gb/s.
+- Hardware objetivo: **4× NVIDIA DGX Spark** (GB10, SM121), Linux ARM64, interconexión RoCEv2 a 200 Gb/s.
+- Tensor-parallel: TP=4 obligatorio (un rango por DGX Spark). No hay paquete TP=3, `gb202` ni `gb300` en este repositorio.
+- VRAM estimada: no disponible de forma explícita; el tamaño del repositorio es de 515,3 GB (incluye pesos, kernels y grafos), lo que orienta sobre el almacenamiento necesario.
+- GPU recomendadas: exclusivamente la topología GB10/TP=4 indicada; no se contemplan A100, H100 ni RTX 4090.
+- Cabe en GPU de consumo: no, el paquete no está pensado ni compilado para ese escenario.
+- Opciones de despliegue: únicamente `NVIDIA/hyperflare-inference` (runtime Rust) con el cliente `sparkrun`; Transformers, vLLM, SGLang y llama.cpp no pueden cargarlo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato / disponibilidad | Compatibilidad runtime |
 |---|---|---|---|---|---|
-| cshorino/DeepSeek-V4.1-Flash-1214-Uncensored-FLARE | No disponible | 1.048.576 tokens | Paquete Flare (MXFP4) | MIT | Repositorio Hugging Face; requiere runtime Flare y GB10 TP=4 |
-| OpenUncensored/DeepSeek-V4.1-Flash-1214-Uncensored | No disponible | No disponible | Checkpoint de origen | MIT | Hugging Face; cargable con runtimes estandar segun la model card del autor |
-| deepseek-ai/DeepSeek-V4.1-Flash-1214 | No disponible | No disponible | Checkpoint oficial | No disponible | Hugging Face; modelo oficial de DeepSeek |
-| local-inference-lab/DeepSeek-V4.1-Flash-1214-FLARE | No disponible | No disponible | Paquete Flare (misma receta) | No disponible | Hugging Face; mismo despliegue `gb10-tp4-cluster` |
+| `cshorino/DeepSeek-V4.1-Flash-1214-Uncensored-FLARE` (este) | No disponible | 1.048.576 | MIT | Paquete Flare, 515,3 GB, revisión `gb10` | Solo `hyperflare-inference` en 4× DGX Spark |
+| `local-inference-lab/DeepSeek-V4.1-Flash-1214-FLARE` | No disponible | No disponible | MIT (segun fuente) | Paquete Flare, despliegue `gb10-tp4-cluster` | Solo `hyperflare-inference` en 4× DGX Spark |
+| `OpenUncensored/DeepSeek-V4.1-Flash-1214-Uncensored` | No disponible | No disponible | MIT | Checkpoint fuente (formato no especificado) | Depende del formato publicado |
+| `deepseek-ai/DeepSeek-V4.1-Flash-1214` | No disponible | No disponible | No disponible | Checkpoint original de DeepSeek | Segun el pipeline del modelo base |
 
-Las metricas de parametros, rendimiento y contexto de las alternativas no constan en la informacion proporcionada; la comparativa se limita a formato, licencia y disponibilidad.
+Los modelos comparados comparten el mismo linaje arquitectónico; las diferencias relevantes son el checkpoint de origen (uncensored vs. original), la variante de empaquetado Flare y el subconjunto de hardware soportado.
 
 ## Limitaciones y advertencias
 
-- Formato propietario: Transformers, vLLM, SGLang y llama.cpp no pueden cargar este paquete; cualquier intento de usarlo fuera de Flare y del hardware GB10 TP=4 exigira reexportar desde el checkpoint de origen.
-- Alcance de hardware minimo: solo existe revision `gb10` con `TP=4`; no hay paquetes para otras configuraciones ni para `gb202` o `gb300`.
-- Modelo modificado: la variante "uncensored" o "abliterated" altera el comportamiento de rechazo del modelo original; el autor declara explicitamente que el usuario es responsable de su uso y no documenta evaluaciones de seguridad.
-- Riesgo de alucinacion: no se aportan evaluaciones de fidelidad ni benchmarks; el contexto de un millon de tokens no garantiza el uso correcto de toda la ventana.
-- Idiomas soportados no disponibles: no se puede asumir cobertura multilingue concreta.
-- Documentacion incompleta: faltan datos de arquitectura, parametros, entrenamiento y rendimiento en este repositorio; deben consultarse en la model card del checkpoint de origen.
-- Licencia MIT en este repositorio, pero el checkpoint de origen y los modelos de los que deriva tienen sus propias condiciones; conviene revisarlas antes de un uso comercial.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta, y creado y actualizado el mismo dia: no hay evidencia de pruebas comunitarias independientes.
-- Los tags `uncensored` y `abliterated` implican un mayor riesgo de generar contenido que el modelo original rechazaria; en produccion debe combinarse con filtros y politicas de uso.
+- Modelo "uncensored"/abliterated: se han modificado las capas de rechazo del modelo original; el operador es responsable del uso y del cumplimiento normativo en su jurisdicción.
+- Formato no portable: solo funciona con `hyperflare-inference` sobre la topología exacta 4× DGX Spark (GB10); no es cargable por Transformers, vLLM, SGLang ni llama.cpp.
+- Una única revisión (`gb10`): la revisión `main` del repositorio contiene solo la model card, la licencia y el perfil del publicador; hay que descargar la revisión `gb10` para servir el modelo.
+- Sin datos publicados de benchmarks ni de evaluación de calidad, sesgo o tasa de alucinación.
+- Idiomas soportados no especificados: no se puede garantizar calidad multilingüe.
+- La receta, el runtime y `flashinfer` están fijados a commits concretos; cambiar de versión puede romper la compatibilidad del paquete.
+- El tamaño del repositorio (515,3 GB) y el requisito de 4 nodos DGX Spark implican un coste de infraestructura elevado y una latencia de arranque no trivial.
+- No se especifica el proceso de cuantización MXFP4 ni su impacto en la precisión respecto al checkpoint original.
 
 ## Enlaces
 
-- Repositorio principal: https://huggingface.co/cshorino/DeepSeek-V4.1-Flash-1214-Uncensored-FLARE
-- Revision `gb10` y README de despliegue: https://huggingface.co/cshorino/DeepSeek-V4.1-Flash-1214-Uncensored-FLARE/blob/gb10/README.md
-- Checkpoint de origen: https://huggingface.co/OpenUncensored/DeepSeek-V4.1-Flash-1214-Uncensored
-- Modelo oficial base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Paquete Flare equivalente: https://huggingface.co/local-inference-lab/DeepSeek-V4.1-Flash-1214-FLARE
-- Runtime de inferencia Flare: https://github.com/NVIDIA/hyperflare-inference
-- Recetas de empaquetado: https://github.com/local-inference-lab/hyperflare-blackwell-recipes
-- Fork de FlashInfer utilizado: https://github.com/local-inference-lab/flashinfer
+- Repositorio Hugging Face: https://huggingface.co/cshorino/DeepSeek-V4.1-Flash-1214-Uncensored-FLARE
+- Modelo base: https://huggingface.co/OpenUncensored/DeepSeek-V4.1-Flash-1214-Uncensored
+- Modelo original de DeepSeek: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
+- Paquete Flare de referencia: https://huggingface.co/local-inference-lab/DeepSeek-V4.1-Flash-1214-FLARE
+- README de la revisión `gb10`: https://huggingface.co/cshorino/DeepSeek-V4.1-Flash-1214-Uncensored-FLARE/blob/gb10/README.md
+- Runtime Flare: https://github.com/NVIDIA/hyperflare-inference
+- Recetas Blackwell: https://github.com/local-inference-lab/hyperflare-blackwell-recipes
+- Comando de despliegue con `sparkrun`: `sparkrun run @spark-arena/9ba30c60-2df0-40ed-8eb8-0c131eb65d3c`

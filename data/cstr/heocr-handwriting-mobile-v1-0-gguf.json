@@ -1,0 +1,75 @@
+{
+  "schema": 2,
+  "id": "cstr/heocr-handwriting-mobile-v1.0-GGUF",
+  "slug": "cstr-heocr-handwriting-mobile-v1-0-gguf",
+  "author": "cstr",
+  "url": "https://huggingface.co/cstr/heocr-handwriting-mobile-v1.0-GGUF",
+  "created_at": "2027-01-01T08:22:32.000Z",
+  "updated_at": "2027-01-01T08:22:48.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "he"
+  ],
+  "tags": [
+    "gguf",
+    "ocr",
+    "htr",
+    "hebrew",
+    "handwriting",
+    "crispembed",
+    "he",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 7321943,
+  "parameters_human": "7.3M",
+  "storage_bytes": 28900704,
+  "storage_human": "29 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Gerard Marchant : CSTR",
+      "url": "https://www.ch-marchant.fr/web/Gerard_Marchant/259-cstr.php",
+      "snippet": "Le Centre support de Toulouse en Réhabilitation psychosociale (CSTR) a ouvert ses portes le 1er octobre 2020 en plein centre-ville …"
+    },
+    {
+      "title": "Continuous stirred-tank reactor - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Continuous_stirred-tank_reactor",
+      "snippet": "The continuous stirred-tank reactor (CSTR), also known as vat- or backmix reactor, mixed flow reactor (MFR), or a continuous-flow …"
+    },
+    {
+      "title": "Réacteurs à cuve agitée en continu (CSTR) | Technologie de flux",
+      "url": "https://www.mt.com/fr/fr/home/applications/L1_AutoChem_Applications/L2_ReactionAnalysis/continuous-stirred-tank-reactor-cstr.html",
+      "snippet": "Un réacteur à cuve agitée en continu (CSTR) est un réservoir qui permet de faire circuler les réactifs dans un réacteur, tandis que le …"
+    },
+    {
+      "title": "Valeurs renvoyées pour la fonction CStr - Visual Basic",
+      "url": "https://learn.microsoft.com/fr-fr/dotnet/visual-basic/language-reference/functions/return-values-for-the-cstr-function",
+      "snippet": "Le tableau suivant décrit les valeurs de retour pour CStr différents types de données de expression."
+    },
+    {
+      "title": "Continuous Stirred Tank Reactor - an overview - ScienceDirect",
+      "url": "https://www.sciencedirect.com/topics/engineering/continuous-stirred-tank-reactor",
+      "snippet": "CSTR means an agitated vessel in which continuous addition and removal of material take place. In CSTR, the continuous addition …"
+    }
+  ]
+}

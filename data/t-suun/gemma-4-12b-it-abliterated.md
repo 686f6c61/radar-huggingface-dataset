@@ -2,91 +2,93 @@
 
 ## Resumen
 
-Gemma-4-12B-it Abliterated es una version de rechazo reducido (abliterated) del modelo google/gemma-4-12B-it, publicada por el usuario t-suun. El proceso de "abliteration" elimina o atenua las direcciones de activacion asociadas a la negativa a responder, de modo que el modelo deja de rechazar peticiones por palabras clave sin reentrenar los pesos desde cero. En la model card se reporta una reduccion de rechazos del 99/100 al 11/100 sobre la muestra `mlabonne/harmful_behaviors` (`test[:100]`).
+Gemma-4-12B-it-abliterated es una variante de rechazo reducido («abliterated») del modelo google/gemma-4-12B-it, publicada por el usuario t-suun en Hugging Face. Se ha construido con la herramienta heretic-llm aplicando el modificador ARA, un procedimiento de abliteración que actúa sobre las direcciones de rechazo del modelo base sin reentrenarlo desde cero. El resultado reduce la tasa de rechazos por palabra clave de 99/100 a 11/100 según la evaluación del autor, manteniendo una divergencia KL de 0,0734 y sin pérdida medible en IFEval ni GSM8K.
 
-El autor presenta el checkpoint como el resultado de la prueba 45 de 100 de una busqueda con Optuna, seleccionada por ser el "codo" de Pareto entre reduccion de rechazos y divergencia KL (0.0734). Se afirma que las puntuaciones de IFEval y GSM8K se mantienen sin cambios (delta de 0.0 puntos), lo que sugiere que la intervencion preserva las capacidades de instrucciones y matematicas del modelo base.
+El modelo conserva la arquitectura y el tamaño del base (12B, según el nombre del checkpoint) y se distribuye en precisión bf16 con pesos safetensors, compatible con la librería transformers y con el pipeline text-generation. Está etiquetado como image-text-to-text, lo que indica que hereda capacidades multimodales del modelo original, aunque la model card no detalla su funcionamiento. Su relevancia actual es práctica: ofrece un checkpoint listo para escenarios de red-teaming, evaluación de seguridad y aplicaciones donde los rechazos conservadores del modelo instructivo base resultan un obstáculo.
 
-Es relevante ahora porque los modelos abliterated se usan en investigacion de red-teaming, evaluacion de seguridad y despliegues donde se necesita menos friccion en respuestas a solicitudes sensibles pero legitimas. La licencia declarada es Apache-2.0 y los pesos se distribuyen en BF16 con safetensors, compatibles con la libreria transformers.
+La publicación es reciente (creada el 29 de diciembre de 2026, actualizada el 30 de diciembre de 2026) y tiene una adopción todavía baja: 187 descargas y 2 likes. La licencia declarada es Apache 2.0.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (no se detalla la configuracion interna en la informacion disponible) |
-| Parametros totales | 12B (segun el identificador del modelo) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 en el repositorio; no se listan otras cuantizaciones publicadas |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (BF16) |
+| Arquitectura | Transformer multimodal (etiqueta gemma4_unified, image-text-to-text); detalles internos no disponibles |
+| Parámetros totales | 12B según el nombre del checkpoint; recuento de parámetros sin verificar, no disponible |
+| Parámetros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | Pesos publicados en bf16; no se listan cuantizaciones GGUF u otras |
+| Idiomas soportados | Inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (tamaño del repo: 24,0 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de google/gemma-4-12B-it y se modifica mediante una tecnica de abliteration implementada con la libreria Heretic-LLM, que el autor etiqueta como "ARA". El metodo busca direcciones de rechazo en las activaciones y las suprime, ajustando los pesos para reducir la tasa de negativas sin un ciclo completo de fine-tuning supervisado. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO en esta variante.
+El modelo es un finetune de google/gemma-4-12B-it (relación base_model_relation: finetune). La modificación se realizó con heretic-llm (modificador ARA), un método de abliteración que identifica y neutraliza las direcciones de activación asociadas al rechazo, en lugar de aplicar un ajuste supervisado adicional. La model card no documenta la arquitectura interna del base (número de capas, dimensiones, mecanismo de atención) ni el proceso de entrenamiento original de Gemma 4, por lo que esos datos no están disponibles en la información proporcionada.
 
-La seleccion de hiperparametros se realizo con Optuna, evaluando 100 pruebas y quedandose con la Trial 45 por su equilibrio entre reduccion de rechazos y divergencia KL. La metrica de rechazos se midio con `heretic.scorers.keyword_rate.KeywordRate` sobre `mlabonne/harmful_behaviors`, y la KL se calculo sobre `mlabonne/harmless_alpaca`. No se aportan detalles sobre la arquitectura interna de Gemma 4, como atencion lineal o decodificacion especulativa, en la informacion proporcionada.
+La evaluación del proceso de abliteración se describe con dos métricas: la tasa de rechazo por palabra clave (heretic.scorers.keyword_rate.KeywordRate) sobre mlabonne/harmful_behaviors (test[:100]), que pasa de 99/100 en el base a 11/100 en la variante; y la divergencia KL sobre mlabonne/harmless_alpaca, fijada en 0,0734. El autor indica que IFEval y GSM8K no sufren variación (Δ 0,0 pt). No se especifican hiperparámetros, número de tokens de entrenamiento ni composición del dataset.
 
 ## Capacidades
 
-- Generacion de texto en ingles con instrucciones, heredada del modelo base Gemma-4-12B-it.
-- Razonamiento y resolucion de problemas matematicos: la model card indica que GSM8K no se degrada (delta 0.0 puntos).
-- Seguimiento de instrucciones: IFEval se mantiene sin cambios (delta 0.0 puntos).
-- Menor tasa de rechazos por palabras clave: 11/100 frente a 99/100 del base en la muestra evaluada.
-- Compatibilidad con endpoints (tag `endpoints_compatible`) y con transformers.
-- No se mencionan en la informacion disponible capacidades de vision, audio, tool calling ni modo de razonamiento explicito.
+- Generación de texto conversacional en inglés, en formato instruct (it).
+- Procesamiento de imagen y texto (pipeline image-text-to-text), heredado del modelo base; el alcance concreto no está detallado en la model card.
+- Razonamiento y matemáticas básicas, según la referencia del autor a las puntuaciones de GSM8K preservadas.
+- Seguimiento de instrucciones (IFEval) mantenido tras la abliteración.
+- Reducción sustancial de rechazos ante prompts clasificados como dañinos, orientada a red-teaming y evaluación de seguridad.
+- Etiquetas que sugieren soporte de funcionamiento como endpoint (endpoints_compatible) y conversación multi-turno; no se detalla soporte de tool calling ni de agentes.
 
 ## Casos de uso
 
-- Red-teaming y evaluacion de seguridad: el modelo sirve para probar defensas y medir como responde un sistema cuando se reduce la tasa de rechazo, gracias a la metrica comparativa 99/100 frente a 11/100 documentada.
-- Investigacion sobre alineacion y abliteration: permite reproducir y comparar metodos de supresion de direcciones de rechazo usando las mismas metricas (keyword rate y KL) reportadas por el autor.
-- Generacion de contenido creativo sin friccion: escritura de ficcion o guiones con tematicas sensibles donde el modelo base rechazaria la peticion por palabras clave, manteniendo IFEval estable.
-- Evaluacion de robustez de filtros: integracion en pipelines de moderacion para estudiar falsos positivos y falsos negativos frente a un modelo sin censura.
-- Desarrollo de asistentes internos con requisitos de compliance propios: al poder desplegarse localmente en BF16, el equipo aplica su propia capa de moderacion en lugar de depender de la del modelo.
-- Analisis de sesgo y comportamiento: comparacion directa entre el modelo base y la variante abliterated para cuantificar cambios en distribucion de respuestas (KL 0.0734).
+- Red-teaming y auditoría de seguridad: el modelo permite generar respuestas que el base rechazaría, útil para construir conjuntos de ataques y evaluar filtros de otros sistemas.
+- Investigación sobre alineación y refusal: comparar respuestas del base y de la variante ante los mismos prompts permite estudiar cómo se distribuyen las direcciones de rechazo en el espacio de activaciones.
+- Evaluación de clasificadores de contenido: generar texto marcado como sensible de forma controlada para entrenar o validar moderadores.
+- Análisis de sesgos y robustez: al reducir la tasa de rechazo, se pueden observar mejor los comportamientos latentes del modelo ante temas controvertidos.
+- Experimentos de interpretabilidad: la variante abliterada sirve como punto de comparación frente al modelo original para estudiar qué capas y neuronas codifican el rechazo.
+- Prototipado de asistentes con menos fricción conversacional: en dominios legítimos donde el base rechaza en exceso (ficción, debates, temas médicos o legales), la variante responde con menos bloqueos, siempre con supervisión humana.
+- Evaluación multimodal exploratoria: si se confirma el soporte image-text-to-text, puede emplearse en pruebas de robustez de pipelines visión-lenguaje, aunque el autor no documenta este uso.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Base google/gemma-4-12B-it | Variante abliterated (Trial 45) | Delta |
+| Métrica | Modelo base (google/gemma-4-12B-it) | Variante abliterated | Diferencia |
 |---|---|---|---|
-| Tasa de rechazo (keyword rate, n=100) | 99/100 | 11/100 | −88 puntos (−88.9% relativo) |
-| KL divergence (harmless_alpaca, test[:100]) | 0 (referencia) | 0.0734 | no aplica |
-| IFEval | no disponible | no disponible | 0.0 puntos |
-| GSM8K | no disponible | no disponible | 0.0 puntos |
+| Tasa de rechazo por palabra clave (n=100, mlabonne/harmful_behaviors) | 99/100 | 11/100 | −88 puntos (−88,9 % relativo) |
+| Divergencia KL (mlabonne/harmless_alpaca) | 0 (referencia) | 0,0734 | — |
+| IFEval | No disponible en valor absoluto | Igual al base | 0,0 pt |
+| GSM8K | No disponible en valor absoluto | Igual al base | 0,0 pt |
 
-No se han publicado resultados absolutos de MMLU, HumanEval u otros benchmarks en la informacion disponible; solo se reportan deltas de IFEval y GSM8K y las metricas de rechazo y KL descritas.
+No se han publicado resultados numéricos absolutos de MMLU, HumanEval u otros benchmarks estándar en la información disponible; únicamente las métricas de rechazo, KL y las variaciones relativas indicadas.
 
 ## Requisitos de hardware
 
-- VRAM estimada en BF16: aproximadamente 24 GB solo para los pesos de 12B, mas memoria para KV cache y activaciones; en la practica se recomienda 32 GB o mas para inferencia comoda.
-- GPU recomendadas: A100 40/80 GB, H100, L40S o A6000 para BF16 sin cuantizar.
-- GPU de consumo: una RTX 4090 (24 GB) puede ajustar los pesos en BF16 pero con poco margen para contexto largo; en consumer se recomienda cuantizacion (no se publican GGUF en el repositorio).
-- Opciones de despliegue: transformers (libreria declarada), servidores compatibles con endpoints; no se listan archivos GGUF, por lo que llama.cpp u Ollama requeririan conversion propia.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia en bf16: el repositorio ocupa 24,0 GB, por lo que se requiere aproximadamente esa cifra de VRAM para cargar los pesos en bf16 (más margen para el contexto y la caché KV). Para un tamaño de 12B en bf16, el orden de magnitud es de 24 GB o más.
+- GPU recomendadas: A100 40/80 GB, H100 o L40S para bf16 con contexto amplio. En GPUs de 24 GB (RTX 4090, RTX 3090) el bf16 completo no entra con margen; sería necesario cuantizar a 8 bits o 4 bits, opción no distribuida oficialmente por el autor.
+- Consumer GPU: con cuantización a 4 bits podría caber en GPUs de 16-24 GB, pero no se ofrecen archivos GGUF ni cuantizaciones en el repositorio; habría que generarlas.
+- Opciones de despliegue: transformers (librería declarada), servidores compatibles con endpoints; vLLM, llama.cpp, Ollama o TGI no están confirmados en la model card.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rechazos (n=100) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Notas |
 |---|---|---|---|---|---|
-| t-suun/gemma-4-12B-it-abliterated | 12B | no disponible | 11/100 | Apache-2.0 | Hugging Face |
-| google/gemma-4-12B-it (base) | 12B | no disponible | 99/100 | Apache-2.0 (segun este repo) | Hugging Face |
-| Otras variantes abliterated de Gemma | no disponible | no disponible | no disponible | no disponible | no disponible |
+| t-suun/gemma-4-12B-it-abliterated | 12B (según nombre) | No disponible | Abliterado con heretic-llm, baja tasa de rechazo | Apache 2.0 | 187 descargas, 2 likes |
+| google/gemma-4-12B-it | 12B (según nombre) | No disponible | Instructivo estándar con rechazos conservadores | No disponible en la información proporcionada | Base del anterior |
+| Otras variantes abliteradas de la familia Gemma | No disponible | No disponible | Abliteración / decensoring | Variable | No se dispone de datos concretos en la información proporcionada |
 
-No se dispone de datos de otras variantes abliterated ni de modelos comparables de la misma categoria en la informacion proporcionada.
+No hay datos suficientes para comparar rendimiento numérico con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- El autor la marca como "Research release" y recomienda anadir moderacion independiente antes de cualquier despliegue con usuarios finales.
-- La reduccion de rechazos implica mayor probabilidad de generar contenido sensible o danino; el modelo no incorpora salvaguardas equivalentes a las del base.
-- La evaluacion se limita a 100 muestras de `mlabonne/harmful_behaviors`, una muestra pequena que puede no representar el comportamiento general.
-- Solo se declara soporte de ingles; el rendimiento en castellano u otros idiomas no esta verificado.
-- Riesgo de alucinacion y sesgos heredados del modelo base; no se documentan evaluaciones especificas en la informacion disponible.
-- Aunque la licencia declarada es Apache-2.0, conviene revisar los terminos originales de google/gemma-4-12B-it antes de uso comercial.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion comunitaria ni historial de uso.
+- La eliminación deliberada de mecanismos de rechazo aumenta el riesgo de generar contenido dañino; no es un modelo recomendado para aplicaciones orientadas al público sin filtros y supervisión adicionales.
+- La abliteración introduce una divergencia KL de 0,0734 respecto al base, lo que implica cambios en la distribución de salida más allá de los rechazos; puede afectar a estilos, matices y respuestas en dominios sensibles.
+- El modelo está etiquetado solo en inglés; el rendimiento en castellano u otros idiomas no está garantizado ni documentado.
+- Riesgo de alucinación no evaluado en la información disponible.
+- La información sobre el soporte multimodal (image-text-to-text) proviene de las etiquetas y no está detallada en la model card; conviene verificar su funcionamiento antes de usarla en producción.
+- El recuento de parámetros no está verificado oficialmente; el tamaño de 12B proviene del nombre del checkpoint.
+- La licencia declarada es Apache 2.0, pero el modelo deriva de google/gemma-4-12B-it, cuyas condiciones de uso deben revisarse antes de su explotación comercial.
+- La adopción es mínima (187 descargas, 2 likes) y la publicación es de diciembre de 2026; no hay evidencia de estabilidad ni de mantenimiento a largo plazo.
+- No se han publicado requisitos de hardware ni cuantizaciones oficiales, por lo que el despliegue en entornos limitados exige trabajo adicional.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/t-suun/gemma-4-12B-it-abliterated
-- Repositorio de pesos: https://huggingface.co/t-suun/gemma-4-12B-it-abliterated/tree/main
-- Modelo base: https://huggingface.co/google/gemma-4-12B-it
-- Otros enlaces (papers, blogs, repos, demos): no disponibles en la informacion proporcionada.
+- Hugging Face: https://huggingface.co/t-suun/gemma-4-12B-it-abliterated
+- Modelo base: google/gemma-4-12B-it (referenciado en la ficha; enlace no proporcionado en la información disponible)
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la búsqueda web proporcionada.

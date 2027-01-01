@@ -5,7 +5,7 @@
   "author": "Younicorn",
   "url": "https://huggingface.co/Younicorn/ettin-reranker-400m-v1-ONNX",
   "created_at": "2026-12-12T03:18:42.000Z",
-  "updated_at": "2026-12-15T22:32:00.000Z",
+  "updated_at": "2026-12-31T21:26:47.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-ranking",
@@ -42,8 +42,8 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 3762211033,
-  "storage_human": "3.8 GB",
+  "storage_bytes": 4448386319,
+  "storage_human": "4.4 GB",
   "context_length": null,
   "base_model": "cross-encoder/ettin-reranker-400m-v1",
   "formats": [
@@ -60,9 +60,9 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "9 Internet of Things Devices for the Home and Workplace - ASME",
-      "url": "https://www.asme.org/topics-resources/content/9-cool-iot-devices-for-our-daily-lives",
-      "snippet": "Aug 4, 2021 · Connected IoT devices look to provide enhanced automation for home settings and the workplace, including …Read more"
+      "title": "Set Up a PAC Proxy Script in Windows 11 and 10: Configuration, …",
+      "url": "https://windowsforum.com/tutorials/set-up-a-pac-proxy-script-in-windows-11-and-10-configuration-testing-and-fixes.449482/",
+      "snippet": "Oct 22, 2026 · You can configure a Proxy Auto-Config (PAC) script in both Windows 10 and Windows 11 by navigating to Settings > …"
     }
   ]
 }

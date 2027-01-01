@@ -2,112 +2,97 @@
 
 ## Resumen
 
-Qwen3.5-9B-qtensor-GGUF es un paquete de cuantizacion post-entrenamiento (PTQ) en formato GGUF del modelo multimodal Qwen/Qwen3.5-9B, publicado por Qtensor el 17 de diciembre de 2026 con licencia Apache 2.0. El modelo base tiene 8.953.803.264 parametros (unos 8,95 mil millones) y una arquitectura hibrida 3:1 de atencion completa y capas Gated DeltaNet, lo que reduce de forma drastica el coste de la clave-valor (KV) en contextos largos. QTensor distribuye tres builds de cuantizacion (IQ4_XS, IQ3_S e IQ3_XS) auditables capa por capa mediante manifiestos de asignacion de precision.
+QTensor Qwen3.5-9B es una coleccion de builds GGUF cuantizados tras entrenamiento (PTQ) del modelo multimodal Qwen/Qwen3.5-9B (commit c202236, licencia Apache 2.0), publicada por Qtensor el 17 de diciembre de 2026. El modelo base emplea una arquitectura hibrida: 32 capas en total, con solo 8 capas de atencion completa y 24 capas Gated DeltaNet (proporcion 3:1), lo que permite mantener contexto largo con un estado recurrente de tamano fijo. El repo ocupa 14,2 GB e incluye 8.953.803.264 parametros en el modelo base, con los pesos MTP excluidos mediante `--no-mtp`.
 
-El problema que resuelve es desplegar un modelo de casi 9 GB en GPUs de 4 a 6 GB de VRAM manteniendo un contexto utilizable (4K-16K tokens) y capacidades de vision mediante un proyector multimodal separado (`mmproj`). La relevancia actual radica en la metodologia de cuantizacion: Role-Constrained Fisher-MILP con error cuadratico ponderado por activaciones normalizado por tensor (`E_norm`) y umbrales por rol arquitectonico, sin entrenamiento por gradiente, sin ajuste KL y sin factorizacion de pesos.
+La relevancia practica de esta publicacion esta en la cuantizacion: usa Role-Constrained Fisher-MILP con error cuadratico ponderado por activaciones y normalizado por tensor (E_norm), mas suelos arquitectonicos por rol de capa, sin gradientes ni ajuste KL ni factorizacion. El objetivo es meter un modelo multimodal de ~9B en GPU de 4 GB (solo texto) y de 6 GB (texto mas vision), algo especialmente util para portatiles y despliegue en el borde.
 
-El repositorio ocupa 14,2 GB e incluye pesos GGUF combinados, dos proyectores de vision y manifiestos `.milp-allocation.txt` que documentan la precision exacta asignada a cada tensor. En el momento de redactar esta ficha el modelo acumula 4666 descargas en Hugging Face.
+Se publican tres niveles: IQ4_XS (4,44 GiB, 4,26 BPW), IQ3_S (3,73 GiB, 3,58 BPW) e IQ3_XS (3,58 GiB, 3,43 BPW), cada uno acompanado de su receta exacta por tensor en un manifiesto `.milp-allocation.txt` auditable. Incluye ademas dos proyectores de vision (Q8_0 y F16) para la entrada multimodal.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida: atencion completa y capas Gated DeltaNet (proporcion 3:1; 8 de 32 capas con atencion completa) |
-| Parametros totales | 8.953.803.264 (aproximadamente 8,95 mil millones) |
-| Parametros activos | no disponible (no es un MoE segun la informacion disponible) |
-| Longitud de contexto | no disponible en la model card como limite oficial; se documentan configuraciones verificadas de 4K, 8K y 16K tokens |
-| Tipos de cuantizacion | IQ4_XS (4,26 BPW), IQ3_S (3,58 BPW), IQ3_XS (3,43 BPW), todos en formato convertido a GGUF; proyectores de vision en Q8_0 y F16; tokens KV en q8_0 o F16 |
+| Arquitectura | Transformer hibrido Qwen3.5 con 32 capas: 8 de atencion completa y 24 Gated DeltaNet (3:1) |
+| Parametros totales | 8.953.803.264 (base Qwen/Qwen3.5-9B, pesos MTP excluidos) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible de forma explicita en la model card; las pruebas de VRAM se publican a 4K, 8K y 16K con KV `q8_0` |
+| Tipos de cuantizacion | IQ4_XS (4,26 BPW), IQ3_S (3,58 BPW), IQ3_XS (3,43 BPW); proyectores de vision Q8_0 y F16 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp / Ollama), mas archivos `mmproj` para vision |
-
-Tamano de los archivos publicados:
-
-| Archivo | Tamano | BPW | Soporte |
-|---|---|---|---|
-| Qwen3.5-9B-QTensor-6G-IQ4_XS.gguf | 4,44 GiB (4,77 GB) | 4,26 | GPU de 6 GB con vision |
-| Qwen3.5-9B-QTensor-4G-Plus-IQ3_S.gguf | 3,73 GiB (4,01 GB) | 3,58 | Equivalente en tamano a IQ3_XXS |
-| Qwen3.5-9B-QTensor-4G-IQ3_XS.gguf | 3,58 GiB (3,84 GB) | 3,43 | GPU de 4 GB, solo texto |
-| mmproj-Qwen3.5-9B-Q8_0.gguf | 595 MiB | - | Proyector de vision recomendado |
-| mmproj-Qwen3.5-9B-F16.gguf | 876 MiB | - | Proyector de vision a precision completa |
+| Formato de pesos | GGUF + `mmproj` GGUF (vision) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.5-9B emplea una arquitectura hibrida de 32 capas en la que solo 8 usan atencion completa y 24 son capas Gated DeltaNet. La atencion completa consume aproximadamente 32 KiB por token en KV F16 y unos 17 KiB por token en KV `q8_0`; las 24 capas Gated DeltaNet mantienen un estado recurrente de tamano fijo `O(1)` de 50,25 MiB. Ademas, `token_embd.weight` esta destado (untied) con un peso de 371-515 MiB, que bajo `-ngl 99` en llama.cpp se mantiene en RAM del host por mapeo de CPU. El modelo es multimodal mediante un proyector de vision externo (`mmproj`).
+El modelo hereda la arquitectura hibrida de Qwen3.5: 32 capas, de las cuales solo 8 usan atencion completa y 24 son Gated DeltaNet, un mecanismo de estado recurrente con coste de contexto O(1) y un estado fijo de 50,25 MiB. En la practica, las capas de atencion completa consumen 32 KiB/token con KV en F16 y unos 17 KiB/token con KV en `q8_0`, mientras que las 24 capas DeltaNet no crecen con la longitud de contexto. Esa asimetria es lo que hace viable un contexto amplio en GPU de 6 GB.
 
-No hay entrenamiento adicional en todo el pipeline de cuantizacion: la model card indica explicitamente "zero gradient training, zero KL fine-tuning, and zero weight factorization". La cuantizacion se realiza mediante Role-Constrained Fisher-MILP, una formulacion de programacion lineal-entera mixta (MILP) que minimiza el error cuadratico ponderado por activaciones normalizado por tensor (`E_norm`) sujeto a umbrales de precision minima segun el rol arquitectonico de cada capa y tensor, respetando el layout hibrido 3:1 de Qwen3.5. Cada GGUF publicado viene acompanado de un manifiesto `.milp-allocation.txt` con la receta por tensor para auditar la asignacion. Los pesos MTP (multi-token prediction) se excluyen con `--no-mtp`. No se documentan en la informacion disponible el volumen de datos de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO sobre el modelo base en esta ficha.
+Las cuantizaciones se generan mediante Role-Constrained Fisher-MILP con metrica E_norm (error cuadratico ponderado por activaciones, normalizado por tensor) y restricciones de precision minima segun el rol arquitectonico de cada capa. El autor declara cero entrenamiento con gradientes, cero fine-tuning KL y cero factorizacion de pesos: es PTQ puro sobre el checkpoint oficial. Cada build incluye un archivo `.milp-allocation.txt` con la asignacion de precision capa por capa, lo que permite auditar el reparto de bits antes de descargar. Para el brazo de vision se ofrece un `mmproj` en Q8_0 (595 MiB) que ahorra 280 MiB de VRAM frente a F16 con paridad 5/5 en las comprobaciones sinteticas de OCR y vision del autor.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno con plantillas Jinja, incluidas etiquetas think para modo de razonamiento.
-- Razonamiento con modo thinking activable (`enable_thinking=True`, activado por defecto en la plantilla Jinja) y modo rapido no-thinking (`enable_thinking=False`).
-- Procesamiento de imagenes con texto (`image-text-to-text`): pipeline declarado en el Hub, con proyector de vision `mmproj` en Q8_0 o F16 y soporte de offload de vision a GPU.
-- Tool calling / function calling: requiere pasar `--jinja` a `llama-server`; compatible con el esquema de chat completions de OpenAI.
-- Uso mediante API compatible con OpenAI (`/v1/chat/completions`), consumible desde Open WebUI, LM Studio, Pi y OpenClaw.
-- Servicio multi-slot en llama.cpp (`-np > 1`) con `--ctx-checkpoints` para acotar los checkpoints de estado recurrente de las capas DeltaNet (unos 50 MiB cada uno).
-- Capacidades OCR segun la comprobacion sintetica de vision del autor (5/5 de paridad del proyector Q8_0 frente a F16).
-- Idiomas soportados: no disponible en la informacion proporcionada.
+- Generacion de texto conversacional con plantilla Jinja (incluido modo pensamiento via etiquetas think y `enable_thinking`).
+- Comprension de imagen y OCR mediante el proyector multimodal (`mmproj`), con soporte de `--mmproj-offload`.
+- Razonamiento multi-paso y cadenas deliberativas activables o desactivables.
+- Tool calling y function calling, siempre que se lance `llama-server` con `--jinja`.
+- Contexto largo con estado descentralizado: 4K, 8K y 16K verificados en pruebas de VRAM del autor.
+- Despliegue multi-slot (`-np > 1`) con checkpoints de estado recurrente controlados.
+- Compatibilidad con clientes OpenAI: Open WebUI, LM Studio, Ollama y `llama.cpp`.
 
 ## Casos de uso
 
-- Despliegue local de asistente multimodal en portatiles con GPU de 6 GB: la build QTensor-6G-IQ4_XS con `mmproj-Q8_0` pico en 5,42 GiB de VRAM con KV `q8_0` a 8K tokens, ideal para asistentes sobre documentos escaneados o capturas de pantalla sin montar infraestructura cloud.
-- OCR y extraccion estructurada en equipos de oficina: el proyector Q8_0 (595 MiB) mantiene 5/5 de paridad frente a F16 en la comprobacion sintetica de OCR y vision del autor, permitiendo procesar recibos, formularios o capturas con latencia de decodificacion de 166,7 tok/s en RTX 5080.
-- Servidor de chat privado en hardware modesto: la build QTensor-4G-IQ3_XS pico en 3,75 GiB a 4K y 3,87 GiB a 8K con KV `q8_0`, encaja en GPUs de 4 GB solo texto y ofrece 193,9 tok/s de decodificacion en RTX 5080 (190 tok/s con IQ3_S), suficiente para atender alguna conversacion simultanea en local.
-- Integracion con agentes y herramientas mediante llama-server `--jinja`: al exponer `/v1/chat/completions` compatible con OpenAI, se puede conectar a Open WebUI, LM Studio u orquestadores de agentes para hacer function calling multi-paso dentro de una red local.
-- Prototipado de aplicaciones en edge-AI: los manifiestos `.milp-allocation.txt` permiten auditar la precision por capa antes de descargar y validar desviaciones frente a IQ3_XXS o UD-IQ3_XXS (reduccion del -24,5% en Gen KLD segun el autor), lo que resulta util para aprobar un modelo en un flujo de evaluacion interno.
-- Evaluacion comparativa de tecnicas de cuantizacion: un investigador puede cargar las tres builds (4,44 / 3,73 / 3,58 GiB) y medir impacto en tareas held-out (82,74% en 614 ejemplos para IQ4_XS, 79,15% para IQ3_S, 78,18% para IQ3_XS) para calibrar la relacion BPW-calidad en arquitecturas hibridas con DeltaNet.
+- Asistente local en portatil con 6 GB de VRAM: el build IQ4_XS con `mmproj` Q8_0 cabe con un pico de 5,42 GiB a 8K, contemplando vision en GPU para equipos modestos.
+- Procesado de documentos escaneados en el borde: el proyector Q8_0 ofrece OCR sin sacrificar VRAM, y el modelo puede devolver texto estructurado a partir de imagenes.
+- Agentes con tool calling en local: `--jinja` habilita el formateo de llamadas a herramientas y el modo pensamiento, util para flujos multietapa en entornos sin nube.
+- Automatizacion de codigo en soluciones self-hosted: los builds IQ3_S/IQ3_XS, con 190-194 tokens/s en RTX 5080, sirven para generacion asistida en entornos de desarrollo con GPU de gama media.
+- Servicio multi-cliente con `llama-server`: el estado recurrente fijo de DeltaNet permite multiples slots (`-np > 1`) con `--ctx-checkpoints 4` para acotar el consumo por slot.
+- Despliegue con OpenAI SDK / Open WebUI / LM Studio: cualquier cliente compatible con `/v1/chat/completions` funciona contra el servidor, lo que simplifica integrar un endurecedor de prompts en pipelines internos.
+- Evaluacion y auditoria de cuantizaciones: los manifiestos `.milp-allocation.txt` permiten a ingenieros comparar recetas por capa antes de adoptar un build en produccion.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son evaluaciones propias del autor (held-out de 614 ejemplos sinteticos y velocidad de decodificacion en RTX 5080), no benchmarks publicos estandar como MMLU o HumanEval.
+| Build | Tamano | BPW | Held-out combinado (614) | Decodificacion (RTX 5080) |
+|---|---|---|---|---|
+| QTensor-6G-IQ4_XS | 4,44 GiB (4,77 GB) | 4,26 | 82,74% (508/614) | 166,7 tok/s |
+| QTensor-4G-Plus-IQ3_S | 3,73 GiB (4,01 GB) | 3,58 | 79,15% (486/614) | 190,0 tok/s |
+| QTensor-4G-IQ3_XS | 3,58 GiB (3,84 GB) | 3,43 | 78,18% (480/614) | 193,9 tok/s |
 
-| Metrica | IQ4_XS (4,44 GiB) | IQ3_S (3,73 GiB) | IQ3_XS (3,58 GiB) |
-|---|---|---|---|
-| Held-out combinado (614 ejemplos) | 82,74% (508/614) | 79,15% (486/614) | 78,18% (480/614) |
-| Decodificacion en RTX 5080 | 166,7 tok/s | 190,0 tok/s | 193,9 tok/s |
-| BPW | 4,26 | 3,58 | 3,43 |
-| Pico VRAM documentado | 5,42 GiB @ 8K KV q8_0 con vision; 4,50 GiB con `--no-mmproj-offload` | no disponible | 3,75 GiB @ 4K / 3,87 GiB @ 8K solo texto; 4,75 GiB @ 16K con vision |
-
-Comparativa adicional citada por el autor: la build IQ3_S muestra un -24,5% de Gen KLD frente a Unsloth UD-IQ3_XXS y un valor `p = 0,009` frente a IQ3_XXS estandar. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Datos adicionales aportados por el autor: respecto a `UD-IQ3_XXS` de Unsloth, el build IQ3_S reduce la divergencia KL generativa un 24,5% (p = 0,009 frente al IQ3_XXS estandar). El proyector Q8_0 se compara con F16 obteniendo 5/5 en las pruebas sinteticas de vision y OCR. No se han publicado resultados de MMLU, HumanEval ni GSM8K en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 3,75-3,87 GiB (4G-IQ3_XS solo texto, 4K-8K); 3,73 GiB de pesos para 4G-Plus-IQ3_S; 4,44 GiB de pesos y 5,42 GiB pico con vision `mmproj-Q8_0` a 8K para 6G-IQ4_XS.
-- GPUs recomendadas: RTX 5080 (velocidades medidas: 166,7 a 193,9 tok/s), portatiles con GPU de 6 GB o GPUs de escritorio de 4 GB para texto. No se documentan resultados en A100, H100 ni RTX 4090.
-- En consumer GPU: si cabe. Portatiles de 6 GB con vision limitando el contexto a 8K (o 4,50 GiB con `--no-mmproj-offload`); GPUs de 4 GB solo texto con IQ3_XS.
-- Ajuste de memoria: bajo `-ngl 99` llama.cpp deja `token_embd.weight` (371-515 MiB) en RAM host via `CPU_Mapped`, liberando esa VRAM adicional.
-- Opciones de despliegue: llama.cpp (`llama-server`, build con soporte `qwen35`/`qwen3vl`, verificado en b13171 con CUDA 13.5), Ollama (tags `:IQ4_XS`, `:IQ3_S`, `:IQ3_XS`), LM Studio, Open WebUI y cualquier cliente compatible con OpenAI apuntando a `http://127.0.0.1:8080/v1`.
-- Contexto y KV: `-fa on -ctk q8_0 -ctv q8_0 -c 8192 -np 1` es la configuracion recomendada por el autor; KV F16 cuesta 32 KiB/token y q8_0 unos 17 KiB/token.
-- Multi-slot: con `-np > 1` conviene pasar `--ctx-checkpoints 4` para limitar los checkpoints recurrentes de DeltaNet (unos 50 MiB cada uno).
-- Latencia: no disponible en unidades de tiempo; solo se ofrece throughput de decodificacion en RTX 5080 (ver tabla de benchmarks).
+- IQ3_XS: pico de 3,75 GiB a 4K y 3,87 GiB a 8K, valido para GPU de 4 GB solo texto.
+- IQ3_S: pico de 4,75 GiB en portatil de 6 GB con vision a 16K.
+- IQ4_XS: pico de 5,42 GiB a 8K con KV `q8_0` y proyector Q8_0; baja a 4,50 GiB con `--no-mmproj-offload`.
+- GPU recomendadas: RTX 5080 para las velocidades declaradas; el autor situa el objetivo en portatiles con GPU de 6 GB y equipos con 4 GB. No se facilitan datos para A100 ni H100.
+- `llama.cpp` con soporte `qwen35`/`qwen3vl` (verificado en build b13171 con CUDA 13.5); despliegue tambien via Ollama (etiquetas `:IQ4_XS`, `:IQ3_S`, `:IQ3_XS`) y clientes OpenAI-compatibles.
+- Rendimiento declarado en RTX 5080: 193,9 tok/s (IQ3_XS), 190,0 tok/s (IQ3_S) y 166,7 tok/s (IQ4_XS). Latencia prefill no disponible.
+- Ajustes recomendados: `-ngl 99`, `-fa on`, `-ctk q8_0 -ctv q8_0`; `--ctx-checkpoints 4` en modo multi-slot.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento/calidad | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Held-out / rendimiento declarado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.5-9B-qtensor-GGUF (IQ4_XS) | 8,95B | no especificado; 8K verificado | 82,74% held-out propio; 166,7 tok/s RTX 5080 | Apache 2.0 | Hugging Face (4666 descargas), Ollama |
-| Qwen/Qwen3.5-9B (base) | 8,95B | no disponible en esta ficha | Referencia sin cuantizar | Apache 2.0 | Hugging Face |
-| Unsloth UD-IQ3_XXS (sobre Qwen3.5-9B) | 8,95B | no disponible | Gen KLD +24,5% respecto a QTensor IQ3_S segun el autor | Apache 2.0 | no disponible en esta ficha |
-| IQ3_XXS estandar (sobre Qwen3.5-9B) | 8,95B | no disponible | Diferencia frente a QTensor IQ3_S con p = 0,009 (peor para IQ3_XXS) | Apache 2.0 | no disponible en esta ficha |
+| QTensor Qwen3.5-9B IQ4_XS | 8,95B | no disponible (pruebas a 8K) | 82,74% (614) y 166,7 tok/s en RTX 5080 | Apache 2.0 | GGUF en HF, Ollama, `llama.cpp` |
+| QTensor Qwen3.5-9B IQ3_S / IQ3_XS | 8,95B | 4K-16K segun build | 79,15% / 78,18% y 190-193,9 tok/s | Apache 2.0 | Idem |
+| Unsloth UD-IQ3_XXS (base Qwen3.5-9B) | 8,95B | no disponible | KL generativa 24,5% mayor que IQ3_S segun el autor | Apache 2.0 | GGUF en HF |
+| IQ3_XXS estandar (base Qwen3.5-9B) | 8,95B | no disponible | Diferencia significativa frente a IQ3_S (p = 0,009) | Apache 2.0 | GGUF en HF |
 
-No se dispone de datos comparativos frente a modelos de otra familia del mismo rango (por ejemplo, 8B-9B de otros proveedores) en la informacion proporcionada; esas metricas no estan disponibles en esta ficha. Todos los datos de la comparativa QTensor frente a Unsloth e IQ3_XXS son aportados por el autor y no estan replicados por terceros segun la informacion disponible.
+No se han publicado comparaciones frente a otros modelos de tamano similar en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinacion: presente como en cualquier LLM; el autor sugiere `presence_penalty=1.5` en modo thinking para evitar bucles de sobre-deliberacion en las cadenas DeltaNet.
-- Cuantizacion agresiva: las builds IQ3_XS e IQ3_S operan a 3,43 y 3,58 BPW, con perdidas medibles (78,18% y 79,15% frente a 82,74% en IQ4_XS). No hay evaluaciones independientes que confirmen estos valores.
-- Idiomas soportados: no documentados en la model card. No asumir cobertura multilingue sin validarla.
-- Contexto oficial: no se publica el limite maximo nativo de Qwen3.5-9B en esta informacion. Las configuraciones verificadas del autor son 4K, 8K y 16K tokens dependiendo del build.
-- Requisito de build especifico: es necesario llama.cpp b13171 o posterior con soporte `qwen35`/`qwen3vl`. Sin `--jinja` el tool calling y las plantillas con etiquetas think no se renderizan correctamente.
-- Estado recurrente de DeltaNet: cada slot adicional con `-np > 1` reserva unos 50 MiB por checkpoint; sin `--ctx-checkpoints` se puede consumir VRAM de forma inesperada en despliegues multi-cliente.
-- Vision en ventanas ajustadas: en portatiles de 6 GB bajo Windows con uso de GPU de escritorio, el pico de 5,42 GiB puede provocar swap; el propio autor recomienda `--no-mmproj-offload` (4,50 GiB) en esos casos.
-- Licencia Apache 2.0: permite uso comercial y modificaciones; sin restricciones adicionales mas alla de conservar avisos de licencia.
-- Ausencia de validacion independiente: los benchmarks presentados son held-out propietarios de 614 ejemplos y el autor no reporta evaluaciones en suites publicas. El modelo presenta 0 likes en el Hub al redactar la ficha, senal de escasa validacion comunitaria.
+- Sesgos: no se documenta analisis de sesgos en la model card.
+- Alucinacion: el autor recomienda `presence_penalty=1.5` en modo pensamiento para evitar bucles de deliberacion excesiva en cadenas DeltaNet; no hay tasas de alucinacion medidas.
+- Idiomas: la lista de idiomas soportados no esta declarada; no asumir cobertura multilingue sin evaluar.
+- Contexto: los niveles de VRAM estan medidos hasta 16K; no hay valores publicados para contextos mayores.
+- Licencia: Apache 2.0, sin restricciones conocidas de uso comercial, aunque conviene verificar el aviso de marca del modelo base.
+- Despliegue: requiere un `llama.cpp` con soporte `qwen35`/`qwen3vl`; sin `--jinja` se rompen las plantillas de tool calling y de las etiquetas think.
+- Los benchmarks son un test held-out propio del autor (614 items) y una comparacion KL generativa, no evaluaciones estandar de la industria; los resultados no son directamente comparables con MMLU o HumanEval.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Qtensor/Qwen3.5-9B-qtensor-GGUF
+- Repositorio Hugging Face: https://huggingface.co/Qtensor/Qwen3.5-9B-qtensor-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Despliegue local con llama-server: comando mostrado en la model card, requiere build de llama.cpp con soporte `qwen35`/`qwen3vl` (verificado en b13171 / CUDA 13.5)
-- Ollama: `ollama run hf.co/Qtensor/Qwen3.5-9B-qtensor-GGUF:IQ4_XS` (tambien `:IQ3_S` e `:IQ3_XS`)
-- Manifiestos de asignacion por tensor: `Qwen3.5-9B-QTensor-6G-IQ4_XS.milp-allocation.txt`, `Qwen3.5-9B-QTensor-4G-Plus-IQ3_S.milp-allocation.txt`, `Qwen3.5-9B-QTensor-4G-IQ3_XS.milp-allocation.txt` (en la raiz del repositorio)
+- Manifiesto de receta 6G: https://huggingface.co/Qtensor/Qwen3.5-9B-qtensor-GGUF/blob/main/Qwen3.5-9B-QTensor-6G-IQ4_XS.milp-allocation.txt
+- Manifiesto de receta 4G-Plus: https://huggingface.co/Qtensor/Qwen3.5-9B-qtensor-GGUF/blob/main/Qwen3.5-9B-QTensor-4G-Plus-IQ3_S.milp-allocation.txt
+- Manifiesto de receta 4G: https://huggingface.co/Qtensor/Qwen3.5-9B-qtensor-GGUF/blob/main/Qwen3.5-9B-QTensor-4G-IQ3_XS.milp-allocation.txt
+- Referencia de `llama.cpp`: build b13171 con CUDA 13.5 (sin URL directa en la model card)

@@ -2,123 +2,124 @@
 
 ## Resumen
 
-MoCha-Stereo es un modelo de estimación de disparidad estéreo (stereo matching) que, a partir de un par de imágenes rectificadas izquierda/derecha, produce un mapa de disparidad en píxeles de la vista izquierda. El trabajo original es de Chen et al. (2024) y este repositorio de Hugging Face, publicado por el usuario `fastforks`, no aloja pesos: es únicamente una model card que documenta cómo descargar los pesos de los autores originales y verificarlos mediante SHA-256, además de ofrecer una implementación compatible con los backends `portable` y `kernels` del paquete `fastforks`.
+MoCha-Stereo es un modelo de estimación de disparidad estéreo (stereo matching) desarrollado por Chen et al. en 2024, empaquetado aquí por el proyecto fastforks como `fastforks/mocha-stereo`. Resuelve el problema de correspondencia densa entre un par de imágenes rectificadas (izquierda/derecha) y devuelve un mapa de disparidad en píxeles para la vista izquierda, que es la base para obtener profundidad en visión estéreo.
 
-La arquitectura combina características extraídas con EfficientNetV2-L, un volumen de correlación de canales tipo "motif" junto a un volumen geométrico al estilo IGEV, actualizaciones de un Mogrifier LSTM de 3 niveles y un paso de refinamiento, todo ello con 32 iteraciones. Se distribuyen dos variantes: `mocha-v1-sceneflow`, reconstrucción fiel del modelo V1 original, y `mocha-v2-sceneflow`, una reconstrucción no oficial de la V2 (los autores no publicaron código de la V2).
+La arquitectura combina un backbone EfficientNetV2-L, un volumen de correlación por canales de tipo "motif" junto a un volumen geométrico al estilo IGEV, actualizaciones Mogrifier LSTM en tres niveles y un paso de refinamiento, con 32 iteraciones de actualización. El repositorio es únicamente una model card: no aloja pesos, sino que fastforks descarga los checkpoints originales y los verifica contra hashes SHA-256.
 
-El modelo es relevante para tareas de visión por computador que requieren profundidad densa a partir de estéreo, como robótica, conducción autónoma o reconstrucción 3D, y destaca por el trabajo de optimización del repositorio `fastforks`, que consigue aceleraciones de hasta 3,2x frente al código original en fp32 manteniendo la precisión.
+Es relevante ahora porque ofrece una implementación optimizada (backends `portable` y `kernels`, además de soporte para `torch.compile` y TensorRT) con aceleraciones de hasta 3,8x frente al código original en fp32, manteniendo métricas de precisión equivalentes, lo que facilita su uso en pipelines de producción con requisitos de latencia ajustados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | EfficientNetV2-L + volumen de correlación de canales (motif) + volumen geométrico estilo IGEV + Mogrifier LSTM de 3 niveles + refinamiento, 32 iteraciones |
+| Arquitectura | EfficientNetV2-L + volumen de correlación por canales (motif) + volumen geométrico estilo IGEV + Mogrifier LSTM en 3 niveles + refinamiento, 32 iteraciones |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
-| Tipos de cuantizacion | fp32 y fp16 (soportados en los backends portable y kernels); no se documentan cuantizaciones enteras |
-| Idiomas soportados | no aplica (modelo de visión) |
-| Licencia | Código MIT; pesos sin licencia explícita de los autores (la model card asume MIT a partir del código); uso comercial permitido según la tabla de variantes |
-| Formato de pesos | `.pth` (PyTorch) descargados de los releases de GitHub de los autores; no se alojan en Hugging Face |
-| Entrada | Par de imágenes rectificadas izquierda/derecha, cualquier H x W >= 32, con padding a múltiplo de 32 |
-| Salida | Mapa de disparidad (píxeles, vista izquierda) |
-| Backends | `portable`, `kernels` |
-| Datos de entrenamiento | Freiburg SceneFlow (FlyingThings3D, Driving, Monkaa) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión; entrada H x W >= 32, múltiplo de 32) |
+| Tipos de cuantizacion | fp32, fp16 (fp16 no soportado o no finito en algunos casos; TensorRT en fp16) |
+| Idiomas soportados | no aplica (entrada de imágenes, salida numérica) |
+| Licencia | Código MIT; licencia de pesos no declarada explícitamente por los autores; la model card indica "licencia asumida MIT procedente del código" y "ver model card" |
+| Formato de pesos | Checkpoints PyTorch `.pth` (no alojados en el repo; descargados desde los releases originales) |
 
 ## Arquitectura y entrenamiento
 
-MoCha-Stereo sigue el paradigma de los modelos de stereo matching iterativos: extrae características con una red troncal EfficientNetV2-L, construye dos volúmenes de coste complementarios (un volumen de correlación de canales "motif" y un volumen geométrico al estilo IGEV) y refina la disparidad mediante actualizaciones de un Mogrifier LSTM de 3 niveles durante 32 iteraciones, seguidas de un paso de refinamiento final. Esta combinación busca capturar tanto correspondencias locales de alta frecuencia (motif) como restricciones geométricas globales.
+MoCha-Stereo parte de un extractor de características EfficientNetV2-L que alimenta dos volúmenes de coste construidos en paralelo: un volumen de correlación por canales de tipo motif y un volumen geométrico al estilo IGEV. Sobre esos volúmenes se aplican actualizaciones recurrentes mediante Mogrifier LSTM en tres niveles, seguidas de un paso de refinamiento, con un total de 32 iteraciones. Existen dos variantes: `mocha-v1-sceneflow` (checkpoint `mocha-stereo.pth`) y `mocha-v2-sceneflow` (checkpoint `mocha-V2.pth`), esta última descrita como reconstrucción no oficial, ya que los autores no publicaron código de la V2.
 
-El entrenamiento se realizó sobre el dataset Freiburg SceneFlow, compuesto por las escenas sintéticas FlyingThings3D, Driving y Monkaa. No se documenta en la información disponible el número exacto de tokens o muestras, la composición detallada del dataset ni si hubo etapas de ajuste fino con RLHF o DPO (no aplicable en un modelo de visión). La innovación técnica destacable en este repositorio no es la arquitectura en sí, sino la implementación optimizada de `fastforks`, que incluye kernels personalizados para CUDA (sm_120) y consigue reducciones de tiempo y memoria significativas frente al código original.
+Los datos de entrenamiento declarados son Freiburg SceneFlow (FlyingThings3D, Driving y Monkaa). No se indica en la información disponible el número de tokens ni el uso de RLHF/DPO (no aplica a este tipo de modelo). La principal innovación práctica del empaquetado fastforks es el backend `kernels`, con kernels personalizados optimizados para CUDA, que reduce latencia y memoria frente al código original.
 
 ## Capacidades
 
-- Estimación de disparidad estéreo densa a partir de un par de imágenes rectificadas izquierda/derecha.
-- Generación de mapas de profundidad (depth estimation) derivados de la disparidad.
-- Procesamiento de imágenes de alta resolución: probado hasta 3000x4000 píxeles con 12,2 GiB de memoria pico asignada en una RTX 5060 Ti de 16 GB.
-- Soporte de precisión fp16 y fp32, con resultados de precisión prácticamente idénticos entre ambas.
-- Backend `kernels` con kernels CUDA optimizados que aceleran la inferencia hasta 3,2x frente al código original en fp32.
-- Compatibilidad con `torch.compile` y exportación a ONNX/TensorRT (con tiempos de compilación documentados).
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente de visión.
+- Estimación densa de disparidad estéreo a partir de un par de imágenes rectificadas izquierda/derecha.
+- Salida de un mapa de disparidad en píxeles para la vista izquierda, base para cálculo de profundidad.
+- Soporte de resoluciones variables: cualquier H x W >= 32, con padding a múltiplo de 32.
+- Funcionamiento en fp32 y fp16.
+- Soporte de `torch.compile` y exportación a ONNX/TensorRT para despliegue optimizado.
+- Dos backends de ejecución: `portable` (PyTorch estándar) y `kernels` (kernels CUDA personalizados).
+- Dos variantes de modelo disponibles: `mocha-v1-sceneflow` y `mocha-v2-sceneflow`.
+- No soporta generación de texto, tool calling, agentes ni capacidades lingüísticas.
 
 ## Casos de uso
 
-- Robótica móvil: el modelo genera mapas de disparidad densos a partir de cámaras estéreo para navegación y evitación de obstáculos; su capacidad de procesar imágenes de hasta 12 MP permite trabajar con cámaras de alta resolución en tiempo casi real con el backend `kernels` (4,4 s para 12 MP, 0,7 s para 1080x1920).
-- Conducción autónoma y ADAS: estimación de profundidad para detección de obstáculos y planificación de trayectorias, aprovechando la precisión documentada en ETH3D (3,82% bad > 1 px en la variante V2).
-- Reconstrucción 3D y fotogrametría: generación de nubes de puntos a partir de pares estéreo rectificados, adecuada para digitalización de escenas y modelado 3D.
-- Inspección industrial: medición de profundidad y detección de defectos en líneas de producción mediante cámaras estéreo, con la ventaja de que el modelo funciona en fp16 con precisión equivalente a fp32.
-- Realidad aumentada y virtual: estimación de profundidad para oclusión y colocación de objetos virtuales en escenas reales capturadas con cámaras estéreo.
-- Investigación en visión por computador: reproducción de resultados de MoCha-Stereo con una implementación optimizada que acelera los experimentos (hasta 3,2x) y reduce el uso de memoria (de ~3,6 GiB a ~1,6 GiB en Middlebury 2014).
-- Procesamiento por lotes de imágenes de alta resolución: el soporte de 3000x4000 píxeles con 12,2 GiB permite procesar imágenes de drones o satélite en una GPU de 16 GB.
+- Reconstrucción 3D en robótica y automatización industrial: a partir de un par estéreo calibrado, el modelo genera mapas de disparidad densos que alimentan pipelines de reconstrucción de profundidad; es adecuado para escenas cercanas y de control en tiempo real con el backend `kernels`.
+- Sistemas de visión en vehículos autónomos y ADAS: la estimación de disparidad a resoluciones de hasta 1080x1920 con latencias de ~700 ms en GPU consumer lo hace viable para módulos de percepción en pruebas y prototipos.
+- Medición de distancia en cámaras de seguridad y conteo de objetos: permite transformar pares estéreo en mapas de profundidad para segmentar personas y objetos frente a fondo.
+- Escaneado y modelado de interiores con drones o cámaras móviles: el soporte de resoluciones altas (12 MP, con ~4,3 s en el backend `kernels`) permite obtener nubes de puntos de alta densidad de escenas interiores.
+- Análisis de movimiento y seguimiento en vídeo: aplicando el modelo por fotograma sobre pares estéreo sincronizados se obtiene profundidad temporal para aplicaciones de tracking y detección de obstáculos.
+- Prototipado de gafas o visores AR/VR: la generación de mapas de profundidad a baja latencia (135 ms a 480x640 con `kernels`) encaja en bucles de renderizado de aplicaciones de baja carga.
+- Investigación en visión por computador: modelo de referencia para comparar algoritmos de stereo matching en conjuntos como ETH3D y Middlebury.
 
 ## Benchmarks y rendimiento
 
-Precisión en datasets públicos (bad > 1 px % / EPE):
+### Exactitud en conjuntos públicos (disparidad)
 
-| Variante | Dataset | Original fp32 | Original fp16 | Portable | Portable fp32 | Kernels |
-|---|---|---|---|---|---|---|
-| `mocha-v1-sceneflow` | ETH3D two-view train | 4,35 / 1,087 | 4,35 / 1,084 | 4,35 / 1,085 | 4,35 / 1,087 | 4,35 / 1,088 |
-| `mocha-v1-sceneflow` | Middlebury 2014 trainingH | 9,56 / 2,584 | 9,57 / 2,582 | 9,57 / 2,588 | 9,57 / 2,586 | 9,56 / 2,588 |
-| `mocha-v2-sceneflow` | ETH3D two-view train | 3,84 / 0,892 | 3,83 / 0,885 | 3,83 / 0,887 | 3,82 / 0,886 | 3,82 / 0,886 |
-| `mocha-v2-sceneflow` | Middlebury 2014 trainingH | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-Tiempo y memoria en Middlebury 2014 half (994x1482), RTX 5060 Ti 16 GB:
-
-| Modelo | Original fp32 (ms) | Original (ms) | Portable (ms) | Kernels (ms) | Aceleración kernels vs original | Memoria pico original (MiB) | Memoria pico kernels (MiB) |
+| Variante | Dataset | Métrica | Original fp32 | Original fp16 | Portable | Portable fp32 | Kernels |
 |---|---|---|---|---|---|---|---|
-| `mocha-v1-sceneflow` | 2148 | 1456 | 1057 | 455 | 3,2x | 3637 / 3982 | 1588 / 1730 |
-| `mocha-v2-sceneflow` | 2054 | 1295 | 1033 | 448 | 2,9x | 3576 / 3982 | 1587 / 1790 |
+| `mocha-v1-sceneflow` | ETH3D two-view train | bad > 1 px % / EPE | 4.35 / 1.087 | 4.35 / 1.084 | 4.35 / 1.085 | 4.35 / 1.087 | 4.35 / 1.088 |
+| `mocha-v1-sceneflow` | Middlebury 2014 trainingH | bad > 2 px % / EPE | 9.56 / 2.584 | 9.57 / 2.582 | 9.57 / 2.588 | 9.57 / 2.586 | 9.56 / 2.588 |
+| `mocha-v2-sceneflow` | ETH3D two-view train | bad > 1 px % / EPE | 3.84 / 0.892 | 3.83 / 0.885 | no disponible | no disponible | no disponible |
 
-Tiempo y memoria a tamaños fijos (tiempo ms / memoria asignada / reservada MiB):
+### Velocidad y memoria (Middlebury 2014 half, 994x1482, RTX 5060 Ti 16 GB)
 
-| Modelo | Modo | 480x640 | 720x1280 | 1080x1920 | 12 MP (3000x4000) |
+| Variante | Tiempo original fp32 (ms) | Tiempo original (ms) | Portable (ms) | Kernels (ms) | Speed-up vs original | Speed-up vs portable | Memoria pico (MiB, alloc/reserved) portable | Kernels |
+|---|---|---|---|---|---|---|---|---|
+| `mocha-v1-sceneflow` | 2148 | 1456 | 1057 | 382 | 3.8x | 2.8x | 1630 / 1888 | 1355 / 1462 |
+| `mocha-v2-sceneflow` | 2054 | 1295 | 1034 | 378 | 3.4x | 2.7x | 1629 / 1848 | 1355 / 1486 |
+
+### Velocidad a resoluciones fijas (tiempo ms / pico allocated / pico reserved MiB)
+
+| Variante | Modo | 480x640 | 720x1280 | 1080x1920 | 12 MP 3000x4000 |
 |---|---|---|---|---|---|
-| `mocha-v1-sceneflow` | portable | 231,1 / 500 / 662 | 628,3 / 1078 / 1438 | 1484,8 / 2164 / 2688 | 10361,4 / 12466 / 15520 |
-| `mocha-v1-sceneflow` | kernels | 135,4 / 495 / 694 | 317,0 / 1055 / 1338 | 718,5 / 2092 / 2484 | 4396,8 / 11664 / 14958 |
-| `mocha-v2-sceneflow` | portable | 227,0 / 500 / 662 | 613,9 / 1078 / 1438 | 1451,9 / 2164 / 2688 | 10135,5 / 12464 / 15164 |
-| `mocha-v2-sceneflow` | kernels | 133,6 / 494 / 654 | 312,9 / 1054 / 1456 | 709,3 / 2091 / 2482 | 4316,6 / 11664 / 14404 |
+| `mocha-v1-sceneflow` | portable | 231.1 / 500 / 662 | 628.3 / 1078 / 1438 | 1484.8 / 2164 / 2688 | 10361.4 (n=3) / 12466 / 15520 |
+| `mocha-v1-sceneflow` | kernels | 135.4 / 495 / 694 | 317.0 / 1055 / 1338 | 718.5 / 2092 / 2484 | 4396.8 (n=3) / 11664 / 14958 |
+| `mocha-v2-sceneflow` | portable | 227.0 / 500 / 662 | 613.9 / 1078 / 1438 | 1451.9 / 2164 / 2688 | 10135.5 (n=3) / 12464 / 15164 |
+| `mocha-v2-sceneflow` | kernels | 133.6 / 494 / 654 | 312.9 / 1054 / 1456 | 709.3 / 2091 / 2482 | 4316.6 (n=3) / 11664 / 14404 |
+
+### Comparativa con `torch.compile` y TensorRT (994x1482)
+
+| Variante | Portable | Compile | TensorRT fp16 | Kernels | Preparación compile | ONNX + engine |
+|---|---|---|---|---|---|---|
+| `mocha-v1-sceneflow` | 1057 ms | 735 ms | 447 ms | 382 ms | 154 s | 371 s |
+| `mocha-v2-sceneflow` | 1034 ms | 713 ms | 437 ms | 378 ms | 148 s | 361 s |
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~1,6 GiB pico para 994x1482 en el backend `kernels`; ~12,2 GiB pico para 12 MP (3000x4000); ~500 MiB para 480x640.
-- GPU recomendadas: RTX 5060 Ti 16 GB (hardware de referencia de los benchmarks, sm_120); cualquier GPU NVIDIA con al menos 16 GB para imágenes de alta resolución; GPUs con 8 GB suficientes para resoluciones medias (hasta ~1080x1920).
-- Cabe en GPU de consumo: sí, en RTX 5060 Ti 16 GB y tarjetas similares; para 12 MP se requiere al menos 16 GB.
-- Opciones de despliegue: paquete `fastforks` (backends `portable` y `kernels`), exportación a ONNX y TensorRT, `torch.compile`.
-- Latencia y throughput: 135 ms para 480x640, 718 ms para 1080x1920 y 4,4 s para 12 MP con el backend `kernels`; el backend `kernels` es entre 2,3x y 3,2x más rápido que el código original.
-- Tiempo de carga: 0,45-0,48 s con `kernels`; primera llamada: 0,45 s con `kernels`.
-- Compilación: `torch.compile` tarda ~150 s en frío; ONNX + TensorRT ~360-370 s.
+- VRAM estimada (memoria pico asignada): ~500 MiB a 480x640, ~1,1 GiB a 720x1280, ~2,2 GiB a 1080x1920 y ~12,5 GiB a 12 MP (3000x4000), en modo `portable` o `kernels`.
+- GPU recomendadas: cualquier GPU NVIDIA con soporte CUDA y fp16. Las pruebas oficiales se realizaron en una RTX 5060 Ti de 16 GB (sm_120). Para 12 MP conviene una GPU de 16 GB o superior (por ejemplo, RTX 4090, RTX 5080/5090, A100, H100). Para 1080x1920 basta una GPU de 8 GB en adelante; para resoluciones menores, una GPU consumer de 6-8 GB es suficiente.
+- Cabe en GPU consumer: sí, sin problemas hasta 1080x1920 en GPUs de 8 GB; para 12 MP se recomienda 16 GB.
+- Opciones de despliegue: PyTorch con backend `portable`, backend `kernels` de fastforks, `torch.compile`, exportación ONNX + TensorRT. No se indica soporte para llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- Latencia y throughput: 135 ms a 480x640 y 382 ms a 994x1482 con el backend `kernels` en RTX 5060 Ti 16 GB; el código original fp32 tarda 2148 ms en 994x1482. No se proporcionan cifras de throughput (imágenes por segundo) explícitas, pero pueden derivarse de la inversa de los tiempos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto/entrada | Precisión ETH3D (bad > 1 px) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| MoCha-Stereo V1 (este repo) | no disponible | cualquier H x W >= 32 | 4,35% | MIT (código) / pesos sin licencia explícita | Pesos en GitHub de los autores |
-| MoCha-Stereo V2 (este repo) | no disponible | cualquier H x W >= 32 | 3,82% | MIT (código) / pesos sin licencia explícita | Pesos en GitHub de los autores |
-| IGEV-Stereo | no disponible | no disponible | no disponible | no disponible | no disponible |
-| CREStereo | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Tipo | Parámetros | Contexto / resolución | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|---|
+| MoCha-Stereo (este) | Stereo matching denso (CNN + Mogrifier LSTM) | no disponible | Cualquier H x W >= 32, hasta 12 MP probado | Código MIT, pesos no declarados | PyTorch, fastforks | 32 iteraciones, volúmenes motif + IGEV |
+| IGEV-Stereo | Stereo matching denso | no disponible | no disponible | MIT (según código original) | Repositorios públicos (referencia arquitectónica) | Base del volumen geométrico |
+| RAFT-Stereo | Stereo matching denso (recurrente) | no disponible | no disponible | BSD-3 (según código habitual) | Repositorios públicos (princeton-vl) | Baseline común en benchmarks estéreo |
+| Selective-Stereo | Stereo matching denso | no disponible | no disponible | MIT (según código habitual) | Repositorios públicos | Competidor reciente en Middlebury/ETH3D |
 
-No se dispone de datos comparativos de otros modelos de stereo matching en la información proporcionada; la comparativa se limita a las dos variantes documentadas.
+Los datos de los modelos comparables no están en la información proporcionada; se incluyen solo como referencia cualitativa y no se deben tomar como cifras verificadas.
 
 ## Limitaciones y advertencias
 
-- Requiere pares de imágenes estéreo rectificadas; no funciona con imágenes no rectificadas ni con una sola imagen.
-- La variante `mocha-v2-sceneflow` es una reconstrucción no oficial: los autores no publicaron código de la V2, por lo que su fidelidad respecto al modelo original no está garantizada.
-- Los pesos no se alojan en Hugging Face: deben descargarse de los releases de GitHub de los autores y verificarse con SHA-256; si los enlaces cambian, el modelo deja de ser reproducible.
-- La licencia de los pesos no está declarada explícitamente por los autores; la model card asume MIT a partir del código, pero conviene verificar antes de un uso comercial.
-- Riesgo de alucinación no aplica (modelo de visión), pero sí existe riesgo de disparidades erróneas en regiones oclusivas, texturas repetitivas o superficies sin textura.
-- El rendimiento en fp16 es prácticamente idéntico a fp32, pero no se documentan cuantizaciones enteras (INT8/INT4) que podrían reducir aún más los requisitos de memoria.
-- La memoria pico para 12 MP (~12,2 GiB) limita el despliegue en GPUs de menos de 16 GB.
-- No se documentan sesgos demográficos ni de otro tipo, pero al ser un modelo entrenado en datos sintéticos (SceneFlow) puede generalizar peor en escenas reales fuera de distribución.
-- El backend `kernels` está optimizado para sm_120 (RTX 5060 Ti); en otras arquitecturas puede no ofrecer las mismas aceleraciones.
+- La licencia de los pesos no está declarada explícitamente por los autores. La model card indica "MIT asumido del código" y "ver model card"; verificar antes de un uso comercial.
+- `mocha-v2-sceneflow` es una reconstrucción no oficial; los autores publicaron el checkpoint pero no el código de la V2, lo que puede afectar a la reproducibilidad.
+- El modelo asume pares de imágenes rectificadas y calibradas; sin rectificación correcta, la disparidad no será fiable.
+- Requiere imágenes con H y W múltiplos de 32 (o padding); resoluciones muy grandes elevan el consumo de memoria (hasta ~12,5 GiB para 12 MP).
+- No es un modelo generativo ni lingüístico: no tiene capacidades de texto, agentes ni tool calling; no se le pueden atribuir esas funciones.
+- Las métricas de precisión de la variante `mocha-v2-sceneflow` en Middlebury y ETH3D solo están disponibles parcialmente (ETH3D sí; no se muestran filas para Middlebury en la información aportada).
+- Tiempos medidos en una RTX 5060 Ti 16 GB (sm_120); en otras GPUs el rendimiento relativo puede variar.
+- El repositorio no aloja los pesos; depende de la disponibilidad de los enlaces de releases originales y de la verificación SHA-256.
+- Riesgo de artefactos en zonas de oclusión, texturas repetitivas o cambios de iluminación entre vistas, como es habitual en stereo matching denso.
 
 ## Enlaces
 
-- Model card en Hugging Face: https://huggingface.co/fastforks/mocha-stereo
+- Hugging Face: https://huggingface.co/fastforks/mocha-stereo
 - Repositorio fastforks: https://github.com/kleinicke/fastforks
-- Kernels para el backend `kernels`: https://huggingface.co/fastforks/kernels
-- Código original de MoCha-Stereo: https://github.com/ZYangChen/MoCha-Stereo
-- Pesos V1: https://github.com/ZYangChen/MoCha-Stereo/releases/download/MoCha-Stereo-V1/mocha-stereo.pth
-- Pesos V2: https://github.com/ZYangChen/MoCha-Stereo/releases/download/MoCha-V2/mocha-V2.pth
+- Kernels del backend: https://huggingface.co/fastforks/kernel-libs
+- Código original MoCha-Stereo: https://github.com/ZYangChen/MoCha-Stereo (commit `78c5889c467f`)
 - Evidencia de licencia: https://github.com/ZYangChen/MoCha-Stereo/blob/78c5889c467fe31414c9425f1280afc0a8f6c1a0/README.md#L69
+- Checkpoint V1: https://github.com/ZYangChen/MoCha-Stereo/releases/download/MoCha-Stereo-V1/mocha-stereo.pth
+- Checkpoint V2: https://github.com/ZYangChen/MoCha-Stereo/releases/download/MoCha-V2/mocha-V2.pth
 - Documentación de benchmarks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
-- Fichero card.toml con hashes completos: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/stereo/models/mocha_stereo/card.toml
+- `card.toml` con hashes completos: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/stereo/models/mocha_stereo/card.toml

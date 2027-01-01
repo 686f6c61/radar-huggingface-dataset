@@ -5,7 +5,7 @@
   "author": "dimitarpg13",
   "url": "https://huggingface.co/dimitarpg13/semsimula-ladder-owt-d384-l2-attention-potential",
   "created_at": "2026-09-28T02:36:15.000Z",
-  "updated_at": "2026-12-29T05:20:27.000Z",
+  "updated_at": "2027-01-01T04:49:09.000Z",
   "license": "cc-by-4.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -68,11 +68,5 @@
       "value": 80.9
     }
   ],
-  "sources": [
-    {
-      "title": "ARNAQUE TRANSAVIA - Avion - Forum Que Choisir",
-      "url": "https://forum.quechoisir.org/arnaque-transavia-t191901.html",
-      "snippet": "Sep 1, 2015 · Attention, transavia pratique le sur booking. Vous réservez sans savoir que vous êtes un excédent et si à votre arriver …Read more"
-    }
-  ]
+  "sources": []
 }

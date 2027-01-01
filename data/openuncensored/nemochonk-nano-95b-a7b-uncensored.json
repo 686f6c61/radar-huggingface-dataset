@@ -5,10 +5,10 @@
   "author": "OpenUncensored",
   "url": "https://huggingface.co/OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored",
   "created_at": "2026-12-17T17:52:11.000Z",
-  "updated_at": "2026-12-28T17:52:43.000Z",
+  "updated_at": "2026-12-31T20:06:03.000Z",
   "license": "mistral-5-ecosystem-open-weight-license",
   "license_family": "oss",
-  "pipeline_tag": "image-text-to-text",
+  "pipeline_tag": "text-generation",
   "library": null,
   "languages": [
     "en",
@@ -32,7 +32,7 @@
     "mistral-5-nano",
     "moe",
     "vLLM",
-    "image-text-to-text",
+    "text-generation",
     "en",
     "fr",
     "de",
@@ -52,7 +52,7 @@
   ],
   "likes": 300,
   "downloads_30d": 5341,
-  "trending_score": 14,
+  "trending_score": 13.299999999999999,
   "parameters": null,
   "parameters_human": null,
   "storage_bytes": 183277636222,
@@ -69,31 +69,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "OpenUncensored: Uncensored AI models on one API",
-      "url": "https://openuncensored.com/",
-      "snippet": "Desktop app A coding agent on every uncensored model. OpenUncensored for Mac and Windows is chat and an agent in one …"
-    },
-    {
-      "title": "Uncensored model providers · OpenUncensored",
-      "url": "https://openuncensored.com/providers",
-      "snippet": "CSAM is prohibited on every provider, every model and every route through OpenUncensored. It is not a category we measure, and …"
-    },
-    {
-      "title": "OpenUncensored: Uncensored AI models on one API",
-      "url": "https://openuncensored.work/",
-      "snippet": "OpenUncensored The open router for uncensored models. Every model scored on what it refuses, what it breaks and how fast it runs."
-    },
-    {
-      "title": "OpenUncensored (OpenUncensored) - Hugging Face",
-      "url": "https://huggingface.co/OpenUncensored",
-      "snippet": "OpenUncensored/Ergo-Uncensored ... OpenUncensored/Ling-3.2-flash-Uncensored ... OpenUncensored/DeepSeek-V4.1-Flash …"
-    },
-    {
-      "title": "OpenUncensored/Qwen4-35B-A3B-Uncensored · Hugging Face",
-      "url": "https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored",
-      "snippet": "Dec 4, 2026 · Image-Text-to-Text model with 57B parameters. Download, explore files and run it on Hugging Face."
-    }
-  ]
+  "sources": []
 }

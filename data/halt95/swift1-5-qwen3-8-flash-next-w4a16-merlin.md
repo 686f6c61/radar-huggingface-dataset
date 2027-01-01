@@ -2,105 +2,104 @@
 
 ## Resumen
 
-Swift1.5-Qwen3.8-Flash-Next-W4A16-Merlin es una cuantizacion INT4 del modelo UkisAI Swift 1.5, un post-entrenamiento orientado a eficiencia de razonamiento sobre Qwen3.8-Flash-Next. Se trata de un modelo de mezcla de expertos (MoE) de 125 000 millones de parametros totales con aproximadamente 6000 millones de parametros activos por token, e incluye torre de vision. El checkpoint lo publica el usuario halt95 y esta empaquetado especificamente para el motor de inferencia Merlin 3.0.2.5, con pesos en formato compressed-tensors y safetensors.
+Swift1.5-Qwen3.8-Flash-Next-W4A16-Merlin es una cuantizacion W4A16 del modelo Swift 1.5 (ukisai/Swift1.5-Qwen3.8-Flash-Next), un post-entrenamiento de Qwen3.8-Flash-Next, un modelo de mezcla de expertos (MoE) de 125.000 millones de parametros con 6.000 millones activos por token y capacidad de vision. Lo publica el usuario halt95 y esta pensado para servir el modelo completo, con su ventana de 262.144 tokens, en cuatro GPU de 24 GB mediante el motor de inferencia Merlin 3.0.3.4. El checkpoint ocupa aproximadamente 115 GiB, con los expertos enrutados cuantizados a INT4 con granularidad de grupo 128 (generados con Intel AutoRound).
 
-La relevancia de esta ficha esta en su propuesta de despliegue: mantener el contexto completo de 262 144 tokens en cuatro GPU de consumo de 24 GB (RTX 3090), algo que el modelo en BF16 no permite. Lo consigue mediante cuantizacion W4A16 de los expertos enrutados con Intel AutoRound, INT8 en las proyecciones de las capas Gated DeltaNet y una tabla de embeddings N-gram de 51 000 millones de parametros en FP8 alojada en RAM del host.
-
-El modelo esta pensado para inferencia con vLLM o con el motor propietario Merlin, con decodificacion especulativa mediante capa MTP y cache KV en FP8. La licencia es Swift Open License 1.0 combinada con Qwen Community License 1.0, y el unico idioma declarado es el ingles.
+La relevancia del lanzamiento esta en el objetivo de despliegue: un MoE de 125.000 millones de parametros con vision y contexto largo de 262K funcionando en hardware Ampere de consumo/prosumer (RTX 3090, sm86), con decodificacion especulativa MTP, cache KV en FP8 y una tabla de embeddings N-gram de 51.000 millones de parametros en FP8 que reside en RAM del host. El repositorio de Hugging Face tiene un tamano de 123,8 GB y se distribuye en formato safetensors con tensores comprimidos (compressed-tensors), orientado a vLLM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE hibrida con capas Gated DeltaNet y capas de atencion completa (QSA); incluye torre de vision y capa MTP para decodificacion especulativa |
-| Parametros totales | 123 958 298 771 (aprox. 124 000 millones) |
-| Parametros activos | Aprox. 6000 millones por token (6B) |
-| Longitud de contexto | 262 144 tokens |
-| Tipos de cuantizacion | W4A16 (expertos enrutados INT4 g128 con AutoRound), INT8 por canal en proyecciones QKV/Z y salida de 36 de 48 capas Gated DeltaNet, FP8 en tabla N-gram, BF16 en capas de atencion completa, expertos compartidos, routers, embeddings, lm_head, normas, torre de vision y capas MTP restantes; cache KV en FP8 |
+| Arquitectura | MoE (mixture-of-experts) con atencion hibrida: capas Gated DeltaNet y capas de atencion completa QSA; torre de vision; capa MTP |
+| Parametros totales | 125.000 millones (aproximadamente) |
+| Parametros activos | 6.000 millones por token |
+| Longitud de contexto | 262.144 tokens (262K) |
+| Tipos de cuantizacion | W4A16: INT4 g128 en expertos enrutados (512 por capa, 123B parametros), INT8 por canal en proyecciones QKV/Z y salida de Gated DeltaNet, FP8 para la tabla de embeddings N-gram, FP8 para cache KV; BF16 en el resto |
 | Idiomas soportados | Ingles (en) |
-| Licencia | Swift Open License 1.0 y Qwen Community License 1.0 |
-| Formato de pesos | safetensors con compressed-tensors; repositorio de 123,8 GB |
+| Licencia | swift-open-license-1.0 (Swift Open License 1.0 y Qwen Community License 1.0) |
+| Formato de pesos | safetensors (compressed-tensors), libreria vllm |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura combina mezcla de expertos con 512 expertos enrutados por capa (123 000 millones de parametros en total) y un diseno hibrido de capas: 36 de 48 capas usan Gated DeltaNet (atencion lineal con estado recurrente) y el resto son capas de atencion completa QSA. Esta mezcla reduce el coste de atencion en contextos largos, lo que explica que el modelo pueda sostener 262 144 tokens con cache KV en FP8 sobre 96 GiB de VRAM. Incorpora ademas una torre de vision para entrada image-text-to-text y una capa MTP (multi-token prediction) que actua como cabecera borrador para decodificacion especulativa.
+El modelo es un MoE de 125.000 millones de parametros con 6.000 millones activos, con 512 expertos enrutados por capa (123B parametros en total en los expertos) y una arquitectura hibrida que combina capas Gated DeltaNet (36 de las 48 capas) con capas de atencion completa QSA. Incluye una torre de vision para entrada image-text-to-text, una capa MTP para decodificacion especulativa y una tabla de embeddings N-gram de 51.000 millones de parametros que el motor Merlin mantiene en RAM del host durante el servicio.
 
-El checkpoint es una cuantizacion, no un entrenamiento nuevo: parte de UkisAI Swift 1.5, que a su vez es un post-entrenamiento de Qwen3.8-Flash-Next orientado a eficiencia de razonamiento. La model card no detalla el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La innovacion tecnica destacable es el esquema de cuantizacion mixta: expertos en INT4 con AutoRound, proyecciones lineales en INT8 y una tabla de embeddings N-gram de 51 000 millones de parametros en FP8 que se mantiene en RAM del host en lugar de VRAM, lo que libera memoria para el contexto.
+El checkpoint es una cuantizacion W4A16 del post-entrenamiento Swift 1.5 de UkisAI sobre Qwen3.8-Flash-Next, descrito como post-entrenamiento de razonamiento eficiente. Los expertos enrutados, incluida la capa MTP, estan cuantizados a INT4 con AutoRound de Intel; las proyecciones de Gated DeltaNet (36 capas) a INT8 por canal; la tabla N-gram a FP8; y las capas de atencion completa, expertos compartidos, routers, embeddings, lm_head (tambien la cabeza de borrador), normas, torre de vision y el resto de capas MTP permanecen en BF16. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-paso, con modo de pensamiento (etiquetas think) y niveles de esfuerzo configurables; los benchmarks publicados usan esfuerzo medio.
-- Comprension de imagenes y texto combinados (pipeline image-text-to-text), con torre de vision integrada.
-- Generacion de codigo y matematicas, heredada del modelo base Qwen3.8-Flash-Next.
-- Decodificacion especulativa nativa mediante capa MTP, que acelera la generacion sin modelo borrador externo.
-- Conversacion multi-turno con contexto muy largo (262K tokens), adecuada para documentos extensos o sesiones prolongadas.
-- Soporte de tool calling y function calling a traves del servidor compatible con OpenAI que expone el motor Merlin; la model card no detalla el esquema exacto de herramientas.
-- Capacidades multilingues limitadas al ingles segun los metadatos del modelo.
-- Despliegue optimizado para GPUs Ampere (sm86), en particular RTX 3090.
+- Generacion de texto, razonamiento y conversacion multi-turno; el modelo sigue el formato conversacional.
+- Entrada image-text-to-text: procesa imagenes combinadas con texto (torre de vision).
+- Contexto largo de hasta 262.144 tokens, con cache KV en FP8.
+- Modo de razonamiento (thinking) con nivel de esfuerzo configurable ("medium effort" en la configuracion de benchmark).
+- Decodificacion especulativa mediante capa MTP.
+- Soporte de function calling / tool calling y patrones de agente: no disponible explicitamente en la model card.
+- Capacidades multilingues: unicamente ingles declarado en language.
+- Atencion con Gated DeltaNet hibrida: procesamiento de secuencias largas con menor coste que una atencion densa completa.
 
 ## Casos de uso
 
-- Analisis de repositorios completos: con 262K tokens de contexto, el modelo puede ingerir varios ficheros de codigo y documentacion en una sola sesion para tareas de revision, refactorizacion o explicacion de arquitectura, sin trocear el material.
-- Asistentes de documentacion tecnica con imagenes: al aceptar image-text-to-text, puede procesar diagramas de arquitectura, capturas de pantalla de errores o esquemas junto al texto y generar explicaciones o pasos de resolucion.
-- Atencion al cliente con historial largo: sesiones de hasta 262K tokens permiten mantener conversaciones multi-turno muy extensas con contexto de productos, tickets previos y politicas sin perder informacion; el motor soporta ocho peticiones concurrentes de 16K con 688 tok/s agregados en 4x RTX 3090.
-- Procesamiento por lotes de documentos largos en ingles: informes, contratos o articulos cientificos que superan la ventana de modelos de 32K o 128K; el prefill de 6 964 tok/s con prompts de 100K hace viable el procesamiento en serie.
-- Prototipado de agentes con razonamiento: el modo de pensamiento con esfuerzo configurable y la capa MTP permiten construir agentes que planifican varios pasos y ejecutan herramientas, con latencia de decodificacion de unos 180 tok/s en una sola secuencia.
-- Despliegue en laboratorios con hardware de consumo: investigadores con cuatro RTX 3090 pueden servir el modelo completo con contexto maximo, algo imposible con el modelo en BF16, lo que facilita experimentacion academica sin acceso a A100/H100.
-- Evaluacion comparativa de cuantizaciones: el checkpoint sirve como referencia para medir la perdida de calidad de W4A16 con AutoRound frente al modelo base en tareas de razonamiento y vision.
+- Analisis de documentos extensos: con 262K tokens de contexto, el modelo puede ingerir manuales tecnicos o contratos completos (decenas de miles de tokens) y responder preguntas con citas sobre el contenido, sin fragmentacion previa.
+- Asistentes con vision para soporte tecnico: anotacion de capturas de pantalla, facturas o diagramas en un flujo image-text-to-text, integrable en agentes que alternan lectura de imagenes y respuesta textual.
+- Razonamiento sobre bases de codigo: el contexto largo permite cargar multiples ficheros de un repositorio y mantener conversaciones de depuracion multi-turno; el modo thinking sirve para tareas de planificacion.
+- Servicio de inferencia en clúster de consumo: despliegue en 4x RTX 3090 con Merlin para equipos que no tienen acceso a A100/H100, con 690 tok/s agregados en 8 peticiones concurrentes segun la bench card.
+- Pipelines de generacion aumentada (RAG): cache KV de 980.346 tokens en 4x RTX 3090 permite servir tres sesiones simultaneas con prompts de hasta 100K tokens a 8.582 tok/s de prefill.
+- Agentes multi-paso: la combinacion de modo thinking, MTP y contexto largo es adecuada para bucles de planificacion-ejecucion en tareas de automatizacion de software.
+- Evaluacion de modelos cuantizados: el checkpoint sirve como referencia para comparar precision INT4/INT8/FP8 frente a BF16 en un MoE de 125B con vision.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La model card solo incluye metricas de rendimiento de inferencia:
+Datos publicados en la model card (motor Merlin 3.0.3.4, thinking activado, esfuerzo medio):
 
-| Metrica | 4x RTX 3090 (24 GB) |
+| Metricas | 4x RTX 3090 |
 |---|---|
-| Decodificacion, una secuencia (4K / 262K) | 180 / 182 tok/s |
-| Decodificacion agregada, 8 peticiones concurrentes | 688 tok/s |
-| Prefill con prompt de 100K | 6 964 tok/s |
+| Decodificacion, un flujo (4K / 262K) | 195 / 178 tok/s |
+| Decodificacion, 8 peticiones concurrentes (16K cada una) | 690 tok/s |
+| Prefill (prompt de 100K) | 8.582 tok/s |
 | Contexto maximo | 262K |
 
-Las cifras corresponden a modo de pensamiento activado con esfuerzo medio. La medicion de 8 peticiones concurrentes suma la decodificacion de ocho conversaciones de 16K tokens.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: el checkpoint ocupa aproximadamente 115 GiB en total, pero la tabla N-gram de 51 000 millones de parametros en FP8 reside en RAM del host, por lo que la VRAM necesaria para servir el modelo es notablemente menor. La configuracion validada es 4x RTX 3090 de 24 GB (96 GiB de VRAM) con contexto de 262K y tres sesiones simultaneas.
-- RAM del host: 96 GiB, requeridos para mantener la tabla N-gram fuera de la GPU.
-- Disco: unos 115 GiB para los pesos, mas el motor y las cache.
-- GPU recomendadas: 4x RTX 3090 (probado); 4x RTX 4090 (en pruebas). El modelo esta optimizado para Ampere (sm86). No hay datos publicados para A100, H100 u otras GPU de datacenter.
-- GPU de consumo: si, cuatro RTX 3090 o 4090 de 24 GB. No cabe en una sola GPU de consumo.
-- Opciones de despliegue: motor Merlin 3.0.2.5 (recomendado, con script de instalacion que levanta un servidor compatible con OpenAI en 127.0.0.1:8000); la libreria declarada es vLLM. No se mencionan llama.cpp, Ollama ni TGI, y el formato compressed-tensors apunta a vLLM o Merlin, no a llama.cpp.
-- Latencia y throughput: 180 tok/s en una secuencia, 688 tok/s con ocho concurrentes y 6 964 tok/s de prefill con 100K, segun la bench card del 2026-11-12.
+- VRAM: el checkpoint ocupa aproximadamente 115 GiB en total, distribuido en 4 GPU de 24 GB (96 GB de VRAM agregada). La tabla de embeddings N-gram (51B parametros, FP8) reside en RAM del host.
+- GPU recomendadas por el autor: 4x RTX 3090 (24 GB, Ampere/sm86), probado; 4x RTX 4090 (24 GB), no probado en la version 3.0.3.4.
+- RAM del host: 96 GiB minimos; disco: aproximadamente 115 GiB mas el motor y caches.
+- No cabe en una sola GPU de consumo; requiere el cluster de cuatro GPU indicado.
+- Despliegue: motor Merlin 3.0.3.4 (script setup.sh --model swift1.5, servidor compatible con OpenAI en 127.0.0.1:8000). El repositorio se etiqueta como libreria vllm; no se documentan rutas de despliegue con llama.cpp u Ollama.
+- Latencia y throughput: 195 tok/s en decodificacion de un solo flujo a 4K y 178 tok/s a 262K; 690 tok/s agregados con 8 peticiones concurrentes; 8.582 tok/s de prefill en prompt de 100K.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Vision | Licencia | Despliegue observado |
 |---|---|---|---|---|---|
-| Swift1.5-Qwen3.8-Flash-Next-W4A16-Merlin | 124B | 6B | 262K | Swift Open 1.0 + Qwen Community 1.0 | Hugging Face, requiere Merlin o vLLM |
-| ukisai/Swift1.5-Qwen3.8-Flash-Next (base) | 125B | 6B | 262K | Swift Open 1.0 + Qwen Community 1.0 | Hugging Face, pesos sin cuantizar |
-| halt95/Qwen3.8-Flash-Next-W4A16-Merlin (base) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
-| Qwen3.8-Flash-Next (original) | 125B | 6B | 262K | Qwen Community License 1.0 | Hugging Face |
+| Swift1.5-Qwen3.8-Flash-Next-W4A16-Merlin | 125B totales / 6B activos | 262K | Si | Swift Open 1.0 + Qwen Community 1.0 | Merlin; 4x RTX 3090, ~115 GiB |
+| ukisai/Swift1.5-Qwen3.8-Flash-Next (base) | 125B / 6B activos (según el modelo) | no disponible | Si | no disponible | no disponible |
+| halt95/Qwen3.8-Flash-Next-W4A16-Merlin (base de merge) | Qwen3.8-Flash-Next: 125B / 6B activos | no disponible | Si | no disponible | Merlin, segun tags del repo |
+| Intel/Qwen3.8-Flash-Next-W4A16-AutoRound (referencia de cuantizacion) | 125B / 6B activos (modelo base) | no disponible | Si | no disponible | no disponible |
+| RadixArk/Qwen3.8-Flash-Next-NVFP4 (referencia FP8/FP4) | 125B / 6B activos (modelo base) | no disponible | Si | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada; la unica diferencia documentada es el esquema de cuantizacion y el motor de inferencia soportado.
+Las alternativas listadas son los modelos base y las referencias de cuantizacion enlazadas en la model card; no hay datos de benchmarks comparativos disponibles.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles de forma declarada; el rendimiento en castellano u otros idiomas no esta garantizado ni documentado.
-- Riesgo de alucinacion inherente a los modelos generativos, agravado por la cuantizacion INT4 de los expertos, que puede introducir degradacion de calidad respecto al modelo base en BF16; no se han publicado evaluaciones que cuantifiquen esa perdida.
-- La licencia es una combinacion de Swift Open License 1.0 y Qwen Community License 1.0; es necesario revisar ambas antes de cualquier uso comercial, ya que la Qwen Community License impone condiciones adicionales.
-- Dependencia fuerte del motor Merlin 3.0.2.5: el checkpoint esta empaquetado para esa version concreta y no se garantiza su funcionamiento en otras versiones o en vLLM generico sin adaptaciones.
-- Requiere 96 GiB de RAM de host ademas de las cuatro GPU; un host con menos memoria no podra cargar la tabla N-gram.
-- El contexto de 262K con tres sesiones simultaneas solo esta validado en 4x RTX 3090; en 4x RTX 4090 las pruebas estan en curso.
-- El modelo base es un post-entrenamiento de terceros (UkisAI) sobre Qwen3.8-Flash-Next; la model card no documenta el dataset de post-entrenamiento ni posibles sesgos heredados.
-- El repositorio tiene pocas descargas (247) y likes (5), lo que sugiere una validacion comunitaria limitada.
+- Solo se declara ingles; no hay evidencia de soporte multilingue en este checkpoint.
+- El modelo es una cuantizacion W4A16 (INT4 en expertos): la model card no publica la perdida de precision frente al modelo BF16.
+- El despliegue depende del motor Merlin 3.0.3.4 y de un recipe especifico; no es un camino estandar vLLM pese a la etiqueta de libreria.
+- Requiere 96 GiB de RAM del host y 4 GPU de 24 GB; el 4x RTX 4090 esta sin probar.
+- Licencia compuesta Swift Open License 1.0 y Qwen Community License 1.0: revisar restricciones comerciales antes de usar en produccion.
+- Modelo derivado por cuantizacion y merge: hereda los sesgos y riesgos de alucinacion del post-entrenamiento Swift 1.5 sobre Qwen3.8-Flash-Next, no documentados en la model card.
+- Cifras de decodificacion a 262K de versiones anteriores se leyeron demasiado alto por aproximadamente un 14 % segun la propia model card; usar solo las cifras de la bench card de 2026-12-30.
+- Descargas bajas a la fecha de actualizacion (122 descargas, 5 likes): ecosistema de validacion limitado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/halt95/Swift1.5-Qwen3.8-Flash-Next-W4A16-Merlin
-- Modelo base (UkisAI Swift 1.5): https://huggingface.co/ukisai/Swift1.5-Qwen3.8-Flash-Next
-- Modelo base de la cuantizacion (Qwen3.8-Flash-Next W4A16 Merlin): https://huggingface.co/halt95/Qwen3.8-Flash-Next-W4A16-Merlin
-- Motor Merlin: https://github.com/halt95/merlin-engine
-- Bench card: https://github.com/halt95/merlin-engine/blob/merlin-v3.0.2.5/models/swift1.5/benchmarks/2026-11-12/BENCH-CARD.md
-- Changelog de Merlin: https://github.com/halt95/merlin-engine/blob/merlin-v3.0.2.5/docs/CHANGELOG.md
-- Matriz de hardware: https://github.com/halt95/merlin-engine/blob/merlin-v3.0.2.5/docs/merlin/hardware-matrix.md
-- Cuantizacion AutoRound de referencia: https://huggingface.co/Intel/Qwen3.8-Flash-Next-W4A16-AutoRound
-- Cuantizacion NVFP4 de referencia: https://huggingface.co/RadixArk/Qwen3.8-Flash-Next-NVFP4
+- Modelo base Swift 1.5: https://huggingface.co/ukisai/Swift1.5-Qwen3.8-Flash-Next
+- Modelo base de merge: https://huggingface.co/halt95/Qwen3.8-Flash-Next-W4A16-Merlin
+- Intel AutoRound W4A16: https://huggingface.co/Intel/Qwen3.8-Flash-Next-W4A16-AutoRound
+- RadixArk NVFP4: https://huggingface.co/RadixArk/Qwen3.8-Flash-Next-NVFP4
+- Merlin engine: https://github.com/halt95/merlin-engine
+- Bench card: https://github.com/halt95/merlin-engine/blob/merlin-v3.0.3.4/benchmarks/2026-12-30/Swift1.5-BENCH-CARD.md
+- Changelog: https://github.com/halt95/merlin-engine/blob/merlin-v3.0.3.4/docs/CHANGELOG.md
+- Matriz de hardware: https://github.com/halt95/merlin-engine/blob/merlin-v3.0.3.4/docs/merlin/hardware-matrix.md
+- Licencia: https://huggingface.co/halt95/Swift1.5-Qwen3.8-Flash-Next-W4A16-Merlin/blob/main/LICENSE

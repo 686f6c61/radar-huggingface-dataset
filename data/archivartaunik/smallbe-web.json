@@ -9,19 +9,19 @@
   "license": "mixed-see-readme",
   "license_family": "unknown",
   "pipeline_tag": "text-to-speech",
-  "library": null,
+  "library": "tinyasr",
   "languages": [
     "be",
     "ru",
     "en"
   ],
   "tags": [
+    "tinyasr",
     "text-to-speech",
     "automatic-speech-recognition",
     "belarusian",
     "webassembly",
     "onnx",
-    "tinyasr",
     "be",
     "ru",
     "en",

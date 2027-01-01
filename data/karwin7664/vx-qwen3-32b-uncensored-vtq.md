@@ -2,103 +2,96 @@
 
 ## Resumen
 
-VX-Qwen3-32B-Uncensored-VTQ es una conversión cuantizada en formato GGUF del modelo roslein/Qwen3-32B-abliterated, una versión sin censura (abliterated) de Qwen3-32B de arquitectura densa. Lo publica el usuario karwin7664 bajo el ecosistema VoltaXceed-Dense (librería `voltaxceed-dense`), orientado a la ejecución nativa de modelos densos en GPUs NVIDIA Volta (V100, Titan V) y arquitecturas compatibles mediante el motor CUDAXceed.
+VX-Qwen3-32B-Uncensored-VTQ es un paquete de pesos GGUF cuantizados con el formato propietario VTQ (voltaxceed-dense, "vxd"), derivado directamente de roslein/Qwen3-32B-abliterated, una version "abliterated" (sin los mecanismos de rechazo habituales) del modelo denso Qwen3-32B de 32 000 millones de parametros. Lo publica el usuario karwin7664 y esta pensado para ejecutarse mediante los motores CUDAXceed/VoltaXceed-Dense, una familia de forks de inferencia orientados a GPUs NVIDIA desde Volta (sm_70) hasta Blackwell (sm_121a).
 
-El modelo se distribuye en dos niveles de cuantización propietaria VTQ (vector/lattice quantizer, sin calibración), T3 y T4, e incluye dos borradores para decodificación especulativa: un DFlash de 5 capas con bloque 16 derivado de AICP-Labs/qwen3-32b-dflash-en-zh y un companion autorregresivo Qwen3-0.6B. Es relevante porque permite ejecutar un modelo de 32B en una única V100 de 16 GB con la variante T3 (12,46 GiB) y decodificación especulativa, algo habitualmente inviable en GPUs de memoria limitada (la variante T4 ocupa 15,74 GiB).
+El paquete se distribuye como tres artefactos GGUF principales: una cuantizacion mixta VTQ_T3 (12,46 GiB) orientada a V100 de 16 GB, una VTQ_T4 uniforme a ~4,13 bits por peso (15,74 GiB) y un drafter DFlash de 5 capas y bloque 16 (1,23 GiB) para decodificacion especulativa. El repositorio ocupa 31,9 GB en total e incluye checksums SHA256.
 
-La ficha se basa en los metadatos de Hugging Face y en la model card; los datos no publicados se indican como no disponibles.
+Su relevancia radica en que combina tres factores poco habituales: cuantizacion de muy baja precision calibrada sin datos de calibracion, decodificacion especulativa empaquetada junto al modelo y una version sin censura del backbone Qwen3-32B, todo con licencia Apache 2.0. Con 3 696 descargas y 0 likes en el momento de la consulta, es un artefacto de nicho pero activo, actualizado por ultima vez el 30 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen3-32B); cuantización VTQ, decodificación especulativa DFlash/companion |
-| Parametros totales | No disponible de forma verificada (el nombre indica Qwen3-32B); alcance de recuento sin verificar |
+| Arquitectura | Transformer denso (Qwen3-32B) cuantizado en formato VTQ sobre GGUF; libreria `voltaxceed-dense` |
+| Parametros totales | 32B segun el nombre del modelo base; recuento no verificado (el autor advierte de no inferir tamano de pesos a partir de el) |
 | Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | VTQ_T3 (FFN T3 + Attention T3P5 + Head T4, fichero 12,46 GiB); VTQ_T4 uniforme (~4,13 bpw, SQNR 22,3 dB, fichero 15,74 GiB); DFlash VTQ_T4 (1,23 GiB); Qwen3-0.6B companion VTQ_T4 (299 MiB) |
-| Idiomas soportados | No disponible (la card menciona generación coherente EN + KO en la verificación) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF v3 (cuantización VTQ), safetensors no disponible |
+| Tipos de cuantizacion | VTQ_T3 (FFN T3 + atencion T3P5 + head T4, 12,46 GiB); VTQ_T4 uniforme (~4,13 bpw, SQNR 22,3 dB, 15,74 GiB); VTQ_T4 para el drafter DFlash (1,23 GiB) |
+| Idiomas soportados | No disponibles en metadatos; la model card menciona generacion coherente en ingles y coreano (EN + KO) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizacion vector/lattice VTQ 1.0, GGUF v3) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen3-32B en versión abliterated (roslein/Qwen3-32B-abliterated), un transformer denso de la familia Qwen3 modificado por abliteración para eliminar la dirección de rechazo del modelo original. Sobre él, el autor aplica cuantización VTQ (calibration-free VTQ 1.0, GGUF v3 vector/lattice) con precisión mixta: T3 en FFN, T3P5 en atención y T4 en la head para el fichero más compacto, o T4 uniforme a ~4,13 bits por peso con SQNR de 22,3 dB. No se indican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni el proceso de alineación (RLHF/DPO) del modelo base.
+El modelo es un Qwen3-32B denso en el que la modificacion principal es la "abliteration" aplicada por roslein: una tecnica de edicion de pesos que elimina las direcciones de activacion asociadas al rechazo de peticiones, con el objetivo de reducir la censura del comportamiento del modelo. Sobre esa base, el autor ha aplicado cuantizacion VTQ 1.0, descrita como "calibration-free" (sin conjunto de calibracion) y basada en cuantizacion vectorial/de retícula sobre GGUF v3. No se dispone de informacion sobre datos de entrenamiento originales de Qwen3-32B en la model card (numero de tokens, composicion, RLHF/DPO); solo se indica que el modelo hereda las caracteristicas del backbone Qwen3-32B.
 
-La innovación principal es el empaquetado con decodificación especulativa: un drafter DFlash de 5 capas y bloque 16 (AICP-Labs/qwen3-32b-dflash-en-zh) y un companion autorregresivo Qwen3-0.6B, ambos cuantizados en VTQ_T4, que permiten verificación especulativa sin pérdida. El autor afirma haber verificado la integridad de los artefactos en GPU física (generación coherente EN y KO y verificación especulativa) con checksums en SHA256SUMS.txt. La ejecución requiere el motor CUDAXceed o alguno de sus forks por arquitectura (VoltaXceed-Dense, TuringXceed-Dense, AmpereXceed-Dense, AdaXceed-Dense, HopperXceed-Dense, BlackwellXceed-Dense).
+La innovacion tecnica destacable del paquete es el emparejamiento con decodificacion especulativa: incluye un drafter AICP-Labs/qwen3-32b-dflash-en-zh (5 capas, bloque 16) y un modelo companion Qwen/Qwen3-0.6B, ambos empaquetados, para acelerar la generacion. El autor afirma haber verificado en hardware GPU fisico la generacion coherente en ingles y coreano y la correcta verificacion lossless de la decodificacion especulativa, con checksums publicados en SHA256SUMS.txt.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en un modelo denso de 32B (según el nombre del modelo; no hay benchmarks publicados que lo confirmen).
-- Versión abliterated: el autor la etiqueta como "uncensored", con rechazos reducidos respecto al Qwen3-32B original.
-- Decodificación especulativa integrada mediante DFlash y companion Qwen3-0.6B, con verificación sin pérdida.
-- Ejecución en CUDA nativa en GPUs NVIDIA desde Volta (sm_70) hasta Blackwell (sm_121a) mediante los repositorios Xceed.
-- Multilingüe: la verificación menciona EN y KO; el resto de idiomas no disponible.
-- Tool calling, function calling, modo thinking y capacidades de agente: no disponibles en la información proporcionada.
+- Generacion de texto autoregresivo en un modelo denso de 32B; hereda las capacidades generales de Qwen3-32B (razonamiento, codigo y matematicas, segun la familia Qwen3), aunque la model card no las detalla.
+- Comportamiento "uncensored": reduccion de rechazos por abliteration, orientado a usos donde el modelo base filtra respuestas.
+- Decodificacion especulativa integrada con drafter DFlash y companion Qwen3-0.6B, orientada a aumentar throughput con verificacion lossless.
+- Ejecucion en GPUs NVIDIA de arquitecturas sm_61 a sm_121a mediante los motores del ecosistema CUDAXceed/VoltaXceed.
+- Generacion coherente verificada en ingles y coreano segun el autor.
+- Soporte de tool calling, agentes, thinking mode, vision o audio: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inferencia de un 32B en V100 de 16 GB: la variante VTQ_T3 (12,46 GiB) más el drafter DFlash (1,23 GiB) cabe en una sola V100 16GB, lo que permite desplegar un modelo grande en infraestructura Volta antigua sin adquirir GPUs nuevas.
-- Servicio de generación de texto en producción con requisitos de latencia moderados: el autor reporta 33,88 tok/s en V100 16GB con VTQ_T3 en modo autorregresivo puro (temperatura 0,0, suite sparkDash EN Code), lo que sirve para evaluar si cumple los requisitos de un chatbot interno.
-- Investigación sobre alineación y abliteración: el modelo permite estudiar el comportamiento de un 32B sin rechazos, útil para comparar con Qwen3-32B estándar en tareas de seguridad y red teaming controlados.
-- Evaluación de cuantización VTQ: al ofrecer dos niveles (T3 y T4) más los borradores, permite medir el impacto de ~4,13 bpw (SQNR 22,3 dB) frente a T3 mixta en tareas reales.
-- Despliegue en clústeres con GPUs heterogéneas: los forks por arquitectura permiten ejecutar el mismo GGUF en V100, T4/2080 Ti, A100, RTX 40, H100/H200 y Blackwell con ejecución nativa o portable.
-- Generación de código en pipelines internos: la suite de benchmark usada es de código (sparkDash EN Code) y el modelo base Qwen3 destaca en código, aunque no hay HumanEval ni otros datos publicados en la información disponible.
-- Prototipado académico sin GPUs de gama alta: el companion Qwen3-0.6B (299 MiB) permite pruebas rápidas de pipeline especulativo antes de pasar al 32B.
+- Inferencia local en V100 de 16 GB: el artefacto VTQ_T3 (12,46 GiB) cabe completo en VRAM en una unica V100 16GB, lo que permite desplegar un modelo de 32B en hardware de datacenter de generacion anterior.
+- Servicio en RTX 3090 o V100 32GB: el artefacto VTQ_T4 (15,74 GiB) permite carga completa en VRAM con margen para cache KV, con calidad superior a T3 (SQNR 22,3 dB), adecuado para uso interactivo.
+- Generacion de texto con decodificacion especulativa: al incluir el drafter DFlash y el companion Qwen3-0.6B, el paquete habilita despliegues con verificacion especulativa para reducir la latencia por token en produccion.
+- Investigacion sobre alineacion y seguridad: la variante abliterated permite estudiar el efecto de la edicion de pesos en el rechazo y la utilidad, comparando contra el Qwen3-32B original en condiciones controladas.
+- Evaluacion de cuantizacion de baja precision: los dos niveles VTQ (T3 y T4) permiten comparar compromisos entre tamano (12,46 vs 15,74 GiB) y calidad (SQNR 22,3 dB en T4) sobre un mismo backbone.
+- Procesamiento de contenido en ingles y coreano: segun la verificacion del autor, es util para aplicaciones bilingues EN/KO en entornos donde se requiera ejecucion local sin API externa.
+- Entornos de despliegue en cloud GPU: la model card ofrece plantillas de despliegue 1-click en Vast.ai y RunPod, utiles para pruebas rapidas en GPUs Volta/Ampere/Ada/Hopper/Blackwell.
 
 ## Benchmarks y rendimiento
 
-| Configuracion | Suite | Temp | Throughput (tok/s) | Notas |
-|---|---|---|---|---|
-| V100 16GB · VTQ_T3 (AR puro) | sparkDash EN Code | 0,0 | 33,88 | E[tau] 1,00 (autorregresivo puro) |
-
-La información disponible solo incluye la primera fila de la tabla de benchmarks (cortada en la model card); no hay resultados de MMLU, HumanEval, GSM8K ni comparativas con otros modelos. El resto de filas y el rendimiento con decodificación especulativa activa no están disponibles.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta una metrica de cuantizacion: SQNR de 22,3 dB para el artefacto VTQ_T4 (~4,13 bits por peso). No hay datos de MMLU, HumanEval, GSM8K ni de velocidad (tokens/s) en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM para pesos: 12,46 GiB (VTQ_T3) o 15,74 GiB (VTQ_T4) para el modelo principal; el drafter DFlash añade 1,23 GiB y el companion Qwen3-0.6B 299 MiB.
-- GPU recomendadas según la card: 1× V100 16GB con VTQ_T3 + DFlash/Companion; 1× V100 32GB o RTX 3090 24GB con VTQ_T4 + DFlash.
-- Cabe en GPU de consumo: RTX 3090 24GB de forma holgada con VTQ_T4; en RTX 4090/L40S (Ada) se ejecuta mediante AdaXceed-Dense, aunque no hay medidas de rendimiento publicadas para esas GPUs.
-- Opciones de despliegue: los motores propietarios CUDAXceed y sus forks por arquitectura (VoltaXceed-Dense, TuringXceed-Dense, AmpereXceed-Dense, AdaXceed-Dense, HopperXceed-Dense, BlackwellXceed-Dense). La compatibilidad con vLLM, llama.cpp, Ollama o TGI no está indicada en la información disponible, y la librería declarada es `voltaxceed-dense` (no `llama.cpp` ni equivalente).
-- Latencia/throughput: 33,88 tok/s en V100 16GB con VTQ_T3 en AR puro (temperatura 0,0); no hay más datos publicados.
+- VRAM estimada: 12,46 GiB para `qwen3_32b_uncensored_vtq_t3.gguf`; 15,74 GiB para `qwen3_32b_uncensored_vtq_t4.gguf`; 1,23 GiB adicionales para el drafter `qwen3_32b_dflash_vtq_t4.gguf`; el companion Qwen3-0.6B tiene un tamano no disponible en la model card.
+- GPUs recomendadas segun el autor: V100 16GB (T3, carga completa en VRAM con DFlash/companion) y V100 32GB o RTX 3090 24GB (T4, carga completa con DFlash).
+- Compatibilidad por arquitectura CUDA: V100/Titan V (sm_70, fork VoltaXceed-Dense), Turing como T4 o 2080 Ti (sm_75, TuringXceed-Dense), Ampere A100/RTX 30 (sm_80/86), Ada RTX 40/L40S (sm_89), Hopper H100/H200/GH200 (sm_90a) y Blackwell B200/RTX 50 (sm_100a/103a/120a/121a).
+- Cabe en GPU de consumo: RTX 3090 24GB puede cargar el T4 completo (15,74 GiB) con margen; GPUs consumer de 16 GB solo caben si se usa T3, con margen reducido para cache KV y activaciones.
+- Opciones de despliegue: motores CUDAXceed (hub unificado y forks por arquitectura) y `voltaxceed-dense`; no se menciona compatibilidad con vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
+- Latencia y throughput: no disponibles; el uso de decodificacion especulativa (5L B=16 DFlash) se orienta a reducir la latencia, pero no se publican cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Motor de ejecucion |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| VX-Qwen3-32B-Uncensored-VTQ | Qwen3-32B dense | No disponible | GGUF VTQ | Apache-2.0 | CUDAXceed / forks Xceed |
-| roslein/Qwen3-32B-abliterated | Qwen3-32B dense | No disponible | Original del base | No disponible | Motores estándar (vLLM, transformers...) |
-| AICP-Labs/qwen3-32b-dflash-en-zh | Drafter DFlash 5L | No aplica | Original del drafter | No disponible | Requiere motor compatible con especulación |
-| Qwen/Qwen3-0.6B | 0,6B dense | No disponible | Original del companion | No disponible | Motores estándar |
+| VX-Qwen3-32B-Uncensored-VTQ | 32B denso (no verificado) | No disponible | SQNR 22,3 dB en VTQ_T4; sin benchmarks | Apache 2.0 | Hugging Face (karwin7664) |
+| roslein/Qwen3-32B-abliterated (base) | 32B denso | No disponible | No disponible | No disponible en esta ficha | Hugging Face |
+| Qwen/Qwen3-32B (original) | 32B denso | No disponible | No disponible en esta ficha | No disponible en esta ficha | Hugging Face |
+| Qwen/Qwen3-0.6B (companion) | 0,6B | No disponible | No disponible | No disponible en esta ficha | Hugging Face |
 
-El rendimiento comparativo frente a estos modelos no está disponible; el único dato medido es el throughput de 33,88 tok/s en V100 16GB.
+No se dispone de datos de rendimiento de los modelos comparables en la informacion proporcionada, por lo que la comparativa se limita a parametros, licencia y disponibilidad. El drafter AICP-Labs/qwen3-32b-dflash-en-zh y el modelo base son las alternativas mas directamente relacionadas.
 
 ## Limitaciones y advertencias
 
-- Es un modelo abliterated y etiquetado como "uncensored": los filtros de seguridad del Qwen3 original están reducidos, por lo que puede generar contenido sensible o inapropiado. Requiere evaluación de seguridad antes de cualquier uso en producción o con usuarios finales.
-- Riesgo de alucinación: no se han publicado benchmarks que permitan estimar la degradación introducida por la abliteración ni por la cuantización VTQ (~4,13 bpw, SQNR 22,3 dB).
-- Dependencia fuerte del ecosistema del autor: los pesos se distribuyen para CUDAXceed y sus forks; la card no documenta soporte en llama.cpp, vLLM u Ollama. La biblioteca `voltaxceed-dense` es poco común y de un solo autor, lo que añade riesgo de mantenimiento.
-- Datos de integridad: el autor afirma verificación en GPU física con checksums, pero no hay revisión independiente en la información disponible; conviene validar SHA256SUMS.txt y ejecutar smoke tests propios.
-- Idiomas: solo consta verificación en EN y KO; el soporte real multilingüe (incluido español) no está documentado.
-- Contexto: la longitud de contexto no se especifica; no debe asumirse la del Qwen3-32B original sin comprobarlo en el motor de ejecución.
-- Licencia Apache-2.0: permite uso comercial, pero el modelo base abliterated y los drafter/compañeros incluidos tienen licencias no detalladas en la información disponible, lo que conviene revisar antes de distribuir.
-- El alcance del recuento de parámetros no está verificado en Hugging Face; no infieras tamaño de pesos ni VRAM adicional a partir de él (los tamaños de fichero sí están indicados en la card).
+- La abliteration reduce los mecanismos de rechazo: el modelo puede generar contenido que el Qwen3-32B original filtraria, con implicaciones legales y de seguridad para uso en produccion.
+- Riesgo de alucinacion: al ser una edicion de pesos de un modelo denso de 32B sin datos de evaluacion publicados, no hay garantia de fidelidad en tareas factuales; la ausencia de benchmarks impide cuantificar el deterioro.
+- El recuento de 32B no esta verificado por el autor, que advierte explicitamente de no inferir tamano de pesos ni VRAM a partir de el; los requisitos de VRAM deben validarse experimentalmente.
+- Longitud de contexto no disponible: no se puede asumir la ventana de Qwen3-32B sin verificar la configuracion del GGUF.
+- Idiomas oficialmente no declarados en los metadatos; la verificacion del autor solo cubre ingles y coreano.
+- Dependencia fuerte del ecosistema CUDAXceed/VoltaXceed: no se documenta compatibilidad con motores estandar como llama.cpp u Ollama, lo que limita la portabilidad.
+- La cuantizacion calibracion-free a ~4,13 bpw puede degradar la calidad frente al modelo en precision completa; el unico dato objetivo es un SQNR de 22,3 dB, insuficiente para garantizar calidad en tareas de razonamiento o codigo.
+- La licencia Apache 2.0 del repo no aclara necesariamente los derechos sobre el modelo base y el modelo abliterated; conviene verificar las licencias de roslein/Qwen3-32B-abliterated y de Qwen3-32B antes de uso comercial.
+- La model card contiene enlaces promocionales y de patrocinio (Vast.ai, RunPod, sponsors) que deben tratarse con cautela.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/karwin7664/VX-Qwen3-32B-Uncensored-VTQ
+- Modelo en Hugging Face: https://huggingface.co/karwin7664/VX-Qwen3-32B-Uncensored-VTQ
 - Modelo base: https://huggingface.co/roslein/Qwen3-32B-abliterated
 - Drafter DFlash: https://huggingface.co/AICP-Labs/qwen3-32b-dflash-en-zh
 - Companion: https://huggingface.co/Qwen/Qwen3-0.6B
-- Hub CUDAXceed: https://github.com/wjsghk7664/CUDAXceed
-- VoltaXceed-Dense: https://github.com/wjsghk7664/VoltaXceed-Dense
-- TuringXceed-Dense: https://github.com/wjsghk7664/TuringXceed-Dense
-- AmpereXceed-Dense: https://github.com/wjsghk7664/AmpereXceed-Dense
-- AdaXceed-Dense: https://github.com/wjsghk7664/AdaXceed-Dense
-- HopperXceed-Dense: https://github.com/wjsghk7664/HopperXceed-Dense
-- BlackwellXceed-Dense: https://github.com/wjsghk7664/BlackwellXceed-Dense
-- Herramienta VTQ: https://github.com/wjsghk7664/VTQ
-- Simulador y setup GPU: https://wjsghk7664.github.io/CUDAXceed/
+- Motor CUDAXceed: https://github.com/wjsghk7664/CUDAXceed
+- Fork VoltaXceed-Dense: https://github.com/wjsghk7664/VoltaXceed-Dense
+- Herramienta de cuantizacion VTQ: https://github.com/wjsghk7664/VTQ
+- Simulador de configuracion GPU: https://wjsghk7664.github.io/CUDAXceed/
 - Discusiones y benchmarks: https://github.com/wjsghk7664/CUDAXceed/discussions
-- X: https://x.com/CudaXceed
-- Patrocinio: https://github.com/sponsors/wjsghk7664
+- Plantilla cloud GPU: https://github.com/wjsghk7664/cudaxceed-cloud
+- Perfil en X: https://x.com/CudaXceed

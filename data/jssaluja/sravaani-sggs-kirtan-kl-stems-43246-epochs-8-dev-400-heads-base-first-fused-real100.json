@@ -38,7 +38,7 @@
   "base_model": "jssaluja/sravaani-sggs-ncer-train-211891-epochs-21-test-2246-heads-base-first",
   "formats": [],
   "is_conversational": false,
-  "gated": false,
+  "gated": true,
   "disabled": false,
   "removed": false,
   "removed_at": null,

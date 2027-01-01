@@ -1,82 +1,80 @@
 # hashi-labs/eudae-notes
 
 ## Resumen
-Eudae Notes 700M (v1) es un modelo de generacion de texto afinado por Hashi Labs a partir de LiquidAI/LFM2-700M, orientado a una tarea muy concreta: convertir la transcripcion de un pensamiento dictado por voz en una nota breve con titulo, varios puntos y lineas de tareas pendientes. Forma parte de Eudae, una aplicacion Android de captura de ideas por voz, y se distribuye ya cuantizado en GGUF de 4 bits (Q4_0) para ejecutarse con llama.cpp directamente en el procesador del telefono, sin enviar datos a servidores.
+Eudae Notes 700M es un modelo de generacion de texto ajustado por Hashi Labs a partir de LiquidAI/LFM2-700M, disenado para una unica tarea dentro de la aplicacion movil Eudae: convertir la transcripcion de una idea dictada en voz alta (hasta unas 300 palabras) en una nota breve compuesta por titulo, puntos y lineas de tareas pendientes. A partir de la version v2, el modelo tambien responde si una idea nueva pertenece a una nota ya existente y genera el titulo de una nota que ha crecido.
 
-El modelo tiene 742.489.344 parametros en los pesos completos y el repositorio ocupa aproximadamente 0,4 GB, con un unico archivo `eudae-notes-700m-v1-Q4_0.gguf` de 446.324.480 bytes. Su interes practico reside en la combinacion de fecha reciente (publicado en diciembre de 2026), enfoque on-device y caso de uso acotado: no pretende ser un asistente general, sino un componente especializado de una aplicacion movil.
+El modelo se distribuye unicamente en formato GGUF cuantizado a 4 bits (Q4_0), con un fichero de 446.324.480 bytes por version, pensado para ejecutarse en el procesador del telefono mediante llama.cpp sin salir del dispositivo. Es un modelo pequeno y especializado de 700 millones de parametros, con licencia LFM Open License v1.0 heredada del modelo base y soporte exclusivo de ingles.
 
-Conviene leerlo como un ejemplo de ajuste fino de un modelo pequeno sobre datos sinteticos y de licencia abierta para una tarea de extraccion estructurada, no como una alternativa generalista a los modelos de chat de escala similar.
+Su relevancia practica radica en ser un ejemplo de ajuste fino de un modelo base pequeno para una tarea de estructura de informacion sobre texto hablado, con despliegue 100 % local en Android. No es un modelo de chat general: el propio autor indica que no se ha probado fuera de la aplicacion y que emplea el formato de prompt propio de la app.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible en detalle; derivada de LiquidAI/LFM2-700M, modelo base de texto para generacion |
-| Parametros totales | 742.489.344 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible de forma explicita; el caso previsto maneja pensamientos de hasta unos 300 palabras |
-| Tipos de cuantizacion | GGUF 4 bits Q4_0 (unica version publicada) |
+| Arquitectura | no disponible (modelo derivado de LiquidAI/LFM2-700M; la model card no detalla la arquitectura) |
+| Parametros totales | 700M (segun el nombre del modelo y el ID del base model; el recuento de parametros no esta verificado) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (la model card indica que procesa una idea de hasta unas 300 palabras) |
+| Tipos de cuantizacion | Q4_0 (4 bits), unica cuantizacion publicada |
 | Idiomas soportados | ingles (en) |
-| Licencia | LFM Open License v1.0 (etiquetada como "other" en el Hub) |
-| Formato de pesos | GGUF, compatible con llama.cpp |
-| Modelo base | LiquidAI/LFM2-700M |
-| Tamano del archivo | 446.324.480 bytes (Q4_0) |
-| SHA-256 | 88b3a0105189a94cd85010b32f1c268fac5c38420705c1d1f1da2fc1f0fc77e4 |
-| Contexto de uso | prompt propio de la aplicacion Eudae |
+| Licencia | LFM Open License v1.0 (lfm1.0), con limite de uso comercial para empresas grandes |
+| Formato de pesos | GGUF (para llama.cpp) |
 
 ## Arquitectura y entrenamiento
-Hashi Labs parte de LiquidAI/LFM2-700M y modifica sus pesos mediante ajuste fino con adaptadores LoRA entrenados en dos fases, posteriormente fusionados sobre los pesos base. La arquitectura concreta (atencion, capas o cualquier mecanismo recurrente o lineal del modelo base) no se detalla en la informacion disponible, mas alla de su origen en la familia LFM2 de Liquid AI y de su formato de inferencia en llama.cpp.
+La model card no describe la arquitectura interna del modelo base, por lo que no hay informacion disponible sobre tipo de transformer, mecanismos de atencion o innovaciones de tipo decodificacion especulativa. Lo que si se documenta es el proceso de ajuste: Hashi Labs entreno adaptadores LoRA en dos etapas y los fusiono en los pesos del modelo base LiquidAI/LFM2-700M; posteriormente convirtio el resultado a GGUF y lo cuantizo a 4 bits con llama.cpp.
 
-Los datos de entrenamiento combinan pensamientos de ejemplo inventados con pensamientos extraidos de fuentes publicas con licencia abierta: YODAS2 (subtitulos en ingles de videos publicados por sus autores bajo CC BY), MASSIVE en-US (Amazon, CC BY 4.0) y MS-LaTTE (Microsoft, MIT). Cada pensamiento se empareja con una nota de referencia escrita por un modelo de lenguaje mayor, lo que constituye un esquema de destilacion de tareas de resumen y extraccion. No se emplearon datos de usuarios de la aplicacion. No se documenta el numero de tokens de entrenamiento, la composicion porcentual del dataset ni el uso de RLHF o DPO.
+Los datos de entrenamiento combinan ideas de ejemplo inventadas con ideas procedentes de datos publicos con licencia abierta: YODAS2 (subtitulos en ingles de videos publicados bajo CC BY), MASSIVE en-US (Amazon, CC BY 4.0) y MS-LaTTE (Microsoft, MIT). Cada idea se empareja con una nota de referencia generada por un modelo de lenguaje mas grande. Para la v2 se anadieron conjuntos de varias ideas correspondientes a una misma sesion, junto con la nota a la que pertenece cada idea. El autor afirma que no se utilizo ningun dato de usuarios de la aplicacion. No se detalla el numero de tokens de entrenamiento ni si hubo fases de RLHF o DPO.
 
 ## Capacidades
-- Generacion de texto en ingles orientada a transformar una transcripcion hablada en una nota estructurada: titulo, puntos y tareas pendientes.
-- Trabajo con pensamientos individuales de hasta aproximadamente 300 palabras en el formato de prompt propio de la aplicacion.
-- Salida conversacional ligera segun la etiqueta de pipeline (`conversational` y `text-generation`), aunque no esta documentada como modelo de dialogo general.
-- Ejecucion on-device en Android mediante llama.cpp, con procesamiento local y sin salida de datos del dispositivo.
-- Soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio o modo de razonamiento con etiquetas think: no disponible; no se mencionan en la informacion.
+- Generacion de notas estructuradas en ingles a partir de una transcripcion: titulo, puntos y lineas de tareas pendientes.
+- Deteccion de pertenencia a una nota existente (v2): indica si una idea nueva deberia anadirse a una nota previa.
+- Generacion de titulo para notas que han crecido (v2).
+- Procesamiento de ideas individuales de hasta aproximadamente 300 palabras.
+- Inferencia local en el dispositivo (Android) con llama.cpp, sin enviar datos a servidores externos.
+- Soporte de conversacion en el formato de prompt propio de la aplicacion Eudae.
+- No dispone de capacidades documentadas de tool calling, agentes, razonamiento multi-paso, vision, audio o matematicas.
 
 ## Casos de uso
-- Captura de ideas por voz en Android: el modelo recibe la transcripcion de un dictado de una sola idea (hasta unas 300 palabras) y devuelve una nota con titulo, puntos clave y tareas; encaja porque el prompt esta disenado para ese flujo y se ejecuta en CPU sin conexion.
-- Notas de reunion personales en el movil: a partir de un resumen dictado de una reunion, el modelo genera una tarjeta estructurada con decisiones y acciones; su tamano de 4 bits permite tenerlo residente en terminales sin GPU dedicada.
-- Privacidad en entornos sensibles: al ejecutarse integramente con llama.cpp en el telefono, es adecuado para usuarios que no quieren enviar sus pensamientos a un servicio en la nube.
-- Prototipado de pipelines de extraccion de tareas: serviria como referencia para validar la conversion transcripcion-a-tareas en pruebas con datos sinteticos, dado que se entrenó con notas de referencia generadas por un modelo mayor.
-- Benchmark de destilacion de tareas: puede usarse como caso de estudio de ajuste en dos fases con LoRA sobre un modelo de 700 millones de parametros y su impacto en la calidad de la salida estructurada.
-- Integracion en aplicaciones con requisitos de peso reducido: el archivo GGUF de 446 MB cabe en el almacenamiento de la aplicacion y permite cargarlo bajo demanda en lugar de mantener un modelo permanente.
-- Evaluacion de riesgos de alucinacion en resumenes cortos: con la advertencia documentada de que aproximadamente 10 de cada 100 puntos revisados cambian de significado, el modelo sirve como laboratorio para medir derivas semanticas en pasos de post-procesado.
+- Captura de ideas por voz en movil: el modelo recibe la transcripcion de un dictado breve y devuelve una nota con titulo y puntos, lo que permite cerrar el ciclo de captura sin conexion ni backend en la aplicacion Eudae.
+- Organizacion automatica de notas existentes: en v2 el modelo decide si una idea nueva encaja en una nota ya creada, lo que permite mantener un cuaderno estructurado sin intervencion manual del usuario.
+- Gestion de tareas pendientes derivadas de dictados: el modelo extrae lineas de to-do a partir de la transcripcion, util para aplicaciones de productividad personal sobre Android.
+- Prototipado de asistentes de notas privados: al ejecutarse con llama.cpp en CPU, sirve como base para desarrolladores que quieran experimentar con modelos de 700M ajustados a tareas especificas de estructura de texto sin depender de APIs.
+- Generacion de titulos para contenido ya existente: la funcion de titulado de notas crecidas puede reutilizarse en flujos internos donde se acumulan apuntes sin encabezado.
+- Estudio de tecnicas de ajuste fino con LoRA y cuantizacion Q4_0: el par de versiones v1/v2 y la documentacion del proceso (LoRA en dos etapas, fusion, conversion GGUF, cuantizacion) lo convierten en una referencia practica para reproducir el pipeline en modelos pequenos.
+- Evaluacion comparativa de calidad de reescritura en modelos pequenos: la propia model card aporta una medida de fidelidad semantica (alrededor de 9 de cada 100 puntos con cambio de significado en v2 frente a 10 de cada 100 en v1, segun dos revisores sobre 65 sesiones de prueba), util como referencia para experimentos similares.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La unica medida de rendimiento documentada es la revision cualitativa mencionada en la model card: sobre 65 sesiones de prueba, dos revisores independientes marcaron alrededor de 9 de cada 100 puntos como con cambio de significado en v2 (aproximadamente 10 de cada 100 en v1).
 
 ## Requisitos de hardware
-- VRAM o RAM para inferencia: no disponible de forma explicita. El archivo Q4_0 ocupa 446.324.480 bytes, por lo que un presupuesto de memoria en torno a 0,5-0,6 GB (archivo mas estados de contexto y runtime de llama.cpp) es el orden de magnitud esperado, sin dato oficial publicado.
-- GPU recomendadas: no disponible; el caso de uso declarado es ejecucion en el procesador del telefono.
-- Cabe en GPU de consumo: practicamente cualquier GPU consumer actual podria alojar el archivo de 446 MB, aunque no hay mediciones proporcionadas.
-- Opciones de despliegue: llama.cpp (formato GGUF, cuantizacion Q4_0); no se indica soporte probado con vLLM, Ollama o TGI.
+- VRAM/almacenamiento: el fichero GGUF Q4_0 ocupa 446.324.480 bytes (aproximadamente 446 MB); el repositorio completo pesa 0,9 GB.
+- Tipo de hardware objetivo: CPU de telefono Android mediante llama.cpp, sin GPU dedicada. La model card indica explicitamente que se ejecuta en el procesador del dispositivo.
+- GPU dedicadas: no se documentan requisitos ni recomendaciones para GPUs de escritorio o centro de datos. Por el tamano del fichero, el modelo cabe en cualquier GPU de consumo actual, pero el autor no lo ha publicado ni probado en ese escenario.
+- Opciones de despliegue: llama.cpp en el dispositivo; el repositorio esta etiquetado con gguf, llama.cpp y on-device, ademas de endpoints_compatible.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Uso previsto |
-|---|---|---|---|---|---|
-| hashi-labs/eudae-notes | 742.489.344 | no disponible (pensamientos de hasta ~300 palabras) | ingles | LFM Open License v1.0 | Notas a partir de dictado en app Android |
-| LiquidAI/LFM2-700M | no disponible en la informacion | no disponible | no disponible | LFM Open License v1.0 | Modelo base generalista de texto |
-| Otros modelos de 0,5-1B para resumen y extraccion estructurada | no disponible en la informacion | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Formato | Idiomas | Licencia | Orientacion |
+|---|---|---|---|---|---|---|
+| hashi-labs/eudae-notes (700M) | 700M (no verificado) | no disponible | GGUF Q4_0 | en | LFM Open License v1.0 | Tarea especifica: notas estructuradas en app Android |
+| LiquidAI/LFM2-700M (base model) | 700M | no disponible | no disponible | no disponible | LFM Open License v1.0 | Modelo base generalista del mismo autor original |
+| Otras alternativas de 700M ajustadas a tareas de notas | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa directa con otras alternativas del mismo tamano no puede construirse con los datos suministrados mas alla del propio modelo base, del que Eudae Notes hereda arquitectura y licencia.
+La unica comparacion directa documentada es con LiquidAI/LFM2-700M, del que deriva mediante LoRA fusionado y cuantizacion. No se dispone de datos de benchmarks ni de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-- Modelo de un unico proposito: la model card indica explicitamente que no es un modelo de chat general y que no se ha probado fuera de la aplicacion Eudae, por lo que su usabilidad fuera de su formato de prompt es dudosa.
-- Solo ingles: la etiqueta de idioma indica unicamente "en"; no hay datos sobre comportamiento en castellano u otros idiomas.
-- Riesgo de cambio de significado: en una revision propia de 65 sesiones de prueba, dos evaluadores independientes marcaron aproximadamente 10 de cada 100 puntos como alterados en su significado (quien hizo que, un detalle, un estado de animo o una tarea no solicitada). Por eso la aplicacion conserva el texto original junto a la nota.
-- Alucinacion de tareas: el modelo puede inventar tareas pendientes que el usuario no dicto, un riesgo documentado en la model card.
-- Licencia: LFM Open License v1.0, la misma del modelo base, con una limitacion explicita para el uso comercial por empresas grandes; debe leerse antes de cualquier despliegue comercial.
-- Sin datos de rendimiento: no hay benchmarks publicados, ni mediciones de latencia o de consumo en dispositivo, ni informacion sobre sesgos heredados del modelo base.
-- Contexto corto o no especificado: el caso previsto es un pensamiento por inferencia; los resultados con transcripciones mas largas o multi-turno no estan documentados.
-- Descargas y likes: el repositorio figura con 0 descargas y 0 likes en el momento de la ficha, sin evidencia de adopcion externa.
+- Alteracion de significado: al ser un modelo pequeno, puede cambiar quien hizo que, detalles concretos, el tono o anadir tareas pendientes que nadie pidio. Segun la revision del autor, aproximadamente el 9 % de los puntos de v2 (y el 10 % de v1) presento cambios de significado.
+- Errores de clasificacion de notas: puede colocar una idea en la nota equivocada o crear una nota nueva cuando ya existia una adecuada. La aplicacion conserva el texto original de cada idea junto a su nota como mitigacion.
+- Idioma: solo ingles (etiqueta de idioma en y datos de entrenamiento en ingles); no hay soporte multilingue documentado.
+- Alcance: no es un modelo de chat general ni se ha probado fuera de la aplicacion Eudae; usa el formato de prompt propio de la app y esta pensado para ideas de hasta unas 300 palabras.
+- Licencia: LFM Open License v1.0, que incluye un limite al uso comercial por parte de empresas grandes. Debe leerse antes de cualquier uso, especialmente comercial.
+- Longitud de contexto y arquitectura no documentadas: no se puede planificar un despliegue fuera de la app sin informacion adicional sobre ventana de contexto y comportamiento del modelo base.
+- Recuento de parametros sin verificar: el tamano de 700M procede del nombre y del modelo base, no de un recuento comprobado, y no debe usarse para inferir tamano de pesos ni VRAM.
 
 ## Enlaces
-- Repositorio Hugging Face: https://huggingface.co/hashi-labs/eudae-notes
+- Hugging Face: https://huggingface.co/hashi-labs/eudae-notes
 - Modelo base: https://huggingface.co/LiquidAI/LFM2-700M
-- Licencia (archivo LICENSE del repositorio): https://huggingface.co/hashi-labs/eudae-notes/blob/main/LICENSE
-- No se han encontrado en la informacion proporcionada otros enlaces a papers, blogs, repositorios de codigo o demos.
+- Licencia del modelo (fichero LICENSE en el repositorio): https://huggingface.co/hashi-labs/eudae-notes/blob/main/LICENSE
+- Fichero cuantizado actual: https://huggingface.co/hashi-labs/eudae-notes/blob/main/eudae-notes-700m-v2-Q4_0.gguf
+- Fichero cuantizado v1: https://huggingface.co/hashi-labs/eudae-notes/blob/main/eudae-notes-700m-v1-Q4_0.gguf

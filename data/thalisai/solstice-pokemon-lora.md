@@ -2,81 +2,92 @@
 
 ## Resumen
 
-Solstice Pokémon LoRA es un adaptador de bajo rango (LoRA) desarrollado por ThalisAI para el modelo de generación de imágenes Solstice 62M, especializado en la síntesis de sprites pixel-art de 32×32 de criaturas tipo Pokémon. El adaptador permite invocar a doce personajes concretos mediante disparadores textuales por nombre —Pikachu, Bulbasaur, Charmander, Squirtle, Eevee, Gengar, Snorlax, Jigglypuff, Mewtwo, Charizard, Psyduck y Magikarp— modificando pose, encuadre y vestimenta a partir del prompt.
+Solstice Pokémon LoRA es un adaptador LoRA de bajo rango para generación de imágenes de texto (text-to-image) creado por ThalisAI sobre el modelo base Solstice 62M, un modelo de difusión de 62 millones de parámetros especializado en pixel art. Su función concreta es la de incorporar doce personajes de la saga Pokémon —Pikachu, Bulbasaur, Charmander, Squirtle, Eevee, Gengar, Snorlax, Jigglypuff, Mewtwo, Charizard, Psyduck y Magikarp— como disparadores por nombre en el prompt, produciendo sprites de 32×32 píxeles en lugar de una generación genérica.
 
-El modelo base es un text-to-image de 62 millones de parámetros con estética pixel-art, sobre el que se añade un LoRA de rango 6 con aproximadamente 0,9 millones de parámetros en fp32. La relevancia radica en que permite controlar personajes con nombre propio sin reentrenar el modelo completo, usando un fichero `pokemon.safetensors` de tamaño reducido y licencia Apache 2.0.
+El adaptador se ha entrenado con sprites sintéticos y permite controlar la pose, el encuadre (retrato, busto, cintura, cuerpo entero) y la vista (frontal posterior, vista de juego o de película) mediante texto, además de añadir accesorios como bufandas, sombreros, gafas o capas. Su relevancia ahora radica en que demuestra que un LoRA muy ligero (el repositorio completo ocupa 0,1 GB) puede especializar de forma fiable un modelo generativo pequeño, abriendo la puerta a pipelines de arte pixelado para desarrollo de videojuegos con requisitos de hardware muy modestos.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre modelo text-to-image Solstice 62M; arquitectura base no detallada |
-| Parámetros totales | Aproximadamente 0,9 millones (rango 6) en el adaptador |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible; los pesos del adaptador están en fp32 |
-| Idiomas soportados | No disponible |
+| Arquitectura | LoRA (adapter de bajo rango) sobre el modelo base de difusión Solstice 62M |
+| Parametros totales | No disponible (el repo ocupa 0,1 GB; parámetros del adaptador no detallados) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No aplica (modelo text-to-image) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (las instrucciones del prompt son en inglés) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`pokemon.safetensors`) |
+| Formato de pesos | safetensors |
+| Modelo base | ThalisAI/solstice-62m-pixel-art |
+| Pipeline | text-to-image |
+| Resolucion de salida | 32×32 píxeles |
+| Disparadores | 12 nombres de personaje Pokémon |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 6 que se inyecta sobre el modelo base Solstice 62M pixel-art, versión d62-1224 (1.0), en sus variantes Regular y Turbo. El adaptador añade aproximadamente 0,9 millones de parámetros en precisión fp32, un coste despreciable frente a los 62 millones del modelo base. Según la model card, el entrenamiento se realizó sobre sprites sintéticos, lo que explica la capacidad de generar los doce personajes en poses y encuadres (front, rear, bust, etc.) consistentes.
+El componente publicado es un adaptador LoRA, no un modelo completo: se acopla al modelo de difusión base Solstice 62M, que genera imágenes pixel art a partir de texto. El LoRA añade representaciones específicas de los doce personajes entrenando un subconjunto de matrices de bajo rango, sin modificar los pesos originales del modelo base. La generación se apoya en un codificador de texto que puede ser Prism 60M (configuración Turbo de 20 pasos) o T5Gemma 2B en el llamado Regular model, que ofrece mayor fidelidad en color y forma.
 
-No se dispone de información sobre el número de tokens, la composición del dataset ni sobre el uso de RLHF o DPO. Tampoco se detalla la arquitectura interna del modelo base (transformer, difusión u otra), por lo que ese dato queda como no disponible.
+El entrenamiento se realizó sobre sprites sintéticos de los doce personajes, lo que reduce costes de anotación y permite cubrir múltiples poses, encuadres y accesorios. La model card indica que el adaptador funciona a fuerza 1.0 y documenta cuadrículas de muestra de 12 accesorios por personaje en cinco vistas (frontal de juego, trasera de juego, frontal de película, trasera de película y busto), con semillas fijas 0 y 1. No se han publicado detalles sobre el número de pasos de entrenamiento, rango del LoRA, learning rate ni composición exacta del dataset.
 
 ## Capacidades
 
-- Generación de sprites pixel-art de 32×32 de doce criaturas concretas invocadas por nombre en el prompt.
-- Control de pose, encuadre y punto de vista mediante palabras de framing (`portrait`, `bust`, `waist-up`, `full body`).
-- Aplicación de vestimenta y accesorios mediante texto (gorras, bufandas, gafas, sombreros, etc.).
-- Funcionamiento a fuerza 1.0; en los modelos Turbo el efecto puede ser más intenso y requiere reducir la fuerza.
-- Text-to-image con composición de hasta tres personajes por imagen según la documentación de ejemplo.
-- No dispone de tool calling, razonamiento multi-paso ni capacidades multilingües documentadas.
+- Generación de sprites pixel art de 32×32 de doce personajes Pokémon mediante su nombre como disparador en el prompt.
+- Control del encuadre con palabras como `portrait`, `bust`, `waist-up` y `full body`.
+- Control de la vista y orientación (frontal, posterior, de juego, de película, lateral) mediante texto.
+- Incorporación de accesorios por prompt (bufandas, gorras, gafas, sombreros, capas, armaduras, lazos, etc.).
+- Combinación de varios personajes en una misma imagen (hasta tres por figura en los ejemplos).
+- Generación reproducible con semillas fijas.
+- Compatible con dos codificadores de texto distintos (Prism 60M en modo Turbo de 20 pasos y T5Gemma 2B en el Regular model).
+- No dispone de tool calling, agentes, razonamiento multietapa, visión ni audio: es un modelo text-to-image puro.
 
 ## Casos de uso
 
-- Generación de sprites de juego retro: producción de assets 32×32 de criaturas concretas para prototipos de videojuegos con estética pixel-art, aprovechando los disparadores por nombre.
-- Creación de hojas de personaje (character sheets): generación de vistas front, rear y bust del mismo personaje con distintas combinaciones de vestimenta para documentación de un catalogo.
-- Diseño de variantes temáticas: aplicación de accesorios mediante prompts (por ejemplo, gafas de sol o bufandas) para campañas estacionales o ediciones especiales.
-- Prototipado rápido de avatares: generación de bustos y retratos de criaturas para iconos, tarjetas o perfiles en demos y proyectos de fans.
-- Ilustración editorial y merchandising de fans: obtención de sprites en poses concretas para stickers, camisetas o material promocional de proyectos independientes.
-- Integración en pipelines de texto-a-imagen: carga del fichero `pokemon.safetensors` sobre Solstice 62M en un pipeline de difusión o generación local para producción por lotes.
+- **Prototipado de videojuegos retro**: generar sprites de 32×32 de personajes concretos para validar estética y escala antes de producir arte final, gracias a los disparadores por nombre y al control de encuadre.
+- **Creación de hojas de personaje (character sheets)**: producir al mismo personaje en vistas frontal y posterior o en formato busto para fichas de diseño o documentación interna de un proyecto.
+- **Variantes con accesorios (customización estética)**: generar al personaje con bufanda, gafas o sombrero para explorar cosméticos o variantes de vestuario sin modelar desde cero.
+- **Arte para prototipos de UI y documentación**: ilustrar guías o wikis internas con sprites coherentes a 32×32 aprovechando la resolución nativa y la paleta pixel art.
+- **Generación de assets para mods o demos no comerciales**: producir rápidamente recursos visuales para prototipos personales, con licencia Apache 2.0 para el adaptador.
+- **Investigación sobre LoRAs ligeros**: servir como caso de estudio sobre cómo un adaptador de 0,1 GB puede especializar un modelo de difusión de 62M con entrenamiento sintético.
+- **Exploración de prompts y embeddings**: el autor ofrece un LoRA Atlas y un Embedding Atlas en web pública para inspeccionar las representaciones entrenadas y comparar prompts.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card incluye únicamente cuadrículas cualitativas de ejemplo (showcase con 12 accesorios por personaje) y observaciones sobre fallos conocidos, sin métricas numéricas como FID, CLIP score u otras.
 
 ## Requisitos de hardware
 
-- VRAM estimada: al tratarse de un adaptador de aproximadamente 0,9 millones de parámetros en fp32 sobre un modelo base de 62 millones, la huella de memoria es reducida y cabe en GPUs consumer.
-- GPU recomendadas: no se especifican en la documentación; por el tamaño del modelo, cualquier GPU con suficiente VRAM para el base 62M es adecuada.
-- Opciones de despliegue: el formato safetensors del LoRA es compatible con pipelines que carguen el modelo base Solstice 62M; no se documentan opciones específicas como vLLM, llama.cpp u Ollama.
-- Latencia y throughput: no disponibles.
+- **VRAM estimada**: no disponible explícitamente; al tratarse de un LoRA sobre un modelo base de 62M de parámetros, la inferencia es muy ligera (rango típico de pocos GB en GPU consumer, pero sin dato oficial).
+- **GPU recomendadas**: no disponible; por tamaño del modelo base, cualquier GPU consumer moderna (por ejemplo RTX 30xx/40xx) debería ejecutarlo.
+- **Cabe en GPU consumer**: sí, previsiblemente en cualquier GPU con unos pocos GB de VRAM, dado el tamaño del modelo base (62M) y del adaptador (repo de 0,1 GB). Sin cifras oficiales.
+- **Opciones de despliegue**: no se detallan en la información; el formato safetensors y el pipeline text-to-image sugieren compatibilidad con librerías de difusión estándar, pero no se confirman herramientas concretas (vLLM, llama.cpp, Ollama, TGI no aplican a un modelo de difusión de esta naturaleza).
+- **Latencia y throughput**: no disponible. La model card menciona que Turbo usa Prism 60M con 20 pasos de muestreo, y el Regular model usa T5Gemma 2B.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Resolucion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Solstice Pokémon LoRA | LoRA sobre text-to-image 62M | ~0,9 M (rango 6) | No disponible | Apache 2.0 | Hugging Face |
-| Solstice 62M pixel-art | Text-to-image base | 62 M | No disponible | No disponible | Hugging Face |
-| No disponible | — | — | — | — | — |
+| ThalisAI/solstice-pokemon-lora | LoRA sobre difusión | No disponible (repo 0,1 GB) | 32×32 | Apache 2.0 | Hugging Face |
+| ThalisAI/solstice-62m-pixel-art | Difusión pixel art | 62M | No disponible | No disponible en esta ficha | Hugging Face (modelo base) |
+| Otros LoRA de personajes | LoRA | No disponible | Variable | Variable | No disponible |
 
-No se han identificado en la información proporcionada otros adaptadores LoRA de sprites Pokémon comparables.
+No se dispone de datos de benchmarks ni de parámetros de alternativas comparables en la información proporcionada; la comparativa se limita al modelo base publicado por el mismo autor.
 
 ## Limitaciones y advertencias
 
-- Solo cubre doce personajes concretos; el prompt con otros nombres no está garantizado por el entrenamiento.
-- El LoRA se entrenó sobre sprites sintéticos, lo que puede introducir artefactos o sesgos de estilo frente a sprites canónicos.
-- En los modelos Turbo el efecto puede sobrepasar la intensidad deseada; se recomienda reducir la fuerza.
-- La arquitectura y los datos de entrenamiento del modelo base no están documentados en la información disponible.
-- Licencia Apache 2.0 en el adaptador; el uso comercial está permitido en principio, pero debe verificarse la licencia del modelo base Solstice 62M.
-- No se dispone de información sobre idiomas, longitud de contexto ni benchmarks, por lo que la evaluación de calidad debe hacerse empíricamente.
+- **Magikarp** sale como un monstruo rojo redondeado en vistas frontales con Prism 60M; solo funciona razonablemente en vista lateral, o bien usando el Regular model con T5Gemma 2B.
+- **Bulbasaur** tiende a tonos verdiazules (teal) en lugar de su color canónico.
+- **Los accesorios pueden teñir el cuerpo**: un lazo rojo vuelve rojo a Jigglypuff, un sombrero de copa negro vuelve negro a Gengar y una corona vuelve dorado a Magikarp; el Regular model con T5Gemma 2B conserva mejor los colores del cuerpo.
+- **Idioma**: las instrucciones de la model card están en inglés y no se documentan capacidades multilingües; los prompts deberían escribirse en inglés.
+- **Fidelidad limitada a 32×32**: es un formato pixel art, no adecuado para ilustraciones de alta resolución.
+- **Dataset sintético**: el entrenamiento con sprites sintéticos puede producir artefactos y estilos alejados del canon oficial.
+- **Riesgo de alucinación**: como todo modelo generativo, puede inventar detalles o deformar anatomía que no se correspondan con el personaje real.
+- **Advertencia legal sobre propiedad intelectual**: aunque la licencia del adaptador es Apache 2.0, los personajes Pokémon son marcas registradas de Nintendo, Game Freak y The Pokémon Company; el uso comercial de imágenes generadas con esos personajes puede infringir derechos de propiedad intelectual.
+- **Metadatos incompletos**: no se detallan parámetros del adaptador, VRAM recomendada ni benchmarks, lo que dificulta su evaluación rigurosa en producción.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ThalisAI/solstice-pokemon-lora
-- Modelo base: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
-- LoRA Atlas: https://thalismind.github.io/solstice-lora-atlas/#lora=pokemon
-- Embedding Atlas: https://thalismind.github.io/solstice-embedding-atlas/
-- Autor (GitHub): https://github.com/thalismind
+- [Hugging Face: ThalisAI/solstice-pokemon-lora](https://huggingface.co/ThalisAI/solstice-pokemon-lora)
+- [Modelo base: ThalisAI/solstice-62m-pixel-art](https://huggingface.co/ThalisAI/solstice-62m-pixel-art)
+- [Solstice LoRA Atlas](https://thalismind.github.io/solstice-lora-atlas/#lora=pokemon)
+- [Solstice Embedding Atlas](https://thalismind.github.io/solstice-embedding-atlas/)
+- `prompts.txt` (referenciado en la model card del repositorio)

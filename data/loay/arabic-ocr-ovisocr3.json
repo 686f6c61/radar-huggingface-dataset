@@ -1,0 +1,139 @@
+{
+  "schema": 2,
+  "id": "loay/Arabic-OCR-OvisOCR3",
+  "slug": "loay-arabic-ocr-ovisocr3",
+  "author": "loay",
+  "url": "https://huggingface.co/loay/Arabic-OCR-OvisOCR3",
+  "created_at": "2027-01-01T11:54:37.000Z",
+  "updated_at": "2027-01-01T11:54:50.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "transformers",
+  "languages": [
+    "ar",
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3_5",
+    "image-text-to-text",
+    "ocr",
+    "arabic",
+    "arabic-ocr",
+    "ovisocr3",
+    "qwen3.5",
+    "vlm",
+    "document-ocr",
+    "archival",
+    "table-ocr",
+    "handwriting",
+    "markdown",
+    "conversational",
+    "ar",
+    "en",
+    "arxiv:2509.18174",
+    "base_model:ATH-MaaS/OvisOCR3",
+    "base_model:finetune:ATH-MaaS/OvisOCR3",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 852985920,
+  "parameters_human": "853.0M",
+  "storage_bytes": 1726019867,
+  "storage_human": "1.7 GB",
+  "context_length": null,
+  "base_model": "ATH-MaaS/OvisOCR3",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Arabic Document OCR",
+      "dataset": "Misraj/Misraj-DocOCR",
+      "metric": "Baseer CER",
+      "value": 0.104
+    },
+    {
+      "task": "Arabic Document OCR",
+      "dataset": "Misraj/Misraj-DocOCR",
+      "metric": "Plain Exact-Letter CER",
+      "value": 0.0837
+    },
+    {
+      "task": "Arabic Document OCR",
+      "dataset": "Misraj/Misraj-DocOCR",
+      "metric": "chrF",
+      "value": 91.55
+    },
+    {
+      "task": "Arabic Document OCR",
+      "dataset": "Misraj/Misraj-DocOCR",
+      "metric": "TEDS (tables)",
+      "value": 58.5
+    },
+    {
+      "task": "Arabic Document OCR",
+      "dataset": "Misraj/Misraj-DocOCR",
+      "metric": "MARS",
+      "value": 75
+    },
+    {
+      "task": "Arabic Document OCR",
+      "dataset": "Misraj/Misraj-DocOCR",
+      "metric": "Token-Multiset F1",
+      "value": 91.39
+    },
+    {
+      "task": "Arabic Document OCR",
+      "dataset": "Misraj/KITAB_pdf_to_markdown_reviewed",
+      "metric": "Baseer CER",
+      "value": 0.152
+    },
+    {
+      "task": "Arabic Document OCR",
+      "dataset": "Misraj/KITAB_pdf_to_markdown_reviewed",
+      "metric": "Plain Exact-Letter CER",
+      "value": 0.1024
+    },
+    {
+      "task": "Arabic Document OCR",
+      "dataset": "Misraj/KITAB_pdf_to_markdown_reviewed",
+      "metric": "chrF",
+      "value": 88.54
+    },
+    {
+      "task": "Arabic Document OCR",
+      "dataset": "Misraj/KITAB_pdf_to_markdown_reviewed",
+      "metric": "TEDS (tables)",
+      "value": 70.5
+    },
+    {
+      "task": "Arabic Document OCR",
+      "dataset": "Misraj/KITAB_pdf_to_markdown_reviewed",
+      "metric": "MARS",
+      "value": 79.51
+    },
+    {
+      "task": "Arabic Document OCR",
+      "dataset": "Misraj/KITAB_pdf_to_markdown_reviewed",
+      "metric": "Token-Multiset F1",
+      "value": 91.34
+    }
+  ],
+  "sources": []
+}

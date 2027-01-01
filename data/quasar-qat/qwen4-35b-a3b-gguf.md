@@ -2,118 +2,109 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-GGUF es la colección de cuantizaciones GGUF del modelo Qwen/Qwen4-35B-A3B, publicada por QUASAR-QAT mediante entrenamiento consciente de cuantización (QAT, quantization-aware training). El modelo base es un Mixture-of-Experts (MoE) multimodal de Qwen, con 56.376.690.560 parámetros totales según los metadatos del Hub (la nomenclatura "35B-A3B" indica aproximadamente 35.000 millones de parámetros totales y 3.000 millones activos por token, aunque los metadatos del repositorio registran 56,38 mil millones de pesos completos). El pipeline declarado es image-text-to-text, por lo que admite entradas de imagen y texto.
+Qwen4-35B-A3B-GGUF es la coleccion de cuantizaciones GGUF de alta fidelidad del modelo Qwen4-35B-A3B, publicada por QUASAR-QAT bajo licencia Apache 2.0. Se trata de un modelo de lenguaje multimodal (texto e imagen) con arquitectura MoE y 56.376.690.560 parametros totales segun los metadatos del Hub, del que el autor declara 35B de parametros y 3B activos (denominacion A3B). La version base, Qwen/Qwen4-35B-A3B, esta orientada a razonamiento con modo thinking, generacion de codigo, conversacion multi-turno y comprension de imagenes.
 
-La publicación incluye 12 cuantizaciones que abarcan desde 9,74 GB (IQ1_S) hasta 38,61 GB, todas con tipos GGML estándar y sin kernels personalizados, lo que permite ejecución nativa en llama.cpp, Ollama, LM Studio y Strata sobre Apple Silicon Metal, NVIDIA CUDA, Vulkan y CPU. Cada cuantización se acompaña de una cabeza de borrador especulativo MTP (multi-token prediction) actualizada el 7 de diciembre, un proyector multimodal `mmproj` en BF16 (903 MB) y Q8_0 (614 MB), y una tabla n-gram PLE de 20,5 mil millones de parámetros almacenada en SSD que no consume VRAM.
+La relevancia de esta ficha reside en que el repositorio distribuye 12 niveles de cuantizacion, desde IQ1_S (9,74 GB) hasta Q8_0 (38,61 GB), todos con tipos GGML estandar y sin kernels personalizados, lo que permite ejecutarlos en llama.cpp, Ollama, LM Studio y servidores compatibles en Apple Silicon (Metal), NVIDIA CUDA, Vulkan y CPU. Ademas, incluye un cabezal de decodificacion especulativa MTP (multi-token prediction) incorporado en cada cuantizacion y un proyector multimodal mmproj separado para las capacidades de vision.
 
-La relevancia actual reside en que el autor reporta que Q4_K_M (21,54 GB, 3,1 veces más pequeño que el BF16 de 67,4 GB) iguala el rendimiento de razonamiento del BF16 en GPQA-Diamond (81,8 % en ambos) y lo supera en AIME 2025 (79,2 % frente a 75,0 %), mientras que Q2_K_XL (14,00 GB) conserva el 97,5 % del rendimiento BF16 en GPQA-Diamond. La licencia es Apache 2.0.
+El objetivo practico es permitir el despliegue local y en servidor de un MoE de 56,4B parametros en GPUs de consumo (desde 12 GB de VRAM con IQ1_S hasta 24 GB con cuantizaciones de 2 a 4 bits) manteniendo una divergencia KL reducida frente al modelo base en BF16, segun las mediciones publicadas por el autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) multimodal, transformer; el repositorio es una cuantización GGUF del modelo base Qwen/Qwen4-35B-A3B |
-| Parametros totales | 56.376.690.560 (metadatos del Hub); nomenclatura del modelo: 35B-A3B |
-| Parametros activos | Aproximadamente 3B según la nomenclatura "A3B" (dato no desglosado en la información proporcionada) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | IQ1_S, IQ2_XXS, IQ2_S, Q2_K_XL, IQ3_XXS, IQ3_S, Q3_K_XL, Q4_K_M, Q4_K_XL, Q5_K_M, Q6_K, Q8_0 (tamaños de 9,74 GB a 38,61 GB) |
-| Idiomas soportados | Inglés (en) y multilingüe |
+| Arquitectura | MoE (mixture of experts) tipo transformer con cabezal MTP de decodificacion especulativa; multimodal (texto e imagen) mediante proyector mmproj |
+| Parametros totales | 56.376.690.560 segun metadatos del Hub; el autor declara 35B en el nombre del modelo |
+| Parametros activos | 3B (indicado por el sufijo A3B del nombre) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 12 niveles GGML estandar: IQ1_S, IQ2_XXS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_S, IQ3_M, IQ4_XS, IQ4_NL, Q4_K_M, Q5_K_M, Q6_K y Q8_0; mas mmproj en BF16 (903 MB) y Q8_0 (614 MB), y tablas n-gram opcionales en BF16, Q8_0 e IQ4_NL |
+| Idiomas soportados | ingles y multilingue (segun metadatos) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (shards `-00001-of-00002.gguf` / `-00002-of-00002.gguf`), más `mmproj` BF16 y Q8_0, y tablas n-gram PLE en BF16, Q8_0 e IQ4_NL |
+| Formato de pesos | GGUF, dividido en dos ficheros por tier (-00001-of-00002.gguf y -00002-of-00002.gguf) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura Mixture-of-Experts con aproximadamente 35.000 millones de parámetros totales y unos 3.000 millones activos por token, con capacidad multimodal (image-text-to-text) y modo de razonamiento con etiquetas think. La información proporcionada no detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicó RLHF o DPO sobre el modelo base.
+El modelo base es un MoE de 56,38B parametros totales con 3B activos por token, orientado a generacion de texto e imagen a texto (pipeline image-text-to-text). Incorpora un modo de razonamiento con etiquetas think y un cabezal MTP (multi-token prediction) que actua como modelo borrador para decodificacion especulativa; el autor indica que la version actualizada del cabezal MTP, fechada el 7 de diciembre, alcanza un 83,1% de aceptacion de borrador y una media de 3,46 tokens por paso con los parametros `--spec-type draft-mtp --spec-draft-n-max 3`.
 
-La contribución específica de esta publicación es el proceso de QAT (quantization-aware training) aplicado por QUASAR-QAT, documentado en el paper arXiv:2608.13966. Las cuantizaciones se generaron con el método Quasar, que el autor compara con GSQ-RCO de ISTA-DASLab y con Unsloth Dynamic v3.1. Cada archivo incorpora una cabeza MTP (multi-token prediction) para decodificación especulativa, que según el autor alcanza un 83,1 % de aceptación de borradores (media de 3,46 tokens por paso, 176,3 tok/s con `--spec-type draft-mtp --spec-draft-n-max 3`). La tabla n-gram PLE de 20,5 mil millones de parámetros se mantiene en SSD y se consulta mediante particiones emparejadas, de modo que no ocupa VRAM. Todas las cuantizaciones usan tipos GGML estándar, sin kernels personalizados.
+Las cuantizaciones se han producido mediante entrenamiento consciente de la cuantizacion (QAT, quantization-aware training) con el metodo QUASAR de QUASAR-QAT, documentado en arXiv:2608.13966, y con tablas imatrix. El autor afirma que la revision v2 reduce la divergencia KL hasta un 10,8% y el error de cola p99.9 hasta un 17,0% respecto a la primera publicacion, manteniendo identico el diseno de los ficheros y la velocidad. No se dispone en la informacion proporcionada de detalles sobre el corpus de entrenamiento original del modelo base, el numero de tokens, la composicion del dataset ni si se aplico RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional y modo de razonamiento con etiquetas think.
-- Procesamiento multimodal de imagen y texto (pipeline image-text-to-text) mediante el proyector `mmproj` incluido.
-- Decodificación especulativa integrada mediante la cabeza MTP, con hasta 3 tokens borrador por paso.
-- Soporte multilingüe (etiquetas en y multilingual; el conjunto exacto de idiomas no está detallado).
-- Ejecución nativa en llama.cpp, Ollama, LM Studio y Strata, con detección automática del proyector por parte de LM Studio y `llama-server -hf`.
-- Aceleración en Apple Silicon Metal, NVIDIA CUDA, Vulkan y CPU.
-- Compatibilidad con endpoints (etiqueta endpoints_compatible del Hub).
-- No se documenta en la información disponible soporte explícito de tool calling, function calling ni de agentes multi-paso.
+- Generacion de texto y razonamiento en modo thinking, con etiquetas think para separar el razonamiento de la respuesta final.
+- Generacion de codigo y resolucion de problemas matematicos; el autor reporta resultados en AIME 2025 y GPQA-Diamond.
+- Comprension de imagenes (image-text-to-text) mediante el proyector mmproj suministrado, que LM Studio y `llama-server -hf` detectan automaticamente.
+- Conversacion multi-turno y generacion de texto en ingles y multilingue.
+- Decodificacion especulativa integrada mediante el cabezal MTP, sin necesidad de modelo borrador externo.
+- Compatibilidad con los formatos de prompt y plantillas de Qwen4 en llama.cpp, Ollama y LM Studio.
+- Soporte de vision en Apple Silicon (Metal), CUDA, Vulkan y CPU al usar tipos GGML estandar.
+- El autor no documenta explicitamente tool calling ni function calling en la informacion disponible.
 
 ## Casos de uso
 
-- Inferencia local en equipos de consumo: la cuantización Q2_K_XL (14,00 GB, 13,20 GB en GPU) cabe en una GPU de 16 GB o en un Mac de 24 GB y conserva el 97,5 % del rendimiento BF16 en GPQA-Diamond, lo que permite ejecutar razonamiento de nivel Qwen4 en portátiles y estaciones de trabajo sin GPU de datacenter.
-- Servicio de razonamiento con presupuesto de VRAM ajustado: Q4_K_M (21,54 GB, 20,61 GB en GPU) cabe en una GPU de 24 GB y, según el autor, iguala el BF16 en GPQA-Diamond (81,8 %) y lo supera en AIME 2025 (79,2 % frente a 75,0 %), por lo que es una opción razonable para tareas matemáticas y de razonamiento en producción con una sola RTX 4090 o similar.
-- Despliegue de alto rendimiento en servidor: con Q4_K_M o Q4_K_XL sobre una NVIDIA RTX 6000 Ada Generation, `llama-bench` reporta 150,2–153,6 tok/s de decodificación y 3.652–5.770 tok/s de prefill; con la cabeza MTP activada se alcanzan 176,3 tok/s en servicio en vivo, adecuado para atención al cliente automatizada o asistentes interactivos con baja latencia.
-- Análisis de documentos con imágenes: el proyector `mmproj` BF16 (903 MB) o Q8_0 (614 MB) permite pasar capturas, diagramas o páginas escaneadas junto con texto al modelo para extracción de información y resúmenes, aprovechando el pipeline image-text-to-text.
-- Evaluación y experimentación en investigación: la disponibilidad de 12 niveles de cuantización con KLD medido frente al BF16 (Wiki-512, Wiki-2048 y Chat) permite estudiar la degradación por cuantización en un MoE multimodal y comparar métodos (Quasar frente a GSQ-RCO y Unsloth Dynamic v3.1) con datos reproducibles.
-- Integración en flujos de trabajo con LM Studio u Ollama: los archivos están preemparejados con su segunda partición y con las tablas n-gram PLE, de modo que un usuario puede cargar el modelo con un clic en LM Studio o con `llama-server -hf` sin configurar manualmente el proyector ni la tabla PLE.
-- Prototipado en Apple Silicon: las cuantizaciones de 9,74 GB a 19,35 GB caben en Macs de 16 a 32 GB y se ejecutan con Metal; IQ1_S (9,74 GB) y IQ2_XXS (11,86 GB) permiten probar el modelo en equipos de 16 GB de memoria unificada.
+- Razonamiento matematico asistido en local: con Q2_K_XL o Q4_K_M en una GPU de 16 a 24 GB se puede resolver problemas tipo AIME o GPQA manteniendo el modo thinking y una precision cercana al BF16, segun las metricas del autor.
+- Asistente de codigo en estaciones de trabajo sin conexion: usar Q5_K_M o Q6_K en llama.cpp con `--spec-type draft-mtp` para obtener velocidades de decodificacion de 128 a 170 tok/s en una RTX 6000 Ada y acelerar iteraciones de edicion sobre repositorios privados.
+- Analisis de documentos e imagenes: desplegar el modelo con el proyector mmproj en LM Studio u Ollama para describir capturas, diagramas o graficos dentro de un flujo conversacional, sin depender de APIs externas.
+- Servicio de chat multi-usuario autoalojado: con Q4_K_M (21,54 GB) en una GPU de 24 GB o Q2_K_XL (14,00 GB) en 16 GB, servir una API compatible con OpenAI mediante `llama-server` y procesar prefill a 2.506-5.770 tok/s.
+- Evaluacion por lotes de conjuntos de datos: usar IQ2_S (13,38 GB) en una Mac con 24 GB de memoria unificada para clasificar o resumir lotes de textos y comparar resultados con el modelo BF16 usando la divergencia KL como criterio de calidad.
+- Prototipado en Apple Silicon: ejecutar IQ2_XXS o IQ2_S en equipos M-series para pruebas de concejo de agentes multi-paso con contexto conversacional, aprovechando la compatibilidad con MLX (variante separada en el repositorio) y Metal.
+- Investigacion sobre cuantizacion: reproducir las comparaciones de KLD, p99.9 y top-1 frente a Unsloth Dynamic v3.1 e ISTA-DASLab GSQ-RCO con los scripts mencionados en el paper y el repositorio de codigo.
 
 ## Benchmarks y rendimiento
 
-Datos reportados por el autor en la model card (KLD exacta sobre vocabulario completo frente al BF16 con `llama-perplexity --kl-divergence`; velocidades medidas con `llama-bench -p 512 -n 128 -ngl 99` en NVIDIA RTX 6000 Ada Generation):
+| Metrica | Valor | Contexto |
+|---|---|---|
+| AIME 2025 avg@4 | 75,8% (Q4_K_M) frente a 75,0% BF16 y 73,3% UD-IQ4_NL | Autor |
+| GPQA-Diamond | 82,3% (Q5_K_M) frente a 81,8% BF16 (67,4 GB) | Autor |
+| GPQA-Diamond | 80,8% (Q2_K_XL, 14,00 GB) = 98,8% del BF16; empata con UD-Q8_0 | Autor |
+| GPQA-Diamond | 63,6% (IQ1_S, 9,74 GB) | Autor |
+| Wiki-2048 KLD | 0,2742 (IQ1_S), 0,1887 (IQ2_XXS), 0,139 (IQ2_S) | Autor, frente a BF16 |
+| Chat KLD | 0,2273 (IQ1_S), 0,1588 (IQ2_XXS) | Autor, frente a BF16 |
+| Reduccion de KLD vs Unsloth UD v3.1 | -13,7% Wiki / -14,6% Chat (Q4_K_M); -10,1% / -12,2% (Q5_K_M); -18,7% / -20,2% (Q6_K); -19,6% / -19,8% (Q8_0) | Autor |
+| Reduccion de p99.9 vs Unsloth | -22,4% (Q4_K_M), -21,3% (Q5_K_M), -22,9% (Q6_K), -22,2% (Q8_0) | Autor |
+| Reduccion frente a ISTA-DASLab GSQ-RCO en niveles 2-3 bits | -9,4% a -29,2% Wiki KLD; -7,3% a -28,5% Chat KLD; -23,3% a -41,6% p99.9 | Autor |
+| Decodificacion (RTX 6000 Ada) | 128,6-170,7 tok/s | llama-bench, `-p 512 -n 128 -ngl 99` |
+| Prefill (RTX 6000 Ada) | 2.506-5.770 tok/s | llama-bench |
+| Servicio con MTP | 176,3 tok/s; aceptacion de borrador 83,1%; 3,46 tokens/paso | Autor |
 
-| Tier | Tamano | En GPU | Wiki-512 KLD | Wiki-2048 KLD | Chat KLD | Chat top-1 | Decode tok/s | Prefill tok/s |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| IQ1_S | 9,74 GB | 8,94 GB | 0,3594 | 0,2854 | 0,2410 | 85,36 % | 170,7 | 4168 |
-| IQ2_XXS | 11,86 GB | 11,06 GB | 0,2621 | 0,2029 | 0,1728 | 87,57 % | 165,4 | 4651 |
-| IQ2_S | 13,38 GB | 12,58 GB | 0,1898 | 0,1460 | 0,1230 | 89,63 % | 161,8 | 4607 |
-| Q2_K_XL | 14,00 GB | 13,20 GB | 0,1738 | 0,1320 | 0,1126 | 89,94 % | 160,4 | 4669 |
-| IQ3_XXS | 15,52 GB | 14,73 GB | 0,1328 | 0,0982 | 0,0862 | 91,26 % | 155,6 | 3507 |
-| IQ3_S | 16,59 GB | 15,80 GB | 0,1152 | 0,0848 | 0,0759 | 91,92 % | 161,1 | 4785 |
-| Q3_K_XL | 19,35 GB | 18,42 GB | 0,0708 | 0,0514 | 0,0469 | 93,72 % | 157,0 | 5219 |
-| Q4_K_M | 21,54 GB | 20,61 GB | 0,0554 | 0,0367 | 0,0345 | 94,76 % | 150,2 | 3652 |
-| Q4_K_XL | 23,59 GB | 22,66 GB | 0,0462 | 0,0312 | 0,0290 | 95,18 % | 153,6 | 5770 |
-| Q5_K_M | 25,78 GB | 24,73 GB | 0,0384 | 0,0252 | 0,0231 | 95,69 % | 145,6 | 5168 |
-
-Rendimiento en tareas de razonamiento (según el autor):
-
-| Modelo | GPQA-Diamond | AIME 2025 avg@4 |
-|---|---:|---:|
-| BF16 (67,4 GB) | 81,8 % | 75,0 % |
-| Q4_K_M (21,54 GB) | 81,8 % | 79,2 % |
-| Q2_K_XL (14,00 GB) | 79,8 % (97,5 % del BF16) | No disponible |
-
-Comparaciones declaradas por el autor: Q4_K_M supera a Unsloth `UD-IQ4_NL` del mismo tamaño en +5,8 pp en AIME 2025 y +5,6 pp en GPQA-Diamond, con -11,4 % en KLD de cola p99.9; Q6_K (30,61 GB) supera a Unsloth `Q8_0` (7,6 GB más grande) en AIME, KLD media y KLD de cola; Q8_0 reduce el error de cola p99.9 en -35,5 %. Frente a ISTA-DASLab GSQ-RCO, el autor reporta mejoras del 6,5 % al 27,6 % en Wiki-2048 en los cuatro tamaños comparables. No se han publicado resultados de benchmarks independientes en la información disponible.
+Las cifras de KLD son divergencias de vocabulario completo con `llama-perplexity --kl-divergence --chunks 40 -c 2048` frente al BF16 base, segun la model card. No se han publicado resultados de MMLU ni HumanEval en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (según la tabla del autor): 8,94 GB (IQ1_S), 11,06 GB (IQ2_XXS), 12,58 GB (IQ2_S), 13,20 GB (Q2_K_XL), 14,73 GB (IQ3_XXS), 15,80 GB (IQ3_S), 18,42 GB (Q3_K_XL), 20,61 GB (Q4_K_M), 22,66 GB (Q4_K_XL) y 24,73 GB (Q5_K_M). La tabla n-gram PLE reside en SSD y no consume VRAM.
-- Encaje por GPU: IQ1_S en GPU de 12 GB; IQ2_XXS a Q2_K_XL en GPU de 16 GB; IQ3_XXS y Q3_K_XL en GPU de 20 GB; Q4_K_M en GPU de 24 GB; Q4_K_XL y Q5_K_M en GPU de 32 GB.
-- Encaje en Mac (memoria unificada): IQ1_S en 16 GB; IQ2_XXS a IQ3_XXS en 24 GB; IQ3_S y Q3_K_XL en 32 GB; Q4_K_M y Q4_K_XL en 36 GB; Q5_K_M en 48 GB.
-- GPU de referencia en las mediciones: NVIDIA RTX 6000 Ada Generation. No se proporcionan datos específicos para A100, H100 ni RTX 4090.
-- Opciones de despliegue: llama.cpp (incluido `llama-server -hf`), Ollama, LM Studio y Strata; aceleración en Metal, CUDA, Vulkan y CPU.
-- Latencia y throughput: 128,6–170,7 tok/s de decodificación y 2.506–5.770 tok/s de prefill en RTX 6000 Ada Generation; 176,3 tok/s en servicio con MTP (83,1 % de aceptación de borradores, 3,46 tokens por paso).
-- El repositorio completo ocupa 316,3 GB, por lo que conviene descargar solo la cuantización y los archivos auxiliares necesarios.
+- VRAM estimada: desde 8,94 GB en GPU (tier IQ1_S, 9,74 GB en disco) hasta 38,61 GB para Q8_0; Q2_XXS ocupa 11,06 GB en GPU, Q2_S 12,58 GB, Q4_K_M 21,54 GB y Q5_K_M 25,78 GB.
+- Compatibilidad en GPU de consumo: IQ1_S cabe en una GPU de 12 GB; IQ2_XXS, IQ2_S y Q2_K_XL en una de 16 GB; Q4_K_M y Q5_K_M requieren 24 GB (RTX 3090/4090) o memoria unificada equivalente en Mac (24 GB para 2 bits, 16 GB para IQ1_S).
+- GPU profesionales: NVIDIA RTX 6000 Ada es la plataforma de referencia del autor para las metricas de velocidad; A100 y H100 no aparecen en la informacion disponible, aunque son compatibles por usar GGML estandar con CUDA.
+- Opciones de despliegue: llama.cpp, `llama-server` (incluido `llama-server -hf`), Ollama, LM Studio y Strata; existe ademas una variante NVFP4 para Blackwell, W4A16-G128 para vLLM y MLX 4-bit para Mac.
+- Latencia y throughput: 128,6-170,7 tok/s de decodificacion y 2.506-5.770 tok/s de prefill en RTX 6000 Ada con llama-bench; 176,3 tok/s en servicio con MTP y 3,46 tokens por paso.
+- El repositorio ocupa 556,9 GB en total por la suma de todos los tiers y ficheros auxiliares; conviene descargar solo la variante deseada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tamano de referencia | Contexto | Licencia | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| QUASAR-QAT Qwen4-35B-A3B (Q4_K_M) | 56,38B totales (metadatos Hub), ~3B activos | 21,54 GB | No disponible | Apache 2.0 | GPQA-Diamond 81,8 %; AIME 2025 79,2 % |
-| Qwen/Qwen4-35B-A3B BF16 (base) | 56,38B totales, ~3B activos | 67,4 GB | No disponible | Apache 2.0 | GPQA-Diamond 81,8 %; AIME 2025 75,0 % |
-| Unsloth Dynamic v3.1 (UD-IQ4_NL) | Mismo modelo base | Tamaño comparable a Q4_K_M | No disponible | Apache 2.0 (heredada del base) | Según el autor, -5,8 pp en AIME 2025 y -5,6 pp en GPQA-Diamond frente a Q4_K_M |
-| ISTA-DASLab GSQ-RCO | Mismo modelo base | 13,38–14,46 GB en los tamaños comparados | No disponible | Apache 2.0 (heredada del base) | Según el autor, IQ2_S de Quasar (13,38 GB) supera a Q2_K_XL de ISTA (14,46 GB) con 1,08 GB menos |
-
-No se dispone de datos de contexto ni de comparaciones con modelos de otros laboratorios en la información proporcionada.
+| Qwen4-35B-A3B-GGUF (QUASAR-QAT) | 56,38B totales / 3B activos | no disponible | GPQA-Diamond 80,8% en Q2_K_XL; KLD inferior a Unsloth e ISTA en todos los niveles comparados | Apache 2.0 | Hugging Face (GGUF), Ollama, LM Studio |
+| Qwen4-35B-A3B-GGUF (Unsloth Dynamic v3.1) | mismos parametros base | no disponible | Referencia de comparacion; peor KLD y p99.9 segun el autor | Apache 2.0 | Hugging Face |
+| Qwen4-35B-A3B GSQ-RCO (ISTA-DASLab) | mismos parametros base | no disponible | -9,4% a -29,2% Wiki KLD peor que QUASAR en 2-3 bits | no disponible | Hugging Face |
+| Qwen/Qwen4-35B-A3B (BF16 original) | 56,38B / 3B activos | no disponible | GPQA-Diamond 81,8%; AIME 2025 avg@4 75,0%; 67,4 GB | Apache 2.0 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Las cifras de benchmarks, KLD y velocidades proceden exclusivamente de la model card del autor; no se han verificado de forma independiente en la información disponible.
-- Las cuantizaciones de 1 y 2 bits (IQ1_S, IQ2_XXS, IQ2_S, Q2_K_XL) presentan KLD notablemente superior al BF16 (0,1126–0,2854 en Wiki-2048 frente a 0,0312–0,0367 en Q4_K_XL), con riesgo de degradación en tareas de razonamiento y en colas de distribución.
-- El modelo base es un MoE, por lo que el rendimiento real depende de que el runtime soporte correctamente la arquitectura y la cabeza MTP; el uso de MTP requiere los parámetros `--spec-type draft-mtp` y `--spec-draft-n-max` en llama.cpp.
-- La tabla n-gram PLE se consulta desde SSD: un almacenamiento lento puede afectar la latencia, y las particiones `-00002-of-00002.gguf` deben descargarse junto con la primera para el funcionamiento previsto.
-- La información sobre idiomas es genérica (en, multilingual); no se detalla la cobertura real por idioma ni el rendimiento en castellano.
-- No se documentan sesgos conocidos, tasas de alucinación ni evaluaciones de seguridad en la información proporcionada.
-- La licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen/Qwen4-35B-A3B y del paper asociado antes de desplegarlo en producción.
-- La longitud de contexto no está indicada, por lo que no se puede garantizar el comportamiento en ventanas largas sin consultar la model card del modelo base.
-- La fecha de creación (11 de diciembre de 2026) y la referencia arXiv:2608.13966 son los datos tal como aparecen en la información proporcionada.
+- Los datos de calidad y velocidad proceden del propio autor; conviene reproducir la evaluacion con el propio conjunto de evaluación antes de comprometerlo en producción.
+- El modelo base puede alucinar en tareas de razonamiento prolongado; el modo thinking no elimina este riesgo y aumenta el consumo de tokens.
+- Los idiomas documentados son ingles y multilingue, sin garantia de rendimiento uniforme fuera de ingles.
+- La cuantizacion IQ1_S (9,74 GB) presenta la mayor divergencia frente al BF16 (KLD 0,2742 en Wiki-2048) y un GPQA-Diamond de 63,6%: no es recomendable para tareas sensibles a la precision.
+- La decodificacion especulativa MTP requiere invocar explicitamente `--spec-type draft-mtp`; sin ese flag la velocidad es la de decodificacion estandar.
+- La vision depende de cargar el proyector mmproj; no todos los clientes lo detectan automaticamente fuera de LM Studio y `llama-server -hf`.
+- El repositorio completo ocupa 556,9 GB; descargar todos los tiers puede agotar el espacio en disco.
+- La licencia Apache 2.0 permite uso comercial, pero debe respetarse la atribucion y revisarse la licencia del modelo base Qwen4-35B-A3B antes de su despliegue.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/QUASAR-QAT/Qwen4-35B-A3B-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Página del proyecto: https://quasar-qat.github.io/
 - Paper: https://arxiv.org/abs/2608.13966
-- Código: https://github.com/vincentcounathe/quasar-qat
+- Pagina del proyecto: https://quasar-qat.github.io/
+- Codigo: https://github.com/vincentcounathe/quasar-qat
 - Variante Swift-Qwen4 GGUF: https://huggingface.co/QUASAR-QAT/Swift-Qwen4-35B-A3B-GGUF
-- Colección: https://huggingface.co/collections/QUASAR-QAT/qwen4-35b-a3b-gguf-quasar-qat-6b1c74d3317a016b75dc527d
+- NVFP4 (Blackwell): https://huggingface.co/QUASAR-QAT/Qwen4-35B-A3B-QUASAR-NVFP4
+- W4A16-G128 (vLLM): https://huggingface.co/QUASAR-QAT/Qwen4-35B-A3B-QUASAR-W4A16-G128
+- MLX 4-bit (Mac): https://huggingface.co/QUASAR-QAT/Qwen4-35B-A3B-QUASAR-MLX-4bit
+- Coleccion: https://huggingface.co/collections/QUASAR-QAT/qwen4-35b-a3b-gguf-quasar-qat-6b1c74d3317a016b75dc527d

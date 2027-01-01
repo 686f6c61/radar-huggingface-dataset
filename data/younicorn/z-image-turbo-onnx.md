@@ -2,99 +2,104 @@
 
 ## Resumen
 
-Younicorn/z-image-turbo-ONNX es un repositorio de grafos ONNX que redistribuye el modelo de difusion texto-a-imagen Z-Image-Turbo en dos precisiones (fp16 y q4f16 cuantizada a 4 bits), a partir del trabajo sharded de cretz/Z-Image-Turbo-ONNX-sharded. Lo publica el usuario Younicorn en Hugging Face con licencia Apache-2.0 y pipeline text-to-image, orientado a ejecucion en navegador via WebGPU y en dispositivos moviles con ONNX Runtime.
+Z-Image-Turbo-ONNX es la conversion a ONNX del modelo de difusion Z-Image-Turbo, publicada por el usuario Younicorn a partir del repositorio base `cretz/Z-Image-Turbo-ONNX-sharded`. No es un modelo nuevo: es un empaquetado que reune en un unico repositorio los grafos ONNX en varias precisiones (`fp16` y `q4f16`) con sus pesos externos, de modo que cualquier runtime de ONNX Runtime (Python, C++, C#, transformers.js) puede cargarlos directamente. El modelo base emplea arquitectura S3-DiT (Diffusion Transformer, segun los tags de la model card) y tareas de generacion texto-a-imagen.
 
-La relevancia practica del repositorio reside en que empaqueta todas las precisiones en un solo lugar con pesos externos (`*.onnx_data`) y grafos divididos por componente (`onnx/{component}_{precision}.onnx`), de modo que cualquier programa de ONNX Runtime (Python, C++, C#, transformers.js) puede cargarlos directamente sin conversiones adicionales. La variante q4f16 comprime el modelo a 6.338 MB con una fidelidad de 79.57 frente a la referencia float32, lo que habilita inferencia en GPU consumer y en entornos con memoria restringida.
-
-Las etiquetas del modelo lo clasifican como arquitectura s3-dit (diffusion transformer), cuantizacion 4-bit q4f16, soporte WebGPU, browser y mobile. El repositorio ocupa 37,8 GB por albergar ambas precisiones junto con los pesos externos y variantes de decodificador.
+Su relevancia esta en el objetivo de despliegue en el borde: la variante cuantizada `q4f16` ocupa 6.338 MB, requiere GPU y solo 8.275 MB de memoria del proceso en carga ligera, lo que permite inferencia WebGPU en navegador o en movil. Con 129 descargas y 1 like en el momento de la consulta, es un artefacto de nicho tecnico orientado a quien necesita ejecutar generacion de imagenes fuera de un entorno de servidor con CUDA. La licencia Apache-2.0 heredada del modelo base permite uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | S3-DiT (diffusion transformer) |
+| Arquitectura | S3-DiT (Diffusion Transformer) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo text-to-image) |
-| Tipos de cuantizacion | fp16 y q4f16 (pesos 4-bit, computo float16) |
-| Idiomas soportados | no disponible |
+| Longitud de contexto | no aplica (generacion de imagen a partir de prompt) |
+| Tipos de cuantizacion | fp16 (pesos y computo float16), q4f16 (pesos de 4 bits, computo float16), float32 (grafo de referencia no publicado) |
+| Idiomas soportados | no disponible (prompts en ingles en las pruebas de calidad de la model card) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX con pesos externos (`*.onnx_data`) |
-| Libreria | onnx |
-| Tamano del repo | 37,8 GB |
-| Modelo base | cretz/Z-Image-Turbo-ONNX-sharded |
-| Pipeline | text-to-image |
+| Formato de pesos | ONNX con pesos externos `*.onnx_data`, nombrado `onnx/{component}_{precision}.onnx` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un diffusion transformer de la familia S3-DiT segun las etiquetas del repositorio. Se distribuye en dos variantes: `fp16`, con pesos y computo en float16, y `q4f16`, con pesos cuantizados a 4 bits y computo en float16. Los grafos se organizan por componente (`onnx/{component}_{precision}.onnx`), lo que permite cargar selectivamente el codificador de texto, el denoiser y el VAE segun el programa de ONNX Runtime que se utilice.
+El modelo base es Z-Image-Turbo, un modelo de difusion con arquitectura S3-DiT segun los tags de la model card; esta publicacion no aporta detalles adicionales sobre numero de capas, dimensiones, datos de entrenamiento, tokens vistos ni sobre si se empleo RLHF, DPO u otra optimizacion de alineamiento. La model card solo documenta el proceso de conversion: se parte de los grafos float32 no publicados y se derivan las precisiones `fp16` (pesos y computo en float16) y `q4f16` (pesos de 4 bits con computo en float16), descartando las variantes que perdian calidad o que no aportaban ninguna ventaja.
 
-El autor indica que la variante `q4f16` no incluye los grafos `scheduler_step` ni `vae_pre_process`, que deben tomarse de la variante `fp16`. Las variantes que perdian calidad o no aportaban ganancia fueron eliminadas y no aparecen listadas. Los grafos originales en float32, que sirven de referencia para construir las demas precisiones, no están publicados. No hay informacion disponible sobre el corpus de entrenamiento, el numero de tokens de imagen, la composicion del dataset ni sobre el uso de tecnicas de ajuste por reinforcement learning o preferencias.
+La particularidad tecnica documentada es la fidelidad de la cuantizacion: la model card reporta una similitud coseno frente al grafo float32 de 1,0 como valor identico y una puntuacion de calidad de 80,07 en `fp16` frente a 79,57 en `q4f16` (prompts en ingles, agreement), es decir, una perdida de calidad de 0,5 puntos con una reduccion de tamano de 20.264 MB a 6.338 MB. La medicion se hizo con ONNX Runtime 1.29 sobre una NVIDIA RTX 4070 Ti de 12 GB y un Intel i7-8700K.
 
 ## Capacidades
 
-- Generacion de imagenes a partir de texto (text-to-image).
-- Inferencia en navegador mediante WebGPU, segun las etiquetas del repositorio.
-- Ejecucion en dispositivos moviles con ONNX Runtime.
-- Carga directa desde Python, C++, C# y transformers.js, al ser grafos ONNX estandar.
-- Variante cuantizada q4f16 pensada para entornos con VRAM o memoria limitada.
-- Distribucion sharded por componente, que permite cargar solo el subgrafo necesario.
-- No se documentan capacidades de vision, audio, tool calling ni razonamiento multi-paso, por tratarse de un modelo de generacion de imagen.
+- Generacion de imagenes a partir de texto (pipeline `text-to-image`).
+- Ejecucion fuera de servidor: soporte para WebGPU en navegador y movil, segun los tags del repositorio.
+- Compatibilidad multiplataforma via ONNX Runtime en Python, C++, C# y transformers.js.
+- Variante cuantizada `q4f16` pensada para entornos con restricciones de memoria y nunca ejecutada en CPU (solo GPU).
+- Variante `fp16` ejecutable tanto en GPU como en CPU.
+- No se documentan capacidades de razonamiento, codigo, tool calling, agentes ni vision de entrada.
+- Idioma de prompt: las pruebas de calidad se realizaron con prompts en ingles; no se especifican otros idiomas.
 
 ## Casos de uso
 
-- Generacion de imagenes en el navegador sin backend: los grafos ONNX pueden ejecutarse con ONNX Runtime Web via WebGPU, de modo que una aplicacion cliente puede producir imagenes a partir de prompts de texto sin enviar datos a un servidor.
-- Aplicaciones web progresivas de generacion de imagenes: la variante q4f16, con 6.338 MB de pesos, cabe en un dispositivo de consumo y permite cachear el modelo en el navegador para inferencias repetidas.
-- Generacion de imagenes en movil: los grafos q4f16 estan etiquetados para mobile y pueden integrarse en apps nativas que usen ONNX Runtime movil.
-- Prototipado rapido en entornos .NET y C#: la disponibilidad de grafos ONNX estandar permite integrar la generacion de imagenes en aplicaciones de escritorio o servicios sin depender de frameworks de difusion especificos.
-- Integracion en pipelines de transformers.js: los servidores o funciones edge que ya usan transformers.js pueden cargar los grafos y ofrecer generacion de imagen junto a otras tareas de la libreria.
-- Experimentacion academica con cuantizacion de diffusion transformers: el repositorio publica la fidelidad medida de cada precision (79.57 en q4f16 frente a la referencia float32), lo que sirve como punto de comparacion reproducible en entornos consumer.
-- Despliegue offline en kioscos o dispositivos industriales: la variante q4f16, con pesos de 6.338 MB y 8.275 MB de memoria medida en carga ligera, permite servir generacion de imagen en equipos sin GPU dedicada de servidor pero con GPU integrada compatible.
+- Generacion de imagenes en navegador: los grafos `q4f16` se cargan con ONNX Runtime Web y WebGPU, permitiendo generar imagenes localmente en el cliente sin enviar los prompts a un servidor, con 6.338 MB de pesos descargados.
+- Aplicaciones moviles offline: el tamano de 6.338 MB de `q4f16` y los 8.275 MB de memoria del proceso hacen viable la integracion en apps moviles con GPU, ofreciendo generacion de imagenes sin conexion.
+- Prototipado rapido en transforms.js: desarrolladores web pueden evaluar el modelo directamente en un pipeline de JavaScript usando el formato ONNX sin levantar un backend en Python.
+- Despliegue con ONNX Runtime en Python: integracion directa en servicios existentes que ya usan ONNX Runtime, sin necesidad de instalar PyTorch ni dependencias de difusion adicionales.
+- Generacion de imagenes en GPUs de consumo: `fp16` cabe en 20.264 MB y se midio sobre una RTX 4070 Ti de 12 GB (la memoria total por componente sera menor que la suma del repositorio), permitiendo ejecucion en hardware consumer.
+- Rendimiento en un servidor sin GPU: la variante `fp16` corre en CPU aunque con un rendimiento muy bajo de 0,00053 imagenes/s, por lo que solo es util para pruebas o procesamiento batch no interactivo.
+- Investigacion de cuantizacion en modelos de difusion: las metricas de fidelidad y calidad documentadas entre `fp16` y `q4f16` sirven como referencia reproducible para evaluar la perdida de calidad de la cuantizacion a 4 bits en arquitecturas DiT.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, etc.) por tratarse de un modelo de generacion de imagen. El autor si publica metricas propias de calidad y rendimiento por precision, medidas en una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29:
+No se han publicado resultados de benchmarks en la informacion disponible.
 
-| Precision | Tamano | Ejecucion | Calidad (coseno vs float32) | Velocidad | Memoria |
+La model card incluye, sin embargo, metricas internas de calidad y fidelidad medidas sobre prompts en ingles:
+
+| Precision | Tamano | Ejecucion | Calidad (agreement con prompts en ingles) | Velocidad | Memoria |
 |---|---|---|---|---|---|
-| fp16 | 20.264 MB | GPU, CPU | 80.07 | 0.00053 img/s (CPU) | no medida |
-| q4f16 | 6.338 MB | GPU | 79.57 | 0.24 img/s | 8.275 MB |
+| fp16 | 20.264 MB | GPU, CPU | 80,07 | 0,00053 imagenes/s (CPU) | no disponible |
+| q4f16 | 6.338 MB | GPU | 79,57 | 0,24 imagenes/s | 8.275 MB |
 
-La metrica de calidad es la similitud coseno de las salidas frente al grafo float32 sobre entradas reales, con 1 como identico. La metrica de velocidad usa prompts en ingles (agreement) y la memoria es la que consume el proceso en carga ligera; lotes mayores o los pools de memoria por defecto de ONNX Runtime incrementan el consumo.
+Las celdas vacias de velocidad y memoria corresponden a condiciones no medidas en la precision indicada, tal como se aclara en la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada: la variante fp16 carga 20.264 MB de pesos; la variante q4f16 carga 6.338 MB y reporta 8.275 MB de memoria de proceso en carga ligera.
-- GPU recomendadas: NVIDIA RTX 4070 Ti (12 GB) es el hardware donde se reportan las mediciones. No se publican recomendaciones adicionales.
-- GPU consumer: la variante q4f16 cabe en GPU consumer de 8-12 GB. La fp16 de 20.264 MB requiere GPU con al menos 24 GB o el uso conjunto de memoria de sistema.
-- CPU: la variante fp16 se ejecuta en CPU a 0.00053 imagenes/s (aproximadamente media hora por imagen) en un Intel i7-8700K. La q4f16 no esta pensada para CPU.
-- Opciones de despliegue: ONNX Runtime (Python, C++, C#, transformers.js), con backend CUDA en GPU, WebGPU en navegador y runtime movil.
-- Latencia y throughput: 0.24 imagenes/s en q4f16 sobre RTX 4070 Ti (aproximadamente 4,2 segundos por imagen); 0.00053 imagenes/s en fp16 sobre CPU.
-- Caveat de carga: la variante q4f16 no incluye `scheduler_step` ni `vae_pre_process`; hay que cargar estos grafos desde la variante fp16.
+- GPU: el modelo se ejecuta en GPU tanto en `fp16` como en `q4f16`; `q4f16` no se ejecuto en CPU.
+- Memoria de pesos: 20.264 MB en `fp16` y 6.338 MB en `q4f16`.
+- Memoria del proceso en carga ligera: 8.275 MB con `q4f16` (medido en ONNX Runtime 1.29).
+- GPU empleada en las mediciones: NVIDIA RTX 4070 Ti de 12 GB con CUDA.
+- CPU empleada: Intel i7-8700K.
+- Cabe en GPU de consumo: la RTX 4070 Ti de 12 GB se uso como plataforma de medida para ambas precisiones.
+- Opciones de despliegue: ONNX Runtime en Python, C++ y C#; transformers.js en navegador con WebGPU; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no son aplicables a este formato).
+- Rendimiento medido: 0,24 imagenes/s en GPU con `q4f16` y 0,00053 imagenes/s en CPU con `fp16`.
+- Runtime de referencia: ONNX Runtime 1.29.
+- Carga por programa: la model card indica que el tamano es lo que carga un programa (un decoder fusionado o su par dividido, no ambos), por lo que la suma del repositorio de 37,8 GB no equivale a la memoria en ejecucion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Younicorn/z-image-turbo-ONNX | no disponible | no aplica | 0.24 img/s en q4f16 (RTX 4070 Ti) | Apache-2.0 | Hugging Face, 37,8 GB |
-| cretz/Z-Image-Turbo-ONNX-sharded (modelo base) | no disponible | no aplica | no disponible | Apache-2.0 | Hugging Face |
-| Z-Image-Turbo (original, no en la informacion proporcionada) | no disponible | no aplica | no disponible | no disponible | no disponible |
+No se dispone en la informacion proporcionada del detalle tecnico de modelos comparables (numero de parametros, contexto, rendimiento) de Z-Image-Turbo ni de otras distribuciones ONNX del mismo modelo; los datos disponibles solo permiten comparar entre las propias variantes de precision.
 
-Solo se dispone de datos de los dos repositorios ONNX mencionados en la informacion proporcionada. No se han facilitado resultados comparativos frente a otros modelos de generacion de imagen.
+| Variante | Tamano | Dispositivo | Calidad | Velocidad | Memoria |
+|---|---|---|---|---|---|
+| fp16 | 20.264 MB | GPU y CPU | 80,07 | 0,00053 imagenes/s (CPU) | no disponible |
+| q4f16 | 6.338 MB | GPU | 79,57 | 0,24 imagenes/s | 8.275 MB |
+| float32 | no publicado | no disponible | referencia (fidelidad 1,0) | no disponible | no disponible |
+
+Comparativa con alternativas externas: no disponible.
 
 ## Limitaciones y advertencias
 
-- El modelo no incluye informacion sobre el dataset de entrenamiento, por lo que no se puede evaluar la diversidad cultural ni los sesgos representados en las imagenes generadas.
-- Es un modelo de difusion de generacion de imagen: no soporta razonamiento textual, codigo, matematicas ni tool calling. Aplicarlo fuera de su pipeline text-to-image produce resultados invalidos.
-- Los idiomas soportados no estan documentados. La metrica de calidad se midio con prompts en ingles, por lo que el comportamiento con prompts en castellano no está verificado.
-- La variante q4f16 no incluye `scheduler_step` ni `vae_pre_process`; es necesario cargarlos de la variante fp16, lo que complica el despliegue si solo se desea la version cuantizada.
-- Los grafos float32 de referencia no se publican, por lo que la reproducibilidad de la metrica de fidelidad no es completa fuera del autor.
-- El repositorio ocupa 37,8 GB, lo que exige espacio de disco significativo y no todos los clientes pueden descargarlo completo.
-- La variante q4f16 tiene una fidelidad de 79.57 frente a float32, lo que implica diferencias visibles respecto al modelo original en algunas entradas.
-- El repositorio se ha actualizado recientemente (27/12/2026) y cuenta con 102 descargas y 1 like, por lo que no hay aun evidencia comunitaria amplia de estabilidad o de problemas en produccion.
-- No se documentan restricciones de uso comercial adicionales a las de la licencia Apache-2.0.
+- `q4f16` no incluye los componentes `scheduler_step` ni `vae_pre_process`; hay que tomarlos del grafo `fp16`, lo que complica el despliegue si se busca una unica precision.
+- La variante `q4f16` solo se ha validado en GPU: no se ejecuto en CPU y su velocidad y memoria en CPU no existen.
+- El rendimiento en CPU con `fp16` es de 0,00053 imagenes/s, inviable para uso interactivo.
+- La calidad de 79,57 de `q4f16` frente a 80,07 de `fp16` implica una perdida medible; en prompts con requisitos de fidelidad fino puede ser preferible `fp16`.
+- Los grafos float32 de referencia no estan publicados, por lo que no se puede reproducir la medicion de fidelidad a partir del repositorio.
+- La model card no documenta sesgos, riesgo de alucinacion ni idiomas soportados; las evaluaciones de calidad se hicieron solo con prompts en ingles.
+- El repositorio ocupa 37,8 GB aunque el modelo cargado en un programa sea mucho menor; el espacio en disco necesario es notable.
+- Licencia Apache-2.0 permitida para uso comercial, con las obligaciones de attribution y avisos habituales de dicha licencia.
+- El modelo es una conversion de terceros de un artefacto de terceros: no hay informacion sobre quien entrena el modelo base, datos de entrenamiento ni garantias de mantenimiento por parte del autor de la cuantizacion.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Younicorn/z-image-turbo-ONNX
 - Modelo base: https://huggingface.co/cretz/Z-Image-Turbo-ONNX-sharded
+- Documentacion de la libreria ONNX: https://onnx.ai
+- ONNX Runtime: https://onnxruntime.ai
+- ONNX Runtime Web (WebGPU): https://onnxruntime.ai/docs/tutorials/web/
+- transformers.js: https://huggingface.co/docs/transformers.js

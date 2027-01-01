@@ -1,93 +1,83 @@
 # Younicorn/parakeet-realtime-eou-120m-v1-ONNX
 
 ## Resumen
+Repositorio de grafos ONNX del modelo de reconocimiento de voz NVIDIA parakeet_realtime_eou_120m_v1, publicado por Younicorn. El modelo original está orientado a transcripción en tiempo real y detección de fin de turno (end-of-utterance, EOU) para agentes de voz, con arquitectura FastConformer y unos 120 millones de parámetros. Esta versión empaqueta el modelo en distintas precisiones (`fp16` y `q8f16`) con pesos externos (`*.onnx_data`), de forma que cualquier runtime de ONNX pueda cargarlo directamente (Python, C++, C#, transformers.js).
 
-`parakeet-realtime-eou-120m-v1-ONNX` es una exportación a ONNX del modelo `nvidia/parakeet_realtime_eou_120m-v1`, una red de reconocimiento automático del habla (ASR) en tiempo real con detección de fin de intervención (*end-of-utterance*, EOU). Lo publica el usuario Younicorn en Hugging Face reempaquetando los pesos originales de NVIDIA en grafos ONNX listos para ejecutarse en cualquier runtime compatible (Python, C++, C#, `onnxruntime-web`), lo que facilita su despliegue tanto en servidor como en navegador.
-
-El modelo resuelve dos tareas acopladas: transcribir audio en *streaming* con baja latencia y predecir cuándo el hablante ha terminado su turno, aspecto crítico en agentes de voz y asistentes conversacionales donde un EOU tardío degrada la experiencia. La arquitectura es FastConformer con aproximadamente 120 millones de parámetros.
-
-El repositorio distribuye dos precisiones (`fp16` y `q8f16`, 8 bits en pesos con cómputo en fp16) y prescinde de los grafos en float32, que se usaron como referencia de calidad. Su interés actual reside en que ofrece un pipeline completo de ASR con EOU ejecutable en WebGPU/WASM, con un peso de tan solo 150 MB en `q8f16`, pensado para agentes de voz embebidos.
+La propuesta de valor es la portabilidad: a diferencia del modelo original (que se distribuye para ejecutarse en el stack de NVIDIA), estos grafos ONNX permiten ejecución en CPU, GPU con CUDA, o incluso en navegador mediante WebGPU o WASM con onnxruntime-web 1.30 o superior. La versión `q8f16` reduce el tamaño a 150 MB con pesos de 8 bits y cómputo en float16, según la model card sin pérdida de fidelidad respecto al grafo float32 de referencia.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | FastConformer (exportado a ONNX) |
-| Parametros totales | ~120 M (según el nombre del modelo base) |
+| Arquitectura | FastConformer (encoder convolutional aumentado, familia Parakeet) |
+| Parametros totales | ~120 millones (según el nombre del modelo base `120m`) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | fp16 y q8f16 (pesos 8 bits, cómputo fp16) |
-| Idiomas soportados | en (inglés) |
-| Licencia | other (base-model-licence, heredada de nvidia/parakeet_realtime_eou_120m-v1) |
-| Formato de pesos | ONNX (`onnx/{component}_{precision}.onnx` + ficheros `*.onnx_data`) |
+| Tipos de cuantizacion | fp16 (pesos y cómputo float16), q8f16 (pesos 8 bits, cómputo float16) |
+| Idiomas soportados | inglés (tag `language: ["en"]`) |
+| Licencia | other — licence_name: base-model-licence, enlazada a nvidia/parakeet_realtime_eou_120m-v1 |
+| Formato de pesos | ONNX con pesos externos (`*.onnx_data`), nombres `onnx/{component}_{precision}.onnx` |
+
+Otros datos del repositorio: tamaño del repo 1.3 GB, librería `onnx`, pipeline `automatic-speech-recognition`, 127 descargas, 0 likes, creado el 2026-12-12 y actualizado el 2026-12-31.
 
 ## Arquitectura y entrenamiento
+El modelo base es `nvidia/parakeet_realtime_eou_120m-v1`, un sistema ASR FastConformer de unos 120 M de parámetros especializado en transcripción en streaming y detección de end-of-utterance para pipelines de agentes de voz. No se publican en el repositorio detalles sobre el dataset de entrenamiento, el número de tokens, ni si hubo etapas de RLHF o DPO; esos datos corresponden a la model card del modelo original, no incluida aquí.
 
-El modelo base emplea una arquitectura FastConformer, una variante optimizada del Conformer (bloques de autoatención multi-cabeza y convoluciones profundas) con submuestreo agresivo de la secuencia de entrada para reducir el coste computacional en ASR en streaming. Incorpora una cabeza adicional de detección de fin de turno (EOU) que predice, junto a la transcripción, si el hablante ha finalizado la intervención.
-
-Esta ficha corresponde a la conversión a ONNX: el autor ha exportado los componentes del modelo en dos precisiones (`fp16` y `q8f16`), manteniendo las mismas capacidades que el modelo original de NVIDIA. Los grafos en float32 se emplearon como referencia de fidelidad pero no se publican. No se detalla en la información disponible el volumen de datos de entrenamiento, la composición del dataset ni si se aplicó RLHF/DPO (en ASR, técnicas habituales son fine-tuning supervisado y destilación, pero no se confirma aquí).
-
-Las innovaciones documentadas en esta conversión se centran en compatibilidad: grafos ejecutables con `onnxruntime-web` 1.30 o superior para WebGPU y WASM, y empaquetado de pesos externos (`.onnx_data`) para permitir ejecución directa en cualquier lenguaje con soporte ONNX Runtime.
+La contribución de este repositorio es la exportación a ONNX en dos precisiones. La conversión elimina variantes que perdían calidad o no aportaban nada; los grafos float32 de referencia no se publican. Los grafos ONNX dividen el modelo en componentes (`{component}_{precision}.onnx`), con los pesos en archivos `*.onnx_data` adyacentes.
 
 ## Capacidades
-
-- Reconocimiento automático del habla en inglés en modo *streaming* (tiempo real).
-- Detección de fin de intervención (*end-of-utterance*), útil para decidir cuándo el agente de voz debe responder.
-- Ejecución en GPU (CUDA), CPU, WebGPU y WASM mediante ONNX Runtime.
-- Carga directa en múltiples lenguajes (Python, C++, C#, `onnxruntime-web`, `transformers.js`).
-- Dos precisiones seleccionables: `fp16` (241 MB) y `q8f16` (150 MB, 8 bits de pesos).
-- No soporta tool calling, agentes, visión, audio generativo ni modo de razonamiento: es un modelo ASR puro.
+- Reconocimiento automático del habla (ASR) sobre audio en inglés.
+- Detección de fin de turno (end-of-utterance, EOU), pensada para sistemas de agentes de voz que necesitan decidir cuándo el usuario ha terminado de hablar.
+- Descarga directa de grafos ONNX por cualquiera de los dos runtimes soportados en Python, C++, C# o instancias en navegador (WebGPU/WASM con onnxruntime-web ≥ 1.30).
+- función de componentes con pesos externos, que permite cargar por partes (decodificador fusionado o par separado).
+- No aparece en la información disponible soporte de tool calling, agentes multistep, visión ni audio más allá de transcripción.
+- Idiomas: solo inglés (`en`).
 
 ## Casos de uso
-
-- **Agentes de voz en tiempo real**: el modelo combina ASR en *streaming* con detección de EOU, de modo que el agente detecta cuándo el usuario ha terminado su turno y responde sin esperas artificiales.
-- **Asistentes conversacionales web en el navegador**: los grafos ONNX `fp16` y `q8f16` pueden ejecutarse con `onnxruntime-web` sobre WebGPU o WASM, permitiendo transcripción local sin subir audio a un servidor.
-- **Sistemas de atención al cliente telefónica**: el EOU integrado permite gestionar conversaciones multi-turno y turnos de palabra sin recurrir a heurísticas de silencio, mejorando la naturalidad del diálogo.
-- **Transcripción en directo de reuniones y subtitulado**: la baja huella (150-241 MB) y la naturaleza *streaming* lo hacen apto para subtitulado en vivo en aplicaciones de escritorio o web.
-- **Aplicaciones embebidas y de bajo recurso**: la precisión `q8f16` (150 MB) es adecuada para dispositivos con VRAM o memoria limitada, como portátiles con GPU integrada o macetas que ejecutan ONNX Runtime en CPU.
-- **Pipelines de dictado y voz a texto en escritorio**: al poder invocarse desde C++, C# o Python vía ONNX Runtime, se integra con facilidad en editores, IDE y aplicaciones nativas.
-- **Procesado de voz en navegador sin backend**: con la fidelidad respecto al float32 indicada (1.000 para `q8f16`), el modelo resulta práctico en aplicaciones de privacidad donde el audio no debe salir del dispositivo.
+- Transcripción en tiempo real en agentes de voz: el modelo está diseñado para retomar streaming y emitir la señal EOU, por lo que encaja en pipelines de respuesta por turnos conversacionales.
+- Integración en aplicaciones C++ o C# sin stack Python: los grafos ONNX se cargan con ONNX Runtime nativo en servicios backend o aplicaciones de escritorio.
+- Ejecución en navegador: con onnxruntime-web 1.30 o superior y el provider WebGPU (importando `onnxruntime-web/webgpu`), se puede ofrecer transcripción en cliente sin servidor; los grafos `fp16` y `q8f16` están pensados para WebGPU/WASM.
+- Despliegue en equipos sin GPU: la precisión `q8f16` (150 MB) está validada para ejecutarse en CPU y WASM con ONNX Runtime.
+- Sistemas embebidos y dispositivos con restricciones de memoria: el grafo `q8f16` consume 150 MB de almacenamiento y es la opción más ligera del repositorio.
+- Pipelines de ASR en el navegador para subtítulos o accesibilidad, donde el audio del usuario no debe salir del cliente.
+- Comparación y validación de cuantizaciones: el repositorio ofrece fidelidad frente al grafo float32 (1.000 para `fp16` y `q8f16` en las pruebas del autor), útil para evaluar el impacto de la cuantización.
 
 ## Benchmarks y rendimiento
+Los únicos datos proporcionados son los de la propia model card del exportador, medidos en una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29:
 
-| Precisión | Tamaño | Plataformas | Calidad | Velocidad | Memoria |
-|---|---|---|---|---|---|
-| `fp16` | 241 MB | GPU, CPU, WebGPU, WASM | WER 16,21 % en fleurs-en | 4,6x tiempo real (GPU) | 1.048 MB |
-| `q8f16` | 150 MB | GPU, CPU, WASM | Fidelidad al float32: 1,000 (similitud coseno) | no medida | no medida |
+| precision | tamano | ejecucion | calidad | fidelidad a fp32 | velocidad | memoria |
+|---|---|---|---|---|---|---|
+| fp16 | 241 MB | GPU, CPU, WebGPU, WASM | WER 16.21 % en fleurs-en | 1.000 | 4.6x tiempo real (GPU) | 1.048 MB |
+| q8f16 | 150 MB | GPU, CPU, WASM | no disponible | 1.000 | no disponible | no disponible |
 
-Mediciones realizadas sobre una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29. La GPU con CUDA, la CPU para las precisiones diseñadas para ella. Los campos en blanco no se midieron en las condiciones propias de esa precisión. Nota: en WebGPU se recomienda `onnxruntime-web/webgpu` 1.30 o superior; con el import plano antiguo algunos grafos `fp16` dan salidas erróneas, mientras que WASM funciona desde cualquier import.
-
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la información disponible, al ser un modelo ASR puro.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
-
-- **VRAM/memoria estimada**: ~1.048 MB de memoria del proceso con carga ligera en `fp16` sobre GPU; no se reporta la cifra para `q8f16`.
-- **GPU recomendadas**: perfil objetivo validado en NVIDIA RTX 4070 Ti (12 GB) con CUDA; también ejecuta en CPU (Intel i7-8700K) y en cualquier GPU con soporte ONNX Runtime o WebGPU.
-- **GPU de consumo**: cabe con holgura en GPU de consumo con 4 GB o más de VRAM en `fp16`; el tamaño de pesos (150-241 MB) deja margen amplio.
-- **Opciones de despliegue**: ONNX Runtime (Python, C++, C#), `onnxruntime-web` 1.30+ para WebGPU, WASM en navegador, `transformers.js`; no se menciona compatibilidad directa con vLLM, llama.cpp u Ollama (no aplica a un modelo ASR).
-- **Latencia y throughput estimados**: 4,6x tiempo real en GPU (`fp16`, RTX 4070 Ti, ONNX Runtime 1.29); el resto de combinaciones precisión/plataforma no se ha medido en la información disponible.
+- VRAM estimada para inferencia: 1.048 MB de memoria de proceso medida para `fp16` en GPU RTX 4070 Ti (12 GB) con carga ligera; con lotes mayores o el pool de memoria por defecto de ONNX Runtime, el consumo aumenta.
+- GPU recomendadas: no se especifican modelos oficiales; en las pruebas del autor se usa una NVIDIA RTX 4070 Ti (12 GB) con CUDA. Debe de funcionar en cualquier GPU con soporte CUDA de ONNX Runtime.
+- Caber en GPU de consumo: sí; con 1 GB de memoria de proceso en `fp16`, cabe en GPUs de gama media y alta (por ejemplo RTX 4070 Ti, y por extensión debería caber en RTX 4090 o portátiles con 8 GB o más, aunque no hay mediciones oficiales en esos modelos).
+- Otros backends: CPU (Intel i7-8700K para las precisiones preparadas para CPU), navegador con WebGPU o WASM (onnxruntime-web ≥ 1.30), y en general cualquier runtime ONNX (Python, C++, C#, transformers.js).
+- Latencia y throughput: 4.6 veces tiempo real en GPU con `fp16`. Para `q8f16` no hay medición de velocidad publicada.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Younicorn/parakeet-realtime-eou-120m-v1-ONNX | ~120 M | no disponible | WER 16,21 % en fleurs-en (`fp16`) | other (licencia del base) | Hugging Face (ONNX) |
-| nvidia/parakeet_realtime_eou_120m-v1 | ~120 M | no disponible | mismo modelo base, no cuantizado | licencia base-model-licence | Hugging Face |
-| Otros modelos ASR en inglés de tamaño similar (p. ej. Whisper small 244 M) | ~244 M | 30 s (Whisper) | no comparable aquí | MIT (Whisper) | Hugging Face |
+| Younicorn/parakeet-realtime-eou-120m-v1-ONNX | ~120 M | no disponible | WER 16.21 % en fleurs-en (fp16) | other (base-model-licence) | ONNX en Hugging Face |
+| nvidia/parakeet_realtime_eou_120m-v1 | ~120 M | no disponible | referencia original | other | Hugging Face (original) |
+| Otros modelos ASR de ~100-120 M | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-Los datos concretos de benchmarks comparativos no están disponibles en la información proporcionada; esta tabla se limita a la categoría y a la relación declarada de parentesco con el modelo base.
+Los únicos datos comparables son los del propio modelo original de NVIDIA, que es la referencia sobre la que se construye este export. No se han encontrado en la información proporcionada otros modelos de la misma categoría para comparar.
 
 ## Limitaciones y advertencias
-
-- Solo soporta inglés (`language: ["en"]`), por lo que no cubre castellano ni otros idiomas.
-- Es un modelo ASR puro: no genera texto libre ni responde preguntas; no dispone de tool calling ni capacidad de agente.
-- La licencia es "other" heredada del modelo de NVIDIA: es necesario revisar los términos exactos de `base-model-licence` antes de uso comercial, ya que puede imponer condiciones distintas a una licencia permisiva.
-- El grafos float32 no se publica; los grafos `fp16` y `q8f16` tienen fidelidad declarada respecto a él, pero no se detallan evaluaciones de sesgo ni robustez acústica.
-- En WebGPU es obligatorio usar `onnxruntime-web/webgpu` 1.30 o superior: con el import antiguo algunos grafos `fp16` dan salidas erróneas.
-- La detección de EOU puede degradarse en entornos con ruido o turnos ambiguos, aunque no se han publicado tasas de error específicas de la cabeza EOU.
-- No hay resultados de benchmarks fuera del WER en fleurs-en, ni mediciones de latencia/throughput más allá de la cifra reportada en GPU.
+- Licencia restringida: hereda la licencia `other` del modelo base `nvidia/parakeet_realtime_eou_120m-v1` (`base-model-licence`), por lo que el uso comercial puede requerir revisar los términos del modelo de NVIDIA antes de desplegar.
+- Solo inglés: el tag de idioma es `en`, no se ha validado transcripción en otros idiomas ni se puede esperar el mismo rendimiento fuera del inglés.
+- Es un export, no un modelo nuevo: los autores no publican los grafos de referencia en float32 y cualquier problema de calidad arrastra el del modelo original.
+- Riesgo de alucinación en ASR: no hay documentación sobre manejo de segmentos sin voz o ruido, campo donde los modelos ASR suelen generar texto espurio; no se proporcionan métricas de rendimiento en silencio o ruido.
+- WebGPU y fp16: la model card advierte que la importación simple de `onnxruntime-web` mantiene un provider WebGPU antiguo que puede dar salidas incorrectas con algunos grafos `fp16`. Hay que importar `onnxruntime-web/webgpu` (versión 1.30 o superior).
+- Memoria: las mediciones corresponden a carga ligera; lotes mayores o el pool de memoria por defecto de ONNX Runtime consumirán más.
+- Sin métricas para `q8f16`: la velocidad y la memoria no están medidas en las condiciones de esa precisión; solo se confirma la fidelidad de 1.000 respecto a float32.
+- Sesgos: no hay información sobre sesgos del modelo ni sobre sesgos por género, acento o variante dialectal del inglés.
 
 ## Enlaces
-
-- Hugging Face (este repositorio): https://huggingface.co/Younicorn/parakeet-realtime-eou-120m-v1-ONNX
-- Modelo base de NVIDIA: https://huggingface.co/nvidia/parakeet_realtime_eou_120m-v1
+- Repositorio ONNX: https://huggingface.co/Younicorn/parakeet-realtime-eou-120m-v1-ONNX
+- Modelo base original: https://huggingface.co/nvidia/parakeet_realtime_eou_120m-v1
+- Licencia: https://huggingface.co/nvidia/parakeet_realtime_eou_120m-v1

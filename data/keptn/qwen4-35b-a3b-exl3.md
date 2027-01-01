@@ -1,104 +1,109 @@
 # keptn/qwen4-35b-a3b-exl3
 
 ## Resumen
+`keptn/qwen4-35b-a3b-exl3` es el repositorio de cuantizaciones EXL3 de Qwen4-35B-A3B. Se trata de contenedores de precisión mixta generados con KTQ-v1 (Knapsack Trellis Quant) sobre el modelo base `Qwen/Qwen4-35B-A3B`. El trabajo lo publica el usuario `keptn` y usa el plugin `radiance-ktq` para cargar el formato en el runtime Radiance.
 
-`keptn/qwen4-35b-a3b-exl3` es un conjunto de contenedores cuantizados en precisión mixta del modelo `Qwen/Qwen4-35B-A3B`, una arquitectura MoE multimodal (texto, visión y vídeo) de aproximadamente 35 000 millones de parámetros totales. Los pesos han sido generados por el usuario `keptn` mediante KTQ-v1 (Knapsack Trellis Quant, formato EXL3-V3 `mad`), una técnica de asignación de bits por capa basada en programación dinámica tipo mochila (Knapsack DP) que reparte el presupuesto de cuantización entre proyecciones `down_proj` y `gate_up` de forma asimétrica por capa.
+El modelo base es un MoE multimodal que el autor cuantiza con una escala de perfil de 15 contenedores, con lo que se puede ajustar el punto de memoria y calidad según el hardware disponible: desde una tarjeta de 24 GiB, pasando por una de 32 GiB, hasta configuraciones de 2x 32 GiB en TP2.
 
-El objetivo práctico es ejecutar un modelo MoE multimodal de 35B en GPU de consumo y estaciones de trabajo AMD ROCm (RDNA4, como la R9700 de 32 GB) usando el motor [Radiance](https://codeberg.org/StillDeadcode/radiance) 2.9.0+ junto con el plugin fuera de árbol `radiance-ktq`. El repositorio publica 15 contenedores (8 con cabeza MTP nativa `1207` y 7 con drafter DFlash2 `DBlaze-FT`), con tamaños entre 29,92 GiB y 69,32 GiB, todos con las torres multimodales en BF16 y decodificación especulativa incluida.
+El interés práctico de esta ficha es su despliegue: los archivos EXL3 están optimizados para GPUs ROCm/RDNA4, incorporan torres de visión y vídeo en BF16 y suman decodificación especulativa (cabezal MTP nativo o DFlash2). La cuantización permite decodificación de 224,8 t/s en una sola GPU de 230 W, algo inalcanzable en BF16 con este tamaño.
 
-La relevancia actual de esta ficha radica en que demuestra una vía de despliegue específica para hardware AMD: decodificación especulativa nativa, torres de visión desplazables a RAM del host y ventanas de contexto de hasta 1M tokens según el contenedor elegido.
-
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal con capa recurrente GDN (según las referencias a `state-cache-dtype` y `GDN recurrent state` de la model card); capas PLE (per-layer embeddings) en las capas de embedding |
-| Parámetros totales | 35B (denominación del modelo base `Qwen/Qwen4-35B-A3B`) |
-| Parámetros activos | ~3B (denominación `A3B` del modelo base) |
-| Longitud de contexto | Hasta 1M tokens (config TP2); 256k en 1x 32 GB con `vision-tower-placement: ram` |
-| Tipos de cuantización | KTQ-v1 (EXL3-V3 `mad`), precisión mixta por capa; variantes con trunk `BF16`, `bf16lite` o 4-bit (`m365-w4nlple`, `m464`), PLE en `i8`, 4-bit o `BF16`; KV cache en `i8`; estado recurrente en `f32` o `f16` |
-| Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | `.rad` (contenedores propietarios de Radiance; no son safetensors ni GGUF) |
+| Arquitectura | MoE multimodal (transformer + torres Vision/Video), cuantización EXL3-V3 (`mad`), cuantización de precisión mixta KTQ-v1 |
+| Parámetros totales | 35B (el modelo base se llama Qwen4-35B-A3B); no disponible en la información proporcionada el desglose exacto |
+| Parámetros activos | ~3B (nombre A3B del modelo base) |
+| Longitud de contexto | Hasta 1M tokens (configs TP2); 256k en una sola GPU de 32 GiB con `vision-tower-placement: ram` |
+| Tipos de cuantización | EXL3-V3 mixed-precision, capa por capa asimétrica `down_proj > gate_up`, PLE en `i8` (o 4-bit o BF16 según perfil), `wht6` opcional, `f16` state cache opcional |
+| Idiomas soportados | No disponibles |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Contenedores `.rad` (Radiance), no safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-Los contenedores cuantizan el modelo base `Qwen/Qwen4-35B-A3B`, que según la información del repo combina un backbone transformer MoE con torres multimodales BF16 intactas (visión y vídeo, 852 MiB la torre de visión) y un estado recurrente GDN con caché configurable. La cuantización KTQ-v1 usa asignación `c1-blend50` de cohorte única con Knapsack DP: cada capa recibe un presupuesto de bits distinto, con asimetría `down_proj > gate_up`, y las PLE se cuantizan a `i8` por fila salvo en las variantes `w4nlple` (4-bit) y `bf16ple` (BF16). El repositorio no documenta entrenamiento adicional: es un repo de cuantización derivado (`base_model_relation: quantized`), sin RLHF ni DPO propios.
+El modelo base `Qwen/Qwen4-35B-A3B` es un transformer MoE multimodal con torres de visión y vídeo (probablemente ViT + encoder de vídeo). Esta versión de `keptn` no reentrena el modelo: produce contenedores cuantizados EXL3-V3 donde el trunk del transformer usa precisión mixta (asignada por programación dinámica tipo Knapsack), las torres multimodales se mantienen en BF16 y el módulo de PLE (probablemente el embedding de distintos niveles de tokens, del inglés *parameterized layer embedding*) se cuantiza a `i8` o BF16 según el perfil.
 
-Se incluye decodificación especulativa en todos los contenedores mediante dos drafter alternativos: la cabeza MTP nativa `1207` de Alibaba con `k=6` (`-mtp.rad`) y el drafter `nxtlvltech/DBlaze-FT-Qwen4-35B-A3B` con `n=7` (`-dflash2.rad`). La model card reporta mejoras de throughput con el drafter DFlash2 en modo single-stream (hasta 376,3 t/s en TP2 con `m464`, 300 W) y con MTP en concurrencia `c=2..8` (hasta 991,8 t/s a `c=8`). También documenta flags de aceleración opcionales: `prefill-span: 2`, `embedding-placement: vram`, `vision-tower-placement: ram`, `RADIANCE_HC_QUANT_E4M3=1`, `state-cache-dtype: f16` y `tp-wire: wht6`.
+Cada contenedor incluye un cabezal de decodificación especulativa: o bien el MTP (Multi-Token Prediction) nativo de Alibaba, etiqueta `1207`, con `k=6` pasos, o bien el draft `DBlaze-FT` de `nxtlvltech` (DFlash2, `n=7`) sobre los mismos pesos, por lo que la decodificación especulativa se puede activar o desactivar sin cambiar la calidad.
 
 ## Capacidades
 
-- Generación de texto con razonamiento (modo thinking on/off validado en gates).
-- Visión por imagen y vídeo multi-fotograma con torre BF16.
-- Tool calling y function calling (validado en gates de release).
-- Recuperación de aguja en contexto largo: 34,5k needle retrieval al 10/50/90% según gates.
-- Decodificación especulativa nativa (MTP `k=6`) o con drafter externo DFlash2 (`n=7`).
-- Ejecución en paralelo tensorial TP1 (una GPU) y TP2 (dos GPU) con compresión de all-reduce (`tp-wire: wht6`).
-- Contexto de 256k en una sola R9700 de 32 GB si se desplaza la torre de visión a RAM del host; hasta 1M en TP2.
-- Estado recurrente GDN con caché en `f16` o `f32` para reducir VRAM y tiempo de actualización.
+- Generación de texto y razonamiento en modo thinking (activado/desactivado).
+- Soporte de tool calling / function calling.
+- Comprensión de imagen y de vídeo multi-frame, con torres Vision/Video en BF16.
+- Retrieval en contexto largo, validado hasta 34,5k con tareas de needle retrieval al 10/50/90 %.
+- Decodificación especulativa integrada (MTP nativo o DFlash2) para acelerar la generación.
+- Razonamiento de varios pasos y edición de ficheros; el autor cita específicamente "reasoning, summarization, and file editing" como aplicaciones donde DFlash2 rinde bien.
+- Multilingüismo: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en R9700 de 32 GB: usar el contenedor `m575-bf16lite-mtp` (46,54 GiB en disco) con `vision-tower-placement: ram` permite 256k de contexto en una sola tarjeta; adecuado para prototipos de razonamiento multimodal sin depender de la nube.
-- Despliegue en GPU de 24 GB + 16 GB de RAM: el contenedor `m365-w4nlple-mtp` (29,92 GiB) mantiene un 93,32% de Top-1 frente a BF16 con 224,8 t/s en decodificación, útil para asistentes de código con presupuesto hardware reducido.
-- Servicio de chat multimodal multi-turno en TP2: el contenedor `m650-bf16lite-i8ple-mtp` (49,36 GiB, Top-1 95,48%) ofrece 1M de contexto, tool calling y visión con 266,1 t/s en decodificación.
-- Razonamiento de contexto largo sobre documentos: el modelo soporta 34,5k needle retrieval verificado y ventanas de 256k–1M, apto para análisis de contratos, actas o bases de código extensas.
-- Generación y edición de código en pipelines internos: con tool calling y drafter MTP en modo concurrencia puede servir de backend para agentes de edición de archivos y resumen de repositorios.
-- Edición y resumen de vídeo: las torres de visión y vídeo BF16 intactas permiten tareas de descripción de fotogramas sin perder precisión en el codificador visual.
-- Ajuste de línea base para experimentación en ROCm: los contenedores son reproducibles con `ktq-2.9.0-r0.6.12+` y sirven de base para comparar configuraciones de cuantización (KLD entre 0,01412 y 0,03306 en `eval160_v2`).
+- Atención al cliente en un solo servidor de 24 GiB: el perfil `m365-w4nlple-mtp` ocupa 29,92 GiB en disco y ofrece 224,8 t/s en TP1 a 230 W, suficiente para atender conversaciones multiturno con contexto largo en una única GPU.
+- Asistente multimodal de análisis de imágenes y vídeo: las torres de visión y vídeo se mantienen en BF16, por lo que las capacidades de comprensión visual no se degradan respecto al modelo base.
+- Coding agent con llamadas a herramientas: el modelo soporta tool calling y la edición de ficheros está validada; el cabezal MTP nativo mejora el rendimiento a `c=2..8` (hasta 404,5 t/s combinados en TP2), lo que encaja con un agente iterativo que emite muchas llamadas cortas.
+- Servidor de razonamiento con contexto largo en una GPU de 32 GiB: con `vision-tower-placement: ram` se libera la torre de visión (852 MiB) y se alcanza 256k de contexto en una Radeon R9700, suficiente para resúmenes de documentos extensos o recuperación con needle a 34,5k.
+- Motor de resúmenes y edición de ficheros con DFlash2: el draft DFlash2 (`n=7`) ofrece picos de 376,3 t/s a `b=1` y destaca en resumen y edición de ficheros, útil para pipelines que generan diff y resúmenes automáticos.
+- Búsqueda semántica y RAG sobre corpus grandes: el modelo mantiene la coherencia hasta decenas de miles de tokens, por lo que puede resolver preguntas sobre documentos con contexto largo sin trocear en exceso.
+- Despliegue en fleet de GPUs Radeon R9700 32 GiB en TP2: el perfil `m575-bf16lite-mtp` ocupa 46,54 GiB en disco y reproduce un 95,38 % del Top-1 de BF16 (KLD 0,0154), lo que permite servir el modelo con calidad casi BF16 en un par de tarjetas de gama profesional.
+- Prototipado en 2x 32 GiB con máxima precisión: `m650-bf16trunk-bf16ple-mtp` alcanza KLD 0,0141 y 95,55 % de Top-1; ideal si el objetivo es evaluar el modelo antes de cuantizarlo más o comparar contra otros modelos en igualdad de condiciones.
 
 ## Benchmarks y rendimiento
 
-| Contenedor | Tamaño en disco | Top-1 vs BF16 (`eval160_v2`) | KLD medio (`eval160_v2`) | Decodificación (`b=1`, 300 W) |
-|---|---:|---:|---:|---:|
-| `m365-w4nlple-mtp` | 29,92 GiB | 93,32% (-2,33 pp) | 0,03306 | 224,8 t/s (TP1, 230 W) |
-| `m575-bf16lite-mtp` | 46,54 GiB | 95,38% (-0,27 pp) | 0,01540 | 198,0 t/s (TP1, vis=ram, 230 W) |
-| `m650-bf16lite-i8ple-mtp` | 49,36 GiB | 95,48% (-0,17 pp) | 0,01461 | 266,1 t/s (TP2, 230 W) |
-| `m650-bf16trunk-bf16ple-mtp` | 69,32 GiB | 95,55% (-0,10 pp) | 0,01412 | TP2 (64 GB+ RAM host) |
+Los datos disponibles se refieren exclusivamente a la comparación de cada contenedor frente al modelo base en BF16 en el conjunto `eval160_v2`:
 
-Datos adicionales de la model card: con `RADIANCE_HC_QUANT_E4M3=1` se obtienen 404,5 t/s (300 W) o 378,5 t/s (210 W) en TP2 con `m464-mtp`; con drafter DFlash2 se alcanzan 376,3 t/s en single-stream; con MTP y `c=8` se llega a 991,8 t/s (m464 TP2, 300 W). No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+| Contenedor | Top-1 vs BF16 (`eval160_v2`) | KLD medio (`eval160_v2`) | Decode `b=1` |
+|---|---:|---:|---:|
+| `m365-w4nlple-mtp` | 93,32 % (-2,33 pp) | 0,03306 | 224,8 t/s (TP1, 230 W) |
+| `m575-bf16lite-mtp` | 95,38 % (-0,27 pp) | 0,01540 | 198,0 t/s (TP1, `vis=ram`, 230 W) |
+| `m650-bf16lite-i8ple-mtp` | 95,48 % (-0,17 pp) | 0,01461 | 266,1 t/s (TP2, 230 W) |
+| `m650-bf16trunk-bf16ple-mtp` | 95,55 % (-0,10 pp) | 0,01412 | no publicado en `info` (TP2, 64 GiB+ RAM) |
+
+Rendimiento adicional citado por el autor:
+- `m464-mtp` en TP2 con flags de máxima velocidad: 404,5 t/s combinados a 300 W y 378,5 t/s a 210 W; 991,8 t/s combinados a `c=8`.
+- `m464-dflash2` en TP2 a 300 W: 376,3 t/s combinados a `b=1`.
+
+No se han publicado resultados de benchmarks de tareas estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: depende del contenedor, entre 29,92 GiB y 69,32 GiB en disco más el estado; los tamaños de VRAM exactos no están desglosados en la información disponible.
-- GPU recomendadas: AMD RDNA4 ROCm (R9700 de 32 GB, en TP1 o TP2). No se documentan GPUs NVIDIA en la model card.
-- Configuraciones validadas por la model card: 1x 24 GB + 16 GB RAM (`m365-w4nlple-mtp`), 1x 32 GB (`m575-bf16lite-mtp` con torre de visión en RAM), 2x 32 GB TP2 (`m650-bf16lite-i8ple-mtp`).
-- RAM del host: ~20,3 GiB (PLE `i8`), ~39,1 GiB (BF16 PLE), y 64 GB+ para la variante BF16 trunk + BF16 PLE.
-- Opciones de despliegue: Radiance 2.9.0+ con `radiance-ktq` `ktq-2.9.0-r0.6.12+`; no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
-- Throughput y latencia: 224,8–266,1 t/s por instancia en `b=1`, hasta 404,5 t/s con flags turbo en TP2 y hasta 991,8 t/s en concurrencia `c=8` (según la model card).
+- VRAM estimada: desde ~30 GiB (perfil `m365-w4nlple-mtp`, 29,92 GiB en disco) hasta ~69 GiB (perfil `m650-bf16trunk-bf16ple-mtp`, 69,32 GiB en disco).
+- RAM del host: entre ~20,3 GiB (perfiles `bf16lite`/`i8ple`) y ~39,1 GiB (perfil `bf16trunk`/`bf16ple`) para PLE y datos estáticos.
+- GPU recomendadas explícitamente: Radeon R9700 de 32 GiB (ROCm/RDNA4). El perfil `m365-w4nlple-mtp` está pensado para una GPU de 24 GiB + 16 GiB de RAM.
+- Configuración de producción: 2x R9700 32 GiB en TP2 para los perfiles `m650-bf16lite-i8ple-mtp` y `m650-bf16trunk-bf16ple-mtp`.
+- Opciones de despliegue: Radiance 2.9.0+ con el plugin `radiance-ktq` (`ktq-2.9.0-r0.6.11+`). El autor ofrece configuraciones listas: `qwen4-35b-a3b-tp2.yaml` (default sin pérdida), `qwen4-35b-a3b-tp2-fast.yaml` (máxima velocidad) y `qwen4-35b-a3b-tp1.yaml` (una tarjeta de 32 GiB, 256k de contexto).
+- Latencia y throughput: desde 198 t/s (TP1) hasta 404,5 t/s combinados (TP2 con flags de velocidad); 991,8 t/s a `c=8` en TP2 `m464`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| `keptn/qwen4-35b-a3b-exl3` | MoE multimodal cuantizado KTQ-v1 (EXL3-V3) | 256k–1M según contenedor | Apache-2.0 | 15 contenedores `.rad` en Hugging Face (561 descargas, 6 likes) |
-| `Qwen/Qwen4-35B-A3B` (modelo base) | MoE multimodal BF16 | No disponible en la información | Apache-2.0 | Pesos completos en Hugging Face |
-| Otras cuantizaciones del mismo modelo base | No disponible | No disponible | Apache-2.0 | No disponible |
-| Alternativas de otra familia | No disponible | No disponible | No disponible | No disponible |
+No se dispone de datos en la información proporcionada para comparar con modelos similares (mismo tamaño y misma tarea, cuantización EXL3 sobre MoE multimodal).
 
-La única referencia comparable documentada es el modelo base, del que este repo es derivado cuantizado; la información no incluye fichas de modelos competidores.
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `keptn/qwen4-35b-a3b-exl3` | 35B totales / ~3B activos | Hasta 1M (TP2) | Top-1 95,55 % vs BF16 (perfil top) | Apache 2.0 | Radiance + `radiance-ktq` |
+| `Qwen/Qwen4-35B-A3B` (BF16) | 35B totales / ~3B activos | No disponible en la información proporcionada | Referencia (no disponible) | Apache 2.0 (según el autor de esta ficha) | No disponible |
+| Alternativas cuantizadas de la misma categoría | — | — | — | — | — |
 
 ## Limitaciones y advertencias
 
-- Requiere una pila software específica: Radiance 2.9.0+ y el plugin fuera de árbol `radiance-ktq` `ktq-2.9.0-r0.6.11+`, lo que limita la portabilidad frente a formatos estándar como GGUF o safetensors.
-- Los contenedores son propietarios (`.rad`) y no se indican herramientas de conversión a otros motores.
-- La cuantización introduce pérdida de precisión: hasta -2,33 pp de Top-1 en la variante de 29,92 GiB y KLD de hasta 0,03306; las variantes `-bf16lite` y `-bf16trunk` reducen esa pérdida a -0,10 pp.
-- La model card declara hardware ROCm/RDNA4; no hay resultados publicados para NVIDIA ni CPU.
-- No se declaran idiomas soportados en la ficha del repo.
-- Los contenedores de mayor tamaño (69,32 GiB) exigen más de 64 GB de RAM del host.
-- Algunas mejoras de rendimiento (`state-cache-dtype: f16`, `RADIANCE_HC_QUANT_E4M3=1`) son con pérdida y modifican la precisión numérica.
-- La model card advierte de que la torre de visión va en VRAM por defecto, lo que reduce el contexto disponible en GPUs de 32 GB si no se aplica `vision-tower-placement: ram`.
-- Licencia Apache-2.0, sin restricciones comerciales documentadas en el repo; verificar obligaciones de atribución del modelo base.
+- Sesgos conocidos del modelo base: no disponibles en la información proporcionada.
+- Riesgo de alucinación: no se documenta en la información proporcionada; en el modelo base es el esperable en un MoE de este tamaño.
+- Idiomas soportados: no disponibles.
+- Contexto: 256k en una GPU de 32 GiB (con `vis=ram`) y 1M en TP2; para contextos mayores se necesita TP más grande, no documentado.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base también es Apache 2.0 según el autor de la ficha; conviene verificar las condiciones de la model card original en `Qwen/Qwen4-35B-A3B`.
+- Restricción de plataforma: los contenedores `.rad` están diseñados para Radiance y el plugin `radiance-ktq`, con flags específicos de ROCm/RDNA4. No son cargables con llama.cpp, Ollama, vLLM ni TGI, y el uso en CUDA no está documentado.
+- Requiere `radiance` 2.9.0+ y `radiance-ktq` 2.9.0-r0.6.11 o superior; versiones anteriores no cargan estos contenedores.
+- Peso en disco elevado: 15 contenedores con tamaños entre ~29,9 GiB y ~69,3 GiB; el repo completo mide 1585,5 GB.
+- El rendimiento publicado (224,8-404,5 t/s) se ha medido exclusivamente en GPUs AMD RDNA4; no hay datos de throughput en GPU NVIDIA.
+- Indicar también que los contenedores han pasado la auditoría de planos binarios y los release gates del plugin, pero no se ha publicado una evaluación extrínseca independiente sobre benchmarks estándar.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/keptn/qwen4-35b-a3b-exl3
+- Modelo en Hugging Face: https://huggingface.co/keptn/qwen4-35b-a3b-exl3
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Motor Radiance: https://codeberg.org/StillDeadcode/radiance
+- Runtime Radiance: https://codeberg.org/StillDeadcode/radiance
 - Plugin radiance-ktq: https://codeberg.org/keptn42/radiance-ktq
 - Releases del plugin: https://codeberg.org/keptn42/radiance-ktq/releases
-- Config TP2 por defecto: https://codeberg.org/keptn42/radiance-ktq/src/branch/main/examples/qwen4-35b-a3b-tp2.yaml
-- Config TP2 max-speed: https://codeberg.org/keptn42/radiance-ktq/src/branch/main/examples/qwen4-35b-a3b-tp2-fast.yaml
-- Config TP1 32 GiB: https://codeberg.org/keptn42/radiance-ktq/src/branch/main/examples/qwen4-35b-a3b-tp1.yaml
-- Drafter DFlash2 (referenciado): `nxtlvltech/DBlaze-FT-Qwen4-35B-A3B` (enlace no disponible en la información proporcionada)
+- Config TP2 sin pérdida: https://codeberg.org/keptn42/radiance-ktq/src/branch/main/examples/qwen4-35b-a3b-tp2.yaml
+- Config TP2 de máxima velocidad: https://codeberg.org/keptn42/radiance-ktq/src/branch/main/examples/qwen4-35b-a3b-tp2-fast.yaml
+- Config TP1 para una tarjeta de 32 GiB: https://codeberg.org/keptn42/radiance-ktq/src/branch/main/examples/qwen4-35b-a3b-tp1.yaml
+- Draft DFlash2: https://huggingface.co/nxtlvltech/DBlaze-FT-Qwen4-35B-A3B

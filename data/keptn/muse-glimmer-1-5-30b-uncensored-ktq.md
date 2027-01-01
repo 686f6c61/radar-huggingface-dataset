@@ -2,102 +2,96 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-Uncensored KTQ es una cuantización multimodal de tipo image-text-to-text del modelo OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored, publicada por el usuario keptn. Se distribuye en formato KTQ-v1 (Knapsack Trellis Quant) con precisión mixta y pasos fraccionarios de 1/8 bits por peso, pensada específicamente para el runtime Radiance sobre GPUs AMD RDNA 4 (RX 9070 de 16 GiB y R9700 de 32 GiB). El repositorio ofrece siete variantes de cuantización (de 18,99 GiB a 29,85 GiB) con distintos compromisos entre fidelidad y memoria, además del borrador especulativo DFlash-2 de 1,94 GiB.
+Muse-Glimmer-1.5-30B-Uncensored KTQ es una recopilación de contenedores cuantizados de precisión mixta del modelo multimodal OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored, publicada por el usuario keptn en Hugging Face. Utiliza el formato propietario KTQ-v1 (Knapsack Trellis Quant), con pasos fraccionales de 1/8 bit por parámetro y una combinación híbrida de los modos `cub` y `mad`, diseñado específicamente para ejecutarse con Radiance sobre GPU AMD RDNA 4 (RX 9070 de 16 GiB y R9700 de 32 GiB). El pipeline declarado es image-text-to-text, por lo que el modelo procesa entradas de imagen, vídeo y texto.
 
-Su relevancia radica en que permite ejecutar un modelo multimodal de 30B parámetros con torre de visión y vídeo en GPUs de consumo AMD mediante ROCm, manteniendo intactas las 609 matrices BF16 de la torre de visión y vídeo, el `token_embd` y las 104 proyecciones GQA `attn_k`/`attn_v`. Las métricas publicadas en wikitext-2 muestran una degradación muy contenida frente a la referencia BF16 (delta KLD de +0,00058 a +0,02783 según el nivel).
+El modelo base tiene 30.000 millones de parámetros y, en esta versión cuantizada, se distribuye en siete niveles de calidad (`m335` hasta `m695`) que ocupan entre 18,99 GiB y 29,85 GiB, permitiendo ejecutarlo en configuraciones de 16 GiB con descarga de partes a RAM hasta 2×32 GiB en tensor paralelo. La versión incorpora el borrador especulativo DFlash-2 (1,94 GiB) y conserva intactos los 609 tensores BF16 de visión y vídeo, el `token_embd` y las 104 proyecciones GQA `attn_k`/`attn_v`. Es relevante porque ofrece una alternativa de cuantización de muy alta fidelidad (deltas de KLD de 0,00058 a 0,02783 respecto a BF16) para hardware AMD, un ecosistema tradicionalmente menos cubierto que NVIDIA.
 
-La versión "uncensored" implica que el modelo base ha sido modificado para eliminar o reducir los rechazos de contenido, lo que condiciona su uso en producción.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text) con atención GQA; cuantización híbrida trellis `cub` + `mad` |
-| Parametros totales | 30B (según nombre del modelo) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | Hasta 1M tokens con KV en BF16 en configuraciones TP2; ~475K con KV i8 en 1x 32 GiB; ~256K BF16 KV en 1x 24 GiB |
-| Tipos de cuantizacion | KTQ-v1 (Knapsack Trellis Quant), precisión mixta con `cub` FP16 continuo (K4.5..K8.0) y `mad` (K <= 4.375), pasos de 1/8 bpw; activaciones `f16` |
+| Arquitectura | Transformer multimodal image-text-to-text con atención GQA, torre de visión y vídeo y decodificación especulativa DFlash-2 |
+| Parámetros totales | 30.000 millones (según nombre del modelo base) |
+| Parámetros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible en la ficha; la model card menciona configuraciones con KV de 1M (BF16), ~475K-600K (i8) y ~256K (BF16 en 24 GiB) según nivel y hardware |
+| Tipos de cuantización | KTQ-v1 (Knapsack Trellis Quant), precisión mixta híbrida `cub` + `mad`, pasos fraccionales de 1/8 bit por parámetro, activaciones selectivas `a8g128` en FFN y `f16` exacto en atención |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Contenedores `.rad` para Radiance (KTQ-v1); no se indica GGUF ni safetensors |
+| Formato de pesos | Contenedores Radiance (`.rad`), con recetas y sumas de verificación SHA256 |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna del modelo base más allá de señalar que es multimodal (image-text-to-text) con torre de visión y vídeo, embeddings `token_embd` y proyecciones GQA `attn_k`/`attn_v`. Las 609 matrices de la torre de visión y vídeo, el `token_embd` y las 104 proyecciones GQA se mantienen en BF16 dentro de los contenedores KTQ. Se incluye el borrador especulativo DFlash-2 (1,94 GiB) para decodificación especulativa.
+El modelo base es un transformer multimodal (image-text-to-text) de 30.000 millones de parámetros con atención GQA y torres de visión y vídeo. La versión KTQ conserva íntegros en BF16 los 609 tensores de visión y vídeo, el módulo de embeddings de tokens y las 104 proyecciones GQA `attn_k` y `attn_v`, de modo que la pérdida de precisión se concentra en las proyecciones FFN y de atención. En el nivel híbrido se aplican activaciones `a8g128` (int8 por grupo de 128) a las 93 proyecciones FFN no kurtósicas (52 `ffn_gate_up` y 41 `ffn_down`), mientras que las proyecciones de atención (`attn_q`, `attn_gate`, `attn_output`), `lm_head` y 11 capas `ffn_down` de alta kurtosis (0-7, 23, 32 y 43) permanecen en `cub` con activaciones `f16` exactas.
 
-La cuantización KTQ-v1 emplea un esquema híbrido trellis: `cub` continuo en FP16 para K entre 4.5 y 8.0, y `mad` para K <= 4.375, lo que elimina el techo de saturación de búsqueda INT8 de ~6,7 bits. La LM head usa un trellis con padding en orden natural (`pad=202240`) que reduce hasta 10,6x la distorsión de la cabeza de salida y permite sharding por filas en TP1, TP2 y TP4 sin `all_gather` entre rangos. Por defecto se usa decodificación y prefill en `f16` exacto; existe una opción experimental `i8g128` para prefill más rápido. No se dispone de información sobre el número de tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO.
+La cuantización KTQ-v1 emplea una formulación de mochila (knapsack) con rejilla Trellis y pasos fraccionales de 1/8 bit por parámetro. Se incluye el borrador especulativo DFlash-2 (1,94 GiB) para decodificación especulativa con cero `sure-flips` (0 de 45.318) sobre wikitext-2-raw-v1 en todos los niveles reconstruidos `m470`-`m646`. La model card no detalla datos de entrenamiento, número de tokens, composición del dataset ni si hubo RLHF o DPO. Las recetas de cada nivel y las sumas SHA256 se publican junto con el repositorio.
 
 ## Capacidades
 
-- Generación de texto e imagen-texto a texto (pipeline image-text-to-text).
-- Procesamiento de visión y vídeo (torre de visión y vídeo en BF16).
-- Razonamiento con modo de pensamiento activable y desactivable (se valida con las pruebas `thinking_on_off`).
-- Llamada a herramientas y funciones (`tool_call`).
-- Manejo de contextos largos (probado con `needle_32k` y configuraciones de hasta 1M tokens con KV BF16).
-- Decodificación especulativa con DFlash-2 (paridad 3/3 en modo greedy según las pruebas del autor).
+- Generación de texto, razonamiento y matemáticas (prueba de compuerta `math_thinking`).
+- Procesamiento de imagen y vídeo como entrada (pipeline image-text-to-text, torre de visión y vídeo en BF16).
+- Llamada a herramientas y funciones (prueba de compuerta `tool_call`).
+- Modo de pensamiento (prueba de compuerta `math_thinking` con etiquetas think).
+- Manejo de contexto largo (prueba `needle_64k` superada; configuraciones de KV de hasta 1M en BF16).
+- Decodificación especulativa con DFlash-2 para acelerar la generación.
 - Capacidades multilingües: no disponible.
-- Modelo "uncensored": sin las restricciones de contenido habituales del modelo base.
 
 ## Casos de uso
 
-- Asistente multimodal local en escritorio con GPU AMD: el modelo puede procesar imágenes y texto en una sola máquina con RX 9070 16 GiB usando el tier m335 (18,99 GiB, con embeddings y visión en RAM) y DFlash-2 para reducir latencia de decodificación.
-- Atención al cliente con adjuntos visuales: gestionar conversaciones multi-turno con capturas, fotos de producto o documentos escaneados, aprovechando los ~475K tokens de KV con cuantización i8 en 32 GiB.
-- Análisis de vídeo en lote: procesar clips y generar descripciones o resúmenes estandarizados con la torre de visión y vídeo BF16, que minimiza la pérdida de calidad visual frente a cuantizar la parte multimodal.
-- Generación de código con tool calling en pipelines locales: integrar el modelo mediante llamadas a funciones en flujos de CI/CD o automatización, validado con la prueba `tool_call` del autor.
-- Investigación en modelos sin censura: estudiar comportamiento y sesgos de variantes "uncensored" en entornos controlados donde el rechazo de contenido sea un impedimento para la evaluación.
-- Evaluación de cuantizaciones en formato KTQ: usar los siete tiers publicados (m695 a m335) para medir el compromiso calidad/memoria en wikitext-2 y comparar con la referencia BF16.
-- Servicio de inferencia con contexto muy largo: consultas sobre documentos de hasta 1M tokens usando TP2 en dos R9700 32 GiB con KV BF16 (tier m695).
+- Atención al cliente automatizada: conversaciones multi-turno con contexto largo aprovechando ventanas de hasta 475K-600K tokens con KV i8 en una R9700 de 32 GiB, manteniendo fidelidad alta (top-1 98,43% en `m595`).
+- Análisis de imágenes y vídeo en producción: el pipeline image-text-to-text permite describir, clasificar o extraer información de vídeo y fotografía con torres de visión y vídeo intactas en BF16.
+- Asistentes de código con function calling: la compuerta `tool_call` y el soporte de GQA lo hacen adecuado para agentes que invocan APIs y ejecutan pipelines multi-paso.
+- Investigación en modelos sin censura: el modelo base es una variante "uncensored", útil para estudios sobre alineamiento, seguridad y comportamiento en dominios restringidos en entornos controlados.
+- Despliegue en hardware AMD RDNA 4: los niveles `m335` (18,99 GiB) y `m470` (22,99 GiB) permiten inferencia en una RX 9070 de 16 GiB (con embeddings y visión en RAM) o en 2×16 GiB en tensor paralelo.
+- Razonamiento matemático y de contexto largo: la configuración `m695` con KV BF16 de 1M en 2×32 GiB TP2 sirve para tareas de recuperación de aguja en pajar y razonamiento encadenado.
+- Evaluación comparativa de cuantizaciones: los niveles publicados con métricas KLD y PPL permiten estudiar el compromiso fidelidad/tamaño en un modelo multimodal de 30B.
 
 ## Benchmarks y rendimiento
 
-Evaluados en wikitext-2-raw-v1 (488 chunks, 287.883 posiciones, top-512 + cola, KV BF16, 0 tokens especulativos) frente a la referencia Radiance BF16 (PPL 7,8566).
+Resultados publicados en la model card sobre `wikitext-2-raw-v1` (488 fragmentos, 287.883 posiciones, KV BF16, referencia BF16 PPL 7,8566):
 
-| Tier | Tamaño | KLD medio | Delta KLD vs BF16 | Top-1 | PPL |
-|---|---:|---:|---:|---:|---:|
-| Radiance BF16 | 55,46 GiB | 0,00000 | +0,00000 | 100,00% | 7,8566 |
-| m695 | 29,85 GiB | 0,00058 | +0,00058 | 99,05% | 7,8585 |
-| m650 | 28,38 GiB | 0,00078 | +0,00078 | 98,73% | 7,8589 |
-| m595 | 26,68 GiB | — | +0,00132 | 98,55% | 7,8613 |
-| m545 | 25,25 GiB | — | +0,00209 | 98,06% | 7,8638 |
-| m470 | 22,99 GiB | — | +0,00493 | 97,15% | 7,8780 |
-| m405 | 21,02 GiB | — | +0,01160 | 95,68% | 7,9056 |
-| m335 | 18,99 GiB | — | +0,02783 | 93,22% | 7,9907 |
+| Nivel | Tamaño | KL Mean | Delta vs BF16 | Top-1 | Delta Top-1 | PPL | Valor |
+|---|---|---|---|---|---|---|---|
+| m695 | 29,85 GiB | 0,00058 | +0,00058 | 99,05% | -0,95 pp | 7,8585 | 10,83 |
+| m646 | 28,26 GiB | 0,00133 | +0,00133 | 98,56% | -1,44 pp | 7,8608 | 10,18 |
+| m595 | 26,68 GiB | 0,00154 | +0,00154 | 98,43% | -1,57 pp | 7,8609 | 10,54 |
+| m545 | 25,25 GiB | 0,00232 | +0,00232 | 97,94% | -2,06 pp | 7,8667 | 10,43 |
+| m470 | 22,99 GiB | 0,00534 | +0,00534 | 97,01% | -2,99 pp | 7,8798 | 9,88 |
+| m405 | 21,02 GiB | 0,01160 | +0,01160 | 95,68% | -4,32 pp | 7,9056 | 9,21 |
+| m335 | 18,99 GiB | 0,02783 | +0,02783 | 93,22% | -6,78 pp | 7,9907 | 8,19 |
 
-Todas las variantes publicadas superan las pruebas de verificación del autor: `system_role`, `thinking_on_off`, `vision_dual_png`, `tool_call`, `needle_32k` y paridad greedy 3/3 con DFlash-2. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+En `eval160_glimmer_4k_v3` (160 documentos, 263.514 posiciones, referencia BF16 PPL 6,7606): `m646` 97,89%, `m595` 97,84%, `m545` 97,44%, `m470` 96,50%. En throughput: con 2× R9700 en TP2 (230 W), `m595` alcanza 3.875 tok/s a 16K y 3.599 tok/s a 64K en prefill (+15,5% frente a `r0.7.9` con `i8g128` global, +35% frente a `cub f16` puro).
 
 ## Requisitos de hardware
 
-- VRAM estimada: entre 18,99 GiB (m335) y 29,85 GiB (m695), más el borrador DFlash-2 de 1,94 GiB.
-- GPU recomendadas: AMD RDNA 4. RX 9070 16 GiB para el tier m335 (con embeddings y visión en RAM); 1x 24 GiB para m470/m545 (ALL-VRAM en m470, visión en RAM en m545); 1x 32 GiB (R9700) para m595 (recomendado) o m650 (embeddings en RAM); 2x 32 GiB en TP2 para m695 con hasta 1M de contexto BF16; 2x 16 GiB TP2 para m470/m405.
-- Cabe en GPU de consumo: sí, en RX 9070 16 GiB con el tier m335 y en 2x RX 9070 con TP2 (m470, m405).
-- Opciones de despliegue: runtime Radiance `stilldeadcode/radiance:2.13.0` o superior con el plugin `ktquant/radiance-ktq` (mínimo `ktq-2.13.0-r0.7.9`; `r0.7.16+` para prefill `f16` por defecto). No se indican soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. Se dispone de decodificación especulativa DFlash-2 y de la opción de prefill `i8g128` para acelerar prompts largos.
+- VRAM estimada para inferencia: entre 18,99 GiB (`m335`) y 29,85 GiB (`m695`), más 1,94 GiB para el borrador DFlash-2.
+- GPU recomendadas: AMD Radeon RX 9070 (16 GiB) para `m335` y `m470` (con embeddings/visión en RAM); R9700 (32 GiB) para `m545`-`m695`; configuraciones TP2 (2×16 GiB o 2×32 GiB) y TP4 (4×32 GiB) con KV en BF16.
+- Cabe en GPU de consumo: sí, en AMD RDNA 4 (RX 9070 de 16 GiB con `m335`, descargando embeddings y visión a RAM). La model card no menciona compatibilidad con GPU NVIDIA.
+- Opciones de despliegue: Radiance (`stilldeadcode/radiance:2.14.0` o superior) y el complemento `ktquant/radiance-ktq` (versión `ktq-2.14.0-r0.7.18+`), que activa automáticamente la metadata `a8g128` por tensor. Se publican YAML de TP1 y TP2/TP4.
+- Latencia y throughput: prefill de 3.875 tok/s a 16K y 3.599 tok/s a 64K en `m595` sobre 2× R9700 TP2 a 230 W. No se publican datos de decodificación.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamaño | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-Uncensored (BF16) | 30B (55,46 GiB en Radiance) | hasta 1M (KV BF16) | PPL 7,8566 en wikitext-2 (referencia) | Apache 2.0 | Hugging Face |
-| Este modelo (KTQ-v1) | 30B (18,99 a 29,85 GiB) | 256K a 1M según tier y KV | Delta KLD +0,00058 a +0,02783 | Apache 2.0 | Hugging Face |
-| Alternativas GGUF del mismo base | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de datos de otros modelos comparables públicos en la información proporcionada.
+| Este modelo (KTQ-v1) | 30B | Hasta ~1M (KV BF16 en 2×32 GiB) | PPL 7,8585 (m695) a 7,9907 (m335) sobre wikitext-2 | Apache 2.0 | Hugging Face, formato `.rad` |
+| OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored (base) | 30B | No disponible | Referencia BF16 PPL 7,8566 | Apache 2.0 | Hugging Face |
+| Modelos GGUF de 30B (say, de la misma familia) | 30B | No disponible | No disponible | Depende del modelo | Hugging Face |
+| No disponible (no se identifican alternativas directas de KTQ para AMD RDNA 4) | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Modelo "uncensored": no aplica los filtros de contenido habituales; en producción puede generar contenido sensible, ilegal o dañino sin rechazo, con implicaciones legales y reputacionales.
-- Riesgo de alucinación y de degradación: los tiers pequeños (m335, m405) muestran un delta KLD de hasta +0,02783 y una caída de Top-1 de 6,78 puntos porcentuales frente a BF16.
-- El repositorio pesa 844,5 GiB al contener siete variantes; hay que descargar solo el tier necesario.
-- Requiere el runtime Radiance y el plugin `ktquant/radiance-ktq` en versiones concretas; no hay soporte documentado para vLLM, llama.cpp ni Ollama.
-- Compatibilidad restringida a AMD RDNA 4 y ROCm según las etiquetas del autor; no se garantiza funcionamiento en otras GPUs o CUDA.
-- El prefill en `f16` es el modo por defecto; usar `i8g128` degrada la KLD del prefill a cambio de velocidad.
-- El uso comercial está permitido por la licencia Apache 2.0, pero el comportamiento del modelo "uncensored" puede incumplir políticas de proveedores o normativa si no se aplica moderación adicional.
-- Idiomas soportados y sesgos: no disponibles en la información proporcionada.
+- Sesgos conocidos: no disponible; el modelo base es una variante "uncensored" y puede responder a contenidos que otros modelos rechazan, lo que requiere políticas de uso y moderación en producción.
+- Riesgo de alucinación: no se han publicado evaluaciones de alucinación; la cuantización introduce un delta de KLD de hasta 0,02783 en `m335`, con impacto potencial en tareas sensibles.
+- Limitaciones de contexto o idioma: no se declaran idiomas soportados; el contexto máximo real depende del nivel y del hardware (KV BF16 de 1M solo en 2×32 GiB TP2; ~256K en 24 GiB).
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base es "uncensored" y su uso está sujeto a las políticas de contenido del proveedor y a obligaciones de transparencia.
+- Dependencia de software: requiere Radiance 2.14.0 o superior y el complemento `ktquant/radiance-ktq`; no es compatible de forma nativa con vLLM, llama.cpp, Ollama ni TGI según la información disponible.
+- Hardware restringido: optimizado para AMD RDNA 4; no se mencionan NVIDIA A100, H100 ni RTX 4090. El contenedor `m335` requiere descargar embeddings y visión a RAM, lo que puede reducir el rendimiento.
+- Verificación de integridad: la model card recomienda comprobar `SHA256SUMS` antes de desplegar en producción.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/keptn/muse-glimmer-1.5-30b-uncensored-ktq
+- Ficha en Hugging Face: https://huggingface.co/keptn/muse-glimmer-1.5-30b-uncensored-ktq
 - Modelo base: https://huggingface.co/OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored
-- Releases del plugin: https://git.stilldeadco.de/ktquant/radiance-ktq/releases
-- Config TP1: https://git.stilldeadco.de/ktquant/radiance-ktq/src/branch/main/examples/museglimmer-1.5-30b-tp1.yaml
-- Config TP2/TP4: https://git.stilldeadco.de/ktquant/radiance-ktq/src/branch/main/examples/museglimmer-1.5-30b-tp2.yaml
+- Releases del complemento Radiance-KTQ: https://git.stilldeadco.de/ktquant/radiance-ktq/releases
+- YAML TP1: https://git.stilldeadco.de/ktquant/radiance-ktq/src/branch/main/examples/museglimmer-1.5-30b-tp1.yaml
+- YAML TP2/TP4: https://git.stilldeadco.de/ktquant/radiance-ktq/src/branch/main/examples/museglimmer-1.5-30b-tp2.yaml

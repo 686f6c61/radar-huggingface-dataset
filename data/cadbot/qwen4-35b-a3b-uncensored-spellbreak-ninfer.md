@@ -2,94 +2,110 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-uncensored-spellbreak-NInfer es un artefacto de inferencia en formato propietario NInfer v3, publicado por el usuario CADBOT, que empaqueta en un unico fichero la variante sin censura (abliterated) del modelo Qwen4-35B-A3B elaborada por spellbreak (revision `18fdff75`) junto al modelo borrador DFlash2 de RadixArk (revision `162f0a55`). El modelo subyacente es un Qwen4 de 35.000 millones de parametros totales con 3.000 millones activos por token (arquitectura MoE, segun la nomenclatura A3B), multimodal (texto e imagen a texto), con cabeza MTP nativa y cabeza de propuesta de vocabulario completo.
+Qwen4-35B-A3B-uncensored-spellbreak-NInfer es un artefacto de inferencia en formato NInfer v3 publicado por CADBOT, que empaqueta en un unico fichero las versiones sin censura (uncensored/abliterated) del modelo Qwen4-35B-A3B de spellbreak, junto con la cabeza MTP nativa, la cabeza de propuesta Q4 de vocabulario completo y el modelo borrador DFlash2 de RadixArk. El modelo base es un transformer multimodal (image-text-to-text) con arquitectura Mixture-of-Experts: 35B parametros totales y 3B activos por token, mas un componente GDN en las proyecciones.
 
-El fichero integra texto, vision, la cabeza MTP, la cabeza de propuesta y el borrador DFlash2 en un unico contenedor de 34.205.634.564 bytes (31,86 GiB) con SHA-256 `3b444c1ea3c0bddbbf76533f458fefda175292f3625d186722ab8cf1774e8eec`. La conversion es puramente de formato: la transformacion para eliminar rechazos es trabajo de spellbreak y este repositorio no ha rehecho ninguna evaluacion de tasas de rechazo ni de calidad en benchmarks.
+El problema que resuelve es el despliegue eficiente de este MoE multimodal con decodificacion especulativa en una unica GPU Blackwell de consumo (RTX 5090, 32 GiB): los pesos de los expertos enrutados van en NVFP4, las proyecciones y el embedding/output head en FP8 con escalado por fila, y una tabla n-gram NF4 paginada de 10,7 GiB que se mantiene en RAM del host. Se ofrecen dos builds de los mismos pesos: A16 (activaciones de 16 bits en expertos, referencia) y W4A4 (activaciones de 4 bits con la calibracion del artefacto oficial, un 35% mas rapida en prefill).
 
-Su relevancia es operativa: permite servir el modelo con decodificacion especulativa (DFlash2, `K=7`) y cuantizacion NVFP4/FP8 en una sola GPU RTX 5090 de 32 GiB, con la tabla n-gram paged NF4 (10,7 GiB) alojada en RAM del host. Se trata de un artefacto recien publicado (0 descargas, 1 like en el momento de la consulta), orientado a despliegue local en hardware Blackwell con especificaciones explicitas de ejecucion.
+Es relevante ahora porque demuestra que un MoE de 35B con vision y contexto de hasta 196.608 tokens puede servirse en una GPU de consumo con throughput de 525-655 tok/s en decodificacion y 26-37k tok/s en prefill, algo impensable con pesos BF16. Se trata exclusivamente de una conversion de formato: el trabajo de eliminacion de censura es de spellbreak y no se han reevaluado rechazos ni calidad de benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (texto e imagen a texto), con cabeza MTP nativa y borrador DFlash2; formato de inferencia NInfer v3 |
-| Parametros totales | 35B (nomenclatura Qwen4-35B-A3B) |
-| Parametros activos | 3B (A3B) |
-| Longitud de contexto | 196.608 tokens en la configuracion de ejemplo del autor (`--max-context 196608`); contexto nativo del modelo base no disponible |
-| Tipos de cuantizacion | NVFP4 en expertos enrutados; proyecciones, embedding y cabeza de salida en FP8 con escalado por fila; tabla n-gram NF4 paged; borrador DFlash2 en Q8; activaciones A16Only (sin calibracion W4A4) |
-| Idiomas soportados | No disponible en la informacion proporcionada |
-| Licencia | Apache-2.0 (heredada de Qwen4-35B-A3B, del checkpoint de spellbreak y del borrador DFlash2 de RadixArk) |
-| Formato de pesos | NInfer v3 (fichero unico `.ninfer`, 34.205.634.564 bytes / 31,86 GiB); no se publican safetensors ni GGUF |
+| Arquitectura | Transformer Mixture-of-Experts (MoE) con componentes GDN; multimodal image-text-to-text |
+| Parametros totales | 35B (35B-A3B) |
+| Parametros activos | 3B |
+| Longitud de contexto | Hasta 196.608 tokens (configurado con `--max-context 196608`) |
+| Tipos de cuantizacion | NVFP4 (expertos enrutados), FP8 con escalado por fila (proyecciones, embedding y output head), NF4 paginada (tabla n-gram, 10,7 GiB), Q8 (DFlash2); activaciones A16 o W4A4 segun build |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | NInfer v3 (`.ninfer`, fichero unico de ~31,86 GiB cada build) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE multimodal con 35.000 millones de parametros totales y 3.000 millones activos, que combina modulos de texto y vision y una cabeza de prediccion multi-token (MTP). La conversion se realizo con la receta `qwen4_35b_a3b_a16` de NInfer (`master` en `06013e643`), en Python 3.11 con PyTorch 2.11 (cu128) sobre una RTX 5090, en unos 90 segundos. La receta fija el reparto de precision: expertos enrutados en NVFP4, proyecciones y embedding/cabeza en FP8 con escalado por fila, tabla n-gram NF4 paginada de 10,7 GiB en RAM del host y borrador DFlash2 en Q8. Las activaciones son `A16Only`, es decir, el artefacto no incluye la calibracion offline W4A4 que si lleva el artefacto oficial `neroued/Qwen4-35B-A3B-NInfer`.
+El modelo hereda la arquitectura Qwen4-35B-A3B: un Mixture-of-Experts con 35B parametros totales y 3B activos por token, que incluye proyecciones de atencion y un componente GDN (segun la model card, el checkpoint uncensored difiere del stock unicamente en 80 objetos FP8 de 40 capas correspondientes a esas proyecciones). El artefacto NInfer anade capacidades de decodificacion especulativa mediante dos cabezas: la cabeza MTP nativa del modelo y la cabeza de propuesta Q4 de vocabulario completo, mas el borrador DFlash2 (cuantizado a Q8) importado de RadixArk/Qwen4-35B-A3B-Dflash2 para hacer decodificacion especulativa con K=7 tokens borrador.
 
-No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el proceso de alineacion (RLHF/DPO) ni las tecnicas concretas de la variante abliterated: la model card remite a la ficha de spellbreak para esos detalles. Si se documenta el proceso de decodificacion especulativa: el borrador DFlash2 con `K=7` acepta entre el 34 % y el 81 % de los tokens propuestos segun el prompt, y la cabeza MTP nativa se conserva como componente del artefacto.
+No hay datos de entrenamiento proporcionados en la informacion disponible (ni numero de tokens, ni composicion del dataset, ni si se uso RLHF/DPO). El pipeline documentado es de conversion: se parte del checkpoint BF16 `spellbreak/Qwen4-35B-A3B-uncensored` (v2, revision `18fdff75`) y se aplica la receta `qwen4_35b_a3b_a16` de NInfer `master` (`06013e643`), Python 3.11 y PyTorch 2.11 (cu128) sobre una RTX 5090, en unos 90 segundos. El build W4A4 reutiliza la calibracion de activaciones del artefacto oficial `neroued/Qwen4-35B-A3B-NInfer` mediante un `--override`: se extraen los divisores `activation_input_divisor` (82 valores distintos, `2688 / amax`) de las 123 Uses de expertos del oficial y se adjuntan bit a bit, porque los 82 bancos de pesos de expertos son identicos byte a byte entre el stock y el uncensored. No es una recalibracion: los maximos por banco no se remidieron.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento, con modo de razonamiento activado y desactivado (etiquetas think gestionadas en la respuesta de chat).
-- Generacion de codigo, verificada en las pruebas del autor con salida bien formada.
-- Capacidad multimodal de imagen a texto (`image-text-to-text`), con un prompt de imagen probado con exito.
-- Tool calling / function calling, validado con una llamada a herramienta correcta en el conjunto de pruebas.
-- Decodificacion especulativa mediante DFlash2 y cabeza MTP nativa, con cabeza de propuesta de vocabulario completo.
-- Compatibilidad con la API de chat de OpenAI en `ninfer-serve`.
-- Sin datos sobre capacidades multilingues: el campo de idiomas aparece como no disponible.
-- Entrada de video: no verificada.
-- Variante abliterated orientada a reducir rechazos, si bien la tasa real de rechazo no se ha medido en este artefacto.
+- Generacion de texto y razonamiento con arquitectura MoE de 3B activos sobre 35B totales.
+- Capacidades multimodales image-text-to-text: el fichero incluye los pesos de vision y se sirve con la bandera `--vision`.
+- Decodificacion especulativa integrada: cabeza MTP nativa, cabeza de propuesta Q4 de vocabulario completo y borrador DFlash2 (`--spec dflash2 --draft-tokens 7`).
+- Soporte de contexto largo: hasta 196.608 tokens con KV en FP8.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Tool calling, function calling y uso en agentes: no disponible en la informacion proporcionada.
+- Modo thinking: no disponible en la informacion proporcionada.
+- Variante uncensored/abliterated (media), que reduce los rechazos respecto al checkpoint stock.
 
 ## Casos de uso
 
-- Asistente de preguntas y respuestas con contexto largo: con `--max-context 196608` tokens y KV en FP8, permite mantener conversaciones o procesar documentos extensos sin trocear, aunque el comportamiento en contexto largo no se ha verificado para este artefacto.
-- Generacion de codigo asistida embebida en IDE: el soporte de tool calling validado y el modo de razonamiento lo hacen apto para completar codigo y ejecutar llamadas a herramientas en un flujo de agente.
-- Automatizacion de agentes multi-paso: la combinacion de function calling y decodificacion especulativa reduce la latencia de cada paso, con 380-880 tok/s de decodificacion en peticion unica para prompts cortos.
-- Descripcion y analisis de imagenes en flujos de extraccion de informacion: el soporte de vision permite pasar una imagen y obtener texto estructurado, util para catalogacion o revision de capturas.
-- Evaluacion y experimentacion con modelos sin censura en investigacion: el artefacto permite estudiar comportamiento de modelos abliterated en local en hardware consumer, eso si, sin evaluacion de seguridad publicada.
-- Despliegue local en estaciones de trabajo con RTX 5090: el reparto de pesos (20,0 GiB en dispositivo y 10,7 GiB de tabla n-gram en RAM) encaja en 32 GiB de VRAM y 60 GiB de RAM del host.
-- Prototipado de pipelines con API compatible OpenAI: `ninfer-serve` expone chat completions, lo que facilita conectar el modelo a clientes existentes.
-- Sirve tambien como referencia de recipiente unico para reproducir recetas NInfer v3 sobre modelos MoE multimoales de 35B.
+- Servicio de chat multimodal en una GPU de consumo: desplegando el `.ninfer` para una aplicacion de conversacion con imagenes usando `--vision` y contexto de hasta 196.608 tokens, con 525-655 tok/s de decodificacion en una RTX 5090, adecuado para prototipado y produccion de baja concurrencia sin infraestructura de datacenter.
+- Analisis de documentos largos con imagenes: procesos de extraccion y resumen sobre prompts de 100k tokens (prefill de 26,4-35,3k tok/s medido con 102k) donde el modelo lee capturas, figuras o paginas escaneadas junto al texto.
+- Investigacion y evaluacion de modelos abliterated: el artefacto permite comparar el comportamiento del checkpoint uncensored frente al stock (el oficial W4A4 se midio en el mismo protocolo con perplejidad 5,0927 frente a 5,0141 A16 y 5,0457 W4A4) en tareas de rechazo, seguridad y calidad.
+- Generacion de codigo asistida: la fila de decodificacion se midio sobre 900 tokens de codigo a 525 tok/s (A16) y 655 tok/s (W4A4), util para autocompletado interactivo o generacion de codigo en un IDE local.
+- Inferencia local de alto rendimiento con decodificacion especulativa: el borrador DFlash2 Q8 con K=7 encaja en el mismo fichero, de modo que un equipo puede servir el modelo sin orquestar un proceso separado para el borrador.
+- Despliegue de un unico fichero en entornos controlados: al ser un `.ninfer` unico con texto, vision, MTP y DFlash2, se simplifica la distribucion de pesos en entornos sin acceso a registros y con un solo bloque de 31,86 GiB que verificar mediante SHA-256.
+- Entrenamiento y ajuste fino no aplicable: el artefacto es solo de inferencia (`inference: false` en la model card, libreria `ninfer`); no es un punto de partida para fine-tuning en formato estandar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no se reevaluo la calidad para este artefacto. Los unicos datos de rendimiento medidos son de inferencia en una RTX 5090 (32 GiB), 60 GiB de RAM del host, CUDA 13.1, KV FP8 y DFlash2 `K=7`: carga con 20,0 GiB de pesos en dispositivo, decodificacion de peticion unica de aproximadamente 380 a 880 tok/s en prompts cortos y aceptacion del borrador DFlash2 entre el 34 % y el 81 %. No se midio perplejidad frente al BF16 original, tasa de rechazo, concurrencia ni comportamiento en contexto largo. Un artefacto comunitario A16 similar reporta un prefill entre un 25 % y un 30 % mas lento que el oficial, aunque esa diferencia no se ha medido aqui.
+Mediciones de `ninfer-perplexity` sobre el corpus `eval/corpora/perplexity-1m` de NInfer: contexto 4096, stride 2048, KV FP8, tabla n-gram en RAM del host, 1.044.551 tokens puntuados, una RTX 5090.
+
+| Artefacto | Mean NLL | Perplejidad | Velocidad de puntuacion |
+|---|---:|---:|---:|
+| Este repo, A16 | 1,612259 | 5,0141 | 13,2k tok/s |
+| Este repo, W4A4 | 1,618534 | 5,0457 | 18,4k tok/s |
+| Qwen4-35B-A3B stock oficial, W4A4 (misma ejecucion) | 1,627803 | 5,0927 | 18,1k tok/s |
+
+La fila oficial corresponde a otro modelo (pesos stock) y se incluye como referencia del protocolo, no como ranking de calidad. No hay puntuacion BF16 de referencia porque la herramienta solo puntua artefactos NInfer.
+
+Servicio a 196.608 de contexto, DFlash2 K=7, vision cargada, prompts sin cache, una ejecucion de cada:
+
+| | A16 | W4A4 |
+|---|---:|---:|
+| Prefill, prompt de 20k tokens | 27,6k tok/s | 37,4k tok/s |
+| Prefill, prompt de 102k tokens | 26,4k tok/s | 35,3k tok/s |
+| Decode, 900 tokens de codigo | 525 tok/s | 655 tok/s |
+
+La fila de decodificacion depende de la aceptacion de DFlash2 y varia entre ejecuciones; es indicativa. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Prueba de sensibilidad de la calibracion prestada: multiplicar todos los divisores por 0,5, 0,8 y 1,25 movio la NLL media menos de 0,002 (1,6198; 1,6180; 1,6189 frente a 1,6185 sin escalar).
 
 ## Requisitos de hardware
 
-- VRAM: 20,0 GiB de pesos en dispositivo segun la medicion del autor, mas la caché KV en FP8; el ejemplo completo con 196.608 tokens de contexto cabe al menos de nombre en una RTX 5090 de 32 GiB, con margen escaso.
-- RAM del host: 10,7 GiB para la tabla n-gram NF4 paginada; el entorno probado contaba con 60 GiB.
-- GPU objetivo: RTX 5090 (Blackwell, preset `rtx5090-release`), etiqueta `blackwell` en el repositorio; DGX Spark no verificado. No hay datos sobre A100, H100 ni RTX 4090.
-- No cabe en GPUs consumer con menos de 32 GiB segun la medicion reportada; no hay variantes GGUF publicadas que pudieran ejecutarse en hardware de menor VRAM.
-- Despliegue: NInfer (`ninfer-serve`) compilado con el preset `rtx5090-release`, con opciones `--spec dflash2 --draft-tokens 7 --proposal-head full --vision` y `--kv-dtype fp8`. No hay soporte declarado para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 380-880 tok/s de decodificacion en peticion unica con prompts cortos; el prefill se espera mas lento que el de la version oficial con calibracion W4A4.
+- Un solo fichero `.ninfer` de 31,86 GiB (34.205.634.564 bytes A16; 34.205.687.812 bytes W4A4); se necesita uno de los dos.
+- 32 GiB de VRAM comprobados en una RTX 5090; la tabla n-gram NF4 paginada (10,7 GiB) se mantiene en RAM del host, por lo que se requiere RAM del sistema (la prueba se hizo con 60 GiB de RAM de host).
+- Perfil de referencia: una RTX 5090, 60 GiB de RAM de host, CUDA 13.1, KV FP8, DFlash2 K=7. Otros entornos (A100, H100, RTX 4090/5090) no se han documentado; los tags `blackwell` y `rtx-5090` sugieren dependencia de la generacion Blackwell por NVFP4.
+- Despliegue: exclusivamente NInfer, compilado con el preajuste `rtx5090-release`, usando `apps/ninfer-serve`. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- Comando de servicio: `./build/rtx5090-release/apps/ninfer-serve qwen4_35b_a3b_uncensored_spellbreak.ninfer --max-context 196608 --kv-dtype fp8 --spec dflash2 --draft-tokens 7 --proposal-head full --vision`.
+- Latencia y throughput: prefill 27,6k tok/s (20k) y 26,4k tok/s (102k) en A16; 37,4k y 35,3k en W4A4. Decode 525 tok/s (A16) y 655 tok/s (W4A4) con 900 tokens de codigo, indicativo y dependiente de la aceptacion del borrador.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Estado |
+| Modelo | Parametros | Contexto | Perplejidad (protocolo NInfer) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| CADBOT/Qwen4-35B-A3B-uncensored-spellbreak-NInfer | 35B totales, 3B activos | 196.608 tokens en opciones de servicio (nativo no disponible) | NInfer v3, NVFP4/FP8, 31,86 GiB | Apache-2.0 | Publicado, sin benchmarks |
-| spellbreak/Qwen4-35B-A3B-uncensored | 35B totales, 3B activos | No disponible | BF16 (checkpoint de origen) | Apache-2.0 | Fuente de la variante abliterated; sin datos de evaluacion en esta informacion |
-| RadixArk/Qwen4-35B-A3B-Dflash2 | No disponible (borrador de Qwen4-35B-A3B) | No disponible | Repositorio del borrador, convertido a Q8 en este artefacto | Apache-2.0 | Fuente del borrador especulativo |
-| neroued/Qwen4-35B-A3B-NInfer | 35B totales, 3B activos (inferido del nombre) | No disponible | NInfer v3 con calibracion W4A4 offline | No disponible | Referencia oficial para calibracion de activaciones |
-
-No hay mas modelos comparables en la informacion proporcionada; no se dispone de datos de rendimiento para establecer una comparativa cuantitativa.
+| Este repo (A16) | 35B totales / 3B activos | 196.608 | 5,0141 | apache-2.0 | Formato NInfer, RTX 5090 |
+| Este repo (W4A4) | 35B totales / 3B activos | 196.608 | 5,0457 | apache-2.0 | Formato NInfer, RTX 5090 |
+| neroued/Qwen4-35B-A3B-NInfer (stock, W4A4) | 35B totales / 3B activos | no disponible | 5,0927 | apache-2.0 | Formato NInfer |
+| spellbreak/Qwen4-35B-A3B-uncensored | 35B totales / 3B activos | no disponible | no disponible (checkpoint BF16) | apache-2.0 (segun model card de origen) | Pesos BF16 |
+| RadixArk/Qwen4-35B-A3B-Dflash2 | no disponible (modelo borrador) | no disponible | no disponible | no disponible | Formato propio de borrador |
 
 ## Limitaciones y advertencias
 
-- No hay evaluacion de tasa de rechazo ni de seguridad: la variante abliterated modifica el comportamiento de rechazo y no se ha medido su efecto.
-- No hay benchmarks de calidad, matemáticas, codigo ni multilingues; no se ha medido la perplejidad frente al BF16 original.
-- El prefill es previsiblemente mas lento que el del artefacto oficial con calibracion W4A4, con una brecha estimada del 25 % al 30 % segun otro artefacto comunitario, no medida aqui.
-- El comportamiento en contexto largo (hasta 196.608 tokens) no esta verificado y la VRAM disponible con KV FP8 en 32 GiB es ajustada.
-- La entrada de video no esta verificada; los idiomas soportados no estan documentados.
-- No se ha probado concurrencia ni el rendimiento en DGX Spark; los datos de throughput son de peticion unica.
-- Dependencia de la pila propietaria NInfer: el artefacto no se puede cargar en vLLM, llama.cpp, Ollama ni TGI, y requiere compilar el proyecto con el preset `rtx5090-release`.
-- Licencia Apache-2.0 heredada de Qwen4-35B-A3B, spellbreak y RadixArk; no se indican restricciones adicionales, pero conviene revisar las condiciones de cada modelo base.
-- Repositorio recien creado, sin descargas y sin comunidad: no hay evidencia externa de robustez en produccion.
+- Es una conversion de formato: el autor no ha reevaluado rechazos ni calidad de benchmarks del checkpoint uncensored; cualquier afirmacion al respecto debe verificarse.
+- El build W4A4 no es una recalibracion: reutiliza los divisores del artefacto oficial stock. Aunque los 82 bancos de pesos de expertos son identicos byte a byte, las entradas que ven esos bancos cambian con las proyecciones uncensored; la sensibilidad medida (menos de 0,002 de NLL) no sustituye una calibracion real.
+- El fichero supera los 31 GiB y la tabla n-gram (10,7 GiB) requiere RAM de host; en una GPU de 32 GiB el margen es minimo y depende de la version de CUDA (13.1 probada) y del preset `rtx5090-release`.
+- Dependencia fuerte de hardware Blackwell (NVFP4, tag `blackwell`): no hay evidencia de funcionamiento en GPU anteriores.
+- La cuantizacion a NVFP4/FP8/W4A4 introduce deriva frente a BF16; no hay puntuacion BF16 de referencia.
+- Modelo abliterated/uncensored: eliminara rechazos por diseno, con riesgo elevado de contenido dañino, sesgos no mitigados y cumplimiento legal dudoso segun jurisdiccion; no se han documentado sesgos concretos.
+- Riesgo de alucinacion y comportamiento en idiomas distintos del ingles: no disponible; la model card no lista idiomas soportados.
+- Licencia apache-2.0 en esta conversion, pero el uso comercial debe revisarse tambien frente a las condiciones del modelo base de Qwen4 y de los componentes DFlash2 importados.
+- Descargado 75 veces y con 2 likes en la fecha de actualizacion (2026-12-29): adopcion temprana y validacion comunitaria escasa.
+- El borrador DFlash2 y la cabeza de propuesta son piezas acopladas a un formato y a una build concretos de NInfer (`06013e643`); cambios de version pueden romper la compatibilidad del fichero.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/CADBOT/Qwen4-35B-A3B-uncensored-spellbreak-NInfer
-- Modelo base sin censura: https://huggingface.co/spellbreak/Qwen4-35B-A3B-uncensored
-- Borrador DFlash2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
-- Proyecto NInfer: https://github.com/Neroued/ninfer
-- Artefacto oficial de referencia: https://huggingface.co/neroued/Qwen4-35B-A3B-NInfer
+- Modelo en Hugging Face: https://huggingface.co/CADBOT/Qwen4-35B-A3B-uncensored-spellbreak-NInfer
+- Modelo base uncensored: https://huggingface.co/spellbreak/Qwen4-35B-A3B-uncensored
+- Modelo borrador DFlash2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- Artefacto oficial de calibracion (stock): https://huggingface.co/neroued/Qwen4-35B-A3B-NInfer
+- Repositorio de NInfer: https://github.com/Neroued/ninfer

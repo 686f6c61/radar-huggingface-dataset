@@ -2,97 +2,107 @@
 
 ## Resumen
 
-Swift Search Router es un clasificador de intencion de busqueda disenado para navegadores con IA. Dado un texto de consulta ya confirmado por el usuario, el modelo predice si conviene sugerir un asistente de IA o mantener la busqueda en la web. Lo distribuye el usuario Specter101 en Hugging Face como instantanea de un paquete nativo de Swift (repositorio manavo-o/swift-search-router), y no es una red neuronal profunda: es una regresion logistica dispersa con 2.886 pesos distintos de cero, cuantizados en centesimas de logit.
+Swift Search Router es un clasificador de intención de búsqueda que se ejecuta en el dispositivo, escrito en Swift y orientado a navegadores con asistente de IA integrado. Dado un texto de consulta ya confirmado por el usuario en la barra de direcciones (omnibox), devuelve un valor booleano que indica si conviene sugerir el asistente de IA o mantener la búsqueda en la web. Lo mantiene el autor Specter101, con el código fuente alojado en el repositorio manavo-o/swift-search-router y licencia MIT.
 
-El problema que resuelve es concreto: en el omnibox de un navegador conviven busquedas web y peticiones que se benefician de un asistente. Un clasificador de este tipo permite decidir localmente, sin llamadas de red ni dependencias de Python, Transformers o endpoints de inferencia. Su huella de inferencia es de 34 KiB en tablas de consulta, lo que lo hace adecuado para ejecutarse dentro de la aplicacion y para respetar ajustes de privacidad opt-in.
+Técnicamente no es una red neuronal profunda: es un modelo de regresión logística dispersa con características de palabra, pares de palabras, posición y numéricas, más un modelo de contexto para consultas largas y recuperación acotada de errores ortográficos. La inferencia no usa tablas de búsqueda de 405,7 KiB, sin llamadas de red ni dependencias externas de ML, y se distribuye como paquete Swift (Swift Package Manager) con los pesos generados en código fuente (`IntentWeights.swift`).
 
-Es relevante ahora por su enfoque de despliegue en el dispositivo ("on-device") y por su coste practicamente nulo: en evaluacion sintetica independiente reporta 57 ns por consulta en Apple M4 para ingles general y 124 ns en consultas con digitos. No contiene parametros de un transformer ni ventana de contexto classica; las entradas de mas de 2.048 bytes UTF-8 se clasifican por defecto como busqueda web.
+Su relevancia práctica es que resuelve un problema de producto muy concreto —enrutar consultas entre búsqueda web y asistente— con un coste de inferencia de microsegundos y sin salir del proceso de la aplicación, lo que evita enviar texto del usuario a un proveedor externo solo para decidir la ruta. La versión 0.2.1 añade reglas deterministas para conversiones sin unidades y búsquedas cortas de ofertas de empleo, sin modificar los pesos aprendidos.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Regresion logistica dispersa con caracteristicas de palabra, pares, posicion y forma de la consulta; segundo pase para consultas con digitos |
-| Parametros totales | 2.886 pesos distintos de cero (cuantizados en centesimas de logit) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible; entradas de mas de 2.048 bytes UTF-8 se clasifican por defecto como busqueda web |
-| Tipos de cuantizacion | Pesos cuantizados en centesimas de un logit (sin especificar formato adicional) |
-| Idiomas soportados | Ingles (en); otros idiomas no validados |
+| Arquitectura | Regresión logística dispersa con características de palabra, pares, posición y numéricas, más modelo de contexto para consultas largas y recuperación acotada de erratas |
+| Parámetros totales | No disponible (el modelo se materializa como tablas de búsqueda de 405,7 KiB) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | Entradas de hasta 2.048 bytes UTF-8; por encima de ese límite la salida por defecto es "web" |
+| Tipos de cuantización | No disponible (no se distribuyen pesos cuantizados; los pesos se generan como código Swift) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | Codigo Swift generado (`IntentWeights.swift`); no se distribuyen safetensors ni GGUF |
+| Formato de pesos | Código fuente Swift generado (`Sources/SearchRouter/IntentWeights.swift`) dentro de un paquete Swift Package Manager |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una regresion logistica dispersa entrenada con un trainer en Swift (`Training/train-search.swift`). Extrae caracteristicas de palabra, pares de palabras, posicion y forma de la consulta, y aplica una segunda pasada especifica para consultas con digitos, que anade una correccion aprendida para cantidades e identificadores. Existe un umbral de IA de +0,10; la API devuelve un booleano, no una probabilidad calibrada.
+El clasificador combina un modelo logístico disperso entrenado con un entrenador escrito en Swift (`Training/train-search.swift`) sobre 10.424 ejemplos sintéticos etiquetados. Las características incluyen palabras individuales, pares de palabras, posición dentro de la consulta y rasgos numéricos. Para consultas largas se añade un modelo de contexto, y para tolerancia a erratas hay un mecanismo acotado de recuperación ortográfica. La salida es un booleano: `true` sugiere asistente de IA, `false` mantiene la búsqueda web. No se documenta uso de RLHF ni de DPO; el ajuste es supervisado sobre datos sintéticos.
 
-Los datos de entrenamiento son un corpus sintetico; la model card indica que los paneles de evaluacion se generaron de forma independiente al corpus de entrenamiento. No se detallan el numero de tokens ni la composicion exacta del dataset, ni se mencionan fases de RLHF, DPO o ajuste por preferencias. La reproducibilidad se apoya en una herramienta `make check` que regenera y compara los pesos, prueba la API y ejecuta los benchmarks de ambos paneles.
+La evaluación se realizó con un panel sintético independiente de 2.498 búsquedas en inglés escritas por cinco agentes Gemini 4 Helium, con una longitud mediana de 20 palabras. El mismo conjunto se puntuó también añadiendo una errata por consulta. En la versión 0.2.1 se incorporaron además reglas deterministas (RadianTweaks) para conversiones sin unidades y búsquedas cortas de empleo, que mejoraron un panel de regresión específico de 13/24 a 24/24 sin alterar la puntuación del panel independiente.
 
 ## Capacidades
 
-- Clasificacion binaria de intencion de busqueda: sugiere asistente de IA o busqueda web.
-- Deteccion de consultas con digitos mediante un pase de correccion especifico.
-- Ejecucion local en el dispositivo con 34 KiB de tablas de consulta.
-- Sin llamadas de red, sin dependencias de machine learning externas y sin recogida de consultas ni historial de navegacion.
-- Integracion nativa en Swift mediante Swift Package Manager.
-- Soporte de caracteristica de forma de consulta y posicion de terminos, sensible a prefijos y estructuras cortas.
-- API booleana simple (`SearchIntent.predict`), adecuada para usarse como senal de preferencia en el navegador.
-- No dispone de generacion de texto, tool calling, razonamiento multi-paso, vision, audio ni soporte multilingue validado.
+- Clasificación binaria de intención de búsqueda: decide entre sugerir asistente de IA o mantener búsqueda web para una consulta confirmada.
+- Funciona completamente en el dispositivo, sin llamadas de red ni dependencias de Python, Transformers o endpoints de inferencia.
+- Tolerancia acotada a erratas ortográficas mediante recuperación de grafías.
+- Manejo de consultas largas mediante un modelo de contexto específico.
+- Reglas deterministas adicionales para conversiones sin unidades ("bare conversions") y búsquedas cortas de ofertas de empleo.
+- Integración nativa como paquete Swift (Swift Package Manager), con API simple: `SearchIntent.predict("...")`.
+- No soporta tool calling, agentes, visión, audio ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Omibox de navegador en el dispositivo: clasificar cada consulta confirmada antes de mostrar sugerencias, respetando un ajuste opt-in y una opcion manual de busqueda web; el coste de 57-124 ns por consulta permite ejecutarlo en el hilo de interfaz sin degradar la experiencia.
-- Navegadores centrados en privacidad: el clasificador no hace llamadas de red ni depende de endpoints alojados, por lo que la decision de enrutar a IA se toma localmente y solo con el consentimiento del usuario.
-- Filtrado previo en asistentes de IA: evitar enviar consultas que son claramente busquedas web (nombres propios, descargas, productos) al proveedor de IA, reduciendo coste y exposicion de datos.
-- Cumplimiento normativo y auditoria: al ser codigo Swift abierto con licencia MIT y pesos generados reproducibles, un equipo puede revisar y versionar el comportamiento del enrutador en su propia aplicacion.
-- Prototipado de funciones de "AI omnibox" en aplicaciones Apple: la API booleana y el ejemplo ejecutable de omnibox sirven para incorporar una senal de intencion en pocas lineas de Swift.
-- Investigacion sobre enrutado de consultas: como linea base ligera para comparar clasificadores de intencion mas complejos en el mismo conjunto de consultas.
+- Enrutado en la omnibox de un navegador con IA: tras resolver URL, comandos y marcadores, el navegador llama al clasificador para decidir si muestra una sugerencia de asistente o mantiene la búsqueda web, con opción de anulación manual por parte del usuario.
+- Privacidad por diseño en navegadores: al ejecutarse en el dispositivo con microsegundos de latencia, evita enviar la consulta a un servidor solo para decidir la ruta, cumpliendo con ajustes de "opt-in" y sin registrar historial.
+- Autocompletado y sugerencias en aplicaciones de escritorio macOS/iOS: el paquete Swift se enlaza directamente en la app y clasifica consultas locales sin infraestructura de servidor.
+- Filtrado previo en barras de búsqueda de aplicaciones de productividad: decidir si una consulta debe ir a un buscador interno, a la web o a un asistente, aprovechando la latencia de 7-10 µs por consulta.
+- Prototipado de asistentes conversacionales con presupuesto cero de inferencia: usar el clasificador como puerta de entrada antes de invocar un LLM, reduciendo costes en consultas que claramente son navegación web ("can opener", "vs code download").
+- Evaluación de experiencias de navegador en pruebas A/B: al ser determinista y sin red, permite medir el impacto de la sugerencia de IA sin contaminar los resultados con latencia de backend.
+- Sistemas de búsqueda con restricciones regulatorias de residencia de datos: al no salir el texto del dispositivo, encaja en entornos donde no se permite transmitir consultas a terceros.
 
 ## Benchmarks y rendimiento
 
-| Panel sintetico independiente | Aciertos | Web enviado a IA | IA enviado a web | Latencia en caliente |
-|---|---:|---:|---:|---:|
-| Ingles general (`Evaluation/general.tsv`) | 293/308 (95,13%) | 9 | 6 | 57 ns/consulta |
-| Consultas con digitos (`Evaluation/numeric.tsv`) | 286/295 (96,95%) | 3 | 6 | 124 ns/consulta |
+| Panel independiente sintético | Aciertos | Tiempo en caliente por consulta | p99 |
+|---|---:|---:|---:|
+| Tal cual se escribió | 2.385/2.498 (95,48 %) | 7,489 µs | 24,625 µs |
+| Con una errata adicional | 2.385/2.498 (95,48 %) | 9,683 µs | 29,750 µs |
 
-Las mediciones se realizaron con el clasificador publico en Apple M4, macOS, Swift 6.4.2 en modo release. Los tiempos son medianas de nueve medias por lote, cada una con 500 pasadas tras el calentamiento, y excluyen la politica del navegador, las llamadas de red y la carga de ficheros. No se han publicado resultados de benchmarks en la informacion disponible para tareas estandar como MMLU, HumanEval o GSM8K.
+Otros datos de evaluación documentados:
+
+- Modelo de contexto congelado inicial: 95,08 % de acierto.
+- Objetivo del 99 % de precisión: no alcanzado (`make check-holdout` falla actualmente).
+- Panel de regresión específico de reglas deterministas: de 13/24 a 24/24 en la versión 0.2.1.
+- Medidas de tiempo en Apple M4 con Swift 6.4.2 en compilación release, en caliente; excluyen acciones del navegador y tiempo de red.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica; el modelo ocupa 34 KiB en tablas de consulta y se ejecuta en CPU.
-- GPU recomendadas: no requiere GPU; las mediciones publicadas usan Apple M4 (CPU de Apple Silicon).
-- GPU de consumo: cabe en cualquier dispositivo, incluidos portatiles y telefonos, al no depender de memoria grafica.
-- Opciones de despliegue: paquete nativo de Swift (Swift Package Manager, libreria `SearchRouter`); no se soportan vLLM, llama.cpp, Ollama ni TGI porque no hay pesos en safetensors ni GGUF.
-- Latencia y throughput: 57 ns por consulta en ingles general y 124 ns en consultas con digitos en Apple M4; el rendimiento puede variar segun hardware y carga.
+- VRAM estimada para inferencia: no aplica; el modelo ocupa 405,7 KiB de tablas de búsqueda y se ejecuta en CPU dentro del proceso de la aplicación.
+- GPU recomendadas: no requiere GPU; las mediciones publicadas son en CPU de Apple M4.
+- Cabe en cualquier dispositivo capaz de ejecutar Swift 5.9 o superior, incluidos móviles y equipos de escritorio Apple.
+- Opciones de despliegue: paquete Swift (Swift Package Manager); no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI al no ser un transformer.
+- Latencia y throughput estimados: 7,489 µs por consulta en caliente sin erratas y 9,683 µs con una errata adicional (p99 de 24,625 µs y 29,750 µs respectivamente) en Apple M4 con Swift 6.4.2.
 
 ## Comparativa con modelos similares
 
-No disponible: no hay datos en la informacion proporcionada sobre clasificadores de intencion de busqueda comparables con parametros, contexto, rendimiento y licencia medidos en el mismo escenario.
+No se han identificado modelos comparables en la información proporcionada. Swift Search Router no es un transformer de propósito general, sino un clasificador logístico binario específico de enrutado de intenciones en navegador, por lo que las comparaciones habituales de LLM (tamaño, contexto, MMLU) no aplican directamente. Alternativas como clasificadores de intención entrenados con BERT o conjuntos de reglas heurísticas no se han evaluado en esta ficha por falta de datos.
+
+| Modelo | Arquitectura | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Swift Search Router 0.2.1 | Regresión logística dispersa + contexto | 2.048 bytes UTF-8 | MIT | Hugging Face y GitHub |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- El entrenamiento y los paneles de evaluacion son sinteticos; no se ha validado con trafico real de navegacion.
-- Solo se ha validado el ingles; otros idiomas quedan sin soporte comprobado.
-- Entradas de mas de 2.048 bytes UTF-8 se clasifican por defecto como busqueda web, lo que trunca consultas muy largas.
-- La salida es booleana con un umbral de +0,10, no una probabilidad calibrada; no debe interpretarse como confianza.
-- El benchmark mide solapamiento normalizado y admite parafrasis similares y etiquetas ambiguas; los errores de enrutado pueden darse en ambos sentidos (9 web a IA y 6 IA a web en el panel general).
-- La prediccion es una preferencia, no consentimiento del usuario para enviar texto a un proveedor; debe mantenerse el enrutado automatico en opt-in y con anulacion manual.
-- La API debe invocarse solo despues de resolver URL, comandos, marcadores y elecciones explicitas del usuario.
-- Licencia MIT: permite uso comercial, reformulacion y redistribucion con atribucion y aviso de licencia; no se indican restricciones adicionales.
-- La latencia publicada excluye la carga de ficheros y la politica del navegador, por lo que el coste real en produccion sera mayor.
+- Solo validado en inglés; otros idiomas no han sido evaluados.
+- Entrenado y evaluado con datos sintéticos generados por agentes; no se ha validado con tráfico real de navegación.
+- El objetivo del 99 % de precisión no se cumple (el resultado es 95,48 % en el panel independiente).
+- Las entradas de más de 2.048 bytes UTF-8 se enrutan por defecto a búsqueda web, lo que puede infrautilizar el clasificador en consultas largas.
+- La predicción es una preferencia, no un consentimiento del usuario para enviar texto a un proveedor externo; el enrutado automático debe mantenerse como "opt-in" con opción de anulación web.
+- Al ser un modelo entrenado sobre ejemplos sintéticos, puede heredar sesgos o distribuciones irreales respecto a búsquedas reales; su uso en producción requiere validación con tráfico propio.
+- La licencia MIT permite uso comercial, pero conviene revisar las condiciones de los términos de licencia del repositorio y del paquete distribuido.
+- Es un clasificador binario: no explica la decisión ni proporciona puntuaciones de confianza en la API documentada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Specter101/swift-search-router
+- Modelo en Hugging Face: https://huggingface.co/Specter101/swift-search-router
 - Repositorio GitHub: https://github.com/manavo-o/swift-search-router
-- Instalacion con Swift Package Manager: https://github.com/manavo-o/swift-search-router#add-to-your-browser
-- Etiqueta Swift v0.1.0: https://github.com/manavo-o/swift-search-router/tree/0.1.0
-- Pesos del modelo: ./Sources/SearchRouter/IntentWeights.swift (en el repositorio)
-- Ejemplo de omnibox ejecutable: https://github.com/manavo-o/swift-search-router/tree/main/Examples/Omnibox
-- Guia de integracion en texto plano: ./llms.txt (en el repositorio)
-- Guia de integracion y entrenamiento: ./SWIFT.md (en el repositorio)
-- Panel de evaluacion general: ./Evaluation/general.tsv (en el repositorio)
-- Panel de evaluacion numerico: ./Evaluation/numeric.tsv (en el repositorio)
-- Licencia MIT: ./LICENSE (en el repositorio)
-- Instantanea de codigo fuente (commit d9fd366): https://github.com/manavo-o/swift-search-router/commit/d9fd366978c3d52ace495930591eb2175a8f973d
-- Citacion de software: https://github.com/manavo-o/swift-search-router/blob/main/CITATION.cff
-- Integracion en RadianTweaks: https://github.com/super-original/RadianTweaks
+- Versión 0.2.1 en GitHub: https://github.com/manavo-o/swift-search-router/tree/0.2.1
+- Ejemplo de omnibox: https://github.com/manavo-o/swift-search-router/tree/main/Examples/Omnibox
+- Guía de integración en texto plano: https://github.com/manavo-o/swift-search-router/blob/main/llms.txt (referenciado como `./llms.txt` en la model card)
+- Peso generado en Swift: https://github.com/manavo-o/swift-search-router/blob/main/Sources/SearchRouter/IntentWeights.swift (referenciado como `./Sources/SearchRouter/IntentWeights.swift`)
+- Protocolo de evaluación: https://github.com/manavo-o/swift-search-router/blob/main/Evaluation/README.md (referenciado como `./Evaluation/README.md`)
+- Panel sintético independiente: https://github.com/manavo-o/swift-search-router/blob/main/Evaluation/helium.tsv (referenciado como `./Evaluation/helium.tsv`)
+- Panel de regresión de reglas: https://github.com/manavo-o/swift-search-router/blob/main/Evaluation/lookups.tsv (referenciado como `./Evaluation/lookups.tsv`)
+- Entrenador en Swift: https://github.com/manavo-o/swift-search-router/blob/main/Training/train-search.swift (referenciado como `./Training/train-search.swift`)
+- Guía de integración y entrenamiento: https://github.com/manavo-o/swift-search-router/blob/main/SWIFT.md (referenciado como `./SWIFT.md`)
+- Cita de software: https://github.com/manavo-o/swift-search-router/blob/main/CITATION.cff
+- Licencia: https://github.com/manavo-o/swift-search-router/blob/main/LICENSE
+- Proyecto RadianTweaks: https://github.com/super-original/RadianTweaks
+- Commit del código fuente: https://github.com/manavo-o/swift-search-router/commit/22d2b98f41d326548d474e75a9e1b6874f3ced44

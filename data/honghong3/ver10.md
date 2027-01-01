@@ -2,11 +2,11 @@
 
 ## Resumen
 
-VER10 es un modelo de difusion texto-a-imagen desarrollado por el usuario honghong3 y publicado en Hugging Face bajo el identificador `honghong3/VER10`. Emplea una arquitectura MMDiT (Multimodal Diffusion Transformer) con aproximadamente 4.000 millones de parametros y un pipeline de inferencia propio alojado en el repositorio GitHub `FREEANIMA/diffusion-inference`. El modelo combina un autoencoder DC-AE f32c32 (compresion 32x y 32 canales latentes) con un codificador de texto T5-Large.
+VER10 es un modelo de difusion texto-a-imagen de caracter experimental desarrollado por el autor honghong3 (bajo el paraguas del proyecto SAVANA AI). Utiliza una arquitectura MMDiT (Multimodal Diffusion Transformer) de 4.000 millones de parametros y se distribuye en formato safetensors con licencia MIT. El modelo fue concebido como una validacion temprana de la pipeline de entrenamiento antes de abordar el desarrollo multimodal, y su model card indica explicitamente que no recibira actualizaciones adicionales.
 
-El entrenamiento se organizo en tres etapas: preentrenamiento de 600.000 pasos con patch size 2 a 1024x1024, ajuste fino de 100.000 pasos con patch size 1 a 1024x1024 y un segundo ajuste fino de 300.000 pasos con patch size 1 que eleva la resolucion maxima a 2048x2048. El modelo se distribuye en formato safetensors y su repositorio ocupa 79,2 GB, lo que sugiere pesos en alta precision junto con estados de entrenamiento.
+El modelo resuelve la generacion de imagenes a partir de descripciones textuales en ingles, con resolucion de entrenamiento que alcanza hasta 2048x2048 en su tercera etapa. Combina un autoencoder DC-AE (con compresion 32x y 32 canales latentes) con un codificador de texto T5-Large. El repositorio ocupa 79,2 GB, lo que incluye pesos y artefactos asociados.
 
-Su relevancia practica reside en que es un modelo de generacion de imagenes de escala media (4B) con soporte nativo para resoluciones de hasta 2048x2048, publicado con licencia MIT, lo que permite uso comercial sin restricciones adicionales. No obstante, la informacion publica disponible es muy limitada: no hay benchmarks, no se documentan idiomas soportados y el propio autor indica que los pesos de VER10 estan en proceso de actualizacion desde VER9.
+Su relevancia actual es limitada dado su caracter experimental y la ausencia de mantenimiento, pero resulta interesante como referencia tecnica de una pipeline MMDiT completa con entrenamiento en tres fases y un backend FastAPI para inferencia e inpainting.
 
 ## Especificaciones tecnicas
 
@@ -15,42 +15,37 @@ Su relevancia practica reside en que es un modelo de generacion de imagenes de e
 | Arquitectura | MMDiT (Multimodal Diffusion Transformer) |
 | Parametros totales | 4B |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de difusion, no aplica ventana de contexto de texto) |
-| Tipos de cuantizacion | no disponible (solo se distribuye safetensors; no se documentan variantes GGUF/FP8) |
-| Idiomas soportados | en (ingles, segun la model card) |
+| Longitud de contexto | no disponible (no aplica a difusion; condicionamiento via T5-Large) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | ingles (en) |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
-| Autoencoder | DC-AE f32c32 (compresion 32x, 32 canales latentes) |
-| Codificador de texto | T5-Large |
-| Resolucion maxima | 2048 x 2048 (etapa 3) |
-| Tamano del repositorio | 79,2 GB |
-| Pipeline | text-to-image |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura MMDiT, un transformer de difusion multimodal en el que las representaciones latentes de la imagen y las embeddings de texto se procesan de forma conjunta mediante bloques de atencion. La compresion del espacio latente corre a cargo de un autoencoder DC-AE f32c32 que reduce las imagenes en un factor de 32 con 32 canales latentes, lo que reduce el coste computacional de la difusion frente a autoencoders con compresion 8x. Las condiciones de texto se obtienen con T5-Large.
+VER10 emplea una arquitectura MMDiT (Multimodal Diffusion Transformer), un diseno que procesa conjuntamente las representaciones latentes de la imagen y los embeddings textuales mediante bloques transformer con atencion conjunta. El autoencoder utilizado es DC-AE f32c32, con una tasa de compresion de 32x y 32 canales latentes, lo que reduce notablemente el coste computacional respecto a autoencoders con menor compresion. El codificador de texto es T5-Large, que proyecta las descripciones textuales al espacio de condicionamiento del transformer.
 
-El entrenamiento se dividio en tres fases documentadas en la model card: una etapa de preentrenamiento de 600.000 pasos con patch size 2 y resolucion maxima de 1024x1024; una etapa de ajuste fino de 100.000 pasos con patch size 1 a 1024x1024; y una tercera etapa de ajuste fino de 300.000 pasos con patch size 1 que amplia la resolucion maxima hasta 2048x2048. No se especifica el numero total de tokens de imagen, la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF o DPO. Tampoco se documentan innovaciones adicionales como decodificacion especulativa o atencion lineal.
+El entrenamiento se estructuro en tres etapas documentadas en la model card: una fase de preentrenamiento de 600.000 pasos con patch size 2 y resolucion maxima de 1024x1024; una segunda fase de ajuste fino de 100.000 pasos con patch size 1 y 1024x1024; y una tercera fase de ajuste fino de 300.000 pasos con patch size 1 y resolucion maxima de 2048x2048. No se detalla en la informacion disponible el numero total de tokens de imagen, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO (poco habituales en modelos de difusion). Tampoco se documentan innovaciones especificas como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de imagenes a partir de texto (text-to-image) en ingles.
-- Generacion en resoluciones de hasta 2048x2048 gracias a la tercera etapa de entrenamiento.
-- Inpainting: la model card menciona que el backend ejecuta tareas de muestreo e inpainting como trabajos en segundo plano con sondeo de progreso, vista previa en vivo y cancelacion.
-- Interfaz web propia con backend FastAPI (`uvicorn main:app --reload`).
-- Procesamiento por lotes mediante cola de trabajos en segundo plano.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso ni capacidades de vision, audio o modo thinking.
-- Capacidades multilingues: solo ingles segun el campo `language` de la model card.
+- Generacion de imagenes a partir de texto en ingles (text-to-image).
+- Resolucion de salida hasta 2048x2048 segun la etapa de entrenamiento final.
+- Inpainting: el backend FastAPI expone operaciones de muestreo e inpainting como trabajos en segundo plano con sondeo de progreso, vista previa en vivo y cancelacion.
+- Interfaz web (UI) incluida en el repositorio de inferencia para lanzar generaciones e inpainting.
+- No dispone de soporte de tool calling, function calling ni capacidades de agente.
+- No dispone de modo de razonamiento (thinking), vision ni audio: es exclusivamente texto-a-imagen.
+- Capacidades multilingues limitadas al ingles segun la etiqueta de idioma de la model card.
 
 ## Casos de uso
 
-- Generacion de ilustraciones conceptuales para diseno de producto: el modelo produce imagenes de hasta 2048x2048 en una sola pasada, adecuado para bocetos de alta resolucion que luego se retocan en herramientas de diseno.
-- Creacion de assets para videojuegos y prototipado rapido: con 4B de parametros y licencia MIT, se puede integrar en pipelines internos de generacion de texturas o sprites sin restricciones comerciales.
-- Inpainting y edicion localizada: el backend soporta inpainting como trabajo en segundo plano, util para rellenar regiones de una imagen existente en flujos de retoque automatizado.
-- Generacion de material grafico para marketing: al ser un modelo de 4B, puede desplegarse en una GPU de gama alta y servir peticiones concurrentes mediante el backend FastAPI incluido.
-- Investigacion en difusion multimodal: la arquitectura MMDiT con DC-AE f32c32 y T5-Large es un punto de partida reproducible para experimentos de compresion latente y ajuste fino.
-- Aplicaciones de generacion en lote con cancelacion: la cola de trabajos con sondeo de progreso y cancelacion permite integrar el modelo en sistemas donde el usuario necesita interrumpir generaciones largas.
-- Prototipado de interfaces de generacion de imagen: el repositorio incluye UI propia, util para demos internas o pruebas de concepto sin desarrollar frontend desde cero.
+- Validacion de pipelines de difusion: el propio autor lo describe como modelo de validacion de la pipeline de entrenamiento; es util para comprobar el funcionamiento de un flujo MMDiT completo (DC-AE + T5-Large) antes de escalar a modelos multimodales.
+- Generacion de ilustraciones de alta resolucion en prototipado: con resolucion de entrenamiento hasta 2048x2048, sirve para generar bocetos o ilustraciones en fases tempranas de diseno donde no se requiere produccion final.
+- Inpainting interactivo via UI: gracias al backend FastAPI con inpainting como trabajo en segundo plano, permite rellenar o modificar regiones de una imagen generada mediante la interfaz web incluida.
+- Investigacion academica sobre arquitecturas MMDiT: al ser MIT y safetensors, puede usarse como base para experimentos comparativos de patch size, compresion de autoencoder o etapas de ajuste fino.
+- Generacion de datasets sinteticos en ingles: util para crear imagenes de entrenamiento o evaluacion en tareas de vision por computador que requieran pares texto-imagen controlados.
+- Integracion en herramientas internas de generacion de imagenes: el servidor FastAPI permite exponer la generacion e inpainting como servicio HTTP en entornos de desarrollo o demos internas.
+- Pruebas de concepto de despliegue local: el repositorio de inferencia (diffusion-inference) incluye instrucciones de instalacion con venv y requirements.txt, adecuado para entornos de laboratorio.
 
 ## Benchmarks y rendimiento
 
@@ -58,38 +53,42 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita. Con 4B de parametros en el transformer MMDiT mas T5-Large y el autoencoder DC-AE, una estimacion razonable en precision FP16 se situa en torno a 10-16 GB, pero el autor no publica cifras.
-- GPU recomendadas: no disponible. Por tamano del modelo, cabria esperar funcionamiento en GPU de 24 GB o superiores (RTX 4090, A5000, A100, H100), pero no hay datos oficiales.
-- Cabe en GPU consumer: no confirmado. El repositorio de 79,2 GB sugiere que los pesos completos no caben en una GPU consumer de 24 GB sin cuantizacion o carga por partes.
-- Opciones de despliegue: el autor proporciona un backend FastAPI propio (`uvicorn main:app --reload`) y un script `main.py` en el repositorio `FREEANIMA/diffusion-inference`. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI (herramientas orientadas a modelos de lenguaje, no aplicables directamente a difusion).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita. Con 4.000 millones de parametros en el transformer, mas el autoencoder DC-AE y el codificador T5-Large, es razonable esperar un requisito elevado en precision completa (fp32/bf16) y resoluciones de hasta 2048x2048, pero no se proporcionan cifras oficiales.
+- GPU recomendadas: no disponibles en la informacion proporcionada.
+- Compatibilidad con GPU de consumo: no disponible; a 4B parametros en bf16 el transformer solo ocuparia aproximadamente 8 GB, pero el conjunto con DC-AE y T5-Large y resoluciones altas puede superar la VRAM de GPUs de consumo.
+- Opciones de despliegue: el proyecto proporciona un backend FastAPI propio (`uvicorn main:app --reload`) y un repositorio de inferencia (diffusion-inference) con script `main.py`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (herramientas orientadas a LLM, no aplicables directamente a difusion).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la informacion proporcionada. La comparativa se limita a parametros y licencia:
-
-| Modelo | Parametros | Resolucion maxima | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / resolucion | Licencia | Estado |
 |---|---|---|---|---|
-| VER10 (honghong3) | 4B | 2048x2048 | MIT | Hugging Face, safetensors |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible |
+| VER10 (honghong3) | 4B (MMDiT) | hasta 2048x2048 | MIT | experimental, sin mantenimiento |
+| SDXL (Stability AI) | ~3,5B (UNet) | 1024x1024 nativo | CreativeML OpenRAIL++-M | ampliamente soportado |
+| FLUX.1 (Black Forest Labs) | 12B (MMDiT) | hasta 2 MP | Apache 2.0 / no comercial segun variante | activo |
+| PixArt-Sigma | ~0,6B | hasta 4K | OpenRAIL++ | activo |
 
-No se han podido identificar alternativas concretas con datos verificables en la informacion disponible.
+La comparativa se limita a datos publicos conocidos; no se dispone de benchmarks de VER10 para contrastar rendimiento frente a estas alternativas.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados por el autor. Al estar entrenado solo con datos en ingles, es probable que el rendimiento con prompts en otros idiomas sea deficiente.
-- Riesgo de alucinacion: inherente a los modelos de difusion; no se documentan metricas de fidelidad prompt-imagen.
-- Limitaciones de contexto o idioma: el campo `language` solo declara ingles. No hay informacion sobre el maximo de tokens del prompt de texto ni sobre el comportamiento con prompts largos.
-- Restricciones de licencia: licencia MIT, permite uso comercial, modificacion y redistribucion con atribucion. No se documentan restricciones adicionales.
-- Caveats para produccion: el propio autor indica que los pesos de VER10 estan "en proceso de actualizacion" desde VER9 en la model card, por lo que la version publicada puede no coincidir con la descripcion. El repositorio ocupa 79,2 GB y no se documentan variantes cuantizadas, lo que complica el despliegue en hardware limitado. El modelo tiene 0 descargas y 0 likes en Hugging Face, sin evidencia de validacion por parte de la comunidad. No hay benchmarks publicados.
-- La model card incluye una fecha de actualizacion (2027-11-27) posterior a la fecha de creacion del repositorio (2026-11-20), lo que sugiere posible inconsistencia en las fechas declaradas.
+- Modelo experimental: la model card indica explicitamente que no recibira mas actualizaciones; no es adecuado para produccion sin asumir el riesgo de falta de soporte.
+- Solo ingles: el condicionamiento textual esta en ingles; el rendimiento con otros idiomas no esta documentado.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; como modelo de difusion entrenado con datos no detallados, cabe esperar sesgos similares a los de otros modelos texto-a-imagen.
+- Riesgo de alucinacion visual y de adherencia imperfecta al prompt: no se documentan metricas de fidelidad.
+- Restricciones de licencia: MIT permite uso comercial, pero al ser un modelo experimental sin garantias, conviene revisar los terminos de los modelos externos (DC-AE y T5-Large) que incorpora.
+- Tamano del repositorio elevado (79,2 GB), lo que implica costes significativos de almacenamiento y descarga.
+- La documentacion de la model card enlaza a rutas del repositorio TXT2IMG y a pesos VER9 "en proceso de actualizacion a VER10", lo que sugiere posibles inconsistencias entre versiones.
+- No se documentan cuantizaciones oficiales ni soporte en herramientas estandar de difusion (Diffusers, ComfyUI, etc.).
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/honghong3/VER10
-- Pesos de la version anterior (VER9): https://huggingface.co/honghong3/VER9
-- Repositorio de inferencia: https://github.com/FREEANIMA/diffusion-inference
-- Documentacion de arquitectura (referenciada en la model card): docs/architecture.md
-- Documentacion de entrenamiento (referenciada en la model card): docs/training.md
-- Documentacion de UI (referenciada en la model card): docs/ui.md
-- Changelog (referenciado en la model card): CHANGELOG.md
+- Repositorio de inferencia: https://github.com/FREEANIMA/diffusion-inference.git
+- Changelog (referenciado en model card): https://huggingface.co/honghong3/TXT2IMG/blob/main/CHANGELOG.md
+- Estado de entrenamiento (referenciado): https://huggingface.co/honghong3/TXT2IMG/blob/main/docs/training.md
+- Arquitectura (referenciado): https://huggingface.co/honghong3/TXT2IMG/blob/main/docs/architecture.md
+- UI (referenciado): https://huggingface.co/honghong3/TXT2IMG/blob/main/docs/ui.md
+- Arbol del proyecto (referenciado): https://huggingface.co/honghong3/TXT2IMG/blob/main/docs/tree.md
+- Pesos VER9 (referenciado): https://huggingface.co/honghong3/VER9
+- Apoyo al proyecto: https://ko-fi.com/savana_ai

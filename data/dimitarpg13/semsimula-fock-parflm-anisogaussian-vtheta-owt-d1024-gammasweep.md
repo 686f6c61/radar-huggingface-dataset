@@ -2,99 +2,97 @@
 
 ## Resumen
 
-`semsimula-fock-parflm-anisogaussian-vtheta-owt-d1024-gammasweep` es un repositorio de investigación publicado por el usuario `dimitarpg13` que contiene ocho checkpoints cortos (3.000 pasos cada uno) de un modelo de lenguaje no transformer, basado en la familia Fock-PARFLM v2.1 con un potencial escalar gaussiano anisotrópico condicionado por profundidad (\(V_\theta\)) y regularización de acoplamiento de Fock. El objetivo no es ofrecer un modelo listo para producción, sino barrer el coeficiente de amortiguamiento \(\gamma \in \{0{,}05, 0{,}10, 0{,}15, 0{,}20, 0{,}25, 0{,}30, 0{,}40, 0{,}50\}\) para elegir el valor con el que después se lanzaría un entrenamiento completo de 100.000 pasos a escala d=1024, L=16.
+`dimitarpg13/semsimula-fock-parflm-anisogaussian-vtheta-owt-d1024-gammasweep` es un experimento de investigación publicado por el usuario de Hugging Face dimitarpg13 dentro de la familia SemSimula. Se trata de un barrido de coeficiente de amortiguamiento (gamma sweep) con ocho checkpoints de 3.000 pasos de entrenamiento cada uno, uno por cada valor de gamma en {0.05, 0.10, 0.15, 0.20, 0.25, 0.30, 0.40, 0.50}, sobre la arquitectura Fock-PARFLM v2.1 con potencial gaussiano anisotrópico dependiente de la profundidad (V_theta) y regularización de acoplamiento de Fock, escalada a dimensión d=1024 y L=16 capas y entrenada sobre OpenWebText.
 
-La arquitectura prescinde por completo de bloques de atención: cada capa se interpreta como un paso de dinámica lagrangiana amortiguada en un potencial escalar acotado, con gradientes analíticos y geometría riemanniana (métrica de Jacobi) definida por el propio potencial aprendido. Los pesos se entrenan sobre OpenWebText en inglés. El resultado principal declarado por el autor es que tanto el mínimo de perplejidad como el mínimo del residuo geodésico \(\bar{R}\) caen en \(\gamma = 0{,}050\), el candidato más pequeño probado.
+El modelo no es un transformer: carece de bloques de atención y se formula como un modelo de lenguaje conservativo basado en energía, con dinámica lagrangiana, espacio de Fock, canales xi múltiples, enrutamiento disperso y residual geodésico sobre una métrica de Jacobi. El autor lo presenta explícitamente como un modelo de diagnóstico, no como un modelo final entrenado: sirve para seleccionar el coeficiente de amortiguamiento de una futura ejecución completa de 100.000 pasos a esta escala.
 
-Su relevancia actual es metodológica: documenta de forma inusualmente honesta los límites de sus propios diagnósticos. Una corrección de septiembre de 2026 retira la lectura de que las trayectorias sean geodésicas y califica los checkpoints como apenas entrenados (perplejidad 244–298), lo que convierte el repositorio en un caso de estudio sobre evaluación rigurosa de arquitecturas alternativas al transformer.
+Su relevancia es metodológica: junto al barrido de perplejidad, cada checkpoint se evalúa con un residual geodésico amortiguado en forma cerrada, y el autor documenta en la propia model card una corrección en la que retira la interpretación de los checkpoints como trayectorias geodésicas, manteniendo únicamente los resultados de ranking (el mínimo de perplejidad y el mínimo del residual coinciden en gamma = 0.050).
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Fock-PARFLM v2.1 (no transformer, sin bloque de atención); potencial escalar gaussiano anisotrópico \(V_\theta\) condicionado por profundidad, con mezcla gaussiana de baja precisión y regularización de Fock |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible (dispensa de ruteo disperso en las etiquetas, sin cifra declarada) |
+| Arquitectura | Fock-PARFLM v2.1, no transformer, sin bloques de atencion; modelo conservativo basado en energia con espacio de Fock, potencial gaussiano anisotropico dependiente de profundidad (V_theta), canales xi multiples, enrutamiento disperso y residual geodesico sobre metrica de Jacobi |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no se indica que sea MoE; se menciona enrutamiento disperso) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | inglés (`en`) |
-| Licencia | CC-BY-4.0 |
-| Formato de pesos | PyTorch (`pytorch`, `library_name`), sin detalles de serialización declarados; tamaño del repositorio 34,9 GB |
-| Dimensión del modelo | d=1024, L=16 capas |
-| Entrenamiento | 3.000 pasos por checkpoint (8 candidatos de \(\gamma\)) sobre OpenWebText |
-| Biblioteca | PyTorch |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | ingles (en) |
+| Licencia | cc-by-4.0 |
+| Formato de pesos | no disponible (el repo es de libreria pytorch; no se detalla el formato de los ficheros de pesos) |
+
+Otros datos del repositorio: tamano del repo 34,9 GB, 75 descargas, 0 likes, pipeline `text-generation`, creado el 2026-08-18 y actualizado el 2027-01-01.
 
 ## Arquitectura y entrenamiento
 
-El modelo pertenece a la línea PARFLM (*Physics-Informed, Conservative Language Model*) del mismo autor. En lugar de auto-atención y capas feed-forward convencionales, cada capa se formula como una actualización de estado gobernada por un potencial escalar \(V_\theta\) acotado, con gradientes analíticos en vez de autodiferenciación, y un coeficiente de amortiguamiento \(\gamma\) que controla la disipación de la dinámica. La versión usada aquí es la variante gaussiana anisotrópica condicionada por profundidad, con canales múltiples de acoplamiento (\(\xi\)), registros virtuales, canal inverso y ruteo disperso. Las etiquetas del repositorio mencionan además geometría riemanniana, geodésicas y métrica de Jacobi como marco de análisis.
+La arquitectura es una propuesta de investigación de tipo Fock-PARFLM (Fock space + PARF) que sustituye el bloque de atención por una dinámica conservativa derivada de un potencial escalar V_theta. El potencial es una mezcla gaussiana anisotrópica con precisión de rango bajo, acotado, con gradiente analítico; la model card cita ademas conceptos de mecanica lagrangiana, registros virtuales, canal inverso, conservatividad controlada, geometria riemanniana, geodesicas riemannianas, residual geodesico y metrica de Jacobi. La variante concreta de este repositorio es la de potencial V_theta gaussiano anisotrópico condicionado por profundidad y por múltiples contextos, con regularización de acoplamiento de Fock.
 
-El entrenamiento se limita a 3.000 pasos por checkpoint, lo que el autor describe explícitamente como un barrido diagnóstico y no como un modelo final. Los ocho candidatos de \(\gamma\) se puntuaron con perplejidad en validación de OpenWebText y con un residuo geodésico amortiguado \(\bar{R}(\gamma)\), un diagnóstico de forma cerrada que mide cuánto se parece la trayectoria interna de estados ocultos de cada modelo a una geodésica de la métrica definida por su propio potencial. El autor indica que ambos mínimos coinciden en \(\gamma = 0{,}050\), pero advierte de que el residuo, tal como está implementado, no puede detectar geodésicas en este régimen: omite el término de reparametrización y congela la energía \(E\) en la capa 0.
+El entrenamiento se hizo sobre el split de validación/entrenamiento de Skylion007/openwebtext en inglés, a d=1024 y L=16, con ocho ejecuciones cortas de 3.000 pasos, una por cada gamma del barrido. El autor advierte que estos checkpoints están apenas entrenados (perplejidad entre 244 y 298) y que la geometría medida está cerca de la de inicialización. No se documenta en la información disponible el número total de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO. Cada checkpoint se puntuó además con un residual geodésico amortiguado calculado en forma cerrada; la model card incluye una corrección (2026-09-26) que retira la lectura de los checkpoints como trayectorias geodésicas: el residual medido va de 1,207 a 2,295 y ninguno de los ocho checkpoints queda por debajo del valor nulo de calibración.
 
 ## Capacidades
 
-- Generación de texto en inglés con un pipeline declarado como `text-generation`.
-- Razonamiento estadístico sobre secuencias mediante dinámica conservativa en un potencial escalar, en lugar de atención.
-- Potencial acotado con gradiente analítico, lo que hace la dinámica tractable sin autodiferenciación durante la inferencia.
-- Ruteo disperso y registros virtuales, que el autor asocia a una mayor interpretabilidad interna.
-- Canal inverso y control explícito de la conservatividad (el barrido de \(\gamma\) ajusta la disipación).
-- Capacidad de análisis geométrico: cada checkpoint lleva asociado un residuo geodésico \(\bar{R}\) calculable de forma cerrada.
-- No consta soporte de *tool calling*, uso de agentes, visión, audio ni modo de razonamiento explícito.
+- Generación de texto en inglés mediante un pipeline de `text-generation`.
+- Modelo de lenguaje de investigación con formulación física (energía, lagrangiano, potencial escalar) y gradiente analítico del potencial.
+- Enrutamiento disperso y canales xi múltiples como mecanismos internos de la arquitectura.
+- Diagnóstico geométrico: cálculo del residual geodésico amortiguado R-bar(gamma) sobre la métrica de Jacobi inducida por el potencial aprendido.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: limitadas al inglés según el campo `language`.
+- Modo thinking, visión o audio: no disponible.
 
 ## Casos de uso
 
-- Investigación en arquitecturas alternativas al transformer: comparar el efecto del amortiguamiento \(\gamma\) sobre perplejidad y sobre la geometría interna del modelo, usando los ocho checkpoints ya entrenados.
-- Validación de diagnósticos geométricos: reproducir el cálculo de \(\bar{R}\) y calibrarlo contra trayectorias geodésicas conocidas, tal como hace el script `geodesic_residual_calibration.py`.
-- Selección de hiperparámetro para un entrenamiento a gran escala: el barrido sirve para fijar \(\gamma\) antes de lanzar un entrenamiento completo de 100.000 pasos a d=1024, L=16.
-- Estudio de la convergencia temprana: con solo 3.000 pasos, los checkpoints son útiles para analizar la geometría en la inicialización y en las primeras fases del entrenamiento.
-- Benchmark de interpretabilidad: los registros virtuales y el ruteo disperso permiten inspeccionar qué componentes del potencial se activan por token y compararlos con un baseline atendional.
-- Reproducción académica y docencia: el repositorio incluye los ocho checkpoints completos e *issues* abiertos de reproducibilidad, lo que permite reentrenar el barrido desde cero.
+- Selección de hiperparámetros de amortiguamiento: el repositorio existe para comparar ocho valores de gamma y elegir el que minimiza la perplejidad de validación (gamma = 0.050 en este barrido) antes de lanzar un entrenamiento completo de 100.000 pasos a d=1024, L=16.
+- Investigación en arquitecturas sin atención: sirve como referencia reproducible de un modelo de lenguaje basado en energía con potencial gaussiano anisotrópico, útil para comparar con transformers de escala equivalente en términos de perplejidad por paso de entrenamiento.
+- Estudio de dinámica conservativa en redes neuronales: los checkpoints permiten analizar trayectorias de estados ocultos, residual geodésico y efecto del amortiguamiento sobre la geometría inducida por V_theta.
+- Validación de diagnósticos geométricos: el autor publica un script de calibración (`geodesic_residual_calibration.py`) que permite comprobar si un residual dado detecta o no una geodésica conocida; el repositorio es un caso de uso de ese procedimiento de calibración.
+- Reproducción de experimentos de la familia SemSimula: los ocho checkpoints completos permiten replicar el barrido de perplejidad y el análisis de residual sin volver a entrenar.
+- Docencia y divulgación técnica: ejemplo concreto de formulación lagrangiana de un modelo de lenguaje, con material para explicar espacio de Fock, métrica de Jacobi y residual geodésico.
+- Generación de texto en inglés: uso posible del pipeline `text-generation`, aunque la calidad es baja por el entrenamiento de solo 3.000 pasos (perplejidad de validación 244,23 en el mejor caso).
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor (no verificados, `verified: false`) en el `model-index`. Se trata de un barrido de 8 candidatos de \(\gamma\) con 3.000 pasos, no de un modelo entrenado completamente.
-
-| Modelo / checkpoint | Conjunto | Métrica | Valor |
+| Metrica | Dataset | Valor | Notas |
 |---|---|---|---|
-| semsimula-fock-parflm-anisogaussian-vtheta-owt-d1024-gammasweep (\(\gamma=0{,}05\), mejor de 8) | OpenWebText (validation) | Perplejidad | 244,23 |
-| Rango de los 8 checkpoints | OpenWebText (validation) | Perplejidad | 244–298 |
-| Residuo geodésico \(\bar{R}\) del sweep | — | \(\bar{R}\) | 1,207–2,295 (0 de 8 por debajo del nulo) |
-| Referencia contrastada por el autor: Fock-PARFLM conservativo con integrador CfC+BAOAB (d=384, L=2, 32.500 pasos) | OpenWebText | Deflexión geodésica | 0,0003 |
+| Perplejidad de validacion | OpenWebText (split validation) | 244,23 | Mejor de 8 candidatos del barrido de gamma, con gamma = 0.05; barrido corto de 3.000 pasos, no es un modelo totalmente entrenado; no verificado |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+El autor indica que la perplejidad del conjunto de checkpoints de 3.000 pasos se mueve en el rango 244–298. El residual geodésico R-bar medido va de 1,207 a 2,295, con 0 de 8 checkpoints por debajo del valor nulo de calibración. No se han publicado en la información disponible resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks estándar.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio ocupa 34,9 GB e incluye los ocho checkpoints completos, por lo que el tamaño de un único checkpoint no viene desglosado.
-- GPU recomendadas: no disponibles. No hay datos de latencia, throughput ni perfil de memoria en la información proporcionada.
-- Encaje en GPU de consumo: no disponible.
-- Opciones de despliegue: la biblioteca declarada es PyTorch, por lo que la vía natural es código Python propio; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI. Al no usar bloques de atención estándar, es esperable que estas herramientas de servicio no funcionen sin adaptación, pero es una inferencia no confirmada en la documentación.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 34,9 GB en disco, lo que da una cota inferior del espacio de almacenamiento necesario para los ocho checkpoints completos; no se detalla el tamano de un único checkpoint ni la precisión de los pesos.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible; con un repo de 34,9 GB para ocho checkpoints y d=1024, L=16, es previsible que un solo checkpoint completo no quepa en GPUs de consumo sin cuantización o carga parcial, pero el dato no está confirmado.
+- Opciones de despliegue: la model card solo declara `library_name: pytorch`; no se mencionan vLLM, llama.cpp, Ollama ni TGI, y al no ser un transformer con bloques de atención es improbable que funcionen sin adaptación.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Dimensión / capas | Entrenamiento | Perplejidad (OpenWebText val) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| semsimula-fock-parflm-anisogaussian-vtheta-owt-d1024-gammasweep | PARFLM con \(V_\theta\) gaussiano anisotrópico | d=1024, L=16 | 3.000 pasos (8 candidatos de \(\gamma\)) | 244,23 (mejor, no verificado) | CC-BY-4.0 | Hugging Face (55 descargas) |
-| semsimula-fock-parflm-depthcond-vtheta-openwebtext (misma familia, gaussiano isotrópico) | PARFLM con \(V_\theta\) condicionado por profundidad | d=1024 | solo 4 de 8 candidatos completados | no disponible | no disponible en la información | Hugging Face |
-| semsimula-fock-parflm-anisogaussian-vtheta | PARFLM con \(V_\theta\) gaussiano anisotrópico y regularización de Fock | no disponible | no disponible | no disponible | no disponible en la información | Hugging Face |
-| Fock-PARFLM conservativo con integrador CfC+BAOAB | PARFLM sin canal inverso | d=384, L=2 | 32.500 pasos | no disponible | no disponible en la información | Notas y scripts en el repositorio `semsimula-paper` |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| semsimula-fock-parflm-anisogaussian-vtheta-owt-d1024-gammasweep | no disponible | no disponible | PPL 244,23 en OpenWebText (3.000 pasos, mejor de 8 gammas) | cc-by-4.0 | Hugging Face, repo de 34,9 GB, 75 descargas |
+| semsimula-fock-parflm-anisogaussian-vtheta | no disponible | no disponible | no disponible | no disponible | Hugging Face (modelo base de la familia citado en la model card) |
+| semsimula-fock-parflm-depthcond-vtheta-openwebtext (barrido isotropico d=1024) | no disponible | no disponible | no disponible; solo completo 4 de 8 candidatos | no disponible | Hugging Face |
+
+No se dispone de datos de parámetros, contexto ni benchmarks de los modelos comparables en la información proporcionada; la comparación se limita a lo que la model card cita explícitamente.
 
 ## Limitaciones y advertencias
 
-- No es un modelo final: cada checkpoint tiene solo 3.000 pasos de entrenamiento y perplejidades de 244–298, muy lejos de un uso práctico en producción.
-- El autor retira explícitamente (corrección de 2026-09-26) la interpretación de que las trayectorias medidas sean geodésicas: el residuo \(\bar{R}\), tal como está codificado, no puede detectar geodésicas en este régimen y arroja 1,207–2,295, por encima del nulo en todos los checkpoints.
-- El diagnóstico \(\bar{R}\) omite el término de reparametrización del cálculo geodésico y congela \(E\) en la capa 0; el \(\gamma_{\text{geo}}\) que se ajusta (0,96–0,98) es un artefacto del diagnóstico, no una propiedad del modelo.
-- El mínimo de perplejidad y el mínimo de \(\bar{R}\) coinciden en \(\gamma = 0{,}050\), pero eso es un resultado de ranking, no una certificación geométrica.
-- El modelo solo está declarado para inglés; no hay soporte multilingüe documentado.
-- No hay documentación sobre sesgos, alucinación, cuantización ni despliegue en servidores estándar.
-- Licencia CC-BY-4.0: permite uso comercial y obras derivadas con atribución, pero al ser material de investigación sin orientación de seguridad no debe usarse como servicio al cliente sin evaluación y filtros adicionales.
-- El repositorio pesa 34,9 GB por contener los ocho checkpoints, un coste de almacenamiento considerable para un barrido diagnóstico.
+- No es un modelo final entrenado: los checkpoints tienen 3.000 pasos y perplejidades de 244 a 298, cercanas a la inicialización; no deben usarse en producción.
+- Corrección publicada por el autor (2026-09-26): el residual codificado no puede detectar una geodésica en este régimen; se omite el término de reparametrización y la energía E queda congelada en la capa 0. Todos los checkpoints quedan por encima del valor nulo y ninguno mejora al anadir los términos de Christoffel y amortiguamiento.
+- Se retira la lectura de los checkpoints como trayectorias geodésicas y la noción de checkpoint "geométricamente fiel" en términos absolutos; solo se mantienen los resultados de ranking (mínimo de PPL y de R-bar en gamma = 0.050).
+- El valor gamma_geo se agrupa en 0,96–0,98 con independencia de gamma de entrenamiento y de anchura; el autor lo atribuye a un artefacto del diagnóstico, no a una propiedad del modelo.
+- Sesgos conocidos: no disponible; el entrenamiento usa OpenWebText en inglés, con los sesgos habituales de ese corpus.
+- Riesgo de alucinación: alto por el bajo nivel de entrenamiento y la perplejidad elevada.
+- Idioma: solo inglés según el campo `language`.
+- Licencia cc-by-4.0: permite uso comercial con atribución, pero el estado de investigación del modelo desaconseja cualquier despliegue real.
+- El repo de 34,9 GB contiene ocho checkpoints completos, lo que complica el almacenamiento y la descarga.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/dimitarpg13/semsimula-fock-parflm-anisogaussian-vtheta-owt-d1024-gammasweep
-- Repositorio de la serie (variante gaussiana anisotrópica \(V_\theta\)): https://huggingface.co/dimitarpg13/semsimula-fock-parflm-anisogaussian-vtheta
-- Repositorio del barrido gaussiano isotrópico en OpenWebText: https://huggingface.co/dimitarpg13/semsimula-fock-parflm-depthcond-vtheta-openwebtext
-- Script de calibración del residuo geodésico: https://github.com/dimitarpg13/semsimula-paper/blob/main/notebooks/conservative_arch/scaleup/geodesic_residual_calibration.py
-- Notas sobre experimentos geodésicos con CfC+BAOAB: https://github.com/dimitarpg13/semsimula-paper/blob/main/companion_notes/Geodesic_Experiments_with_CfC_BAOAB.md
-- Dataset de entrenamiento: https://huggingface.co/datasets/Skylion007/openwebtext
+- Modelo base citado: https://huggingface.co/dimitarpg13/semsimula-fock-parflm-anisogaussian-vtheta
+- Barrido isotrópico d=1024 citado: https://huggingface.co/dimitarpg13/semsimula-fock-parflm-depthcond-vtheta-openwebtext
+- Dataset: https://huggingface.co/datasets/Skylion007/openwebtext
+- Script de calibración del residual geodésico: https://github.com/dimitarpg13/semsimula-paper/blob/main/notebooks/conservative_arch/scaleup/geodesic_residual_calibration.py
+- Nota de experimentos geodésicos con CfC+BAOAB: https://github.com/dimitarpg13/semsimula-paper/blob/main/companion_notes/Geodesic_Experiments_with_CfC_BAOAB.md

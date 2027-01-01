@@ -58,7 +58,7 @@
   "disabled": false,
   "removed": true,
   "removed_at": "2026-12-14T09:52:55.043Z",
-  "removal_pattern": "author_purge",
+  "removal_pattern": "account_gone",
   "renamed_to": "benANONYMOUS/Qwen-4-56B-A3B-Uncensored-GGUF.MLX",
   "renamed_at": "2026-12-11T07:18:29.296Z",
   "benchmarks": [],

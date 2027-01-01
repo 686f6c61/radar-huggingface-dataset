@@ -2,85 +2,80 @@
 
 ## Resumen
 
-Minimax H3 Workflows es un repositorio de flujos de trabajo (workflows) para ComfyUI orientados al modelo de generacion de video MiniMax H3, publicado por el usuario StefanFalkok en Hugging Face bajo licencia Apache 2.0. No se trata de un modelo de pesos en si, sino de una coleccion de grafos de nodos en formato JSON que orquestan la inferencia de MiniMax H3 dentro de ComfyUI, incluyendo variantes para texto-a-video con primer y ultimo fotograma (FL2VA) y para referencia-a-video (Ref2Video).
+`StefanFalkok/Minimax_H3_Workflows` no es un modelo de lenguaje en sentido estricto, sino un repositorio de flujos de trabajo (workflows) para ComfyUI destinados a MiniMax H3, un modelo de generacion de video. El autor, StefanFalkok, publica configuraciones listas para usar que cubren los modos de generacion texto-a-video (T2V), imagen-a-video (I2V), primer-y-ultimo-fotograma (FL2VA) y video de referencia (Ref2Video), con nodos de LoRA turbo.
 
-El repositorio incorpora nodos de LoRA turbo y hace uso de SageAttention para acelerar la atencion, lo que sugiere un enfoque practico orientado a reducir tiempos de generacion en hardware de consumo. Los pesos del modelo base no se alojan aqui: el autor indica explicitamente que todos los modelos deben descargarse desde el repositorio oficial de Comfy-Org en Hugging Face.
+El repositorio actua como capa de orquestacion: los pesos del modelo no se alojan aqui, sino en el repositorio `Comfy-Org/MiniMax-H3`. La relevancia practica es que reduce la barrera de entrada para reproducir un pipeline de video generativo con aceleradores de atencion (SageAttention, VEDA attention), boost de latentes, upscaling y interpolacion de fotogramas con RIFE, aspectos que en un grafo de ComfyUI requieren configuracion detallada.
 
-Es relevante ahora porque el ecosistema de generacion de video open source esta migrando rapidamente hacia flujos ComfyUI como estandar de facto para prototipado, y disponer de workflows preconfigurados y probados reduce la barrera de entrada para investigadores y desarrolladores que quieren evaluar MiniMax H3 sin reconstruir el grafo de nodos desde cero.
+El repositorio se publica bajo licencia Apache 2.0, tiene 4 likes y 0 descargas en el momento de la consulta, y no declara pipeline ni idiomas. Su valor es de tipo receta reproducible, no de artefacto de pesos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (repositorio de workflows para ComfyUI, no de pesos) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | No disponible (el repositorio contiene workflows de ComfyUI, no pesos de modelo) |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no se declara que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no aplica (archivos de workflow JSON para ComfyUI); pesos del modelo base en el repositorio Comfy-Org/MiniMax-H3 |
+| Formato de pesos | No disponible (workflows en formato de grafo ComfyUI; los pesos se descargan de `Comfy-Org/MiniMax-H3`) |
 
 ## Arquitectura y entrenamiento
 
-Este repositorio no contiene un modelo entrenado ni documenta arquitectura, datos de entrenamiento o proceso de alineacion. Su contenido son grafos de ComfyUI que definen el pipeline de inferencia para MiniMax H3: carga de pesos, codificacion de texto, muestreo con LoRA turbo, decodificacion latente a video y, en la variante Ref2Video, inyeccion de imagenes de referencia.
+El repositorio no documenta arquitectura de red ni proceso de entrenamiento del modelo subyacente. Contiene flujos de trabajo para ComfyUI que orquestan MiniMax H3, un modelo de generacion de video, junto con LoRA turbo para acelerar la inferencia. Los workflows incluidos son FL2VA (first-last-frame to video) y Ref2Video (video a partir de una referencia), segun la model card.
 
-La innovacion tecnica documentada por el autor se limita a dos elementos de infraestructura: la integracion de LoRA turbo (destilados de pocos pasos para reducir el numero de iteraciones del sampler) y el uso de SageAttention como kernel de atencion optimizado. No se aportan detalles sobre el scheduler, el numero exacto de pasos, la resolucion de salida ni la longitud de clip resultante.
+Los aceleradores mencionados en el autor son SageAttention y VEDA attention, combinados con un boost de latentes de 1,7x y 2x, upscaling de latentes e interpolacion de fotogramas con RIFE (VFI). No se detallan el dataset de entrenamiento, el numero de tokens de video, ni si hubo etapas de RLHF o DPO. Tampoco se especifica el tipo de transformer o difusion subyacente.
 
 ## Capacidades
 
-- Generacion de video a partir de texto (text-to-video) mediante el workflow FL2VA.
-- Generacion de video condicionada por primer y ultimo fotograma (first-last frame), lo que permite interpolar movimiento entre dos imagenes dadas.
-- Generacion de video condicionada por imagen de referencia (Ref2Video).
-- Aceleracion mediante LoRA turbo, orientada a reducir pasos de muestreo.
-- Aceleracion de atencion mediante SageAttention.
-- Ejecucion dentro de ComfyUI, con posibilidad de inspeccionar y modificar cada nodo del grafo.
-- Soporte de tool calling, agentes, razonamiento multi-step, vision y audio: no disponible (no aplica a este repositorio).
+- Generacion de video a partir de texto (T2V), segun la pagina de CivitAI del autor.
+- Generacion de video a partir de imagen (I2V).
+- Generacion de video con primer y ultimo fotograma (FL2VA).
+- Generacion de video condicionada por una referencia (Ref2Video).
+- Aceleracion mediante LoRA turbo y nodos de atencion optimizada (SageAttention, VEDA attention).
+- Boost de latentes y upscaling para mejorar resolucion de salida.
+- Interpolacion de fotogramas con RIFE para aumentar la tasa de fotogramas por segundo.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni vision-a-texto.
 
 ## Casos de uso
 
-- Prototipado rapido de pipelines de video generativo: cargar el workflow FL2VA en ComfyUI y obtener un primer resultado sin necesidad de construir el grafo manualmente, lo que permite validar hardware y versiones de dependencias en minutos.
-- Evaluacion comparativa de LoRA turbo: al incluir nodos de LoRA turbo ya cableados, sirve para medir la relacion entre numero de pasos, calidad percibida y tiempo de generacion en una misma maquina.
-- Interpolacion entre fotogramas clave para animatica: el workflow first-last frame permite generar transiciones entre dos ilustraciones o renders, util en previsualizacion de secuencias para animacion y storyboard.
-- Consistencia de personaje mediante Ref2Video: usar una imagen de referencia para mantener la identidad visual de un sujeto a lo largo de distintos clips, aplicable a contenido de marca y series cortas.
-- Benchmarking de kernels de atencion: al incorporar SageAttention, el workflow sirve como banco de pruebas para comparar latencia frente a la atencion estandar en la misma GPU.
-- Base para automatizacion por lotes: exportar el grafo y parametrizarlo por linea de comandos o API de ComfyUI para generar variaciones masivas de un mismo prompt en tareas de exploracion creativa.
-- Docencia y formacion tecnica: usar los workflows como material de referencia para explicar como se compone un pipeline de difusion de video (encoder de texto, UNet/DiT, VAE, sampler) de forma visual.
+- Prototipado rapido de video generativo: cargar el workflow T2V en ComfyUI y obtener clips a partir de prompts de texto sin construir el grafo desde cero.
+- Animacion de imagenes fijas: usar el workflow I2V para convertir una fotografia o ilustracion en un clip con movimiento, util en marketing y redes sociales.
+- Transiciones controladas entre dos fotogramas: el workflow FL2VA permite especificar primer y ultimo fotograma, adecuado para transiciones de escenas o efectos de morphing.
+- Consistencia de personaje con Ref2Video: tomar un video de referencia para mantener la apariencia de un personaje entre planos.
+- Posprocesado de video generado: aplicar el boost de latentes, upscaling y interpolacion RIFE del propio workflow para aumentar resolucion y fluidez.
+- Investigacion comparativa de aceleradores: el repositorio sirve para medir el efecto de SageAttention y VEDA attention frente a atencion estandar en el mismo pipeline.
+- Base para ajustes propios: al ser Apache 2.0, los workflows se pueden modificar y redistribuir en herramientas internas de produccion audiovisual.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de calidad, FVD, CLIP score ni mediciones de latencia o throughput.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; depende enteramente de la variante de MiniMax H3 descargada desde Comfy-Org/MiniMax-H3 y de su cuantizacion.
-- GPU recomendadas: no disponible. El uso de SageAttention implica GPUs con soporte de kernels de atencion optimizados (habitualmente familias Ampere, Ada y Hopper en NVIDIA).
-- Compatibilidad con GPU de consumo: no confirmada en la documentacion del repositorio.
-- Opciones de despliegue: ComfyUI (entorno nativo del workflow). Otros runners como vLLM, llama.cpp, Ollama o TGI no aplican a generacion de video de difusion.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible. El repositorio no declara requisitos de memoria para los workflows.
+- GPU recomendadas: no disponibles. SageAttention y VEDA attention suelen requerir GPUs NVIDIA compatibles, pero el repositorio no especifica modelos concretos.
+- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible.
+- Opciones de despliegue: ComfyUI es el entorno para el que estan disenados los workflows; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. Se mencionan optimizaciones (LoRA turbo, boost de latentes 1,7x/2x, RIFE) sin cifras asociadas.
 
 ## Comparativa con modelos similares
 
-| Repositorio | Tipo de contenido | Modelo objetivo | Licencia | Pesos incluidos |
-|---|---|---|---|---|
-| StefanFalkok/Minimax_H3_Workflows | Workflows ComfyUI (FL2VA, Ref2Video) con LoRA turbo y SageAttention | MiniMax H3 | Apache 2.0 | No |
-| Comfy-Org/MiniMax-H3 | Pesos y componentes oficiales del modelo | MiniMax H3 | no disponible en la informacion proporcionada | Si |
-| Otros repositorios de workflows ComfyUI para video | Grafos de nodos para modelos de video alternativos | no disponible | variable | No |
-
-No se dispone de datos de rendimiento que permitan una comparacion cuantitativa con alternativas.
+No disponible. No se ofrecen datos de rendimiento de MiniMax H3 ni de alternativas comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo: no contiene pesos, tokenizador ni configuracion de inferencia. Descargarlo por si solo no permite generar video.
-- Dependencia estricta de versiones: los workflows de ComfyUI se rompen con frecuencia ante cambios en los nodos personalizados, por lo que puede requerir ajustes manuales.
-- Dependencia de terceros: los pesos se obtienen de Comfy-Org/MiniMax-H3 y la licencia efectiva del modelo base debe verificarse en ese repositorio, ya que la Apache 2.0 de este repositorio cubre los archivos de workflow, no necesariamente los pesos.
-- Nodos personalizados no listados: la model card no enumera las dependencias exactas (paquetes de nodos, versiones de SageAttention, gestion de LoRA), lo que puede provocar errores de carga.
-- Sin documentacion de sesgos, alucinacion o calidad multilingue: no hay informacion al respecto en este repositorio.
-- Enlaces de referencia a CivitAI: el autor enlaza un dominio alternativo (civitai.red) en lugar del dominio principal, lo que conviene verificar antes de su uso en produccion.
-- Sin garantias de mantenimiento: cero descargas registradas y actualizacion reciente, pero sin historial de soporte ni issues documentados.
+- El repositorio no contiene pesos de modelo: sin descargar `Comfy-Org/MiniMax-H3` los workflows no son funcionales.
+- La licencia Apache 2.0 cubre los archivos del repositorio, pero el uso de los pesos de MiniMax H3 esta sujeto a la licencia del repositorio de origen, no verificada aqui.
+- La model card esta redactada en ingles y es muy breve; no documenta versiones de ComfyUI, de nodos personalizados ni de las LoRA turbo necesarias.
+- Las referencias a nodos externos (SageAttention, VEDA attention, RIFE) implican dependencias que pueden romper la reproducibilidad si cambian sus APIs.
+- El repositorio registra 0 descargas, por lo que no hay evidencia publica de validacion por terceros.
+- Los enlaces a CivitAI apuntan a un dominio alternativo (`civitai.red`), no al dominio principal.
+- No hay informacion sobre sesgos, riesgo de alucinacion visual ni limitaciones de contexto o idioma.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/StefanFalkok/Minimax_H3_Workflows
-- Pesos del modelo base (Comfy-Org): https://huggingface.co/Comfy-Org/MiniMax-H3
-- Ejemplos y publicacion del autor en CivitAI: https://civitai.red/models/2831550/minimax-h3-workflows-t2v-i2v-first-last-frame-ref2v-with-sageattention-turbo-lora?modelVersionId=3282278
+- Pesos de MiniMax H3 para ComfyUI: https://huggingface.co/Comfy-Org/MiniMax-H3
+- Ejemplos y workflows en CivitAI: https://civitai.red/models/2831550/minimax-h3-workflows-t2v-i2v-first-last-frame-ref2v-with-sageattention-veda-attention-x17-x2-boost-latent-upscale-rife-vfi-interpolation?modelVersionId=3540725

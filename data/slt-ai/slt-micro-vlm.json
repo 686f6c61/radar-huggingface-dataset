@@ -5,7 +5,7 @@
   "author": "SLT-AI",
   "url": "https://huggingface.co/SLT-AI/SLT-MICRO-VLM",
   "created_at": "2026-12-31T22:47:56.000Z",
-  "updated_at": "2026-12-31T22:48:06.000Z",
+  "updated_at": "2026-12-31T23:27:42.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "image-text-to-text",
@@ -25,8 +25,8 @@
     "tiny",
     "slt-ai",
     "conversational",
-    "ru",
     "en",
+    "ru",
     "endpoints_compatible",
     "region:us"
   ],

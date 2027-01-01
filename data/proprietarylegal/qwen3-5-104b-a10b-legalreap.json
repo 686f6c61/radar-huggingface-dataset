@@ -5,7 +5,7 @@
   "author": "ProprietaryLegal",
   "url": "https://huggingface.co/ProprietaryLegal/Qwen3.5-104b-a10b-LegalReap",
   "created_at": "2026-06-24T23:53:47.000Z",
-  "updated_at": "2026-12-26T16:31:17.000Z",
+  "updated_at": "2026-12-30T06:31:55.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -34,7 +34,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 47,
+  "downloads_30d": 103,
   "trending_score": 0,
   "parameters": 103986235392,
   "parameters_human": "103.99B",

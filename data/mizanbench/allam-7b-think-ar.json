@@ -5,7 +5,7 @@
   "author": "MizanBench",
   "url": "https://huggingface.co/MizanBench/ALLaM-7B-Think-AR",
   "created_at": "2026-12-19T16:09:20.000Z",
-  "updated_at": "2026-12-19T17:06:09.000Z",
+  "updated_at": "2026-12-31T16:51:22.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -39,7 +39,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 103,
+  "downloads_30d": 106,
   "trending_score": 0,
   "parameters": 7000559616,
   "parameters_human": "7.00B",

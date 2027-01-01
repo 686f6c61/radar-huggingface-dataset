@@ -5,7 +5,7 @@
   "author": "PiotrSty",
   "url": "https://huggingface.co/PiotrSty/HIP-korean-64k",
   "created_at": "2026-12-31T13:38:54.000Z",
-  "updated_at": "2026-12-31T13:38:59.000Z",
+  "updated_at": "2026-12-31T15:15:30.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -14,12 +14,6 @@
     "ko"
   ],
   "tags": [
-    "tokenizer",
-    "bpe",
-    "korean",
-    "hangul",
-    "ko",
-    "license:apache-2.0",
     "region:us"
   ],
   "likes": 0,

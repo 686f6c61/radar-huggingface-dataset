@@ -1,87 +1,92 @@
 # IteraCompute/SenseNova-Decision-4B-MXFP4
 
 ## Resumen
-SenseNova-Decision-4B-MXFP4 es una cuantizacion de precision mixta en formato OCP MXFP4 del modelo multimodal sensenova/SenseNova-Decision-4B, desarrollada por IteraCompute. El modelo base es un sistema de 4B parametros basado en el backbone Qwen3.5-4B con cabeceras especializadas para decisiones tipadas (typed decisions), grounding espacial de imagenes y grounding temporal de video. El problema que resuelve es el de producir salidas estructuradas y verificables (coordenadas de cajas delimitadoras, intervalos temporales y decisiones con nivel de confianza) a partir de entradas imagen-texto y video-texto, mas que generar texto libre.
 
-La version MXFP4 comprime los pesos de 8.47 GiB a 5.37 GiB (-36.6%) mediante cuantizacion por bloques de 32 pesos con escalas E8M0 (busqueda MSE de tres candidatos por bloque), mientras preserva integramente en BF16 el vision tower, las cabeceras de grounding y confianza, las compuertas DeltaNet, los embeddings, el lm_head y todas las RMSNorm. El resultado es un checkpoint desplegable en una unica GPU de 4-6 GB, compatible con Blackwell, Marlin y AMD ROCm.
+SenseNova-Decision-4B-MXFP4 es una cuantización en formato OCP MXFP4 (compatible con `compressed-tensors` y vLLM) del modelo multimodal sensenova/SenseNova-Decision-4B, realizada por IteraCompute. El modelo base es un sistema de 4.000 millones de parámetros construido sobre el backbone Qwen3.5-4B, diseñado para generar decisiones tipificadas (typed decisions) junto con grounding espacial en imágenes y grounding temporal en vídeo.
 
-Su relevancia actual radica en que permite ejecutar un modelo multimodal con capacidades de grounding casi a nivel de modelo completo en GPU de consumo, manteniendo SQNR medio de 19.013 dB, y liberarlo bajo licencia Apache-2.0 con articulos de verificacion reproducibles (SHA256SUMS, quantization-run.json).
+IteraCompute publica esta versión reduciendo el checkpoint BF16 de 8,47 GiB a 5,37 GiB (una reducción del 36,6 %), lo que permite ejecutarlo en una GPU de 8 GB (Blackwell, Marlin en Ampere/Hopper o AMD ROCm). Para preservar la precisión de las tareas de grounding, mantiene íntegramente en BF16 la torre de visión, las cabezas de bounding boxes y de intervalos temporales, las puertas de DeltaNet, los embeddings y las RMSNorm.
 
-## Especificaciones tecnicas
+La relevancia de esta ficha reside en que demuestra una aproximación práctica a la cuantización selectiva de modelos multimodales: solo se cuantizan 96 proyecciones lineales, mientras que los componentes sensibles a la precisión numérica permanecen en BF16, con una SQNR media de 19,013 dB (mínima de 18,87 dB) medida sobre el checkpoint publicado. El repositorio está bajo licencia Apache-2.0 y se distribuye en safetensors.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal híbrido con backbone Qwen3.5-4B (incluye atención lineal DeltaNet) + vision tower + cabeceras de decision/grounding espacial y temporal |
-| Parametros totales | 4B (modelo base SenseNova-Decision-4B) |
-| Parametros activos | no disponible |
+| Arquitectura | Multimodal transformer (backbone Qwen3.5-4B con DeltaNet/linear attention, torre de visión y cabezas de decisión, grounding espacial y temporal) |
+| Parámetros totales | ~4B (según el nombre del modelo; el recuento no está verificado en el repo) |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | OCP MXFP4 (W4A16, group_size=32, escalas E8M0 con búsqueda MSE de 3 candidatos por bloque); cuantizacion de 96 proyecciones lineales, resto en BF16 nativo |
-| Idiomas soportados | inglés (en), chino (zh) |
+| Tipos de cuantización | OCP MXFP4 (E4M2 con escalas E8M0 por bloque de 32 pesos, búsqueda de 3 candidatos por bloque), w4a16, Marlin |
+| Idiomas soportados | en, zh |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (2 shards, 844 tensores, 5.37 GiB) |
+| Formato de pesos | safetensors (`compressed-tensors`), 2 shards, 844 tensores |
 
 ## Arquitectura y entrenamiento
-El modelo base SenseNova-Decision-4B es un modelo multimodal image-text-to-text construido sobre el backbone Qwen3.5-4B, que incorpora atencion lineal DeltaNet junto a atencion estandar y un vision tower. Sobre ese backbone se añaden cabeceras especializadas: bbox_head y bbox_confidence_head para localizacion espacial de objetos en imagenes, y temporal_head y temporal_confidence_head para localizacion temporal de eventos en video. El modelo esta diseñado para emitir decisiones tipadas con confianza calibrada, en contraste con la generacion libre de texto.
 
-La version MXFP4 es un proceso de cuantizacion post-entrenamiento realizado por IteraCompute a partir del commit e45a98aeb216903eb96e8f0b446b93a2e1d4a454 del modelo base. Se cuantizan 96 proyecciones lineales (1.12 GiB) usando bloques de 32 pesos con escalas E8M0 seleccionadas por busqueda MSE entre tres candidatos (E_base-1, E_base, E_base+1); el resto del modelo (4.25 GiB) se preserva en BF16 nativo, incluido el vision tower, las proyecciones de self-attention (--protect-attention), las compuertas DeltaNet (in_proj_a, in_proj_b, A_log, dt_bias, conv1d), los embeddings, el lm_head y todas las RMSNorm. El resultado reportado es un SQNR medio lineal de 19.013 dB con minimo de 18.87 dB y un RMSE aproximado del 11.20%.
+El modelo base `sensenova/SenseNova-Decision-4B` emplea como backbone Qwen3.5-4B (transformer con capas de self-attention y de linear attention/DeltaNet) y añade componentes específicos de tarea: una torre de visión (`model.model.visual.*`), cabezas de grounding espacial (`bbox_head.*`, `bbox_confidence_head.*`) y cabezas de grounding temporal (`temporal_head.*`, `temporal_confidence_head.*`), además de puertas de DeltaNet (`linear_attn.in_proj_a`, `in_proj_b`, `A_log`, `dt_bias` y `conv1d`). Este diseño está orientado a la generación de decisiones estructuradas y a la localización espacial y temporal dentro de contenidos visuales.
+
+Esta variante MXFP4 es una cuantización posterior al entrenamiento (PTQ) realizada por IteraCompute sobre un commit fijado (`e45a98aeb216903eb96e8f0b446b93a2e1d4a454`). Se cuantizan únicamente 96 proyecciones lineales mediante bloques de 32 pesos con escalas E8M0, buscando por bloque entre tres candidatos (`E_base - 1`, `E_base`, `E_base + 1`) para minimizar el error cuadrático medio; el resultado tiene una SQNR media de 19,013 dB (mínima de 18,87 dB, RMSE ~11,20 %). Aspectos clave: la torre de visión, las attention `self_attn.*`, las puertas de DeltaNet, los embeddings (`embed_tokens`, `lm_head`) y todas las RMSNorm quedan en BF16 nativo, lo que supone 4,25 GiB del checkpoint frente a 1,12 GiB de proyecciones cuantizadas. No se aportan en la información disponible detalles sobre el entrenamiento del modelo base (tokens, corpus, RLHF/DPO).
 
 ## Capacidades
-- Generacion de texto multimodal con entradas de imagen y video (pipeline image-text-to-text).
-- Decisiones tipadas (typed decisions) con niveles de confianza calibrados.
-- Grounding espacial: deteccion y localizacion de objetos mediante coordenadas de cajas delimitadoras.
-- Grounding temporal: localizacion de eventos y segmentos en video.
-- Razonamiento multimodal y conversacion multi-turno en formato conversational.
-- Capacidades bilingues en ingles y chino.
-- Integracion con tool calling / function calling no documentada de forma explicita (no disponible).
-- Modo de razonamiento explicito (etiquetas think) no documentado (no disponible).
-- Soporte de agentes multi-paso: no documentado de forma explicita (no disponible).
+
+- Generación de texto conversacional con modalidad de entrada imagen-texto (pipeline `image-text-to-text`).
+- Producción de decisiones tipificadas (typed decisions) estructuradas, no solo texto libre.
+- Grounding espacial: generación de bounding boxes con cabezas de confianza calibradas para localizar objetos en imágenes.
+- Grounding temporal: detección de intervalos temporales en vídeo mediante cabezas dedicadas.
+- Procesamiento multimodal que combina vision y lenguaje.
+- Capacidades multilingües en inglés (en) y chino (zh).
+- Soporte de cuantización selectiva: el modelo cuantizado es compatible con `compressed-tensors` y su despliegue está indicado para vLLM.
+- No se documenta en la información disponible soporte de tool calling, function calling, agentes o reasoning multi-paso.
 
 ## Casos de uso
-- Analisis de documentos y pantallas: el modelo puede recibir capturas o fotografias de interfaces y localizar elementos concretos mediante cajas delimitadoras, util para automatizacion de formularios y extraccion estructurada de informacion.
-- Anotacion automatica de video: dado que incluye temporal_head y temporal_confidence_head, puede segmentar eventos y marcar intervalos temporales en videos de inspeccion industrial, grabaciones de seguridad o archivos de vigilancia.
-- Grounding visual en asistentes de accesibilidad: permite describir objetos localizados en el escenario y devolver coordenadas calibradas, util para sistemas que describen el entorno a personas con discapacidad visual.
-- Verificacion de calidad y deteccion de defectos en imagenes de linea de produccion: la combinacion de grounding espacial con confianza calibrada permite marcar regiones defectuosas y asignar un nivel de confianza verificable.
-- Procesamiento de video en tiempo casi real en GPUs de consumo: el checkpoint cabe en 1x GPU de 4-6 GB (Blackwell, Marlin o AMD ROCm), permitiendo desplegar pipelines de analisis de video en equipos locales sin infraestructura dedicada.
-- Moderacion de contenido multimodal: al clasificar imagenes y videos con salidas tipadas y confianza, se puede integrar en pipelines de moderacion que requieran decisiones auditables.
-- Sistemas de recuperacion de contenido visual en buscadores internos: combina descripcion, localizacion espacial y segmentacion temporal para indexar imagenes y video con etiquetas estructuradas.
-- Automatizacion de robotica basica asistida: las cajas delimitadoras con confianza pueden servir como entrada a controladores que se benefician de grounding visual de baja latencia en GPU local.
+
+- Detección y localización de objetos en imágenes para catálogos o aplicaciones de e-commerce: las cabezas `bbox_head` y `bbox_confidence_head` en BF16 devuelven coordenadas calibradas de los objetos detectados, lo que es útil para tareas de anotación automática o comprobación de inventario.
+- Búsqueda temporal en vídeo: las cabezas `temporal_head` y `temporal_confidence_head` localizan el instante o intervalo exacto en el que aparece un evento en un vídeo, lo que resulta adecuado para indexación de archivo audiovisual o generación de clips recortados.
+- Decisiones estructuradas en pipelines de automatización: el modelo emite decisiones tipificadas en lugar de texto libre, lo que facilita su integración en flujos donde el postprocesado requiere campos estructurados (p. ej., clasificación de incidencias con localización visual asociada).
+- Despliegue en entornos de inferencia limitados: al ocupar 5,37 GiB y caber en una GPU de 8 GB, puede servir en estaciones de trabajo con una única RTX 4060/4060 Ti o en instancias de GPU de menor coste, sin recurrir a modelos más grandes.
+- Sistemas de supervisión de contenido visual: al cubrir imagen y vídeo con grounding espacial y temporal, se puede emplear para señalar zonas o momentos concretos en revisiones automáticas o en herramientas de moderación.
+- Investigación sobre cuantización multimodal: el repo documenta la SQNR por proyección y la estrategia de protección de BF16 en cabezas y componentes críticos, lo que lo convierte en una referencia para experimentar con OCP MXFP4 en modelos con cabezas de grounding.
+- Aplicaciones multilingües en inglés y chino: puede utilizarse en flujos de análisis visual con consultas o salidas en cualquiera de los dos idiomas soportados.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible. La model card reporta unicamente metricas de fidelidad de cuantizacion: SQNR medio lineal de 19.013 dB, minimo de 18.87 dB y RMSE aproximado de 11.20% sobre las 96 proyecciones cuantizadas. Tambien reporta la reduccion del tamaño del checkpoint de 8.47 GiB a 5.37 GiB (-36.6%).
+
+No se han publicado resultados de benchmarks en la información disponible. El único dato de rendimiento numérico aportado por el autor es la SQNR de cuantización: 19,013 dB de media y 18,87 dB mínima sobre las proyecciones cuantizadas (RMSE ~11,20 %). El repositorio no incluye mediciones de MMLU, HumanEval, GSM8K ni de tareas de grounding.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: 5.37 GiB de pesos; con overhead de activaciones y cache KV, el autor recomienda 1x GPU de 4-6 GB como tier practico. Para el BF16 de referencia se indica 1x 12-16 GB.
-- GPU recomendadas: NVIDIA Blackwell (compatibilidad MXFP4 nativa), GPUs con soporte Marlin (Ampere/Hopper via kernel Marlin) y AMD ROCm.
-- Cabe en GPU de consumo: si, en GPUs de 6 GB o superiores con soporte de kernels MXFP4/W4A16 (el autor lo situa en el tier de 4-6 GB).
-- Opciones de despliegue: vLLM (libreria declarada library_name: vllm, con soporte compressed-tensors), rocm para AMD; no se documenta compatibilidad explicita con llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponibles.
+
+- VRAM estimada para inferencia: el checkpoint ocupa 5,37 GiB (5,77 GB) en safetensors; el consumo real de inferencia en vLLM añade memoria de activaciones, caché KV y overhead del runtime, por lo que se recomienda una GPU con al menos 8 GB.
+- GPU recomendadas: cualquier GPU NVIDIA compatible con Marlin (Ampere en adelante, incluida Blackwell) o GPU AMD con soporte ROCm; para BF16 de referencia se indica una GPU de 12-16 GB.
+- Cabe en GPU de consumo: sí, en una única GPU de 8 GB (la carta indica "1x 8 GB GPU (Blackwell · Marlin · AMD ROCm)").
+- Opciones de despliegue: vLLM con `compressed-tensors` (es la librería declarada en el repo); no se documentan otras opciones como llama.cpp, Ollama o TGI para este formato MXFP4.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento / detalle | Licencia | Disponibilidad |
-|---|---|---:|---|---|---|
-| ItraCompute SenseNova-Decision-4B-MXFP4 | 4B | no disponible | SQNR 19.013 dB; checkpoint 5.37 GiB | Apache-2.0 | Hugging Face |
-| IteraCompute SenseNova-Decision-4B-NVFP4 | 4B | no disponible | ~4.0 GiB (~-53% vs BF16), SQNR medida en su repo; solo GPU Blackwell | Apache-2.0 | Hugging Face |
-| sensenova/SenseNova-Decision-4B (BF16) | 4B | no disponible | Referencia sin cuantizar, 8.47 GiB | Apache-2.0 | Hugging Face |
+| Modelo | Parámetros | Contexto | Cuantización / formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| IteraCompute/SenseNova-Decision-4B-MXFP4 (este) | ~4B | no disponible | OCP MXFP4, w4a16, safetensors | Apache-2.0 | HF (repositorio público) |
+| sensenova/SenseNova-Decision-4B (BF16) | ~4B | no disponible | BF16, safetensors | Apache-2.0 | HF (modelo base) |
+| IteraCompute/SenseNova-Decision-4B-NVFP4 | ~4B | no disponible | NVFP4, safetensors | Apache-2.0 | HF (build hermana, requiere GPU Blackwell) |
 
-El eje diferencial entre las dos versiones cuantizadas es el hardware objetivo: NVFP4 maximiza fidelidad y compresion en Blackwell, mientras MXFP4 sacrifica algo de compresion para ganar versatilidad en GPUs NVIDIA Ampere/Hopper via Marlin y en AMD ROCm.
+Las tres variantes comparten arquitectura y base de entrenamiento; las diferencias están en el formato de cuantización y el tamaño del checkpoint (8,47 GiB BF16, 5,37 GiB MXFP4 y ~4,0 GiB NVFP4). No se dispone de comparativas con modelos de categoría equivalente (otras familias de grounding multimodal) en la información proporcionada.
 
 ## Limitaciones y advertencias
-- El recuento de parametros de la ficha de Hugging Face aparece marcado como "sin verificar"; no se debe inferir tamaño de pesos ni VRAM a partir de el. El tamaño real del checkpoint si esta verificado en 5.37 GiB.
-- Los idiomas soportados se limitan a ingles y chino; el rendimiento en castellano y otros idiomas no esta documentado.
-- No hay datos publicados de benchmarks (MMLU, HumanEval, GSM8K u otros), por lo que no se puede comparar de forma cuantitativa con modelos de la misma categoria.
-- La cuantizacion MXFP4 introduce un RMSE aproximado del 11.20% en las 96 proyecciones lineales cuantizadas; las cabeceras de grounding y confianza se mantienen en BF16 para mitigar deriva en coordenadas, pero el efecto sobre precision final no esta medido en benchmarks publicos.
-- La longitud de contexto no esta indicada en la model card; no se puede confirmar el limite maximo de tokens.
-- Aunque la licencia es Apache-2.0 y permite uso comercial, el modelo base es un modelo multimodal con datos de entrenamiento no descritos; los sesgos hereditarios no estan documentados.
-- La version MXFP4 no es compatible con todos los runtimes: requiere kernels con soporte compressed-tensors/MXFP4 (vLLM, Marlin, ROCm); no se garantiza funcionamiento en llama.cpp, Ollama o TGI.
-- La model card incluye informacion de cuantizacion y verificacion, pero no describe la composicion del dataset de entrenamiento del modelo base ni si hubo RLHF/DPO.
+
+- Sesgos conocidos: no se documentan sesgos específicos en la información disponible; al derivar de un modelo base de Qwen3.5-4B, heredará los de ese modelo, que no se detallan.
+- Riesgo de alucinación: no se publican tasas de alucinación; en tareas de grounding las coordenadas y confidencias deberían validarse en producción, aunque las cabezas se mantienen en BF16 para mitigar la pérdida de precisión.
+- Limitación de idioma: solo se declaran inglés (en) y chino (zh); no hay garantía para castellano ni otros idiomas.
+- Limitación de contexto: la longitud de contexto no está disponible en la información proporcionada.
+- Restricciones de licencia: Apache-2.0 permite uso comercial y modificación, pero conviene revisar las condiciones del modelo base sensenova/SenseNova-Decision-4B (también Apache-2.0 según la carta).
+- Caveat de cuantización: la cuantización MXFP4 reduce la fidelidad de las proyecciones lineales; cualquier evaluación de calidad en producción debe hacerse con la versión cuantizada contra la BF16 de referencia, ya que no se han publicado benchmarks de tareas finales.
+- El recuento de parámetros no está verificado en el repositorio; no debe inferirse tamaño ni consumo de VRAM a partir de él más allá de lo indicado por el tamaño del checkpoint.
+- El despliegue está orientado a vLLM con `compressed-tensors`; otros motores no están validados en la información disponible.
 
 ## Enlaces
-- Hugging Face (checkpoint MXFP4): https://huggingface.co/IteraCompute/SenseNova-Decision-4B-MXFP4
-- Modelo base BF16: https://huggingface.co/sensenova/SenseNova-Decision-4B
-- Hermano NVFP4: https://huggingface.co/IteraCompute/SenseNova-Decision-4B-NVFP4
-- Coleccion de cuantizaciones IteraCompute: https://huggingface.co/collections/IteraCompute/nvfp4-mxfp4-and-fp8-open-weight-quantizations-171-models-6b17b7402d966c3919ccd775
-- Catalogo de modelos IteraCompute: https://iteracompute.com/models/
-- Aplicacion IteraBot Desktop: https://iteracompute.com/harness/
-- Repositorio de referencia del commit de cuantizacion: no disponible como URL directa; se cita el commit e45a98aeb216903eb96e8f0b446b93a2e1d4a454 en la model card.
-- Paper, blog o demo adicionales: no disponibles.
+
+- Repositorio HF: https://huggingface.co/IteraCompute/SenseNova-Decision-4B-MXFP4
+- Modelo base: https://huggingface.co/sensenova/SenseNova-Decision-4B
+- Build NVFP4 hermana: https://huggingface.co/IteraCompute/SenseNova-Decision-4B-NVFP4
+- Colección de cuantizaciones de IteraCompute: https://huggingface.co/collections/IteraCompute/nvfp4-mxfp4-and-fp8-open-weight-quantizations-171-models-6b17b7402d966c3919ccd775
+- Página de modelos de IteraCompute: https://iteracompute.com/models/
+- Página de IteraBot: https://iteracompute.com/harness/
+- Imagen de portada: https://huggingface.co/IteraCompute/SenseNova-Decision-4B-MXFP4/resolve/main/assets/iteracompute-cover.png

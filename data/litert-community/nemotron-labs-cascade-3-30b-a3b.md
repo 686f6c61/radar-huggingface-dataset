@@ -2,125 +2,106 @@
 
 ## Resumen
 
-Nemotron-Labs-Cascade-3-30B-A3B es un modelo de lenguaje de tipo mezcla de expertos (MoE) de 30.000 millones de parametros totales desarrollado por NVIDIA Labs, del que esta ficha documenta la conversion a LiteRT-LM publicada por la comunidad litert-community. El modelo original combina capas Mamba-2 con capas de atencion en una arquitectura hibrida, lo que permite un prellenado y una decodificacion mas eficientes que un transformer denso equivalente. Esta pensado para generacion de texto y razonamiento en ingles, con modo de razonamiento configurable (etiquetas think) activado por defecto.
+Nemotron-Labs-Cascade-3-30B-A3B es un modelo de lenguaje de tipo mixture-of-experts (MoE) con arquitectura híbrida Mamba2, desarrollado por NVIDIA (equipo Nemotron Labs) y redistribuido cuantizado por la comunidad litert-community en formato LiteRT-LM para su ejecución en Apple Silicon. Con 30.000 millones de parámetros totales y aproximadamente 3.000 millones activos por token, resuelve el problema de desplegar modelos de razonamiento de gran tamaño en hardware de consumo, concretamente en GPU de Macs con chips M-series.
 
-La version de LiteRT-LM es una cuantizacion mixta de 4 y 8 bits distribuida en formato `.litertlm`, con una ventana de contexto reducida a 4.096 tokens y un tamano de archivo de 20,1 GB en su variante GPU v2. Su relevancia actual radica en que permite ejecutar un MoE de 30B en el GPU de un Mac Apple Silicon con un único `pip install`, alcanzando 114,4 tokens/s de decodificacion en un M5 Max de 64 GB, lo que acerca el despliegue local de modelos de esta escala en equipos de sobremesa.
+Esta ficha se centra en la variante LiteRT-LM publicada por litert-community, un paquete de 77,3 GB en el repositorio que incluye una cuantización int4 optimizada para GPU de 15,9 GB de tamaño. El archivo ofrece 8.192 tokens de ventana de contexto compartida entre prompt y respuesta, con modo de razonamiento activable o desactivable y una velocidad medida de 136,2 tokens/s en generación y 1.906 tokens/s de lectura de prompt sobre un M5 Max.
 
-El repositorio tiene 983 descargas y fue creado el 21 de diciembre de 2026, con ultima actualizacion el 26 de diciembre de 2026. Los tres archivos publicados comparten el limite de 4.096 tokens de contexto, muy inferior al contexto nativo del modelo original.
+Su relevancia actual radica en que demuestra que un MoE híbrido de 30B puede ejecutarse en un Mac con GPU sin sacrificar demasiado rendimiento: obtiene 1.189 respuestas correctas sobre 1.319 preguntas de GSM8K sin razonamiento (90,1 %) y 278 sobre 300 con razonamiento activado (92,7 %), lo que lo convierte en una opción práctica para uso local en entornos Apple.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida Mamba-2 + atencion, con mezcla de expertos (MoE); 52 capas en el archivo convertido |
-| Parametros totales | 30B (nombre del modelo: 30B-A3B) |
-| Parametros activos | 3B (A3B) |
-| Longitud de contexto | 4.096 tokens en los archivos LiteRT-LM publicados |
-| Tipos de cuantizacion | Mixta int4/int8: expertos enrutados a 4 bits; en GPU file v2 tambien expertos compartidos y matrices de entrada de capas Mamba-2 a 4 bits (bloques de 32, 64 filas de cada matriz de entrada a 8 bits) |
-| Idiomas soportados | Ingles (en) |
-| Licencia | openmdw-1.1 (Other) |
-| Formato de pesos | `.litertlm` (LiteRT-LM); repositorios GGUF derivados de terceros (bartowski, mradermacher) |
-| Tamano del repositorio | 61,4 GB |
-| Tamano de archivo | 20,1 GB (GPU file v2) / 20,6 GB (GPU file v1 y archivo antiguo) |
-| Libreria | litert-lm (0.21.0 o posterior para los archivos GPU) |
-| Modelo base | nvidia/Nemotron-Labs-Cascade-3-30B-A3B |
+| Arquitectura | Híbrida Mamba2 + MoE (transformer híbrido) |
+| Parametros totales | 30.000 millones (30B) |
+| Parametros activos | no disponible (el nombre A3B sugiere ~3B activos, no confirmado en la información) |
+| Longitud de contexto | 8.192 tokens (prompt + respuesta) |
+| Tipos de cuantizacion | int4 (archivo principal, 15,9 GB); variantes previas en GPU no especificadas |
+| Idiomas soportados | inglés (en); el autor advierte que en árabe la versión nueva es más débil que la v2 |
+| Licencia | openmdw-1.1 |
+| Formato de pesos | LiteRT-LM (.litertlm), cuantizado para GPU |
 
 ## Arquitectura y entrenamiento
 
-El modelo original es un transformer hibrido que alterna capas Mamba-2 (modelo de espacio de estados) con capas de atencion, sobre una estructura MoE con 30B de parametros totales y 3B activos por token. En el archivo LiteRT-LM se contabilizan 52 capas, de las cuales dos corresponden a capas GPU cuyo comportamiento se documenta explicitamente como problematico en LiteRT-LM 0.19.1. La mezcla de expertos se divide en expertos enrutados y expertos compartidos, ambos presentes en los pesos cuantizados.
+El modelo base, `nvidia/Nemotron-Labs-Cascade-3-30B-A3B`, es una arquitectura híbrida que combina capas Mamba2 (state space models) con capas de atención y mezcla de expertos (MoE). Este diseño reduce el coste compute por token al activar solo una fracción de los 30B parámetros, y la componente Mamba2 permite un procesamiento secuencial más eficiente que un transformer denso a igualdad de ventana. No se dispone de detalles sobre el número total de tokens de entrenamiento, la composición del dataset ni si se aplicó RLHF o DPO en la información disponible.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni sobre si se aplicaron tecnicas de RLHF, DPO u otras fases de ajuste. Tampoco se detalla en la informacion proporcionada si el modelo emplea decodificacion especulativa u otras optimizaciones de inferencia en el runtime original. La cuantizacion de la version GPU file v2 uso matrices de importancia publicadas por bartowski y mradermacher para redondear las matrices de entrada de las capas Mamba-2 y los expertos compartidos a 4 bits.
+La versión publicada por litert-community es una cuantización int4 del modelo base destinada a **GPU de Apple Silicon** mediante LiteRT-LM. El archivo `Nemotron-Labs-Cascade-3-30B-A3B_int4_gpu_8k_v0210.litertlm` (15,9 GB) soporta 8.192 tokens de contexto compartida yrequiere LiteRT-LM 0.21.0 o superior. El autor advierte de que abrir el archivo con LiteRT-LM 0.19.1 produce errores de cálculo silenciosos. Existe modo de razonamiento con presupuesto de tokens (por defecto hasta 4.096 tokens en pruebas del autor). Las llamadas a herramientas (tool calls) se devuelven como texto en la versión anterior, aunque no se han probado en la nueva.
 
 ## Capacidades
 
-- Generacion de texto en ingles con modo de razonamiento opcional mediante etiquetas think, activado por defecto y desactivable con `ThinkingConfig(enable_thinking=False)`.
-- Razonamiento aritmetico: resuelve problemas de varios pasos; en GSM8K con el razonamiento desactivado obtiene 1.204 aciertos de 1.319 (91,3 %) en GPU file v2.
-- Conversacion multiturno: mantiene el contexto en chats de tres turnos (suma, recuperacion de un nombre y doble de la suma) con resultados correctos.
-- Recuperacion de informacion en contexto: localiza un numero en un texto de aproximadamente 1.500 tokens.
-- Copia exacta de cadenas largas: 12 de 12 numeros de 48 digitos copiados correctamente.
-- Generacion de codigo, tool calling, function calling y capacidades de agente: no disponible en la informacion proporcionada.
-- Capacidades de vision o audio: no disponible en la informacion proporcionada.
-- Multilingue: no; solo ingles.
+- Generación de texto en inglés.
+- Razonamiento paso a paso activable o desactivable (modo thinking con presupuesto de tokens).
+- Resolución de problemas aritméticos y de palabra (GSM8K), con 90,1 % de acierto sin razonamiento y 92,7 % con razonamiento en la variante nueva.
+- Generación de código (ejemplo en la model card: función Python de año bisiesto).
+- Procesamiento de prompts largos (prueba exitosa con una lista de ~7.500 tokens).
+- Llamadas a herramientas (tool calls) devueltas como texto (en la versión anterior, no probado en la nueva).
+- Conversaciones multi-turno (probadas hasta 6 turnos con razonamiento).
+- Capacidad multilingüe limitada: inglés como idioma principal; árabe con menor rendimiento en la versión nueva que en la v2.
+- No soporta visión ni audio en esta variante: la model card indica explícitamente "GPU only, text only".
 
 ## Casos de uso
 
-- Razonamiento matematico local en equipos Apple Silicon: el modelo resuelve el 91,3 % del conjunto de test completo de GSM8K con el razonamiento desactivado y 114,4 tokens/s de decodificacion en un M5 Max, adecuado para prototipado offline de problemas aritmeticos sin conexion a servidores.
-- Asistente de escritorio en macOS: con 20,1 GB de archivo y 21,4 GB de pico de memoria, cabe en un Mac de 64 GB y permite integrar un asistente conversacional en aplicaciones nativas mediante la API Python de LiteRT-LM.
-- Procesamiento de documentos cortos en contexto: la ventana de 4.096 tokens admite resumenes, extraccion de datos y localizacion de cifras en textos de unas pocas paginas, como se demuestra con la busqueda de un numero en un texto de 1.500 tokens.
-- Extraccion y verificacion de identificadores: la copia exacta de 12 numeros de 48 digitos lo hace apto para tareas de transcripcion controlada de IBAN, identificadores fiscales o claves, aunque siempre con validacion posterior.
-- Chat multiturno con memoria de corto alcance: util para dialogos de pocos turnos donde se arrastra informacion previa, como calculos encadenados o recordar un nombre mencionado antes.
-- Evaluacion comparativa de cuantizaciones: los tres archivos publicados permiten medir el impacto de bajar a 4 bits los expertos compartidos y las matrices Mamba-2 sobre latencia, memoria y precision (92,2 % frente a 91,3 % en GSM8K).
-- Soporte offline en entornos sin GPU dedicada: el archivo antiguo esta pensado para CPU y para LiteRT-LM 0.19.1 o 0.20, por lo que sirve como fallback en equipos sin aceleracion Grafica compatible.
+- **Ejecución local de razonamiento en Mac**: un desarrollador con un Mac M4 Max o M5 Max puede cargar el archivo de 15,9 GB y usar `litert-lm run` con backend GPU para resolver problemas matemáticos o generar código sin enviar datos a la nube. La ventaja es que el archivo cabe en 64 GB de memoria con un pico de 17,2 GB.
+- **Generación de código asistida en entornos Apple**: la función de generación de código (ejemplo de año bisiesto) y el modo de razonamiento permiten integrarlo en asistentes de programación locales, evitando la latencia de red y la dependencia de API externas.
+- **Procesamiento de documentos técnicos largos**: los 8.192 tokens de contexto compartida permiten pasar un documento completo (por ejemplo, un informe de ~7.500 tokens) y hacer preguntas sobre él; el autor verificó la recuperación de tres valores numéricos concretos.
+- **Chatbots multi-turno offline**: las pruebas con conversaciones de tres y seis turnos (con y sin razonamiento) demuestran que es viable para interfaces conversacionales locales, siempre que se gestione la ventana compartida entre prompt y respuesta.
+- **Benchmarking y comparación de cuantizaciones**: los datos publicados (GSM8K, velocidad de lectura/escritura) permiten evaluar la pérdida de precisión de int4 frente a las versiones previas y decidir qué archivo desplegar según prioridad (velocidad, árabe o precisión aritmética).
+- **Prototipado de agentes con tool calls básicos**: aunque los tool calls se devuelven como texto (no estructurados), puede usarse en prototipos donde un parser postprocesa la salida para invocar funciones locales, sin pretender orquestación robusta.
+- **Investigación en modelos híbridos Mamba2/MoE**: el repositorio sirve como referencia práctica para estudiar la inferencia cuantizada de arquitecturas híbridas en hardware de consumo, con mediciones reproduccibles en A100 y M-series.
 
 ## Benchmarks y rendimiento
 
-Precision:
+| Benchmark / Métrica | Archivo nuevo (int4_gpu_8k_v0210) | GPU file v2 | GPU file v1 |
+|---|---|---|---|
+| GSM8K test (1.319 preguntas, think off, M5 Max) | 1.189 correctas (90,1 %) | 1.203 | 1.213 (92,0 %) |
+| GSM8K train subset (1.319, think off, NVIDIA A100) | 1.201 | 1.204 | no disponible |
+| GSM8K primeros 300 test (think on, ≤3.000 tokens, M5 Max) | 278 (92,7 %) | 270 | no disponible |
+| Velocidad lectura de prompt (M5 Max, tokens/s) | 1.906 | 1.264 | no disponible |
+| Velocidad escritura de respuesta (M5 Max, tokens/s) | 136,2 | 114,9 | no disponible |
+| Memoria pico (M5 Max) | 17,2 GB | 21,5 GB | no disponible |
 
-| Tarea | GPU file v2 (int4) | GPU file v1 (int8 en compartidos y Mamba) |
-|---|---|---|
-| GSM8K, razonamiento desactivado, 1.319 preguntas | 1.204 (91,3 %) | 1.216 (92,2 %) |
-| GSM8K, razonamiento activado, primeras 40 preguntas, hasta 3.000 tokens nuevos | 38/40 | 38/40 |
-| 8 preguntas cortas, razonamiento activado | 8/8 | 8/8 |
-| 8 preguntas cortas, razonamiento desactivado | 8/8 | 8/8 |
-| Localizar un numero en texto de ~1.500 tokens | correcto | correcto |
-| Chat de tres turnos | correcto | correcto |
-| Copia de 12 numeros de 48 digitos | 12/12 | 12/12 |
-
-Rendimiento en Apple M5 Max (64 GB), LiteRT-LM 0.21.0, benchmark de 1.024 tokens de entrada y 256 de salida, contexto 2.048:
-
-| Archivo | Prefill (tokens/s) | Decode (tokens/s) | Memoria pico |
-|---|---:|---:|---:|
-| GPU file v2 | 1.267 | 114,4 | 21,4 GB |
-| GPU file v1 | 1.266 | 108,2 | 21,8 GB |
-| Archivo antiguo | 1.137 | 84,2 | 23,0 GB |
-
-Rendimiento en Apple M4 Max (128 GB), LiteRT-LM 0.21.0:
-
-| Archivo | Prefill (tokens/s) | Decode (tokens/s) | Memoria pico |
-|---|---:|---:|---:|
-| GPU file v1 | 873 | 95,4 | 22,0 GB |
-| Archivo antiguo | 811 | 74,0 | 23,1 GB |
+Nota del autor: sin razonamiento, la diferencia del archivo nuevo frente a v1 es estadísticamente significativa (p = 0,016); frente a v2, todas las diferencias pueden ser azar (p = 0,21, 0,84 y 0,096). Con razonamiento activado, 17 respuestas del archivo nuevo no terminaron dentro de 3.000 tokens frente a 24 de v2.
 
 ## Requisitos de hardware
 
-- Memoria pico en GPU: 21,4 GB con GPU file v2 en M5 Max y 22,0 GB con GPU file v1 en M4 Max; el archivo antiguo alcanza 23,0-23,1 GB.
-- Macs recomendados: Apple M5 Max con 64 GB y Apple M4 Max con 128 GB son los unicos equipos verificados por el autor de la conversion.
-- Macs con menos de 64 GB de memoria: no comprobado y muy probablemente insuficiente, dado el pico de 21,4 GB mas el uso del sistema.
-- GPUs dedicadas: no comprobado; no hay datos de NVIDIA A100, H100 ni RTX 4090 en la informacion disponible.
-- CPU: el archivo antiguo funciona en CPU (velocidades no publicadas para CPU); los archivos GPU no se han probado en CPU.
-- Despliegue: LiteRT-LM 0.21.0 o posterior (Python 3.11 o superior) con `backend=litert_lm.Backend.GPU()` para los archivos GPU; LiteRT-LM 0.19.1 o 0.20 con el archivo antiguo. Debe usarse `cache_dir=":nocache"` en GPU.
-- Latencia y throughput: 114,4 tokens/s de decodificacion y 1.267 tokens/s de prellenado en M5 Max con GPU file v2.
-- No se documenta despliegue con vLLM, llama.cpp, Ollama ni TGI en la informacion proporcionada; solo existen repositorios GGUF de terceros como punto de partida para otros runtimes.
+- **VRAM / memoria estimada**: 15,9 GB de archivo más caché; pico medido de 17,2 GB en M5 Max con contexto 8.192.
+- **GPU recomendadas**: Apple Silicon M4 Max (128 GB) y M5 Max (64 GB), los dos únicos modelos probados por el autor. El archivo más pequeño probado tenía 64 GB de memoria unificada.
+- **Cabe en GPU de consumo**: sí, en Macs con al menos 64 GB de memoria unificada; no hay datos de GPU dedicadas (NVIDIA/AMD) para esta variante LiteRT-LM.
+- **Opciones de despliegue**: LiteRT-LM 0.21.0 o superior (CLI `litert-lm run --backend gpu` y API Python `litert_lm.Engine` con `Backend.GPU()`). No hay soporte documentado de vLLM, llama.cpp, Ollama o TGI para este formato.
+- **Latencia y throughput**: 1.906 tokens/s de lectura de prompt y 136,2 tokens/s de generación en M5 Max (benchmark de LiteRT-LM 0.21.0, 1.024 tokens in / 256 out, contexto 2.048, caché GPU desactivada).
+- **Espacio en disco**: 15,9 GB para el archivo más otro tanto para caché.
+- **No probado**: Macs distintos de M4 Max y M5 Max; GPU en Windows; CPU (requiere el archivo antiguo de 20,6 GB con LiteRT-LM 0.19.1 o 0.20).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | GSM8K (think off) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Nemotron-Labs-Cascade-3-30B-A3B (LiteRT-LM) | 30B | 3B | 4.096 | openmdw-1.1 | Hugging Face, LiteRT-LM |
-| nvidia/Nemotron-Labs-Cascade-3-30B-A3B (base) | 30B | 3B | no disponible | openmdw-1.1 | Hugging Face |
-| Nemotron-Labs-Cascade-3-30B-A3B-GGUF (bartowski) | 30B | 3B | no disponible | openmdw-1.1 | Hugging Face, GGUF |
-| Nemotron-Labs-Cascade-3-30B-A3B-i1-GGUF (mradermacher) | 30B | 3B | no disponible | openmdw-1.1 | Hugging Face, GGUF |
+| Nemotron-Labs-Cascade-3-30B-A3B int4 (nuevo) | 30B totales / ~3B activos (nombre) | 8.192 | 90,1 % (1.189/1.319) | openmdw-1.1 | LiteRT-LM en HF |
+| Nemotron-Labs-Cascade-3-30B-A3B int4 GPU file v1 | 30B totales | 4.096 | 92,0 % (1.213/1.319) | openmdw-1.1 | LiteRT-LM en HF (20,6 GB) |
+| Nemotron-Labs-Cascade-3-30B-A3B int4 GPU file v2 | 30B totales | 4.096 | 91,2 % (1.203/1.319) | openmdw-1.1 | LiteRT-LM en HF (20,1 GB) |
+| Nemotron-Labs-Cascade-3-30B-A3B (base NVIDIA) | 30B totales / ~3B activos (nombre) | no disponible | no disponible | no disponible | Hugging Face NVIDIA |
 
-No se proporcionan datos de benchmark del modelo base ni de las versiones GGUF, por lo que no es posible una comparativa de rendimiento entre formatos. No se dispone de informacion sobre otros modelos comparables de la misma categoria en la informacion proporcionada.
+No se dispone de comparativa con modelos de otros fabricantes de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ventana de contexto reducida a 4.096 tokens en todos los archivos LiteRT-LM publicados, lo que descarta tareas de contexto largo.
-- Solo ingles: no hay soporte multilingue declarado.
-- El archivo GPU no debe usarse con LiteRT-LM 0.19.1: dos de las 52 capas del GPU file v1, ejecutadas con GPU por software en esa version, abrieron sin error pero calcularon probabilidades de palabra incorrectas. GPU file v2 comparte el mismo grafo y no se probo alli.
-- Con el razonamiento activado, el runtime vuelve a prellenar el mensaje del usuario y toda la respuesta tras cada turno (visto con el archivo antiguo), lo que incrementa el coste de cada interaccion.
-- El caché de GPU debe permanecer desactivado (`cache_dir=":nocache"`): todas las velocidades y respuestas publicadas se midieron asi.
-- No esta comprobado: el modelo completo en LiteRT-LM 0.20, Macs distintos del M5 Max y M4 Max, Macs con menos de 64 GB y GPUs reales en Windows y Linux.
-- La cuantizacion a 4 bits de los expertos compartidos y las matrices Mamba-2 en GPU file v2 cuesta algo de precision (91,3 % frente a 92,2 % en GSM8K); otras entradas pueden diferir mas.
-- Riesgo de alucinacion: no se publican evaluaciones de fidelidad ni de tasa de alucinacion; el unico control empírico es la copia exacta de cadenas y la recuperacion en contexto corto.
-- Sesgos conocidos: no disponible en la informacion proporcionada.
-- Licencia openmdw-1.1: antes de usar en produccion comercial es necesario revisar los terminos enlazados en el repositorio, ya que el campo `license` figura como `other`.
-- Rendimiento medido unicamente con `top_k=1` (modo codicioso) y en una configuracion de benchmark concreta; el muestreo variado puede cambiar tanto la velocidad como la calidad.
+- **Solo GPU y solo texto**: la variante LiteRT-LM no soporta CPU ni otros backend; el autor indica "GPU only, text only". No tiene visión ni audio.
+- **Versión de LiteRT-LM obligatoria**: requiere 0.21.0 o superior para los archivos GPU. Abrir los archivos con 0.19.1 puede no dar error pero calcular probabilidades incorrectas.
+- **Ventana de contexto reducida**: 8.192 tokens compartidos entre prompt y respuesta. Si un mensaje no cabe en lo restante, hay que iniciar una conversación nueva (en Python, con un nuevo `Engine`).
+- **Caché obligatoria**: el primer arranque escribe archivos de caché junto al modelo; con los archivos v1 y v2 el autor recomienda desactivarla.
+- **Rendimiento inferior en árabe** frente a GPU file v2.
+- **Respuestas sin terminar con razonamiento**: 17 de 300 en el archivo nuevo y 24 en v2 no completaron dentro de 3.000 tokens.
+- **Tool calls como texto**: las llamadas a herramientas no se devuelven estructuradas, lo que limita la integración en agentes automatizados.
+- **Chats con razonamiento**: LiteRT-LM relee el mensaje y la respuesta completa tras cada turno (observado en el archivo antiguo).
+- **Riesgo de alucinación**: no documentado cuantitativamente por el autor; el modelo es de 30B con ~3B activos, por lo que la precisión factual fuera de dominios evaluados (GSM8K) es desconocida.
+- **Licencia openmdw-1.1**: es una licencia distinta a Apache 2.0; revisar los términos del enlace antes de uso comercial. La model card indica `license: other` con `license_name: openmdw-1.1`.
+- **Datos de entrenamiento no publicados**: no se conoce la composición del dataset ni técnicas de alineamiento (RLHF/DPO) en la información disponible.
+- **Hardware no validado**: solo probado en M4 Max y M5 Max; no hay datos de otros Macs ni de GPU Windows.
 
 ## Enlaces
 
-- Repositorio de la conversion: https://huggingface.co/litert-community/Nemotron-Labs-Cascade-3-30B-A3B
-- Modelo base: https://huggingface.co/nvidia/Nemotron-Labs-Cascade-3-30B-A3B
-- Licencia openmdw-1.1: https://openmdw.ai/license/1-1/
-- GGUF de bartowski: https://huggingface.co/bartowski/Nemotron-Labs-Cascade-3-30B-A3B-GGUF
-- GGUF de mradermacher: https://huggingface.co/mradermacher/Nemotron-Labs-Cascade-3-30B-A3B-i1-GGUF
+- Modelo en Hugging Face: https://huggingface.co/litert-community/Nemotron-Labs-Cascade-3-30B-A3B
+- Modelo base NVIDIA: https://huggingface.co/nvidia/Nemotron-Labs-Cascade-3-30B-A3B
+- Licencia OpenMDW 1.1: https://openmdw.ai/license/1-1/
+- Instalación de uv (requerida para LiteRT-LM): https://docs.astral.sh/uv/getting-started/installation/
+- Versión anterior del README del archivo LiteRT-LM (referencia): https://huggingface.co/litert-community/Nemotron-Labs-Cascade-3-30B-A3B/blob/d2047cdedbd2a33beef9ce4b60d5b3d61b86610c/README.md

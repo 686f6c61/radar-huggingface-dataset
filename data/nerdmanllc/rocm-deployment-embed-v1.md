@@ -2,99 +2,103 @@
 
 ## Resumen
 
-`rocm-deployment-embed-v1` es un modelo de embeddings de recuperación densa (dense retrieval) desarrollado por NerdMan LLC, una consultora estadounidense de workflows de IA con sede en West Allis (Wisconsin). Se trata de un fine-tune de `sentence-transformers/all-MiniLM-L6-v2`, un transformer BERT de 22,7 millones de parámetros que genera vectores de 384 dimensiones mediante mean pooling y normalización L2, pensado para similitud coseno.
+`rocm-deployment-embed-v1` es un modelo de embeddings de frases (dense retrieval) desarrollado por NerdMan LLC, una empresa de soluciones de IA con sede en West Allis, Wisconsin. Deriva de `sentence-transformers/all-MiniLM-L6-v2`, sobre el que se ha realizado un ajuste fino específico de dominio para alinear descripciones en lenguaje natural de cargas de trabajo de IA empresarial con perfiles de arquitectura de despliegue basados en AMD ROCm, hardware local, edge o híbrido.
 
-El modelo está especializado en un dominio muy concreto: emparejar descripciones en inglés de cargas de trabajo de IA empresarial con perfiles de arquitectura de despliegue basados en AMD ROCm e Instinct (MI300X, MI325X, MI355X), GPUs Radeon, NPUs Ryzen AI, instalaciones air-gapped y diseños híbridos con cloud burst. Resuelve el problema de la búsqueda semántica dentro de documentación técnica de hardware y despliegue, donde la búsqueda por palabras clave falla.
+El modelo resuelve un problema de recuperación semántica: en lugar de coincidencia exacta de palabras, convierte frases en vectores de 384 dimensiones (mean pooling y normalización L2, similitud coseno) que permiten recuperar el perfil de despliegue más adecuado para una necesidad dada, como serving con vLLM en Instinct MI300X, modelos GGUF cuantizados en GPU Radeon de consumo, dispositivos Ryzen AI con NPU, instalaciones air-gapped o arquitecturas híbridas con ráfagas a la nube.
 
-Su relevancia es acotada pero clara: es un modelo minúsculo (0,1 GB de repositorio) que corre en CPU, con licencia Apache-2.0 y compatible con text-embeddings-inference y endpoints, lo que lo hace utilizable como componente de recuperación en un pipeline RAG de nicho sin requerir GPU.
+Es relevante porque es un modelo pequeño (unos 22,7 millones de parámetros) que se ejecuta en CPU en milisegundos, con licencia Apache-2.0 y compatible con `text-embeddings-inference` y endpoints del Hub, lo que facilita su integración en pipelines de búsqueda semántica y sistemas RAG sobre documentación técnica de despliegue.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo BERT (base: sentence-transformers/all-MiniLM-L6-v2) |
-| Parametros totales | 22.713.216 (~22,7 M) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | No disponible; el modelo se distribuye en safetensors y el autor indica que corre en CPU |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | BERT (encoder transformer, base `all-MiniLM-L6-v2`) |
+| Parametros totales | 22.713.216 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada |
+| Idiomas soportados | en (ingles) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de `all-MiniLM-L6-v2`: un transformer encoder de tipo BERT de 6 capas y 384 dimensiones de embedding, con pooling por media y normalizacion L2 para producir representaciones comparables por similitud coseno. El fine-tune se realizo sobre un corpus propio de 28 perfiles distintos de arquitectura de despliegue (Instinct MI300X/MI325X/MI355X para serving, entrenamiento y stacks RAG; workstations Radeon PRO; escritorios Radeon de 24 GB con GGUF; portatiles con NPU Ryzen AI y mini PCs de memoria unificada; edge industrial; emplazamientos air-gapped; cloud burst hibrido; Kubernetes en nube privada; serving multi-tenant; recuperacion ante desastres; despliegues on-prem para pequenas empresas y sanidad regulada).
+El modelo es un encoder BERT de tipo MiniLM con 22,7 millones de parámetros, ajustado a partir de `sentence-transformers/all-MiniLM-L6-v2`. Genera embeddings de 384 dimensiones mediante mean pooling y normalización L2, comparables con similitud coseno. La librería de referencia es `sentence-transformers`, y el pipeline declarado es `sentence-similarity` (feature-extraction / dense-retrieval).
 
-El conjunto de entrenamiento consta de 280 descripciones de cargas de trabajo empresariales (10 por perfil), divididas por perfil en 224 consultas de entrenamiento y 56 de test reservadas (8/2 por perfil, semilla 42), sin solapamiento exacto entre train y test. La model card documenta comprobaciones de fuga de datos mediante similitud coseno TF-IDF. No se especifica en la informacion disponible el numero de tokens de entrenamiento, ni si se emplearon tecnicas de RLHF o DPO, ni detalles del optimizador o la funcion de perdida.
+El ajuste fino se realizó sobre un corpus de 28 perfiles distintos de arquitectura de despliegue (serving, entrenamiento y stacks RAG con AMD Instinct MI300X / MI325X / MI355X; estaciones de trabajo Radeon PRO; escritorios Radeon de consumo de 24 GB con GGUF; portátiles Ryzen AI con NPU y mini PC de memoria unificada; edge industrial; sitios seguros air-gapped; ráfaga híbrida a la nube; Kubernetes en nube privada; serving multi-inquilino; recuperación ante desastres; despliegues on-prem para pequeñas empresas y sanidad regulada). El conjunto de consultas consta de 280 descripciones de cargas de trabajo (10 por perfil), divididas en 224 de entrenamiento y 56 de test retenidas (8/2 por perfil, semilla 42). Se verificó ausencia de solapamiento exacto entre entrenamiento y test. No se indica en la información disponible el uso de RLHF, DPO ni datos de preentrenamiento adicionales.
 
 ## Capacidades
 
-- Generacion de embeddings de frases en ingles con dimensionalidad 384, orientados a similitud coseno.
-- Recuperacion densa (dense retrieval) sobre documentacion tecnica de despliegue de IA.
-- Busqueda semantica de arquitecturas de despliegue: empareja consultas en lenguaje natural con perfiles de hardware y topologia.
-- Feature extraction para pipelines de sentence-transformers.
-- Soporte de tool calling / function calling: no disponible (es un modelo de embeddings, no generativo).
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: limitadas al ingles.
-- Capacidad especial: dominio restringido a ROCm, AMD Instinct, Radeon, Ryzen AI, air-gapped y despliegue hibrido.
+- Generación de embeddings de frases de 384 dimensiones para búsqueda semántica y recuperación densa.
+- Recuperación de perfiles de arquitectura de despliegue de IA a partir de descripciones en inglés de cargas de trabajo.
+- Similitud semántica entre consultas y documentos (pipeline `sentence-similarity`).
+- Soporte de `feature-extraction` para integrar en pipelines de indexación y RAG.
+- Ejecución en CPU (modelo de 22,7 M de parámetros), sin necesidad de GPU.
+- Compatibilidad con `text-embeddings-inference` y endpoints del Hub.
+- Sin capacidades de generación de texto, tool calling, agentes, visión, audio ni razonamiento multi-paso; es exclusivamente un modelo de embeddings.
+- Capacidad multilingüe limitada: solo inglés según los metadatos del modelo.
 
 ## Casos de uso
 
-- Busqueda semantica en documentacion interna de ROCm: indexar guias de despliegue, notas de version y manuales de hardware y recuperar los fragmentos relevantes ante consultas formuladas con vocabulario distinto al del documento.
-- Asistente de seleccion de hardware: dado un requisito del cliente ("necesito servir un modelo de 70B en un solo equipo interno"), recuperar el perfil de despliegue mejor ajustado (por ejemplo, un MI300X de 192 GB en BF16/FP8) y presentarlo como recomendacion.
-- Enrutado previo en un pipeline RAG empresarial: usar el embedding para clasificar la consulta del usuario hacia una de las 28 categorias de despliegue antes de invocar un LLM generativo de mayor coste.
-- Soporte a preventa y consultoria: recuperar propuestas de arquitectura air-gapped, hibrida o multi-tenant a partir de descripciones informales de requisitos regulatorios o de seguridad.
-- Indexacion CPU-only en entornos sin GPU: al ser un modelo de 22,7 M de parametros, se puede ejecutar en servidores sin acelerador para construir y consultar indices de documentos tecnicos.
-- Filtrado y deduplicacion de documentacion tecnica: agrupar descripciones de despliegue casi identicas mediante similitud coseno de sus embeddings.
-- Compatibilidad con text-embeddings-inference y endpoints: desplegarlo como servicio de embeddings detras de una API para alimentar un buscador interno.
+- Enrutado de consultas a arquitecturas de despliegue: dada una descripción de carga de trabajo en inglés, el modelo calcula el embedding y recupera por similitud coseno el perfil de despliegue más adecuado entre los 28 perfiles del corpus (por ejemplo, distinguir entre serving en MI300X con vLLM y edge industrial con NPU).
+- Búsqueda semántica sobre documentación técnica de ROCm y hardware AMD: indexar manuales, notas de arquitectura y guías de dimensionamiento, y recuperar fragmentos relevantes aunque la consulta use sinónimos o formulaciones distintas.
+- Asistente de dimensionamiento previo (pre-sizing) en un flujo RAG: combinar el embedding de la consulta del usuario con un LLM generativo para producir recomendaciones de hardware y software concretas.
+- Integración en sistemas de soporte interno: recuperar respuestas sobre configuración de vLLM, cuantización GGUF o límites de VRAM en GPU Radeon a partir de una base de conocimiento interna.
+- Clasificación y agrupación de solicitudes entrantes: agrupar por similitud coseno las peticiones de clientes o proyectos internos para asignarlas automáticamente al equipo o perfil de despliegue correspondiente.
+- Filtrado previo en pipelines de evaluación: puntuar la relevancia de documentos candidatos antes de pasarlos a un modelo generativo, reduciendo el coste de contexto y latencia.
+- Recomendación en herramientas de laboratorio de dimensionamiento: el modelo alimenta un laboratorio de sizing (el autor enlaza un Space de Hugging Face) para mapear requisitos a configuraciones de hardware AMD.
+- Servicio de embeddings en CPU para entornos sin GPU: despliegue en servidores solo CPU para indexación de búsqueda semántica donde no se requiere un LLM generativo.
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre 56 consultas de test reservadas, cada una clasificada frente a los 28 perfiles de despliegue por similitud coseno (datos de la model card):
+Evaluación sobre 56 consultas de test retenidas, cada una rankeada frente a los 28 perfiles de despliegue por similitud coseno (detalles en `eval_results.json`):
 
-| Metrica | Baseline all-MiniLM-L6-v2 | rocm-deployment-embed-v1 | Delta |
+| Metrica | Baseline `all-MiniLM-L6-v2` | Fine-tuned `rocm-deployment-embed-v1` | Delta |
 |---|---|---|---|
-| Recall@1 | 0,8393 | 0,9643 | +0,1250 |
-| Recall@3 | 0,9464 | 0,9821 | +0,0357 |
-| Recall@5 | 0,9464 | 0,9821 | +0,0357 |
-| MRR@5 | 0,8869 | 0,9732 | +0,0863 |
+| Recall@1 | 0.8393 | 0.9643 | +0.1250 |
+| Recall@3 | 0.9464 | 0.9821 | +0.0357 |
+| Recall@5 | 0.9464 | 0.9821 | +0.0357 |
+| MRR@5 | 0.8869 | 0.9732 | +0.0863 |
 
-No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible; el modelo no es generativo y esas metricas no aplican.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, MTEB, BEIR) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 GB en FP32 para los 22,7 M de parametros; el autor indica explicitamente que corre en CPU.
-- GPU recomendadas: no requiere GPU; funciona en cualquier CPU. Puede ejecutarse en GPU si se desea, pero no aporta ventaja apreciable para este tamano.
-- Cabe en cualquier GPU consumer, e incluso en dispositivos sin GPU dedicada.
-- Opciones de despliegue: sentence-transformers, text-embeddings-inference (etiqueta `text-embeddings-inference` en el Hub) y endpoints compatibles.
-- Latencia y throughput: el autor afirma que codifica en milisegundos en CPU; no se proporcionan cifras concretas de latencia ni de throughput.
+- VRAM estimada para inferencia: no requiere VRAM; el modelo tiene 22,7 M de parámetros y se ejecuta en CPU en milisegundos según la model card. El tamaño del repositorio es de 0,1 GB.
+- GPU recomendadas: no aplica; la model card indica explícitamente que funciona en CPU. No se especifican GPU recomendadas para este modelo.
+- Cabe en GPU de consumo: sí, aunque no es necesario; cabría en cualquier GPU consumer por su tamaño, pero la ejecución prevista es en CPU.
+- Opciones de despliegue: `sentence-transformers`, `text-embeddings-inference`, endpoints del Hub; no se menciona soporte de vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput estimados: no disponible en la información proporcionada (la model card indica "milisegundos" en CPU sin cifras concretas).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| rocm-deployment-embed-v1 | 22,7 M | No disponible | Recall@1 0,9643; MRR@5 0,9732 | Apache-2.0 | Hugging Face, 51 descargas |
-| sentence-transformers/all-MiniLM-L6-v2 | 22,7 M | No disponible | Recall@1 0,8393; MRR@5 0,8869 (baseline en este dominio) | Apache-2.0 | Hugging Face, ampliamente usado |
-| Otros modelos de embedding generalistas | No disponible | No disponible | No disponible | No disponible | No disponible |
+| `rocm-deployment-embed-v1` | 22,7 M | no disponible | Recall@1 0.9643; MRR@5 0.9732 en su corpus de 28 perfiles | Apache-2.0 | Hugging Face (76 descargas, 1 like a 31-12-2026) |
+| `sentence-transformers/all-MiniLM-L6-v2` (base) | ~22,7 M | no disponible | Recall@1 0.8393; MRR@5 0.8869 en el mismo corpus | Apache-2.0 | Hugging Face, ampliamente usado |
+| Otros modelos de embeddings específicos de dominio | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos comparativos frente a otros modelos especificos del dominio ROCm en la informacion proporcionada.
+No se dispone de datos de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dominio muy restringido: el modelo solo esta ajustado para describir y emparejar arquitecturas de despliegue de IA; su rendimiento fuera de ese dominio no esta evaluado y probablemente sea inferior al de un modelo de embeddings generalista.
-- Solo ingles: la model card declara exclusivamente el idioma ingles; no hay evaluacion multilingue.
-- Corpus de entrenamiento pequeno: 280 consultas y 28 perfiles, con 56 consultas de test; las metricas tienen un tamano de muestra reducido y pueden no generalizar a formulaciones muy distintas.
-- Riesgo de falsos positivos: al emparejar siempre la consulta con uno de 28 perfiles, una pregunta fuera del dominio puede recibir una arquitectura irrelevante con puntuacion alta.
-- Sin evaluacion de sesgos: no se han publicado analisis de sesgos.
-- Longitud de contexto no especificada: se desconoce el limite exacto de tokens de entrada del modelo base en la informacion disponible.
-- Licencia Apache-2.0: permite uso comercial sin restricciones adicionales conocidas, pero conviene conservar el aviso de licencia y la atribucion.
-- Estado del repositorio: creado el 22 de diciembre de 2026 y actualizado el 24 de diciembre de 2026, con 51 descargas y 1 like; es un artefacto muy reciente y poco validado por la comunidad.
+- Sesgos conocidos: no se documentan sesgos específicos en la información disponible; al derivar de `all-MiniLM-L6-v2`, hereda las características de ese modelo base.
+- Riesgo de alucinación: no aplica en el sentido generativo, pero el modelo puede recuperar el perfil de despliegue incorrecto si la consulta está fuera de la distribución del corpus de 28 perfiles.
+- Limitación de dominio: el ajuste fino está orientado a un corpus muy concreto (28 perfiles de despliegue AMD ROCm y edge); su rendimiento fuera de ese dominio no está verificado.
+- Limitación de idioma: solo inglés; las consultas en castellano u otros idiomas no están soportadas según los metadatos.
+- Longitud de contexto: no disponible en la información proporcionada; conviene verificar en la tokenizer config del repositorio antes de indexar documentos largos.
+- Restricciones de licencia: Apache-2.0, sin restricciones conocidas para uso comercial; mantener avisos de licencia y atribución.
+- Caveats para producción: conjunto de evaluación pequeño (56 consultas retenidas); el autor comparte 76 descargas y 1 like en el Hub a 31-12-2026, lo que sugiere adopción incipiente; validar en el dominio propio antes de desplegar.
+- El modelo no genera texto ni soporta tool calling; debe combinarse con un LLM generativo o un motor de búsqueda para tareas de respuesta.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/NerdManLLC/rocm-deployment-embed-v1
 - Modelo base: https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2
-- Demo (ROCm Local AI Sizing Lab): https://huggingface.co/spaces/NerdManLLC/rocm-local-ai-sizing-lab
-- Web del autor: https://nerdmanai.com
-- LinkedIn del autor: https://www.linkedin.com/in/anthony-horton-024689457/
-- Contacto: hello@nerdmanai.com
+- Sitio del autor: https://nerdmanai.com
+- Perfil de LinkedIn del autor: https://www.linkedin.com/in/anthony-horton-024689457/
+- Contacto: mailto:hello@nerdmanai.com
+- Space del autor (ROCm Local AI Sizing Lab): https://huggingface.co/spaces/NerdManLLC/rocm-local-ai-sizing-lab
+- Resultados de evaluación (archivo en el repo): https://huggingface.co/NerdManLLC/rocm-deployment-embed-v1/blob/main/eval_results.json
+- Corpus de perfiles (archivo en el repo): https://huggingface.co/NerdManLLC/rocm-deployment-embed-v1/blob/main/data/corpus.jsonl
+- Carpeta de datos en el repo: https://huggingface.co/NerdManLLC/rocm-deployment-embed-v1/tree/main/data

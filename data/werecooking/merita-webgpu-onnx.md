@@ -2,94 +2,101 @@
 
 ## Resumen
 
-MeRiTA-WebGPU-ONNX es un paquete de pesos en formato ONNX publicado por WeReCooking para ejecutar en el navegador el modelo SAM 3D Body (con backbone DINOv3 ViT-H+) de Meta, tal como se usa en el flujo de trabajo ComfyUI-MeRiTA. El repositorio incluye el grafo de segmentacion de partes del cuerpo y manos, los decodificadores de rig corporal y de fusion, y las utilidades de preparacion de recortes (caja, crop y handcrop), todo exportado a ONNX para su ejecucion con ONNX Runtime Web sobre WebGPU.
+MeRiTA-WebGPU-ONNX es un paquete de pesos en formato ONNX publicado por WeReCooking para ejecutar el pipeline de reconstruccion corporal 3D de SAM 3D Body (DINOv3 ViT-H+) en el navegador mediante WebGPU. El modelo base es `facebook/sam-3d-body-dinov3`, de Meta, y este repositorio redistribuye conversiones cuantizadas a 8 bits del backbone y los decodificadores, junto con utilidades auxiliares (eliminacion de fondo BiRefNet, redes faciales GNM, CLIP para Hi3D) y el rig corporal en formato NumPy.
 
-El modelo resuelve la reconstruccion de la superficie corporal 3D y el rig de una persona a partir de una o varias imagenes o fotogramas de video, procesando recortes de 512 x 512. Su relevancia actual radica en que traslada una pipeline nativa de Python/ComfyUI a un entorno web sin servidor, con cuantizacion INT8 en el backbone y verificacion numerica frente a la implementacion de referencia.
+El problema que resuelve es la ejecucion sin PyTorch de las etapas de inferencia de ComfyUI-MeRiTA dentro de una pagina web: separa el trabajo en grafos ONNX independientes que se encadenan en un orden concreto (`meta` → `crop` → `backbone` → `body` → `handcrop` → `backbone` → `hand` → `merge`). Es relevante para desarrolladores que quieran reconstruccion corporal 3D y rigging en cliente, sin servidor GPU, aunque el autor advierte de que el backbone no se ha probado todavia en una GPU real.
 
-El repositorio ocupa 2,0 GB y se distribuye bajo la SAM License de Meta. No es un modelo de texto: no dispone de ventana de contexto, vocabulario ni capacidades linguisticas, por lo que los campos de esta ficha referidos a generacion de lenguaje se marcan como no disponibles.
+El repositorio ocupa 10,0 GB e incluye tambien variantes de eliminacion de fondo optimizadas para los limites de memoria de los navegadores. La licencia es la SAM License de Meta, con condiciones especificas para uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision transformer: SAM 3D Body con backbone DINOv3 ViT-H+ y decodificadores especificos (body, hand, merge) |
-| Parametros totales | No disponible (el autor indica que el backbone tiene pesos de 8 bits y el repo pesa 2,0 GB; no se desglosa el numero de parametros) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica (modelo de vision); entrada por recortes de 512 x 512 y minimo de 2 fotogramas |
-| Tipos de cuantizacion | INT8 (8 bits) en el backbone; decodificadores en coma flotante, decodificados desde los pesos INT8 de Comfy-Org/sam-3d-body |
-| Idiomas soportados | No disponible (modelo de vision, sin interfaz linguistica) |
-| Licencia | SAM License (licencia "other" de Meta) |
-| Formato de pesos | ONNX (ficheros .onnx con pesos externos .bin: backbone.onnx/.bin y decoder.bin) |
+| Arquitectura | SAM 3D Body sobre backbone DINOv3 ViT-H+ (convertido a grafos ONNX) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo de vision 3D, no de texto; crops de 512 × 512) |
+| Tipos de cuantizacion | INT8 (backbone re-cuantizado a 8 bits; decodificadores en punto flotante derivados de INT8); fp16 en CLIP; precision completa en redes faciales GNM |
+| Idiomas soportados | no disponibles |
+| Licencia | SAM License (Meta), `license_name: sam-license` |
+| Formato de pesos | ONNX (`.onnx` + `.bin` externos), NumPy (`.npz`) y JSON |
 
 ## Arquitectura y entrenamiento
 
-La pipeline se compone de grafo ONNX independientes que deben ejecutarse en este orden: `meta` (caja a recorte) -> `crop` -> `backbone` -> `body` -> `handcrop` -> `backbone` -> `hand` -> `merge`. El backbone extrae caracteristicas de imagen con DINOv3 ViT-H+, los decodificadores `body.onnx` y `hand.onnx` producen la superficie y el rig de cuerpo y manos, y `merge.onnx` fusiona ambas salidas. Los grafos `meta.onnx`, `crop.onnx` y `handcrop.onnx` preparan los recortes de 512 x 512 a partir de la imagen de entrada.
+No se proporcionan detalles de entrenamiento: el repositorio es una conversion y empaquetado de pesos, no un modelo entrenado desde cero. El componente principal es SAM 3D Body con backbone DINOv3 ViT-H+, del que se exportan grafos ONNX separados: `backbone.onnx` + `backbone.bin` generan caracteristicas de imagen con pesos de 8 bits; `body.onnx`, `hand.onnx` y `merge.onnx` (con `decoder.bin`) implementan los decodificadores, el rig corporal y la fusion de manos; `meta.onnx`, `crop.onnx` y `handcrop.onnx` preparan recortes. Los grafos ejecutan codigo nativo de ComfyUI a partir de los pesos que MeRiTA usa (`Comfy-Org/sam-3d-body`, INT8 decodificado a punto flotante).
 
-El autor no aporta detalles sobre el entrenamiento del modelo base (numero de tokens, composicion del dataset, etapas de ajuste). Se indica que los grafos ejecutan codigo propio de ComfyUI partiendo de los pesos publicados en Comfy-Org/sam-3d-body en INT8, decodificados a coma flotante y con el backbone re-cuantizado a 8 bits. Las comprobaciones recogidas en la model card, sobre dos fotogramas de video, reportan una diferencia mediana de 0,6 mm en la superficie corporal (peor caso 3,9 mm) frente al flujo de ComfyUI en INT8; ONNX Runtime Web en CPU frente a ONNX Runtime nativo arroja menos de 0,001 mm, y los decodificadores en WebGPU (GPU por software) frente a nativo, 0,05 mm en el peor caso.
+La innovacion practica esta en el empaquetado para WebGPU: los joins y splits de BiRefNet (hasta 1024 piezas) se reconstruyen como arboles para respetar los limites de memoria de GPU de los navegadores; las convoluciones deformables se expresan como un GridSample por posicion de kernel y las teselas de imagen mediante reshape. Ademas, `hand` y `merge` exigen exactamente 4 fotogramas (8 crops de mano), por lo que el ultimo grupo debe rellenarse.
 
 ## Capacidades
 
-- Reconstruccion de superficie corporal 3D y generacion de rig corporal a partir de imagenes o fotogramas de video.
-- Estimacion independiente y fusion de la geometria de las manos (`hand` y `merge`).
-- Preparacion automatica de recortes: localizacion de la caja del sujeto (`meta`), recorte principal (`crop`) y recorte de manos (`handcrop`) a 512 x 512.
-- Procesamiento de secuencias de video con un minimo de 2 fotogramas; una imagen unica debe duplicarse.
-- Ejecucion en navegador mediante ONNX Runtime Web con aceleracion WebGPU.
-- No dispone de generacion de texto, razonamiento simbolico, codigo, tool calling ni capacidades multilingues.
+- Estimacion de cuerpo 3D (superficie corporal y rig) a partir de imagenes o video, con backbone DINOv3 ViT-H+.
+- Reconstruccion de manos y fusion con el cuerpo (`hand`, `merge`) sobre grupos de exactamente 4 fotogramas.
+- Manejo de video: el grafo `body` admite cualquier numero de fotogramas.
+- Rigging: rig corporal exportado como `rig.npz` y `rig.json` para ejecutar el resto del codigo de ComfyUI y MeRiTA sin PyTorch.
+- Eliminacion de fondo: BiRefNet en dos variantes (`birefnet/` y `birefnet2/`).
+- Redes faciales y modelo de cabeza GNM: `google/glr-v4` y `google/gmr-v4` convertidos de TFLite a ONNX.
+- Representacion CLIP (openai/clip-vit-large-patch14, fp16) con el vector pooled de 1024 valores como salida, para Hi3D.
+- Inferencia en navegador con WebGPU.
+- No disponible: generacion de texto, tool calling, agentes, razonamiento, codigo o capacidades multilingues.
 
 ## Casos de uso
 
-- Extension de navegador para probar ajuste de ropa virtual: el flujo ONNX completo se ejecuta en cliente con WebGPU, de modo que la imagen del usuario no abandona el dispositivo y no requiere backend de inferencia.
-- Demo interactiva sin servidor de reconstruccion corporal 3D: permite validar la calidad de la superficie y del rig antes de integrar el proceso en una aplicacion web o en ComfyUI.
-- Explicacion tecnica en ComfyUI-MeRiTA desde el navegador: los grafos reproducen los pesos de Comfy-Org/sam-3d-body, por lo que sirven para comparar resultados frente al flujo nativo con las tolerancias medidas (0,6 mm mediana).
-- Aceleracion de la etapa de deteccion en aplicaciones de captura por webcam: `meta` y `crop` a 512 x 512 generan los recortes que despues consumen los decodificadores, con un coste reducido respecto al backbone.
-- Investigacion reproducible en entornos sin GPU de servidor: ONNX Runtime Web permite ejecutar la pipeline en CPU o en GPU por software y contrastar numeros frente a la implementacion nativa (diferencias de 0,05 mm o menos).
-- Integracion en visores 3D o motores de juego basados en web: el rig de cuerpo y la fusion de manos se realizan en `merge.onnx` y pueden conectarse a un esqueleto animable en el propio cliente.
+- **Avatares 3D en el navegador**: el pipeline web permite pasar de un recorte de persona a un rig corporal sin servidor, usando los grafos ONNX en WebGPU; adecuado para probadores virtuales y configuradores de ropa en comercio electronico.
+- **Animacion y motion capture desde video**: `body` acepta cualquier numero de fotogramas y estima cuerpo 3D por fotograma; util para previsualizar capturas de movimiento de bajo coste antes de una grabacion completa.
+- **Rigging sin PyTorch en entornos de edicion**: `rig.npz` y `rig.json` permiten ejecutar el rig de muñeco de forma independiente en JavaScript o Python ligero, integrándose en herramientas de retoque o videojuego.
+- **Captura de manos para animacion facial y manual**: los grafos `handcrop`, `hand` y `merge` reconstruyen manos en grupos de cuatro fotogramas, util para tutoriales interactivos o gestos sobre interfaz.
+- **Eliminacion de fondo en cliente**: las variantes BiRefNet procesan imagenes sin salir del navegador, con menos memoria intermedia que la exportacion directa de ComfyUI; apropiado para aplicaciones de fotografia privacy-first.
+- **Prototipado de investigacion en reproductibilidad**: al conservar la equivalencia numerica con ComfyUI (diferencia mediana de 0,65 mm y peor caso de 4,0 mm en la superficie corporal sobre cuatro fotogramas), sirve para replicar resultados de investigacion en escritorio y navegador.
+- **Extraccion de caracteristicas de imagen para Hi3D**: el CLIP fp16 con vector pooled de 1024 valores (error relativo 0,002 frente a PyTorch) permite alimentar modelos de generaracion 3D en cliente.
 
 ## Benchmarks y rendimiento
 
-La model card no publica metricas de benchmarks estandar (MMLU, HumanEval, GSM8K u otros), por lo que se recogen unicamente las comprobaciones de equivalencia numerica del autor.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta comparaciones de fidelidad frente a las implementaciones de referencia:
 
-| Comparacion | Diferencia en superficie corporal |
+| Comparacion | Resultado |
 |---|---|
-| Estos ficheros frente a ComfyUI (INT8) | Mediana 0,6 mm; peor caso 3,9 mm |
-| ONNX Runtime Web en CPU frente a ONNX Runtime nativo | Menos de 0,001 mm |
-| Decodificadores en WebGPU (GPU por software) frente a nativo | Peor caso 0,05 mm |
-
-Los datos proceden de dos fotogramas de video. El autor advierte de que el backbone no se ha ejecutado todavia en una GPU real.
+| MeRiTA-WebGPU-ONNX frente a ComfyUI (INT8), superficie corporal, 4 fotogramas | mediana 0,65 mm, peor caso 4,0 mm |
+| BiRefNet ONNX en CPU frente a ComfyUI | mismas mascaras |
+| GLR/GMR ONNX frente a TFLite (un rostro) | landmarks dentro de 0,001 pixel |
+| CLIP ONNX fp16 frente a PyTorch (rel. error) | 0,002 |
 
 ## Requisitos de hardware
 
-- VRAM: no disponible como cifra medida; el repo ocupa 2,0 GB en disco y el backbone se cuantiza a 8 bits, si bien la card no publica pico de memoria durante la inferencia.
-- GPU: no hay requisitos validados por el autor; el backbone no se ha probado en una GPU real y WebGPU se ejecuto sobre una GPU por software.
-- GPU de consumo: no disponible; no se confirma el comportamiento en RTX 4090, RTX 5090 u otras tarjetas domesticas.
-- Despliegue: ONNX Runtime Web con backend WebGPU (tambien CPU) en navegador; en servidor, los mismos grafos pueden ejecutarse con ONNX Runtime nativo, COMUN: no se mencionan vLLM, TGI, llama.cpp ni Ollama, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles; la card solo muestra la equivalencia numerica frente a la implementacion nativa.
+- **VRAM estimada**: no disponible de forma explicita; el cuerpo ocupa 1,4 GB en disco y el repositorio completo 10,0 GB. Los pesos estan cuantizados a INT8 en el backbone y en punto flotante en los decodificadores, por lo que la memoria en GPU del navegador sera del orden de los pocos GB del conjunto de grafos.
+- **GPU recomendadas**: no especificadas. El autor indica que el backbone no se ha ejecutado todavia en una GPU real y que BiRefNet tampoco se ha ejecutado de principio a fin en GPU.
+- **Compatibilidad con GPU de consumo**: no confirmada; el requisito es WebGPU, disponible en navegadores modernos sobre sus GPU integradas o dedicadas.
+- **Opciones de despliegue**: navegador con WebGPU; exportacion ONNX consumible desde runtimes ONNX y de ComfyUI. No se mencionan vLLM, llama.cpp, TGI ni Ollama (no aplicables a este pipeline de vision).
+- **Latencia y throughput**: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros y contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Tipo | Formato | Licencia | Pros | Contras |
 |---|---|---|---|---|---|
-| MeRiTA-WebGPU-ONNX (WeReCooking) | SAM 3D Body + DINOv3 ViT-H+ en ONNX Web | No disponible (2,0 GB); sin contexto | SAM License | ONNX (+ .bin) | HF: WeReCooking/MeRiTA-WebGPU-ONNX |
-| Comfy-Org/sam-3d-body | Modelo base en INT8 para ComfyUI | No disponible | SAM License (según la del modelo de Meta) | Pesos para ComfyUI | HF: Comfy-Org/sam-3d-body |
-| facebook/sam-3d-body-dinov3 | Modelo base de Meta | No disponible; sin contexto | SAM License | Classficacion en la card original: no disponible | HF: facebook/sam-3d-body-dinov3 |
-| ComfyUI-MeRiTA | Nodo y flujo de trabajo, no modelo | N/A | N/A siguiendo la licencia del modelo | Codigo y nodos | GitHub: Burgstall-labs/ComfyUI-MeRiTA |
+| MeRiTA-WebGPU-ONNX | SAM 3D Body (DINOv3 ViT-H+) en ONNX, cuantizado INT8 | ONNX + rig NumPy | SAM License | Ejecucion en WebGPU, sin PyTorch; fidelidad verificada frente a ComfyUI | No probado en GPU real para backbone y BiRefNet; 10 GB de repo |
+| facebook/sam-3d-body-dinov3 (modelo base) | SAM 3D Body original | Pesos de PyTorch | SAM License | Referencia oficial de Meta | Requiere PyTorch y servidor |
+| Comfy-Org/sam-3d-body (INT8) | SAM 3D Body para ComfyUI | Pesos para ComfyUI | SAM License | Base de la comparacion; resultados identicos en CPU | Entorno ComfyUI, no navegador |
+| onnx-community/BiRefNet-ONNX | BiRefNet en ONNX (componente auxiliar) | ONNX | MIT | Eliminacion de fondo, alternativa MIT | Solo segmenta, no reconstruye cuerpo 3D |
 
-La comparativa arroja como equivalente más directo el propio flujo nativo de ComfyUI; las alternativas no se han evaluado aquí.
+No hay datos de rendimiento (benchmarks) que permitan una comparativa cuantitativa mas alla de las fidelidades reportadas arriba.
 
 ## Limitaciones y advertencias
 
-- La SAM License limita el uso comercial y las redistribuciones; conviene revisar las condiciones de Meta antes de integrar el modelo en producto.
-- El backbone no se ha ejecutado en una GPU real; el rendimiento y la estabilidad en WebGPU hardware dedicado no estan verificados.
-- Requiere al menos 2 fotogramas; las imagenes unicas deben duplicarse manualmente.
-- Las salidas se validan en 2 fotogramas de video; las diferencias reportadas (hasta 3,9 mm en superficie frente a ComfyUI) pueden no ser representativas en otras escenas.
-- Los recortes fijos de 512 x 512 condicionan la precision en objetos pequeños o muy ocluidos, aunque el proceso incorpora `handcrop`.
-- Modelo de vision sin soporte de texto ni idiomas; no hay interfaz conversacional ni forma de preguntar en lenguaje natural.
-- No se publican datos sobre sesgos (color de piel, genero, vestimenta), falsos positivos o robustez ante dominios fuera de distribucion.
-- Se trata de un paquete de pesos de autor independiente (WeReCooking) con 0 descargas; su fiabilidad como modulo de produccion esta respaldada solo por la card y las pruebas del autor.
+- **Sin prueba en GPU**: el backbone no se ha ejecutado en una GPU real y las variantes BiRefNet no se han completado en GPU; el rendimiento real en WebGPU es incierto.
+- **Restriccion de fotogramas**: `hand` y `merge` exigen exactamente 4 fotogramas (8 crops de mano); hay que rellenar el ultimo grupo, lo que puede introducir artefactos en secuencias cortas.
+- **Licencia SAM**: `sam-license` de Meta es licencia "other", con condiciones que deben revisarse antes de uso comercial o redistribucion; conviene leer el archivo LICENSE del repo.
+- **Sesgos y alucinacion**: no hay datos sobre sesgos demograficos ni sobre tasas de error de reconstruccion fuera de los cuatro fotogramas de prueba; el error superficial de hasta 4,0 mm frente a ComfyUI puede crecer en casos extremos.
+- **Idiomas y contexto**: sin informacion disponible. No es un modelo linguistico; no soporta texto ni conversacion.
+- **Tamano del repositorio**: 10,0 GB dificultan el despliegue en entornos con limites de almacenamiento o ancho de banda.
+- **Caveat de produccion**: la precision de las redes faciales y de CLIP se ha medido en CPU; en WebGPU pueden aparecer diferencias numericas por la implementacion de operaciones en el navegador.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/WeReCooking/MeRiTA-WebGPU-ONNX
+- Repositorio Hugging Face: https://huggingface.co/WeReCooking/MeRiTA-WebGPU-ONNX
 - Modelo base: https://huggingface.co/facebook/sam-3d-body-dinov3
-- Pesos intermedios INT8: https://huggingface.co/Comfy-Org/sam-3d-body
-- Flujo original (ComfyUI): https://github.com/Burgstall-labs/ComfyUI-MeRiTA
+- Pesos INT8 de ComfyUI: https://huggingface.co/Comfy-Org/sam-3d-body
+- Codigo ComfyUI-MeRiTA: https://github.com/Burgstall-labs/ComfyUI-MeRiTA
+- BiRefNet ONNX: https://huggingface.co/onnx-community/BiRefNet-ONNX
+- Red facial GLR: https://huggingface.co/google/glr-v4
+- Red facial GMR: https://huggingface.co/google/gmr-v4
+- CLIP ViT-L/14: https://huggingface.co/openai/clip-vit-large-patch14
+- Exportacion ONNX de CLIP: https://huggingface.co/Xenova/clip-vit-large-patch14

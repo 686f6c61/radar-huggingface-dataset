@@ -2,82 +2,83 @@
 
 ## Resumen
 
-Z-Image-Turbo-INT6-ConvRot es una cuantización experimental en INT6 del modelo de generación de imágenes Z-Image-Turbo, desarrollada por PotatoForge. El modelo base, creado por Tongyi-MAI, es un generador de imágenes de 6 mil millones de parámetros que destaca por su calidad fotorrealista, renderizado preciso de texto bilingüe (chino e inglés) y capacidades de razonamiento mediante un Prompt Enhancer. Esta versión cuantizada busca reducir el tamaño del modelo y los requisitos de VRAM y RAM, manteniendo una calidad de imagen cercana al original, situándose en un punto intermedio entre cuantizaciones INT4 e INT8.
+Z-Image-Turbo-INT6-Convrot es una cuantizacion experimental en INT6 (6 bits) del modelo de generacion de imagenes Z-Image-Turbo, desarrollado originalmente por Tongyi-MAI y adaptada aqui por PotatoForge. La cuantizacion emplea la tecnica ConvRot y se distribuye como un repositorio de 5,1 GB, con el objetivo de reducir el tamano del modelo y los requisitos de VRAM y RAM manteniendo la calidad de imagen proxima al modelo original, situandose entre INT4 e INT8 tanto en almacenamiento como en calidad.
 
-La cuantización utiliza una técnica denominada ConvRot, que empaqueta los pesos en INT6 y los desempaqueta a INT8 en tiempo de ejecución, ejecutándose mediante kernels optimizados de Comfy Kitchen. Está diseñada para funcionar en hardware modesto; el autor la ha probado en una GTX 1660 SUPER con 6 GB de VRAM. El repositorio ocupa 5,1 GB y se distribuye bajo licencia Apache 2.0. Es importante señalar que este modelo requiere la instalación de un nodo personalizado de ComfyUI para poder cargarse correctamente.
+El modelo base Z-Image-Turbo es un modelo de difusion texto-a-imagen, y esta variante cuantizada esta pensada para entornos con GPU de gama baja: el autor la probo en una GTX 1660 SUPER de 6 GB. Los pesos INT6 empaquetados se desempaquetan a INT8 en tiempo de ejecucion y se ejecutan mediante kernels INT8 optimizados de Comfy Kitchen.
+
+Es importante senalar que el propio autor marca este modelo como obsoleto y recomienda usar una version W6A8 en su lugar, que tambien es un formato de pesos de 6 bits pero de mejor calidad y soporte nativo en ComfyUI sin nodos personalizados. Este archivo se mantiene disponible unicamente para flujos de trabajo existentes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo base: Z-Image-Turbo, difusion, 6B parametros) |
-| Parametros totales | No disponible (el modelo base tiene 6B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (generacion de imagenes) |
-| Tipos de cuantizacion | INT6 ConvRot (empaquetado INT6, desempacado a INT8 en runtime) |
-| Idiomas soportados | No disponible (el modelo base soporta chino e ingles) |
+| Arquitectura | Modelo de difusion (base Z-Image-Turbo); arquitectura interna no disponible |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible (no es MoE segun la informacion disponible) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | INT6 ConvRot (pesos empaquetados a 6 bits, desempaquetados a INT8 en runtime) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No especificado (probablemente safetensors) |
+| Formato de pesos | Pesos INT6 empaquetados (tamano de repo 5,1 GB); formato de archivo exacto no disponible |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura interna del modelo cuantizado no se detalla en la informacion disponible. Se trata de una cuantizacion del modelo Z-Image-Turbo, que es un modelo de difusion de 6 mil millones de parametros con 8 evaluaciones de funcion (NFE) para generar imagenes. La tecnica ConvRot empleada empaqueta los pesos en INT6 para reducir el almacenamiento y el uso de memoria, y en tiempo de ejecucion los desempaqueta a INT8 para ejecutarlos mediante kernels optimizados de Comfy Kitchen. No se han publicado detalles sobre el proceso de cuantizacion (calibracion, dataset utilizado, etc.) ni sobre el entrenamiento original del modelo base.
+La informacion disponible indica que Z-Image-Turbo es un modelo de generacion de imagenes texto-a-imagen, y que esta variante es una cuantizacion post-entrenamiento en formato INT6 con la tecnica ConvRot, creada con la herramienta PotatoForge Quants. No se dispone de detalles sobre la arquitectura interna del modelo base (tipo de backbone, mecanismo de difusion, parametros totales) ni sobre los datos de entrenamiento originales (numero de tokens, composicion del dataset, uso de RLHF o DPO).
+
+La innovacion tecnica destacable de esta variante es el esquema de cuantizacion: los pesos INT6 se empaquetan para almacenamiento y se desempaquetan a INT8 en tiempo de ejecucion, ejecutandose a traves de kernels INT8 optimizados del paquete Comfy Kitchen. Esto permite reducir el espacio en disco y los requisitos de memoria respecto a INT8, a cambio de una pequena perdida de calidad frente al modelo original.
 
 ## Capacidades
 
-- Generacion de imagenes fotorrealistas con alta calidad estetica (heredada del modelo base).
-- Renderizado preciso de texto en chino e ingles, incluyendo texto complejo y pequeno.
-- Prompt Enhancer integrado que permite razonar sobre las instrucciones y mejorar las descripciones antes de generar la imagen.
-- Inferencia rapida gracias a las 8 NFE del modelo base.
-- Reduccion de requisitos de memoria respecto al modelo original, permitiendo su ejecucion en GPUs con 6 GB de VRAM.
+- Generacion de imagenes texto-a-imagen a partir de prompts descriptivos en ingles, con ejemplos en la model card de fotografia de producto, paisajes fantasticos, retratos y escenas conceptuales.
+- Soporte de prompts detallados con multiples atributos (iluminacion, composicion, textura, profundidad de campo), como muestran los widget de la model card.
+- Capacidad de renderizar texto legible dentro de la imagen en ciertos casos (el ejemplo del widget incluye una etiqueta con texto especifico).
+- Integracion con ComfyUI mediante un nodo personalizado especifico (ComfyUI-PotatoForge-INT6).
+- No se dispone de informacion sobre tool calling, soporte de agentes, capacidades multilingues, modos de razonamiento o capacidades de vision/audio.
 
 ## Casos de uso
 
-- Generacion de imagenes en hardware de gama baja: gracias a la cuantizacion INT6, el modelo puede ejecutarse en GPUs como la GTX 1660 SUPER de 6 GB, lo que permite a creadores con equipos modestos generar imagenes de alta calidad sin necesidad de hardware profesional.
-- Prototipado rapido de conceptos visuales: disenadores e ilustradores pueden generar bocetos y moodboards en segundos, iterando rapidamente sobre ideas sin depender de servicios en la nube.
-- Produccion de contenido para redes sociales: la capacidad de renderizar texto bilingue (chino e ingles) facilita la creacion de graficos, carteles y publicaciones con texto integrado.
-- Generacion de imagenes para documentacion tecnica: el modelo puede ilustrar manuales, tutoriales o articulos con imagenes fotorrealistas generadas a partir de descripciones textuales.
-- Integracion en flujos de trabajo de ComfyUI: al requerir un nodo personalizado, se integra en pipelines existentes de generacion y edicion de imagenes, permitiendo automatizar tareas como variaciones de diseno o generacion de fondos.
-- Evaluacion de cuantizaciones para despliegue en produccion: este modelo sirve como referencia para comparar el impacto de la cuantizacion INT6 en calidad y rendimiento frente a otras precisiones, util para equipos que planifican desplegar modelos de generacion de imagenes en entornos con recursos limitados.
+- Prototipado rapido de conceptos visuales en equipos con GPU de gama baja: la cuantizacion INT6 permite ejecutar el modelo en tarjetas con 6 GB de VRAM, como la GTX 1660 SUPER en la que fue probado, facilitando la generacion de imagenes en estaciones de trabajo sin GPU de alta gama.
+- Generacion de imagenes de producto para catalogos y prototipos de marketing: el modelo puede producir fotografias de producto con iluminacion y composicion controladas a partir de prompts descriptivos, util para borradores antes de una sesion fotografica real.
+- Creacion de arte conceptual para videojuegos o ilustracion: la capacidad de generar escenas fantasticas y composiciones cinematograficas lo hace adecuado para iterar rapidamente sobre ideas visuales, siempre que se disponga del nodo personalizado de ComfyUI.
+- Integracion en flujos de trabajo de ComfyUI existentes: los usuarios que ya disponen de pipelines con este formato cuantizado pueden seguir generando imagenes sin cambiar su configuracion, aunque el autor recomienda migrar a W6A8.
+- Generacion de retratos y escenas para medios editoriales o redes sociales: los ejemplos de la model card (retratos con iluminacion natural, escenas de fantasia) muestran resultados de calidad util para borradores editoriales.
+- Educacion e investigacion sobre cuantizacion de modelos de difusion: como ejemplo practico de cuantizacion INT6 con desempaquetado a INT8 en runtime, puede servir de referencia para estudiar tecnicas de compresion de modelos generativos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor solo indica que la calidad se situa "roughly in-between INT4 and INT8", sin aportar metricas cuantitativas.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Probado en una GTX 1660 SUPER con 6 GB de VRAM, lo que indica que es viable en GPUs de gama de entrada.
-- Tamano del repositorio: 5,1 GB, por lo que se requiere al menos ese espacio en disco y una VRAM suficiente para cargar los pesos desempacados (estimable en torno a 6 GB o menos).
-- Necesita ComfyUI con el nodo personalizado ComfyUI-PotatoForge-INT6.
-- No se especifican requisitos minimos de RAM ni de CPU, pero al tratarse de una cuantizacion, los requisitos son menores que los del modelo original.
-- Opciones de despliegue: ComfyUI es la unica via documentada. No se menciona soporte para vLLM, llama.cpp u otros motores.
+- VRAM estimada: disenado para caber en GPU de 6 GB; fue probado en una GTX 1660 SUPER de 6 GB. El repositorio ocupa 5,1 GB.
+- GPU recomendadas: no se dispone de recomendaciones oficiales mas alla de la GTX 1660 SUPER en la que fue probado; por el tamano del modelo cuantizado, deberia funcionar en GPUs consumer con 6 GB o mas, aunque no hay datos confirmados para otras tarjetas.
+- Cabe en GPU consumer: si, al menos en la GTX 1660 SUPER de 6 GB.
+- Opciones de despliegue: ComfyUI con el nodo personalizado ComfyUI-PotatoForge-INT6; el modelo no carga correctamente sin ese nodo. No se dispone de informacion sobre vLLM, llama.cpp, Ollama o TGI (no son aplicables a un modelo de difusion).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion comparativa publicada con otras cuantizaciones del mismo modelo (INT4, INT8) ni con otros modelos de generacion de imagenes de tamano similar. Se puede establecer una comparacion cualitativa con el modelo base:
-
-| Modelo | Parametros | Cuantizacion | Tamano | Requisitos VRAM | Licencia |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Z-Image-Turbo (original) | 6B | FP16/BF16 | Mayor | Alta | Apache 2.0 |
-| Z-Image-Turbo-INT6-ConvRot | 6B (cuantizado) | INT6 | 5,1 GB | ~6 GB | Apache 2.0 |
-
-La ventaja principal de la version cuantizada es la reduccion de memoria y almacenamiento, a costa de una posible ligera degradacion de calidad.
+| Z-Image-Turbo-INT6-Convrot (este) | No disponible | No disponible | Sin benchmarks publicados; calidad intermedia entre INT4 e INT8 segun el autor | Apache 2.0 | Hugging Face, requiere nodo ComfyUI personalizado |
+| Z-Image-Turbo (modelo base, Tongyi-MAI) | No disponible | No disponible | Sin datos en la informacion proporcionada | Apache 2.0 | Referenciado como base_model |
+| Version W6A8 de Z-Image-Turbo | No disponible | No disponible | Segun el autor, mejor que esta INT6 y con soporte nativo en ComfyUI | Apache 2.0 (asumida del base) | Generable con PotatoForge Quants |
 
 ## Limitaciones y advertencias
 
-- Cuantizacion experimental: el autor la califica como "experimental", por lo que no se garantiza estabilidad ni calidad consistente en todos los escenarios.
-- Dependencia de un nodo personalizado: el modelo no funciona sin ComfyUI-PotatoForge-INT6, lo que limita su portabilidad a otros entornos.
-- Posible degradacion de calidad: al ser una cuantizacion, puede haber perdida de fidelidad en detalles finos, texturas o renderizado de texto respecto al modelo original.
-- Sin benchmarks publicados: no hay metricas objetivas que respalden la afirmacion de calidad "intermedia entre INT4 e INT8".
-- Idiomas no especificados: aunque el modelo base soporta chino e ingles, esta version no documenta explicitamente los idiomas soportados.
-- Uso comercial: la licencia Apache 2.0 permite uso comercial, pero se recomienda verificar los terminos del modelo base y de los kernels de Comfy Kitchen.
+- Modelo marcado como obsoleto por el autor: se recomienda usar una version W6A8, que es tambien de 6 bits pero de mayor calidad y con soporte nativo en ComfyUI sin nodos personalizados.
+- Requiere un nodo personalizado de ComfyUI (ComfyUI-PotatoForge-INT6); sin el, el modelo no carga correctamente.
+- Cuantizacion experimental: la calidad de imagen puede degradarse respecto al modelo original y a la version INT8, aunque el autor afirma que se mantiene cercana.
+- Al ser una cuantizacion INT6, el modelo ocupa un punto intermedio en calidad y almacenamiento entre INT4 e INT8, con la perdida de precision que ello implica.
+- Riesgo de alucinacion: no se dispone de evaluacion; se recomienda validar las imagenes generadas, especialmente en prompts con requisitos de texto o detalles finos.
+- Sesgos conocidos: no disponible.
+- Limitaciones de idioma: no se dispone de informacion sobre idiomas soportados; los prompts de ejemplo de la model card estan en ingles.
+- Restricciones de licencia: Apache 2.0 permite uso comercial; no se identifican restricciones adicionales en la informacion disponible.
+- Para produccion: al tratarse de un formato experimental y obsoleto con dependencia de nodo propio, no se recomienda como opcion principal en nuevos flujos de trabajo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/PotatoForge/Z-Image-Turbo-INT6-Convrot
-- Modelo base: https://huggingface.co/Tongyi-MAI/Z-Image-Turbo
-- Repositorio de cuantizacion PotatoForge Quants: https://github.com/bakapotatolord/potatoforge-quantization
-- Nodo personalizado ComfyUI-PotatoForge-INT6: https://github.com/bakapotatolord/ComfyUI-PotatoForge-INT6
-- Pagina promocional de Z-Image Turbo: https://zimageturbo.io/en
-- Interfaz web alternativa: https://github.com/Aaryan-Kapoor/z-image-turbo
-- Pagina en Civitai: https://civitai.com/models/2168935/z-image-turbo
+- Hugging Face: https://huggingface.co/PotatoForge/Z-Image-Turbo-INT6-Convrot
+- Repositorio del modelo base: Tongyi-MAI/Z-Image-Turbo (referenciado en la model card; URL no disponible en la informacion proporcionada)
+- Herramienta de cuantizacion: https://github.com/bakapotatolord/potatoforge-quantization
+- Nodo ComfyUI personalizado: https://github.com/bakapotatolord/ComfyUI-PotatoForge-INT6

@@ -1,94 +1,105 @@
 # arraypress/stems-fission
 
 ## Resumen
-Stem Fission es una familia de modelos de separacion de fuentes musicales (source separation) desarrollada originalmente por Meta y redistribuida por arraypress como una conversion nativa para Apple silicon bajo la libreria MLX. El paquete incluye tres variantes: `stems-fission-small` y `stems-fission-large`, que separan una mezcla musical en las pistas de voz, bateria, bajo y resto, y `stems-fission-dereverb`, que extrae la voz y la reverberacion a partir de una pista vocal aislada. La arquitectura se basa en embeddings pre-aprendidos segun el paper de Dunn et al. (arXiv:2612.27694), y los pesos proceden de los checkpoints `v1-Small`, `v1-Large` y `dereverb-v1-Large` de facebook/stem-fission.
 
-La distribucion de arraypress no reentrena ni poda el modelo: rewritesa los pesos de float32 a float16, convierte de PyTorch `.pt` a safetensors y reordena los kernels de convolucion al formato channels-last de MLX. El resultado mantiene una fidelidad respecto al modelo original en float32 de entre 55 y 62 dB de diferencia respecto a cada stem, con un consumo de memoria pico de 2,6 GB (small), 5,7 GB (large) y 5,5 GB (dereverb).
+Stems Fission es un conjunto de modelos de separación de fuentes musicales (music source separation) desarrollado originalmente por Meta (facebook/stem-fission) y convertido por arraypress para Apple silicon en dos formatos: Core AI (`.aimodel`, macOS 27) y pesos MLX (`.safetensors`). El modelo toma una mezcla musical y la descompone en cuatro stems —vocales, batería, bajo y "other"—, y en su variante dereverb separa vocales aisladas de su reverberación. Se distribuye en dos tamaños (Small y Large) más la variante de dereverberación.
 
-Es relevante ahora porque ofrece una via de inferencia sin Python y acelerada por hardware para macOS, util en flujos de produccion musical, karaoke o postproduccion de audio donde se necesita separacion de stems en local. Ambas partes, modelo original y port, se liberan bajo licencia MIT.
+La relevancia de esta conversión radica en que permite ejecutar la separación de fuentes de forma nativa en macOS sobre Apple silicon, sin Python ni PyTorch, mediante el paquete Swift `swift-stem-fission`, y también a través de MLX. El repositorio ocupa 14,5 GB e incluye los pesos en float16 y float32 para Core AI y en float16 para MLX.
+
+El modelo original está publicado bajo licencia MIT, con los encoders de audio derivados de PupuM2D (también MIT), lo que facilita su integración en productos comerciales. La conversión no reentrena ni poda los modelos: solo transforma los checkpoints de Meta.
 
 ## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de separacion de fuentes basado en embeddings pre-aprendidos (arquitectura exacta no detallada en la info disponible) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE segun la informacion disponible) |
-| Longitud de contexto | no aplica (modelo de audio; procesa fragmentos de audio, p. ej. chunks de 8 s) |
-| Tipos de cuantizacion | float16 (pesos originales en float32 convertidos a float16) |
-| Idiomas soportados | no disponible (no es un modelo de texto) |
-| Licencia | MIT |
-| Formato de pesos | safetensors (reescritos desde `.pt` de PyTorch), orden channels-last de MLX |
+| Arquitectura | No disponible en detalle; el modelo opera sobre espectrogramas y máscaras (los encoders de audio derivan de PupuM2D). El model card indica que cada modelo "guarda todo lo que hay entre los espectrogramas de un fragmento y sus máscaras" |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | No disponible (procesa audio por fragmentos; se mencionan fragmentos de 8 segundos y clips de 14 segundos a 48 kHz en las pruebas) |
+| Tipos de cuantizacion | float16 (Core AI y MLX); float32 (Core AI, con pesos almacenados en 16 bits y cálculo en 32) |
+| Idiomas soportados | No disponible (tarea de audio, no de texto) |
+| Licencia | MIT (los encoders derivan de PupuM2D, también MIT) |
+| Formato de pesos | `.safetensors` (MLX) y `.aimodel` (Core AI, macOS 27); los originales de Meta eran `.pt` de PyTorch |
 
-Variantes incluidas en el repositorio (tamano total del repo: 4,8 GB):
+Variantes y tamaños:
 
-| Carpeta | Nombre en Meta | Salida | Tamano |
+| Carpeta | Nombre en Meta | Produce | Tamano |
 |---|---|---|---|
-| `stems-fission-small` | `v1-Small` | vocals, drums, bass, other | 887 MB |
-| `stems-fission-large` | `v1-Large` | vocals, drums, bass, other | 2,1 GB |
-| `stems-fission-dereverb` | `dereverb-v1-Large` | voz y reverberacion | 1,8 GB |
+| `stems-fission-small-float16` / `-float32` | `v1-Small` | vocales, batería, bajo, other | 892 MB cada una |
+| `stems-fission-large-float16` / `-float32` | `v1-Large` | vocales, batería, bajo, other | 2,2 GB cada una |
+| `stems-fission-dereverb-float16` / `-float32` | `dereverb-v1-Large` | vocales y reverb, a partir de una vocal aislada | 1,9 GB cada una |
+| `stems-fission-small` (MLX) | `v1-Small` | vocales, batería, bajo, other | 887 MB |
+| `stems-fission-large` (MLX) | `v1-Large` | vocales, batería, bajo, other | 2,1 GB |
+| `stems-fission-dereverb` (MLX) | `dereverb-v1-Large` | vocales y reverb, a partir de una vocal aislada | 1,8 GB |
 
 ## Arquitectura y entrenamiento
-Stem Fission se presenta en el paper "Stem Fission: Source Separation Using Pre-learned Embeddings" (Dunn, Polisi, Qian, Cheng y Yang, 2026) como un sistema de separacion de fuentes que aprovecha embeddings pre-aprendidos. Los encoders de audio derivan del proyecto PupuM2D (MIT), segun indica la model card. La arquitectura concreta (tipo de transformer, capas, atencion, etc.) no se detalla en la informacion disponible.
 
-El modelo no fue entrenado por arraypress: la redistribucion consiste unicamente en la conversion de pesos y kernels para MLX, preservando los nombres de tensor originales de Meta. Cada archivo lleva en sus metadatos el checkpoint de origen y su sha256. La model card no informa de numero de tokens, composicion del dataset, ni de procesos de RLHF/DPO; son modelos de audio, no de lenguaje, por lo que esas metodologias no aplican necesariamente.
+El model card no describe en detalle la arquitectura interna del modelo. Indica que la conversión a Core AI generada por `Tools/export_coreai.py` de `swift-stem-fission` contiene "todo lo que hay entre los espectrogramas de un fragmento y sus máscaras", mientras que las transformadas de Fourier, el espectrograma mel, las pasadas y las uniones se implementan en el paquete Swift. Esto sugiere un modelo basado en máscaras sobre representaciones espectrales, alimentado por encoders de audio derivados de PupuM2D (MIT). El paper citado, "Stem Fission: Source Separation Using Pre-learned Embeddings" (arXiv:2612.27694), describe el enfoque de separación mediante embeddings preaprendidos, pero no se dispone de los detalles de entrenamiento (número de tokens, composición del dataset, RLHF/DPO) en la información proporcionada.
+
+La conversión de arraypress no reentrena ni poda: transforma los checkpoints de Meta de PyTorch `.pt` a `.safetensors` (MLX) reduciendo float32 a float16 y ordenando los kernels de convolución en el formato channels-last de MLX, o bien los exporta a `.aimodel` para Core AI. Cada archivo de MLX conserva los nombres de tensor originales de Meta y metadatos con el checkpoint de origen y su sha256.
 
 ## Capacidades
-- Separacion de mezclas musicales en cuatro stems: voz, bateria, bajo y "other".
-- Extraccion de voz y reverberacion (`dereverberation`) a partir de una pista vocal aislada.
-- Procesamiento de audio a audio (`audio-to-audio`) en fragmentos y clips completos (validado en chunks de 8 s y clips de 14 s a 48 kHz).
-- Inferencia nativa en Apple silicon mediante MLX, con port en Swift (`swift-stem-fission`) sin dependencia de Python.
-- Fidelidad reproducible respecto al modelo PyTorch original en float32 (55-62 dB de diferencia segun variante y stem).
-- No se documentan otras capacidades (texto, vision, tool calling, agentes) por tratarse de un modelo especifico de audio.
+
+- Separación de una mezcla musical en cuatro stems: vocales, batería, bajo y "other".
+- Dereverberación: la variante `dereverb` separa vocales aisladas de su reverberación, produciendo vocals y reverb.
+- Procesamiento por fragmentos (se mencionan fragmentos de 8 segundos y clips de 14 segundos a 48 kHz en las pruebas de fidelidad).
+- Ejecución nativa en Apple silicon mediante Core AI (macOS 27) o mediante MLX, sin Python.
+- Integración desde Swift a través del paquete `swift-stem-fission` (MIT), con productos `StemFission` (Core AI) y `StemFissionMLX` (MLX).
+- No se documentan capacidades de generación de texto, tool calling, razonamiento multi-paso, visión ni audio generativo.
 
 ## Casos de uso
-- **Karaoke y separacion de voz**: `stems-fission-large` aisla la voz del acompanamiento en una mezcla completa, util para generar pistas instrumentales en aplicaciones de karaoke o streaming musical en macOS.
-- **Produccion y remezcla musical**: separar una cancion en voces, bateria, bajo y "other" permite a productores remezclar o reutilizar pistas individuales sin acceso a los archivos multipista originales.
-- **Postproduccion de audio y recuperacion de dialogos**: `stems-fission-dereverb` separa la voz limpia de la reverberacion en grabaciones con sala acustica, aplicable a limpieza de podcast o recuperacion de entrevistas.
-- **Aplicaciones de escritorio en macOS**: gracias al port nativo en Swift y MLX, permite integrar separacion de stems en apps de escritorio sin incluir un entorno Python, usando inferencia acelerada en chips M-series.
-- **Pipelines offline y privacidad de audio**: al ejecutarse en local (el ejemplo del README usa `hf download` y luego inferencia en el dispositivo), permite procesar audio sin enviar material sensible a la nube.
-- **Investigacion en separacion de fuentes**: el repositorio sirve como implementacion de referencia en MLX del paper de Meta, util para comparar resultados con la version PyTorch y para validar conversiones de pesos.
-- **Procesamiento por lotes de bibliotecas musicales**: con la variante `small` (887 MB y 2,6 GB de memoria pico) se pueden procesar muchas canciones en un Mac con recursos moderados.
+
+- Edición musical y karaoke: separar vocales y pista instrumental de una canción para producir versiones karaoke o pistas de acompañamiento, usando la variante small o large según la calidad requerida.
+- Remezcla y producción en estudios: extraer stems individuales (batería, bajo, vocales, other) para remezclar o reequilibrar una mezcla, ejecutando el modelo localmente en un Mac con Core AI o MLX sin subir el audio a la nube.
+- Limpieza de grabaciones vocales: aplicar la variante dereverb para eliminar la reverberación de una vocal aislada antes de masterizar o de aplicarle efectos.
+- Herramientas de audio para macOS: integrar la separación en una app nativa (Swift) mediante `swift-stem-fission`, aprovechando la exportación `.aimodel` de Core AI para inferencia en Apple silicon.
+- Procesamiento por lotes en pipelines de audio: ejecutar las variantes MLX desde un entorno local con Apple silicon para separar grandes catálogos de canciones sin dependencia de PyTorch.
+- Investigación en MIR (Music Information Retrieval): usar los stems separados como entrada para tareas de transcripción, análisis tonal o detección de estructura musical.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks (tipo MMLU, HumanEval o GSM8K) en la informacion disponible, al no tratarse de un modelo de lenguaje. La model card sí reporta medidas de fidelidad numerica frente al modelo original de Meta en float32:
 
-| Modelo | Un chunk de 8 s | Clip de 14 s a 48 kHz |
-|---|---|---|
-| small | 56,8 a 60,6 dB, por stem | 59,8 dB (vocals) |
-| large (vocals) | 60,2 dB; 61,8 dB tras tres pasadas | no disponible |
-| dereverb | 55,5 dB | 58,9 dB |
+No se han publicado resultados de benchmarks de calidad de separación (SDR, SIR, SAR) en la información disponible. El model card sí publica mediciones de fidelidad de la conversión frente al modelo PyTorch de Meta en float32, en decibelios por debajo del stem (mayor es mejor):
 
-Memoria pico reportada: small 2,6 GB, large 5,7 GB, dereverb 5,5 GB.
+| Prueba | Core AI, float16 | Core AI, float32 | MLX |
+|---|---|---|---|
+| small, fragmento de 8 s: drums, bass, other, vocals | 65,5 / 61,2 / 63,1 / 65,2 dB | 70,7 / 65,6 / 67,2 / 68,9 dB | 63,3 / 56,0 / 58,9 / 60,1 dB |
+| large, un fragmento, vocals, una pasada | 59,8 dB | 68,3 dB | 58,8 dB |
+| large, el mismo tras tres pasadas | 62,2 dB | 67,8 dB | 61,1 dB |
+| dereverb, un fragmento | 75,5 dB | 79,4 dB | 72,1 dB |
+| small, vocals, clip de 14 s a 48 kHz | 67,7 dB | 70,9 dB | 63,3 dB |
+| dereverb, el mismo clip | 74,3 dB | 79,4 dB | 72,7 dB |
+
+Según el autor, en ocho canciones de prueba las variantes float16 y float32 obtuvieron la misma puntuación, por lo que recomienda empezar por float16. Las pruebas de fidelidad se ejecutaron con `swift-stem-fission` en un M3 Max.
 
 ## Requisitos de hardware
-- Hardware objetivo: Apple silicon (chips M-series con MLX); los datos de la model card se obtuvieron en un M3 Max.
-- Memoria pico en inferencia: 2,6 GB (small), 5,7 GB (large), 5,5 GB (dereverb).
-- No aplica a GPU NVIDIA/AMD en el formato publicado; el paquete MLX esta pensado para macOS.
-- Opciones de despliegue: libreria MLX (Python) o el port nativo Swift `swift-stem-fission` sin Python; descarga de pesos via `hf download` (Hugging Face CLI).
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+
+- Memoria pico en Core AI (16 bits / 32 bits): small 3,3 / 5,9 GB; large 7,0 / 13,2 GB; dereverb 5,0 / 9,0 GB.
+- Memoria pico con pesos MLX: small 3,8 GB; large 7,4 GB; dereverb 6,8 GB.
+- Tamaño en disco de cada carpeta: entre 887 MB (small MLX) y 2,2 GB (large Core AI float16/float32); el repositorio completo ocupa 14,5 GB.
+- Hardware objetivo: Apple silicon (Core AI requiere macOS 27; MLX funciona en Apple silicon). Las referencias de rendimiento del model card se midieron en un M3 Max.
+- Despliegue: Core AI vía `StemFission` en Swift; MLX vía `StemFissionMLX`; descarga con `hf download` (ver enlaces). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a esta tarea de audio.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
-No se dispone de datos de modelos comparables en la informacion proporcionada; se indica "no disponible".
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| arraypress/stems-fission (MLX) | no disponible | no aplica (audio) | MIT | Hugging Face, MLX/Swift |
-| facebook/stem-fission (PyTorch original) | no disponible | no aplica (audio) | MIT | Hugging Face, PyTorch |
-| Otros separadores de fuentes (Demucs, etc.) | no disponible | no aplica | no disponible | no disponible |
+No se dispone en la información proporcionada de comparativas con otros modelos de separación de fuentes musicales ni con variantes alternativas de ejecución en Apple silicon. El único punto de comparación documentado es frente al propio `facebook/stem-fission` original en PyTorch, respecto al cual la conversión presenta las diferencias de fidelidad mostradas en la tabla de benchmarks.
 
 ## Limitaciones y advertencias
-- Modelo especifico de audio: no genera texto ni soporta tareas de lenguaje, tool calling o agentes.
-- La model card solo valida fidelidad en chunks de 8 s y clips de 14 s a 48 kHz; el comportamiento en audio mas largo o con otras frecuencias de muestreo no esta documentado.
-- La version de arraypress es una conversion de pesos, no un reentrenamiento: cualquier limitacion del modelo de Meta se hereda.
-- El paquete MLX esta orientado a Apple silicon; en otras plataformas no es ejecutable directamente.
-- No se documentan sesgos, idiomas soportados ni composicion del dataset de entrenamiento, por lo que no se pueden evaluar riesgos de sesgo especificos.
-- Licencia MIT en el paquete y en el modelo de Meta, con encoders derivados de PupuM2D (MIT): uso comercial permitido, pero se recomienda revisar los archivos `LICENSE` y `LICENSE_PupuM2D`.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion comunitaria todavia.
+
+- Los detalles de arquitectura, número de parámetros y datos de entrenamiento no están disponibles en la información proporcionada.
+- La calidad de separación (SDR/SIR/SAR) sobre material real no está documentada; las cifras publicadas miden fidelidad frente al modelo original, no calidad absoluta.
+- La variante dereverb asume una vocal aislada como entrada; no está pensada para mezclas completas.
+- El procesamiento es por fragmentos (se citan fragmentos de 8 segundos y clips de 14 segundos a 48 kHz), lo que puede introducir efectos de borde si no se gestionan las uniones; las uniones se implementan en el paquete Swift.
+- Core AI requiere macOS 27 y Apple silicon; MLX también está limitado a Apple silicon.
+- Los tamaños large y dereverb (hasta 7,4 GB de pico con MLX y 13,2 GB con Core AI float32) pueden no caber cómodamente en equipos con poca memoria unificada.
+- No se documentan sesgos específicos ni riesgos de alucinación con evidencia, pero al ser una conversión cuantizada a float16 la precisión puede variar según el material.
+- La licencia MIT de Meta y de PupuM2D permite uso comercial; no obstante, el model card no detalla restricciones adicionales sobre los datos de entrenamiento.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/arraypress/stems-fission
+
+- Repositorio en Hugging Face: https://huggingface.co/arraypress/stems-fission
 - Modelo original de Meta: https://huggingface.co/facebook/stem-fission
-- Paper (arXiv): https://arxiv.org/abs/2612.27694
-- Codigo de Meta: https://github.com/facebookresearch/stem-fission
-- Port Swift (arraypress): https://github.com/arraypress/swift-stem-fission
-- PupuM2D (encoders de audio): https://github.com/sizigi/PupuM2D
+- Paper (arXiv:2612.27694): https://arxiv.org/abs/2612.27694
+- Código de Meta: https://github.com/facebookresearch/stem-fission
+- Paquete Swift de arraypress: https://github.com/arraypress/swift-stem-fission
+- Proyecto PupuM2D (encoders de audio): https://github.com/sizigi/PupuM2D

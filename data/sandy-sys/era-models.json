@@ -5,7 +5,7 @@
   "author": "Sandy-sys",
   "url": "https://huggingface.co/Sandy-sys/era-models",
   "created_at": "2026-12-25T00:36:09.000Z",
-  "updated_at": "2026-12-25T10:44:54.000Z",
+  "updated_at": "2026-12-31T09:13:17.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "token-classification",
@@ -31,7 +31,7 @@
     "feature-extraction"
   ],
   "likes": 0,
-  "downloads_30d": 216,
+  "downloads_30d": 217,
   "trending_score": 0,
   "parameters": 140493696,
   "parameters_human": "140.5M",

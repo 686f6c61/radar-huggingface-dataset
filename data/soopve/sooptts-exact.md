@@ -2,83 +2,101 @@
 
 ## Resumen
 
-SoopTTS-Exact es un repositorio de Hugging Face publicado por el usuario SoopVE el 29 de diciembre de 2026 bajo licencia Apache 2.0. Por el identificador del repositorio, que incluye el sufijo TTS, apunta a un sistema de síntesis de voz (text-to-speech), aunque la model card no contiene ninguna descripción tecnica que lo confirme.
+SoopTTS-Exact es una optimización de inferencia de FireRedTTS3-Base, el modelo de síntesis de voz de FireRedTeam, publicada por Vasyl Sup (SoopVE). No se trata de un reentrenamiento: el autor parte de los pesos originales de FireRedTTS3-Base y los reempaqueta para reducir el tamaño del bundle (6,79 GiB frente a los 11,46 GiB originales, un 40,74 % menos) y acelerar la síntesis en una NVIDIA GeForce RTX 3090 bajo Linux x86-64.
 
-La informacion disponible es minima: el repositorio no tiene descargas ni likes, no declara pipeline, no declara idiomas y su model card se limita a la linea de licencia. No hay datos sobre arquitectura, numero de parametros, datos de entrenamiento ni formatos de pesos, por lo que cualquier evaluacion de capacidad o rendimiento requiere inspeccionar directamente los ficheros del repositorio.
-
-Su relevancia practica hoy se limita al ambito de la experimentacion: un repositorio sin documentacion ni metricas publicas no es un candidato razonable para producir, pero la licencia Apache 2.0 permite libremente auditar, reempaquetar y probar los pesos si finalmente los contenidos resultan utiles.
+El proyecto incluye un cargador propio, kernels CUDA/Triton y dos voces en ucraniano (Tetiana y Mykyta, derivadas de perfiles de Yehor/opentts-uk). El objetivo declarado es síntesis de voz en ucraniano con coincidencia bit a bit respecto a la referencia en FP32 y PCM16 WAV, verificada sobre 64 enunciados de prueba. La relevancia actual reside en que demuestra que es posible reducir a la mitad el tamaño de los artefactos de un TTS de pesos abiertos y multiplicar por 5-7 la velocidad de síntesis sin degradar la salida numérica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible |
+| Arquitectura | FireRedTTS3-Base (modelo TTS con decoder RedAE y encoder CAM++; arquitectura interna detallada no disponible en la información proporcionada) |
+| Parametros totales | no disponible (bundle de 6,79 GiB, sin desglose de parámetros) |
+| Parametros activos | no aplica (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (síntesis por enunciado; el modo Batch planifica hasta 6 enunciados independientes) |
+| Tipos de cuantizacion | no disponible (se mantiene precisión FP32/PCM16 de la referencia; packing de pesos sin cuantización declarada) |
+| Idiomas soportados | ucraniano (uk) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (15 ficheros: `compact_core--`, `synth--`, `voices--` más `config.json`) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura en el repositorio. No se especifica si se trata de un modelo difusion o autorregresivo, ni si incorpora un codificador de voz, un vocoder o un codec neuronal, ni el tipo de backbone empleado. La model card unicamente contiene el bloque de metadatos con la licencia, sin README descriptivo.
+SoopTTS-Exact no entrena un modelo nuevo: es una reconstrucción de los pesos de FireRedTTS3-Base en la revisión `dcf1bdcd1b8b25b382fa84c3e34eb82e3054a610`. La optimización consiste en omitir parámetros no utilizados en inferencia, mover la tabla de embeddings de texto a memoria de host, empaquetar determinados pesos y separar las dos mitades de RedAE (core de síntesis y decoder) para poder cargarlas de forma independiente. Además, la adición de voces nuevas se ejecuta en un proceso efímero que transfiere las capas transformer a CUDA según demanda y libera las asignaciones al salir.
 
-Tampoco hay datos sobre el corpus de entrenamiento, el numero de tokens o horas de audio, la composicion del dataset, la procedencia de las voces ni si hubo etapas de ajuste fino o evaluacion subjetiva (MOS). No es posible verificar la innovacion tecnica del componente Exact que da nombre al sufijo.
+La validación reportada indica coincidencia bit a bit con la implementación de referencia PyTorch SDPA en FP32 y PCM16 WAV sobre 64 enunciados. En una RTX 3090, 38,24 segundos de voz ucraniana tardaron 29,167 s con la referencia, 5,194 s en modo Live y 3,770 s en modo Batch tras el warm-up (sin contar carga de modelo, compilación, warm-up ni exportación WAV). Los kernels propios están implementados en CUDA y Triton.
 
 ## Capacidades
 
-- Sintesis de voz a partir de texto: inferida solo por el nombre del repositorio, no documentada.
-- Clonacion de voz o control de estilo: no disponible.
-- Emocion, prosodia y ritmo configurables: no disponible.
-- Multilingue: no disponible.
-- Tool calling o function calling: no disponible.
-- Capacidades de agente o razonamiento: no disponible.
-- Salida de audio en formato concreto (WAV, FLAC, OGG): no disponible.
+- Síntesis de voz (text-to-speech) en ucraniano con dos voces incluidas: Tetiana y Mykyta.
+- Modo Live: devuelve un enunciado completo cada vez.
+- Modo Batch: planifica hasta seis enunciados independientes en paralelo con el mismo modelo.
+- Verificación de integridad en el arranque: comprueba versión y SHA-256 de `config.json` y los 15 ficheros de pesos frente a un manifiesto fijado, y compara seis formas de onda de referencia por modo antes del uso normal.
+- Ejecución offline una vez instalado (la primera instalación requiere internet para dependencias y código fuente de FireRedTTS3).
+- Añadido de voces nuevas mediante proceso efímero con transferencia de capas a CUDA.
+- No se documentan capacidades de tool calling, agentes, razonamiento multietapa, visión ni audio de entrada.
 
 ## Casos de uso
 
-- Auditoria tecnica del repositorio: descargar los ficheros y revisar config.json, tokenizer y pesos para determinar la arquitectura real antes de cualquier integracion.
-- Experimentacion en laboratorio: usar el modelo como linea base de comparacion en pruebas de TTS si se confirma que su tarea es la sintesis de voz.
-- Reempaquetado y formato: si los pesos son exportables a GGUF u ONNX, servir el modelo localmente para pruebas de latencia.
-- Prototipo de lectura de textos largos: lectura en voz alta de articulos o documentacion en un entorno interno, sujeto a la calidad que se mida en pruebas propias.
-- Investigacion academica: en caso de documentarse el metodo, citar el repositorio como referencia de una variante denominada Exact.
-- Evaluacion de licencia y cumplimiento: la licencia Apache 2.0 permite uso comercial siempre que se conserve el aviso de copyright y la clausula de patentes, lo que facilita su compensacion frente a modelos con licencias restrictivas.
-- No se recomienda su uso en atencion al cliente, accesibilidad o doblaje en produccion sin antes validar calidad, idioma y estabilidad de la voz.
+- Locución de artículos y boletines en ucraniano: el modo Batch permite sintetizar un fichero de texto dividido en hasta seis enunciados en paralelo, reduciendo el tiempo total de generación de audio para podcast o lectura de noticias.
+- Audiolibros y contenido largo en ucraniano: la coincidencia bit a bit con la referencia permite integrar el modelo en un pipeline existente basado en FireRedTTS3 sin cambiar la salida esperada por la cadena de postproducción.
+- Atención al cliente en ucraniano: el modo Live devuelve enunciados completos uno a uno, adecuado para respuestas habladas en un bot telefónico o de mensajería con latencia baja en GPU dedicada.
+- Accesibilidad y lectura de pantalla: síntesis offline en local para usuarios que necesitan leer documentos en ucraniano sin enviar texto a servicios en la nube.
+- Doblaje y locución de vídeo: dos perfiles de voz reutilizables (Tetiana, Mykyta) con perfiles acústicos decodificables, útiles para prototipos de doblaje en producción audiovisual.
+- Investigación en clonación de voz zero-shot: el proyecto conserva la funcionalidad de clonación de FireRedTTS3-Base, orientada exclusivamente a investigación académica según el disclaimer del autor original.
+- Desarrollo de aplicaciones embebidas o de escritorio en Linux x86-64 con GPU NVIDIA: el bundle reducido (6,79 GiB) y la posibilidad de cargar por separado las mitades de RedAE facilitan despliegues con presupuesto de VRAM ajustado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No hay metricas de calidad subjetiva (MOS), inteligibilidad (WER/PER), latencia en tiempo real (RTF) ni comparaciones con sistemas de sintesis de voz de referencia.
+No se han publicado resultados de benchmarks en la información disponible.
+
+Sí se reportan mediciones de latencia de inferencia en una RTX 3090 con 38,24 segundos de voz ucraniana:
+
+| Modo | Tiempo (s) | Notas |
+|---|---:|---|
+| Referencia PyTorch SDPA | 29,167 | Referencia FP32 |
+| SoopTTS Live | 5,194 | Tras warm-up |
+| SoopTTS Batch | 3,770 | Tras warm-up, hasta 6 enunciados paralelos |
+
+Estas cifras excluyen carga de modelo, compilación, warm-up y exportación WAV, y solo están validadas en el entorno medido (RTX 3090, Linux x86-64).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el tamano del modelo.
-- GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo (RTX 4090, RTX 3090, etc.): no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI, ONNX Runtime): no disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible de forma explícita; el bundle completo ocupa 6,79 GiB (5,67 GiB de síntesis más 1,12 GiB de voces) y las voces nuevas se cargan en un proceso efímero que libera memoria al salir, por lo que el pico de VRAM durante la síntesis es inferior a los 6,79 GiB.
+- GPU medida y recomendada: NVIDIA GeForce RTX 3090. Otras GPU no han sido validadas según el autor.
+- Cabe en GPU de consumo: la única configuración validada es la RTX 3090; no se documenta compatibilidad con otras tarjetas de consumo, ni con GPU de datacenter como A100 o H100.
+- Opciones de despliegue: cargador y lanzador propios del repositorio GitHub (`run.sh`), con kernels CUDA y Triton; no se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 5,194 s en modo Live y 3,770 s en modo Batch para 38,24 s de audio (RTX 3090, tras warm-up).
 
 ## Comparativa con modelos similares
 
-No hay informacion suficiente para identificar alternativas comparables: se desconoce la tarea exacta, el tamano y las caracteristicas del modelo.
-
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SoopTTS-Exact | no disponible | no disponible | no disponible | apache-2.0 | repositorio Hugging Face sin descargas ni documentacion |
-| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
+| SoopTTS-Exact | no disponible (bundle 6,79 GiB) | no disponible | 3,770 s / 5,194 s para 38,24 s de audio en RTX 3090 | Apache-2.0 | Hugging Face + GitHub |
+| FireRedTTS3-Base | no disponible (assets 11,46 GiB) | no disponible | 29,167 s para 38,24 s de audio en RTX 3090 (referencia) | Apache-2.0 | Hugging Face |
+| Otras alternativas TTS en ucraniano | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+La única comparativa disponible es frente al modelo base del que deriva: mismo resultado numérico (bit a bit) con un 40,74 % menos de tamaño de bundle y una reducción de latencia de 29,167 s a 3,770 s en modo Batch en el entorno medido.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: no hay descripcion de arquitectura, entrenamiento ni uso previsto.
-- Riesgo de artefactos en audio, alucinacion acustica o voces inestables: no evaluable sin pruebas.
-- Sesgos de voz (genero, acento, timbre) desconocidos; no hay informacion sobre la diversidad del dataset.
-- Sin datos de idioma: no se puede confirmar el soporte de castellano ni de otros idiomas.
-- Repositorio recien creado, con 0 descargas y 0 likes: no hay evidencia de uso, mantenimiento ni revisiones.
-- Riesgo de que el nombre sugiera una capacidad (TTS) que los pesos no implementen; hay que inspeccionar los ficheros antes de integrarlo en un pipeline.
-- Licencia Apache 2.0: permite uso comercial y modificacion, pero obliga a conservar avisos de copyright y a incluir la clausula de concesion de patentes; ademas, no hay declaracion explicita de procedencia de los datos de entrenamiento.
+- Solo se ha validado en NVIDIA GeForce RTX 3090 con Linux x86-64; otros hardware, software o entradas no están validados según el autor.
+- El idioma soportado es únicamente ucraniano; no hay datos de cobertura multilingüe.
+- La clonación de voz zero-shot está restringida a investigación académica según el disclaimer de FireRedTeam; deben usarse solo voces autorizadas y divulgar que la voz es sintética.
+- Las limitaciones de sesgo, riesgo de alucinación y calidad subjetiva del habla no están documentadas en la información proporcionada.
+- La primera instalación requiere acceso a internet para dependencias y código fuente de FireRedTTS3; solo la síntesis posterior funciona offline.
+- Las mediciones de latencia excluyen carga de modelo, compilación, warm-up y exportación WAV, por lo que no representan el tiempo extremo a extremo de un servicio en producción.
+- El proyecto es una optimización independiente de terceros (Vasyl Sup), no una publicación oficial de FireRedTeam; conviene revisar `LICENSE`, `NOTICE` y `THIRD_PARTY.md` antes de uso comercial.
+- Las voces de ejemplo provienen de Yehor/opentts-uk (Tetiana y Mykyta) y conservan características acústicas decodificables; las grabaciones WAV originales están excluidas.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/SoopVE/SoopTTS-Exact
-- Perfil del autor: https://huggingface.co/SoopVE
+- Hugging Face: https://huggingface.co/SoopVE/SoopTTS-Exact
+- Repositorio GitHub: https://github.com/soopve/SoopTTS
+- Instrucciones en ucraniano: https://github.com/soopve/SoopTTS/blob/main/README.uk.md
+- Mediciones: https://github.com/soopve/SoopTTS/tree/main/benchmarks
+- Release v1.0.0 (ZIP): https://github.com/soopve/SoopTTS/releases/download/v1.0.0/SoopTTS-Exact-v1.0.0.zip
+- Verificación de coincidencia exacta: https://github.com/soopve/SoopTTS#what-exact-means
+- Modelo base FireRedTTS3-Base (pesos): https://huggingface.co/FireRedTeam/FireRedTTS3/tree/dcf1bdcd1b8b25b382fa84c3e34eb82e3054a610
+- Repositorio FireRedTTS3: https://github.com/FireRedTeam/FireRedTTS3
+- Disclaimer de uso de FireRedTeam: https://github.com/FireRedTeam/FireRedTTS3#usage-disclaimer
+- Dataset de voces Yehor/opentts-uk: https://huggingface.co/datasets/Yehor/opentts-uk

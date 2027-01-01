@@ -2,102 +2,107 @@
 
 ## Resumen
 
-sd-forge-neo-BetterOnlineQuant es una extensión de cuantización en tiempo real para SD WebUI Forge - Neo, desarrollada por el usuario NekoPatsu. No es un modelo generativo en sí, sino un conjunto de modos de cuantización al vuelo (on-the-fly) que comprimen checkpoints de difusión (Stable Diffusion, Flux, Anima, Moss Image, Krea 2) durante la carga en GPU, sin modificar el núcleo de Forge.
+sd-forge-neo-BetterOnlineQuant es una extensión para SD WebUI Forge - Neo, desarrollada por el usuario NekoPatsu, que implementa cuantización en tiempo real ("on-the-fly") de checkpoints de modelos de difusión (DiT y UNet) directamente durante la carga en GPU, sin editar el núcleo de Forge. Cubre formatos BF16, FP16, FP32, FP8, checkpoints mixtos `.comfy_quant`, GGUF y BnB, aplicando una regla de "techo" que solo cuantiza las capas cuyo ancho de bits de origen supera el objetivo seleccionado.
 
-La extensión cubre todas las generaciones de GPU NVIDIA desde la GTX 16 hasta la RTX 50 Blackwell, ofreciendo formatos como DF11 sin pérdida (11 bits, PSNR infinito), MXFP8 con bloques de 32, FP8 escalado por tensor, INT8 con ConvRot-256, W6A8/W5A8/W4A8, NVFP4, W4A16/W8A16 con Triton y bitsandbytes NF4/FP4.
+La pieza más destacada es `df11-triton`, una cuantización sin pérdida en 11 bits con reconstrucción bit-exacta de BF16 (PSNR infinito), implementada íntegramente en Triton, sin dependencia de `cupy` ni NVCC, que reduce el uso de VRAM en torno a un 31,4 % respecto a BF16 y acelera la GEMM un 11,9 % sobre BF16 en bruto. Incluye además una casilla de protección de capas clave (suelo mínimo de 8 bits) y modos de LoRA seguros en precisión, con soporte declarado desde GTX 16-series hasta RTX 50 Blackwell, y vía bitsandbytes incluso para GTX 900/10-series y AMD ROCm.
 
-Su relevancia radica en la regla de techo ("solo cuantizar hacia abajo"): inspecciona el ancho de bits de origen de cada capa y solo comprime las capas estrictamente por encima del objetivo seleccionado, dejando intactas las capas ya cuantizadas, los text encoders y los VAE. Incluye además una casilla de protección de capas clave (floor ≥ W8A8/W8A16) y modos de LoRA seguros en precisión.
+Es relevante ahora porque permite ejecutar checkpoints modernos de Stable Diffusion, Flux, Anima, MOSS-Image y Krea-2 en GPUs de consumo con VRAM limitada, manteniendo fidelidad numérica y compatibilidad con LoRA y GGUF en un único flujo de trabajo.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Extensión de cuantización para SD WebUI Forge - Neo (no es un modelo base) |
-| Parametros totales | No aplica; comprime checkpoints de terceros (p. ej. 12B citado como ejemplo de tiempo de carga) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | df11-triton (11-bit BF16 sin pérdida), mxfp8 (bloque-32), fp8-scaled (por tensor E4M3), float8-e4m3fn, float8-e5m2, int8-convrot (ConvRot-256), w6a8/w5a8/w4a8/w3a8-convrot, w4a4, nvfp4, w4a16-triton, w8a16-triton, int4-convrot, bnb-nf4, bnb-fp4 |
-| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
+| Arquitectura | Extensión de cuantización para SD WebUI Forge - Neo (aplica sobre DiT y UNet de modelos de difusión: Stable Diffusion, Flux, Anima, MOSS-Image, Krea-2); no es un modelo con pesos propios |
+| Parametros totales | no disponible (depende del checkpoint de difusión sobre el que se aplique) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (no aplica) |
+| Tipos de cuantizacion | df11-triton (DF11, 11-bit lossless), mxfp8 (block-32 microscaling FP8), fp8-scaled (FP8 E4M3 per-tensor), float8-e4m3fn, float8-e5m2, int8-convrot (W8A8), w6a8-convrot, w5a8-convrot, w4a8-convrot, w4a16-triton, w8a16-triton, int4-convrot (auto-ruteado a nvfp4), nvfp4, bnb-nf4, bnb-fp4 |
+| Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
-| Formato de pesos | No aplica (herramienta); consume checkpoints BF16/FP16/FP8, `.comfy_quant`, GGUF y pesos cuantizados por BnB |
+| Formato de pesos | no aplica como modelo; consume checkpoints BF16, FP16, FP32, FP8, `.comfy_quant` mixtos, GGUF y BnB |
 
 ## Arquitectura y entrenamiento
 
-La extensión realiza cuantización en tiempo real capa por capa durante la carga del checkpoint en GPU, aplicando la regla de techo: solo cuantiza capas cuyo ancho de bits supera el objetivo (`source_bits > target_bits`), en orden descendente de ancho de bits, aislar text encoders y VAE. Los formatos disponibles abarcan desde MXFP8 con escalado por bloques de 32 y FP8 E4M3 escalado por tensor (vía comfy-kitchen), hasta INT8/WxA8 con ConvRot-256, NVFP4 en Blackwell, y kernels Triton para W8A16/W4A16 sin TensorCores.
+No es un modelo entrenado sino una extensión de software: intercepta la carga de cada capa del DiT/UNet en GPU y aplica cuantización en streaming, en orden descendente de ancho de bits, bajo la regla de techo (`source_bits > target_bits`). Las capas que ya están en un ancho igual o inferior al objetivo se dejan intactas, y los Text Encoders y VAE quedan estrictamente aislados y nunca se tocan. En checkpoints mixtos, `df11-triton` comprime únicamente las capas BF16 (más de 11 bits) mientras preserva sin pérdida las capas FP16 y deja intactas las FP8/INT8/W6/W4/NVFP4/GGUF.
 
-Destaca el modo `df11-triton`: compresión BF16 a 11 bits con cero cupy y cero NVCC, logrando reconstrucción bit-exacta (PSNR = ∞) a ≈10,98 bits por parámetro (-31,4 % de VRAM). Según el autor, comprime a ≈7,4 GB/s en RTX 4070 (≈3,2 s para un modelo de 12B) y descomprime con LUT en L1 a 147 GB/s (+11,9 % frente a GEMM BF16 bruto). Incluye también instalación automática mediante flags `--triton` y `--bnb` en `COMMANDLINE_ARGS` con `--no-deps`, sin sobrescribir PyTorch fijado.
+La innovación técnica central es `df11-triton`: compresión de pesos BF16 en 11 bits efectivos (≈10,98 bits/parámetro) con reconstrucción bit-exacta de BF16 (PSNR infinito), descompresión en GPU mediante LUT en L1 coalescida a 147 GB/s y GEMM un 11,9 % más rápida que BF16 en bruto. El ratio de compresión reportado es de ≈7,4 GB/s en una RTX 4070, lo que equivale a ≈3,2 s para un modelo de 12B. Funciona sin `cupy` ni NVCC y sin `tl.dot` MMA en modo GTX 16, evitando los crashes de "illegal instruction" en GTX 1650/1660. La protección de capas clave (`better_quant_protect_key_layers`) fija un suelo de 8 bits en capas sensibles (img_in, txt_in, x_embedder, time_in, guidance_in, adaLN/modulation, llm_adapter, refiner, final_layer, proj_out, y variantes específicas de Krea-2, PiD, MOSS-Image y Anima). No se reportan datos de entrenamiento ni fases de RLHF/DPO porque no aplica.
 
 ## Capacidades
 
-- Cuantización on-the-fly de checkpoints de difusión (Stable Diffusion, Flux, Anima, Moss Image, Krea 2) durante la carga en GPU.
-- Compresión DF11 sin pérdida (11 bits BF16, PSNR = ∞) con Triton.
-- Cuantización selectiva por techo: deja intactas las capas ya por debajo del objetivo.
-- Protección de capas clave (floor ≥ W8A8/W8A16) para `img_in`, `txt_in`, `x_embedder`, `time_in`, `guidance_in`, `adaLN`/`modulation`, `llm_adapter`, `refiner`, `final_layer`, `proj_out`, entre otras.
-- Modos de LoRA seguros en precisión (Precision-Safe LoRA Modes).
-- Compatibilidad con GGUF y checkpoints mixtos (`.comfy_quant`).
-- Soporte de bitsandbytes NF4/FP4 en GPU NVIDIA antiguas y AMD ROCm.
-- API accesible vía `better_quant_protect_key_layers`.
-- Interfaz en inglés y chino simplificado (README dual).
+- Cuantización en tiempo real de checkpoints de difusión durante la carga en GPU, capa por capa, sin modificar el núcleo de Forge.
+- Regla de techo ("down-quantize only"): solo cuantiza capas con ancho de bits superior al objetivo seleccionado.
+- DF11 sin pérdida en Triton: reconstrucción bit-exacta de BF16 con reducción de VRAM de ≈31,4 %.
+- Protección de capas clave con suelo mínimo de 8 bits (W8A8 o W8A16 según GPU) mediante casilla en la barra superior y variable de API `better_quant_protect_key_layers`.
+- Modos de LoRA seguros en precisión (precisión-safe LoRA modes), con soporte de bypass-LoRA.
+- Auto-configuración mediante flags `--triton` y `--bnb` en `COMMANDLINE_ARGS`, que instalan `triton-windows`/`triton` y `bitsandbytes` con `--no-deps` sin sobrescribir PyTorch fijado.
+- Compatibilidad declarada con GTX 16-series, RTX 20/30/40, RTX 50 Blackwell, GTX 900/10-series (vía bitsandbytes, CUDA ≤ 12.6) y AMD ROCm (bitsandbytes 0.50+).
+- Interoperación con GGUF mediante `Automatic` y con la extensión hermana `sd-forge-neo-BetterGGUF`.
+- Soporte de checkpoints de Stable Diffusion, Flux, Anima, MOSS-Image y Krea-2.
 
 ## Casos de uso
 
-- Ejecutar checkpoints Flux o Stable Diffusion de gran tamaño en GPUs con VRAM limitada: aplicar `df11-triton` reduce ≈31,4 % la VRAM sin pérdida de calidad (PSNR infinito), permitiendo cargar modelos que de otro modo no entrarían.
-- Despliegue en RTX 50 Blackwell con precisión nativa: usar `mxfp8`, `fp8-scaled` o `nvfp4` para aprovechar TensorCores FP8/FP4 y acelerar la inferencia manteniendo calidad.
-- Despliegue en RTX 20/30 sin TensorCores FP8: usar `int8-convrot` o `w4a8-convrot`, que según el autor son más rápidos y precisos que FP8 estándar en esas generaciones.
-- Equipos con GTX 16 (sin TensorCores): usar `w8a16-triton` o `w4a16-triton`, kernels Triton sin `tl.dot` que evitan errores de instrucción ilegal en GTX 1650/1660.
-- Hardware NVIDIA antiguo (GTX 900/10) o AMD ROCm: usar `bnb-nf4`/`bnb-fp4` con bitsandbytes 0.50+.
-- Preservar calidad en capas sensibles: activar `Protect Key Layers` para fijar un mínimo de 8 bits en capas críticas del DiT/UNet mientras el resto se cuantiza agresivamente.
-- Uso combinado de LoRA sobre modelos cuantizados: los modos de LoRA seguros en precisión permiten aplicar LoRA sin degradar la cuantización.
-- Flujos con checkpoints GGUF ya cuantizados: usar `Automatic` para no tocar el checkpoint o un bit-width inferior para limitar solo las capas de mayor precisión.
+- Ejecución de Flux o Stable Diffusion en RTX 4070 con VRAM ajustada: seleccionando `df11-triton` se comprime el checkpoint BF16 un ≈31,4 % sin pérdida numérica (PSNR infinito), permitiendo cargar modelos de 12B en aproximadamente 3,2 s de compresión en una RTX 4070.
+- Despliegue en RTX 20/30 sin TensorCores FP8: `int8-convrot` o `w4a8-convrot` ofrecen TensorCore INT8/INT4 nativos, más rápidos y nítidos que FP8 estándar en estas generaciones según el autor.
+- Generación de imágenes en GTX 1650/1660: `w8a16-triton` (≈45 dB) o `w4a16-triton` (≈22 dB) evitan los crashes de MMA de Triton y no requieren bitsandbytes.
+- Integración de LoRA sobre modelos cuantizados: los modos de LoRA seguros en precisión y bypass-LoRA permiten aplicar adaptadores sin degradar la calidad del checkpoint comprimido.
+- Flujos mixtos GGUF y BF16: con `Automatic` o `df11-triton` sobre checkpoints `.comfy_quant` mixtos, solo se recomprimen las capas BF16, dejando intactas las FP8/INT8/W4/GGUF.
+- Protección de calidad en capas críticas: activando `Protect Key Layers` se mantiene un suelo de W8 en `img_in`, `txt_in`, `adaLN`, `final_layer` y similares, evitando artefactos en modelos como Krea-2 o MOSS-Image.
+- Investigación comparativa de cuantizaciones: permite medir PSNR y throughput entre DF11, MXFP8, FP8-scaled, INT8 ConvRot, NVFP4 y BnB sobre el mismo checkpoint sin editar Forge.
+- Evaluación en AMD ROCm: con `bitsandbytes 0.50+` y `bnb-nf4`/`bnb-fp4` se puede ejecutar cuantización 4-bit en GPUs AMD.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-Datos de rendimiento declarados por el autor en la model card (no son benchmarks comparativos estándar):
+No se han publicado resultados de benchmarks en la información disponible. Los únicos datos numéricos aportados por el autor son métricas internas de compresión y velocidad:
 
 | Metrica | Valor |
 |---|---|
-| Compresion DF11 (bits/param) | ≈10,98 (-31,4 % VRAM) |
-| Reconstruccion DF11 | PSNR = ∞ (bit-exact BF16) |
+| Ratio de compresion DF11 | ≈10,98 bits/parametro (-31,4 % VRAM frente a BF16) |
+| Reconstruccion BF16 con DF11 | Bit-exacta (PSNR = infinito) |
 | Velocidad de compresion DF11 en RTX 4070 | ≈7,4 GB/s (≈3,2 s para 12B) |
-| Descompresion DF11 | 147 GB/s vía LUT en L1 (+11,9 % vs GEMM BF16 bruto) |
-| Calidad mxfp8 | ≈31,5 dB |
-| VRAM mxfp8 | ≈1,03 B/param |
-| VRAM fp8-scaled | ≈1,00 B/param |
-| VRAM int8-convrot | ≈1,02 B/param (calidad ≈34-46 dB) |
-| Calidad w8a16-triton | ≈45 dB |
-| Calidad w4a16-triton | ≈22 dB |
+| Velocidad de descompresion DF11 (LUT L1 coalescida) | 147 GB/s |
+| Aceleracion GEMM DF11 vs BF16 bruto | +11,9 % |
+| Calidad mxfp8 (block-32) | ≈31,5 dB |
+| Calidad w8a16-triton (GTX 16) | ≈45 dB |
+| Calidad w4a16-triton (GTX 16) | ≈22 dB |
 
 ## Requisitos de hardware
 
-- VRAM estimada: depende del formato elegido; DF11 ≈1,37 B/param, mxfp8 ≈1,03 B/param, fp8-scaled ≈1,00 B/param, int8-convrot ≈1,02 B/param.
-- GPU soportadas: NVIDIA RTX 50 (Blackwell, SM ≥ 10.0), RTX 20/30/40 (SM 7.5-8.9), GTX 16 (SM 7.5 sin TensorCores), GTX 900/10-series (SM 5.2-6.1 con CUDA ≤ 12.6), y AMD ROCm vía bitsandbytes 0.50+.
-- Cabe en GPU consumer: sí, en toda la gama NVIDIA desde GTX 16 hasta RTX 50, con modos adaptados a cada generación.
-- Opciones de despliegue: integración directa en SD WebUI Forge - Neo; requiere opcionalmente `triton-windows`/`triton` (flag `--triton`) y `bitsandbytes` (flag `--bnb`).
-- Latencia y throughput: solo se reportan cifras de compresión/descompresión (véase la tabla de rendimiento); no hay latencia de generación publicada.
+- VRAM estimada por checkpoint (depende del modelo de difusión): `df11-triton` ≈1,37 B/parámetro; `mxfp8` ≈1,03 B/parámetro; `fp8-scaled` ≈1,00 B/parámetro; el resto de formatos WxA8/WxA16/BnB no reportan cifra exacta en la información disponible.
+- GPU recomendadas por generación:
+  - RTX 50 Blackwell (SM ≥ 10.0): `df11-triton`, `mxfp8`, `fp8-scaled`, `int8-convrot`, `w5a8-convrot`, `w4a8-convrot`, `nvfp4`.
+  - RTX 20/30/40 (SM 7.5–8.9): `df11-triton`, `fp8-scaled` (RTX 40), `int8-convrot`, `w6a8`/`w5a8`/`w4a8-convrot`, `int4-convrot`.
+  - GTX 16 (SM 7.5, sin TensorCores): `w8a16-triton`, `w4a16-triton`, `bnb-nf4`.
+  - GTX 900/10-series y AMD ROCm: `bnb-nf4`, `bnb-fp4` (según build de PyTorch/CUDA; SM 5.2–6.1 con CUDA ≤ 12.6).
+- Cabe en GPU de consumo: sí, con los modos indicados para cada generación, incluidas GTX 1650/1660.
+- Opciones de despliegue: SD WebUI Forge - Neo como interfaz principal; integración con GGUF mediante `sd-forge-neo-BetterGGUF`; instalación opcional de `triton` y `bitsandbytes` mediante `--triton` y `--bnb` en `COMMANDLINE_ARGS`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- Latencia y throughput: solo se reporta el rendimiento de compresión y descompresión de DF11 (≈7,4 GB/s y 147 GB/s); la latencia de generación de imágenes depende del checkpoint y no está disponible.
 
 ## Comparativa con modelos similares
 
-| Herramienta | Tipo | Cobertura de hardware | Licencia | Notas |
-|---|---|---|---|---|
-| sd-forge-neo-BetterOnlineQuant | Cuantización on-the-fly + capas clave + LoRA seguro | GTX 16 a RTX 50, GTX 900/10, AMD ROCm | Apache-2.0 | Sustituye a BetterLoRAforQuantized y se combina con BetterGGUF |
-| sd-forge-neo-BetterLoRAforQuantized | Extensión LoRA para cuantizados | No disponible | No disponible | Antecesora; la presente extensión la supersedes |
-| sd-forge-neo-BetterGGUF | Extensión para checkpoints GGUF | No disponible | No disponible | Se combina con la herramienta vía modo `Automatic` |
+| Extension / modelo | Tipo | Licencia | Hardware objetivo | Cuantizacion lossless | Disponibilidad |
+|---|---|---|---|---|---|
+| sd-forge-neo-BetterOnlineQuant | Extension de cuantizacion on-the-fly para Forge - Neo | Apache-2.0 | GTX 16 a RTX 50, GTX 900/10 y AMD ROCm via BnB | Si (DF11, PSNR infinito) | Hugging Face (NekoPatsu) |
+| sd-forge-neo-BetterLoRAforQuantized | Extension predecesora de la misma serie | no disponible | no disponible | no disponible | Sustituida por la ficha actual segun el autor |
+| sd-forge-neo-BetterGGUF | Extension hermana para checkpoints GGUF | no disponible | no disponible | no disponible | Hugging Face (NekoPatsu); complementaria |
+| Quantizacion FP8 estandar de Forge (`float8-e4m3fn`/`e5m2`) | Modo nativo sin escalado | no disponible | RTX 40/50 (TensorCore FP8) | No | Integrada en Forge |
+
+No se dispone de comparativas externas con otras extensiones de cuantización de la comunidad en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje ni un generador autónomo; su calidad y comportamiento dependen del checkpoint subyacente.
-- Las cifras de rendimiento y calidad (PSNR, dB, GB/s) provienen únicamente de la model card del autor y no han sido verificadas independientemente.
-- El modo `--triton`/`--bnb` instala dependencias con `--no-deps`; en entornos con versiones fijadas de PyTorch conviene revisar la instalación.
-- En hardware antiguo (GTX 900/10, AMD ROCm) la disponibilidad de BnB depende de la compilación de PyTorch/CUDA instalada.
-- Ausencia de benchmarks públicos comparativos frente a otras soluciones de cuantización.
-- Los modelos de texto e imagen (text encoders, VAE) no se cuantizan por diseño; si se requiere comprimirlos, hay que recurrir a otras herramientas.
-- Licencia Apache-2.0: uso comercial permitido, sin restricciones destacadas, pero los checkpoints subyacentes imponen sus propias licencias.
+- El repositorio no contiene un modelo con pesos propios; el rendimiento depende íntegramente del checkpoint de difusión sobre el que se aplique.
+- Las cifras de calidad (≈31,5 dB para mxfp8, ≈45 dB para w8a16-triton, ≈22 dB para w4a16-triton) son aproximadas y aportadas por el autor; no hay benchmarks públicos verificados ni MMLU/MMMU/etc. aplicables.
+- Riesgo de alucinación no aplica directamente al ser una herramienta de cuantización, pero los modos de baja precisión pueden introducir artefactos visuales no cuantificados fuera de los PSNR indicados.
+- La cuantización on-the-fly comprime en cada carga (≈3,2 s para 12B en RTX 4070); no se indica un mecanismo de caché persistente en la información disponible.
+- Los modos `bnb-nf4` y `bnb-fp4` dependen de la build de PyTorch/CUDA y de la versión de `bitsandbytes` (0.50+ para ROCm); en GTX 900/10-series exige CUDA ≤ 12.6.
+- La regla de techo no reexpande capas por debajo del objetivo; un checkpoint GGUF o mixto seleccionado con un modo más bajo solo se recomprimirá hacia abajo.
+- Los Text Encoders y VAE nunca se cuantizan, lo que limita la reducción total de VRAM respecto a lo que sugiere el ratio por parámetro del DiT/UNet.
+- Licencia Apache-2.0: permite uso comercial, pero no se documentan patentes ni garantías explícitas más allá de la licencia estándar.
+- No se especifican idiomas ni contexto porque no aplica a un modelo de generación de imágenes.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/NekoPatsu/sd-forge-neo-BetterOnlineQuant
 - Extensión predecesora: https://huggingface.co/NekoPatsu/sd-forge-neo-BetterLoRAforQuantized
-- Extensión complementaria GGUF: https://huggingface.co/NekoPatsu/sd-forge-neo-BetterGGUF
-- README en chino simplificado: https://huggingface.co/NekoPatsu/sd-forge-neo-BetterOnlineQuant/blob/main/README_zh.md
+- Extensión hermana GGUF: https://huggingface.co/NekoPatsu/sd-forge-neo-BetterGGUF
+- README en chino: https://huggingface.co/NekoPatsu/sd-forge-neo-BetterOnlineQuant/blob/main/README_zh.md

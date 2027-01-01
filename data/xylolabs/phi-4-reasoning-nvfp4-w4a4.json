@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/Phi-4-reasoning-NVFP4-W4A4",
   "created_at": "2026-12-29T07:14:58.000Z",
-  "updated_at": "2026-12-29T07:35:52.000Z",
+  "updated_at": "2026-12-31T19:44:53.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -34,7 +34,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 67,
+  "downloads_30d": 69,
   "trending_score": 0,
   "parameters": 14659507200,
   "parameters_human": "14.66B",

@@ -2,97 +2,96 @@
 
 ## Resumen
 
-`Younicorn/jina-clip-v1-ONNX` es una reedición en formato ONNX del modelo multimodal `jinaai/jina-clip-v1`, un codificador CLIP de Jina AI que proyecta imágenes y texto a un espacio vectorial compartido para tareas de similitud y recuperación. El repositorio reúne en un único paquete cinco precisiones distintas (`fp16`, `q8f16`, `fp8`, `int16` y `yd-q4sf16`), cada una con sus pesos externos `*.onnx_data`, de modo que cualquier runtime de ONNX Runtime (Python, C++, C#, transformers.js o el navegador) puede cargarlas directamente.
+jina-clip-v1-ONNX es una conversión a formato ONNX del modelo multimodal jinaai/jina-clip-v1, publicada por el usuario Younicorn. El modelo original, desarrollado por Jina AI, es un modelo CLIP de tipo dual-encoder que proyecta imágenes y texto a un espacio vectorial compartido, lo que permite tareas de similitud entre modalidades (texto-imagen) y búsqueda cross-modal.
 
-El interés de esta versión es práctico: permite desplegar un modelo CLIP cuantizado en entornos muy restringidos, desde una GPU de consumo hasta WebGPU o WASM en el navegador, con tamaños que van de 140 MB (`yd-q4sf16`) a 446 MB (`fp16`). El autor publica métricas de fidelidad frente al grafo float32 de referencia y de rendimiento sobre una RTX 4070 Ti y un Intel i7-8700K.
+El interés de esta publicación radica en que reúne en un único repositorio todas las precisiones cuantizadas del modelo en formato ONNX, con pesos externos (`*.onnx_data`). Esto permite cargar los grafos directamente desde cualquier programa compatible con ONNX Runtime (Python, C++, C#, transformers.js) sin necesidad de convertir el modelo.
 
-La licencia es Apache 2.0, heredada del modelo base, y el pipeline declarado es `feature-extraction`. El repositorio ocupa 1,6 GB en total y acumula 113 descargas y 1 like en el momento de la consulta.
+La publicación destaca por ofrecer variantes para distintos entornos de ejecución —GPU, CPU, WebGPU, WASM, TensorRT y NPU— con datos medidos de fidelidad, rendimiento y memoria, lo que facilita la selección de la precisión adecuada según las restricciones del despliegue.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CLIP multimodal (codificador de imagen y codificador de texto con proyección conjunta); grafo exportado a ONNX |
+| Arquitectura | CLIP dual-encoder (texto e imagen) sobre transformer, exportado a ONNX |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | fp16, q8f16 (pesos 8 bits, cómputo fp16), fp8 E4M3 W8A8, int16 A16W8, yd-q4sf16 (Youni Dynamic, 4,5 bits de media) |
-| Idiomas soportados | inglés (declarado en la model card) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | ONNX con pesos externos (`*.onnx_data`) |
+| Tipos de cuantizacion | fp16, q8f16 (8-bit pesos, fp16 compute), fp8 (E4M3 W8A8), int16 (A16W8), yd-q4sf16 (4,5 bits promedio, Youni Dynamic, fp16 compute) |
+| Idiomas soportados | ingles (segun la model card del modelo base) |
+| Licencia | apache-2.0 |
+| Formato de pesos | ONNX con pesos externos (`*.onnx_data`), organizados como `onnx/{componente}_{precision}.onnx` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `jinaai/jina-clip-v1` es un CLIP de doble torre: un codificador visual y un codificador textual que generan embeddings alineados en un mismo espacio, útiles para similitud texto-imagen, búsqueda multimodal y clasificación zero-shot. Esta reedición no modifica la arquitectura, sino que exporta el modelo a ONNX y genera variantes cuantizadas a partir de un grafo float32 de referencia que el autor no publica.
+El modelo base jinaai/jina-clip-v1 es un modelo CLIP de doble codificador: dos ramas (una de texto y otra de imagen) que producen embeddings en un espacio vectorial compartido para calcular similitud cross-modal mediante producto escalar o similitud coseno. Esta publicación no entrena el modelo, sino que exporta grafos ONNX en múltiples precisiones a partir de los pesos del modelo base.
 
-Las precisiones disponibles y su definición técnica son: `fp16` con pesos y cómputo en float16; `q8f16` con pesos de 8 bits y cómputo float16; `fp8` con pesos y activaciones FP8 E4M3 (W8A8), orientado a TensorRT y CUDA; `int16` con activaciones int16 y pesos int8 (A16W8), pensado para NPU, CPU, WebNN y WASM; y `yd-q4sf16`, una cuantización dinámica propia del autor ("Youni Dynamic") de 4,5 bits de media con cómputo float16. El autor indica que las variantes que perdían calidad o no aportaban ganancia fueron eliminadas. No se documentan en la información disponible los datos de entrenamiento, el número de tokens ni si hubo fases de ajuste con RLHF o DPO.
+Los datos de entrenamiento del modelo original (número de tokens, composición del dataset, uso de RLHF/DPO) no están disponibles en la información proporcionada. Esta publicación incluye únicamente grafos ONNX: no se publica el grafo en float32 de referencia, solo las variantes cuantizadas. Las precisiones que perdían calidad o no aportaban mejora fueron eliminadas.
 
 ## Capacidades
 
-- Extracción de embeddings de imagen y de texto en un espacio vectorial compartido.
-- Similitud texto-imagen y recuperación multimodal (image-text retrieval).
-- Clasificación zero-shot de imágenes, evaluada en CIFAR-10 y STL-10.
-- Generación de features para pipelines de búsqueda semántica y sentence-similarity.
-- Ejecución multiplataforma vía ONNX Runtime: Python, C++, C#, transformers.js.
-- Ejecución en navegador con WebGPU y WASM (requiere onnxruntime-web 1.30 o superior para WebGPU).
-- Soporte de aceleración en GPU (CUDA, TensorRT), CPU, NPU y WebNN según la precisión elegida.
-- No dispone de generación de texto, tool calling, razonamiento multi-paso ni capacidades de audio.
+- Generación de embeddings de texto e imagen en un espacio compartido para similitud cross-modal.
+- Búsqueda texto-imagen e imagen-texto (retrieval multimodal).
+- Clasificación zero-shot de imágenes (se reportan resultados en CIFAR-10 y STL-10).
+- Extracción de características (`feature-extraction`) para pipelines de similitud de frases (sentence-similarity) y evaluación MTEB.
+- Compatibilidad con ONNX Runtime en Python, C++, C#, transformers.js.
+- Ejecución en navegador mediante ONNX Runtime Web con WebGPU (requiere onnxruntime-web 1.30 o posterior) y WASM.
+- No dispone de generación de texto, tool calling, agentes ni capacidades de razonamiento multi-paso.
 
 ## Casos de uso
 
-- Búsqueda visual en catálogos de producto: indexar embeddings de imágenes con `fp16` o `q8f16` en un servidor con GPU y consultar con texto en lenguaje natural; el modelo alinea ambos dominios en un mismo espacio vectorial.
-- Clasificación zero-shot de imágenes en producción: etiquetar contenido sin entrenamiento específico, usando las precisiones `q8f16` o `yd-q4sf16` para reducir memoria en servidores modestos.
-- Filtrado de contenido en el navegador: desplegar la variante `q8f16` o `yd-q4sf16` con onnxruntime-web y WebGPU para moderar imágenes en cliente sin enviar datos al servidor.
-- Recuperación multimodal en dispositivos edge: usar `int16` sobre NPU o CPU para indexar y buscar imágenes localmente en dispositivos con recursos limitados.
-- Deduplicación y clustering de imágenes: generar embeddings con `fp16` y agrupar por similitud coseno para detectar duplicados en grandes colecciones.
-- Sistemas de recomendación visual: combinar embeddings de imagen y texto para sugerir productos o contenidos similares a partir de una consulta mixta.
-- Búsqueda en aplicaciones de escritorio: integrar el grafo ONNX en una app C# o C++ con `int16` o `q8f16` para búsqueda semántica local sin dependencia de la nube.
+- Búsqueda visual en catálogos: indexar embeddings de imágenes de producto y consultar mediante texto en lenguaje natural, utilizando las variantes fp16 o q8f16 para máxima fidelidad (1.000 respecto a float32) en entornos con GPU.
+- Moderación y clasificación zero-shot de contenido: clasificar imágenes en categorías definidas por texto sin reentrenamiento, usando la variante int16 en CPU o NPU (top1 92,40 % en CIFAR-10, fidelidad 1.000).
+- Despliegue en navegador: ejecutar la extracción de embeddings directamente en el cliente con WebGPU y onnxruntime-web 1.30 o posterior, usando q8f16 (260 MB) o yd-q4sf16 (140 MB) para reducir la descarga.
+- Búsqueda semántica de textos con comparación con imágenes: usar la rama de texto para similitud de frases en pipelines MTEB, aunque limitado a inglés.
+- Sistemas embebidos o edge con NPU: emplear int16 (activaciones int16, pesos int8) para inferencia en hardware con aceleración de enteros.
+- Servicios de alta concurrencia en GPU con TensorRT: usar fp8 (E4M3 W8A8) con 218,3 imágenes/s y 539 MB de memoria según la medición del autor.
+- Prototipado con ONNX Runtime en C# o C++: integrar la extracción de características en aplicaciones de escritorio sin dependencias de Python.
 
 ## Benchmarks y rendimiento
 
-El autor publica métricas de calidad (clasificación zero-shot) y de rendimiento medidas sobre una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29. La fidelidad se mide como similitud coseno frente al grafo float32 de referencia.
+Datos de calidad y rendimiento medidos por el autor de la publicación en una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29:
 
-| Precisión | Tamaño | Ejecuta en | Calidad (CIFAR-10 / STL-10 top-1) | Velocidad | Memoria |
+| Precision | Tamano | Calidad (zero-shot CIFAR-10 / STL-10 top1) | Fidelidad a float32 | Velocidad | Memoria |
 |---|---|---|---|---|---|
-| `fp16` | 446 MB | GPU, CPU, WebGPU, WASM | 92,80 % / 97,40 % | 170,1 imágenes/s (GPU) | 809 MB |
-| `q8f16` | 260 MB | GPU, CPU, WebGPU, WASM | 92,60 % / 97,40 % | 199,7 imágenes/s (GPU) | 587 MB |
-| `fp8` | 225 MB | TensorRT, CUDA | 92,20 % / 97,00 % | 218,3 imágenes/s | 539 MB |
-| `int16` | 298 MB | NPU, CPU, WebNN, WASM | 92,40 % / 97,40 % | no disponible | no disponible |
-| `yd-q4sf16` | 140 MB | GPU, CPU, WebGPU, WASM | 91,00 % / 97,00 % | 206,4 imágenes/s (GPU) | 437 MB |
+| fp16 | 446 MB | 92,80 % / 97,40 % | 1,000 | 170,1 img/s (GPU) | 809 MB |
+| q8f16 | 260 MB | 92,60 % / 97,40 % | 1,000 | 199,7 img/s (GPU) | 587 MB |
+| fp8 | 225 MB | 92,20 % / 97,00 % | 0,997 | 218,3 img/s (TensorRT, sobre fp16) | 539 MB |
+| int16 | 298 MB | 92,40 % / 97,40 % | 1,000 | no medido | no medido |
+| yd-q4sf16 | 140 MB | 91,00 % / 97,00 % | 0,982 | 206,4 img/s (GPU) | 437 MB |
 
-Notas del autor: la velocidad y memoria de `fp8` corresponden a su ganancia sobre `fp16` en TensorRT; las celdas vacías indican que no se midió en las condiciones propias de esa precisión. La memoria refleja el consumo del proceso en carga ligera; lotes mayores o el pool de memoria por defecto de ONNX Runtime incrementan el uso.
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de generación en la información disponible, ya que el modelo no es de generación de texto.
 
 ## Requisitos de hardware
 
-- VRAM estimada: entre 437 MB (`yd-q4sf16`) y 809 MB (`fp16`) en carga ligera según las mediciones del autor; lotes grandes aumentan el consumo.
-- GPU recomendadas: cualquier GPU con CUDA para `fp16`, `q8f16` y `yd-q4sf16`; `fp8` requiere TensorRT o CUDA compatible con FP8. El autor midió sobre una RTX 4070 Ti de 12 GB.
-- Cabe en GPU de consumo: sí, todas las precisiones caben holgadamente en tarjetas de 4 GB o más; en el navegador funciona con WebGPU y WASM.
-- Opciones de despliegue: ONNX Runtime (Python, C++, C#), transformers.js, onnxruntime-web 1.30 o superior para WebGPU; TensorRT para `fp8`; WebNN y NPU para `int16`.
-- Latencia y throughput: 170,1 imágenes/s (`fp16`), 199,7 imágenes/s (`q8f16`), 218,3 imágenes/s (`fp8`) y 206,4 imágenes/s (`yd-q4sf16`) en GPU según el autor; no hay datos de latencia por consulta ni de CPU.
+- VRAM estimada para inferencia: entre 437 MB (yd-q4sf16 en GPU) y 809 MB (fp16 en GPU) según las mediciones del autor con carga ligera; lotes mayores o el pool de memoria por defecto de ONNX Runtime incrementan el consumo.
+- GPU probadas: NVIDIA RTX 4070 Ti (12 GB) con la variante CUDA. No se reportan pruebas en A100, H100 ni RTX 4090.
+- Cabe en cualquier GPU de consumo con al menos 1 GB de VRAM libre, incluidas GPU integradas para las variantes q8f16 o yd-q4sf16.
+- Ejecución en CPU verificada por el autor (precisamente para fp16, q8f16, int16 y yd-q4sf16); fp8 requiere TensorRT o CUDA y no corre en CPU.
+- Despliegue: ONNX Runtime en Python, C++, C# y transformers.js; ONNX Runtime Web con WebGPU (onnxruntime-web 1.30+ o import `onnxruntime-web/webgpu`) o WASM; TensorRT para fp8; NPU y WebNN para int16.
+- Latencia y throughput: 170,1 img/s (fp16), 199,7 img/s (q8f16), 206,4 img/s (yd-q4sf16) y 218,3 img/s (fp8 en TensorRT) en la RTX 4070 Ti.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Calidad | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `Younicorn/jina-clip-v1-ONNX` | no disponible | no disponible | CIFAR-10 top-1 91,00–92,80 % según precisión | Apache 2.0 | ONNX, 5 precisiones |
-| `jinaai/jina-clip-v1` | no disponible | no disponible | referencia float32 del modelo cuantizado | Apache 2.0 | pesos originales en Hugging Face |
-| Otros CLIP ONNX (p. ej. exportaciones de OpenAI CLIP) | no disponible | no disponible | no disponible | MIT/Apache según variante | repositorios ONNX comunitarios |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Younicorn/jina-clip-v1-ONNX | no disponible | no disponible | apache-2.0 | Hugging Face (ONNX cuantizado) |
+| jinaai/jina-clip-v1 | no disponible | no disponible | apache-2.0 | Hugging Face (modelo base) |
+| Other CLIP models | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos comparativos de benchmarks frente a alternativas en la información proporcionada; la comparación relevante es con el modelo base `jinaai/jina-clip-v1`, del que esta versión es una exportación cuantizada.
+El único comparable directo disponible en la información es el modelo base jinaai/jina-clip-v1, del que esta publicación es una conversión a ONNX. No se proporcionan datos de otros modelos CLIP para comparar parámetros ni rendimiento.
 
 ## Limitaciones y advertencias
 
-- El modelo está orientado a inglés; no se declara soporte multilingüe.
-- Al ser una cuantización, la fidelidad frente al float32 de referencia no es exacta: `yd-q4sf16` pierde hasta 1,8 puntos de top-1 en CIFAR-10 respecto a `fp16`.
-- `fp8` solo es funcional en TensorRT o CUDA con soporte FP8; no es portable a CPU, WASM ni WebGPU.
-- En el navegador, la importación simple de `onnxruntime-web` mantiene el proveedor WebGPU antiguo, donde las capas de 8 bits (`q8f16`, `yd-q4sf16`) no cargan y algunos grafos `fp16` producen salidas incorrectas; es necesario importar `onnxruntime-web/webgpu` 1.30 o superior.
-- El grafo float32 de referencia no se publica, por lo que no es posible reproducir las mediciones de fidelidad desde el repositorio.
-- No se documentan sesgos, tasas de alucinación ni límites de longitud de contexto en la información disponible.
-- La licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base `jinaai/jina-clip-v1` antes de desplegar en producción.
+- Sesgos conocidos: no se documentan sesgos en la información proporcionada; los modelos CLIP arrastran sesgos heredados de los datos de entrenamiento del modelo base.
+- Riesgo de alucinación: no aplica generación de texto; el riesgo se limita a clasificaciones o recuperaciones incorrectas por similitud.
+- Idiomas: la model card declara únicamente inglés, lo que restringe el uso multimodal a textos en inglés.
+- Licencia: apache-2.0, permisiva y apta para uso comercial.
+- Producción: en el navegador, el import estándar de onnxruntime-web mantiene un proveedor WebGPU antiguo que no carga las capas de 8 bits (`q8f16`, `yd-q4sf16`) y puede producir salidas incorrectas en algunos grafos `fp16`; es obligatorio usar `onnxruntime-web/webgpu` 1.30 o posterior.
+- `fp8` depende de TensorRT o CUDA y no funciona en CPU; `int16` está pensado para NPU, CPU, WebNN y WASM.
+- No se publica el grafo float32 de referencia, solo las variantes cuantizadas.
+- Las mediciones de memoria corresponden a carga ligera; el pool de memoria por defecto de ONNX Runtime consume más.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Younicorn/jina-clip-v1-ONNX
 - Modelo base: https://huggingface.co/jinaai/jina-clip-v1
-- ONNX Runtime Web (WebGPU): https://www.npmjs.com/package/onnxruntime-web
-- Repositorio ONNX Runtime: https://github.com/microsoft/onnxruntime

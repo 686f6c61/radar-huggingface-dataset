@@ -1,93 +1,89 @@
 # SixanAI/SixanAI-Fast-1-CODE
 
 ## Resumen
+SixanAI Fast 1 — Coding Edition (`sixanai-fast1-code`) es un modelo afinado para generacion de codigo y tareas de ingenieria de software por SixanAI, construido sobre el modelo base `google/gemma-4-E2B-it`. Ha sido entrenado en `BFloat16` nativo con DoRA (una variante de LoRA) y las librerias `TRL` y `PEFT` de Hugging Face, y esta orientado a generacion de codigo, depuracion, consultas SQL, diseno de algoritmos y explicaciones tecnicas en varios lenguajes.
 
-SixanAI-Fast-1-CODE es un ajuste fino (fine-tuning) del modelo base google/gemma-4-E2B-it, desarrollado por SixanAI y orientado a generacion de codigo y tareas de ingenieria de software con baja latencia. El modelo se ha entrenado mediante DoRA (variante de LoRA) en precision nativa BFloat16 usando las librerias TRL y PEFT de Hugging Face, y se distribuye en formato Transformers (safetensors), GGUF cuantizado y un Modelfile para Ollama.
+El modelo se distribuye en dos formatos principales: pesos completos fusionados en `safetensors` (`BFloat16`, 10.2 GB) y una cuantizacion `Q4_K_M` en GGUF de 3.42 GB lista para inferencia local en CPU/GPU, ademas de un `Modelfile` para Ollama. La licencia es Apache 2.0.
 
-El modelo esta disenado para generacion de codigo, depuracion, consultas SQL, diseno de algoritmos y explicaciones tecnicas multilingues, cubriendo lenguajes como Python, Rust, C++, JavaScript/TypeScript, Go, Java, SQL y Shell. Su relevancia actual es limitada porque el propio autor lo ha marcado como deprecado: ha sido reemplazado por SixanAI-Fast-1.1-CODE, que mejora IFEval (+11.09% en prompt strict) y GSM8K (+7.50% en modo flexible) mediante linear merging con alpha = 0.675 y corrige la compatibilidad del tokenizer con vLLM.
-
-El repositorio se mantiene publico por razones de archivo y compatibilidad hacia atras, con 1.763 descargas y 1 like en Hugging Face en el momento de la consulta.
+Es importante senalar que el modelo esta **deprecado y archivado**: ha sido sustituido por `SixanAI/SixanAI-Fast-1.2-CODE`, que segun la model card mejora GSM8K (+10.16% strict, +4.17% flexible), IFEval (+4.25% prompt strict, +3.24% inst strict) y TruthfulQA (+3.01%). El repositorio se mantiene publico por archivado y compatibilidad hacia atras.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer basado en Gemma 4 E2B (base: google/gemma-4-E2B-it) |
-| Parametros totales | No disponible (el recuento de parametros del repo no esta verificado; el archivo safetensors completo pesa 10.2 GB en BFloat16) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | BFloat16 (pesos completos), Q4_K_M (GGUF propio), y Q2_K a Q8_0 / F16 via cuantizaciones de la comunidad |
-| Idiomas soportados | Multilingue (sin listado explicito de idiomas) |
+| Arquitectura | Transformer (familia Gemma 4, modelo base `google/gemma-4-E2B-it`) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | BF16 (pesos completos), Q4_K_M (GGUF oficial); Q2_K a Q8_0/F16 en repositorio de la comunidad |
+| Idiomas soportados | Multilingue (etiqueta `multilingual`; sin listado detallado de idiomas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (Transformers), GGUF (llama.cpp / Ollama), Modelfile para Ollama |
+| Formato de pesos | safetensors (BFloat16), GGUF (Q4_K_M, y cuantizaciones comunitarias), `Modelfile` para Ollama |
 
 ## Arquitectura y entrenamiento
+El modelo se basa en la arquitectura Transformer de Gemma 4 E2B (`google/gemma-4-E2B-it`). El ajuste fino se realizo con DoRA (Weight-Decomposed Low-Rank Adaptation) en `BFloat16` nativo, empleando `TRL` y `PEFT` de Hugging Face. No se detallan en la informacion disponible ni el numero de tokens de entrenamiento, ni la composicion exacta del dataset, ni si se aplicaron tecnicas de RLHF o DPO.
 
-SixanAI-Fast-1-CODE se construye sobre el backbone Gemma 4 E2B (google/gemma-4-E2B-it), un modelo de la familia Gemma 4 de Google. El ajuste fino se realizo en BFloat16 nativo con DoRA (Weight-Decomposed Low-Rank Adaptation, una variante de LoRA) usando TRL y PEFT de Hugging Face. Los pesos resultantes se fusionaron en un unico archivo safetensors de 10.2 GB.
-
-Los datos de entrenamiento consisten en instrucciones curadas, datos de depuracion y repositorios de codigo abierto que cubren Python, Rust, C++, JavaScript/TypeScript, Go, Java, SQL y Shell, acompanados de datos de instrucciones multilingues de alta calidad para explicaciones tecnicas. No se ha publicado informacion sobre el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO. El modelo hereda las etiquetas think del modelo base Gemma 4 E2B-it, aunque la model card no detalla su uso.
+La mezcla de entrenamiento declarada cubre datos de instruccion, depuracion y repositorios de codigo abierto en Python, Rust, C++, JavaScript/TypeScript, Go, Java, SQL y Shell, complementada con datos de instruccion multilingue de calidad para explicaciones tecnicas. El modelo esta disenado como una variante "low-latency" sobre el backbone compacto Gemma 4 E2B para ejecucion local rapida.
 
 ## Capacidades
-
 - Generacion de codigo en multiples lenguajes: Python, Rust, C++, JavaScript/TypeScript, Go, Java, SQL y Shell.
-- Depuracion de codigo y analisis de errores.
-- Generacion y optimizacion de consultas SQL.
-- Diseno de algoritmos y explicaciones tecnicas (por ejemplo, analisis de complejidad).
-- Explicaciones tecnicas gramaticalmente correctas y multilingues.
-- Conversacion multi-turno con plantilla de chat (apply_chat_template).
-- Modo de pensamiento (etiquetas think heredadas de Gemma 4 E2B-it, sin documentar en la model card).
-- Formato compatible con endpoints de Hugging Face (etiqueta endpoints_compatible).
-- Procesamiento image-text-to-text declarado en las etiquetas del repo (capacidad multimodal heredada del base, no descrita en la model card).
+- Deposicion y explicacion de fragmentos de codigo y diseno de algoritmos (segun la model card, por ejemplo una busqueda binaria en Rust con analisis de complejidad).
+- Consultas SQL y tareas de ingenieria de software en general.
+- Explicaciones tecnicas multilingues con precision gramatical.
+- Pipeline de text-generation; soporte de chat mediante `apply_chat_template`.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades especiales (modo thinking, vision, audio): no disponible (aunque la etiqueta `image-text-to-text` aparece en los metadatos de Hugging Face, la model card no documenta capacidades de vision).
 
 ## Casos de uso
-
-- Asistente de autocompletado y generacion de codigo en IDE: el modelo puede integrarse como backend local con GGUF Q4_K_M (3.42 GB) o via Transformers para sugerencias de codigo en Python, Rust, Go y otros lenguajes con baja latencia.
-- Explicacion y analisis de codigo en entornos educativos: su entrenamiento en instrucciones multilingues y tecnicas permite generar explicaciones claras de complejidad algoritmica o diseno de funciones, util en plataformas de aprendizaje.
-- Generacion de consultas SQL: el modelo cubre SQL y puede generar o depurar consultas a partir de descripciones en lenguaje natural, integrado en herramientas de BI o migraciones de bases de datos.
-- Revision de codigo en pipelines de CI/CD: con capacidad de depuracion y generacion de explicaciones tecnicas, puede automatizar comentarios de revision basicos en pull requests.
-- Despliegue local en estaciones de desarrollo: el GGUF Q4_K_M de 3.42 GB con Modelfile para Ollama permite ejecutar el modelo en portatiles o equipos sin GPU dedicada para tareas de codigo offline.
-- Prototipado de asistentes tecnicos en API: gracias a la compatibilidad con endpoints de Hugging Face y text-generation-inference, puede servir como modelo de bajo coste en APIs internas de soporte a desarrolladores.
-- Migracion de codigo entre lenguajes: su cobertura de Python, Rust, C++, Go, Java y JavaScript/TypeScript lo hace util para traducciones asistidas de fragmentos entre lenguajes.
+- Autocompletado y generacion de codigo en el editor: el modelo esta especializado en generacion de codigo de baja latencia y su variante GGUF Q4_K_M (3.42 GB) permite ejecucion local en portatiles, lo que es adecuado para asistentes de codigo integrados en IDE sin depender de la nube.
+- Explicacion y documentacion de codigo: el ajuste incluye datos de instruccion multilingue orientados a explicaciones tecnicas, de modo que el modelo puede redactar docstrings y explicaciones de complejidad (la propia model card incluye un ejemplo de busqueda binaria en Rust con tiempo de ejecucion).
+- Generacion de consultas SQL: el entrenamiento incluye SQL como lenguaje objetivo, lo que permite usarlo para traducir descripciones en lenguaje natural a consultas SQL y para explicarlas.
+- Depuracion asistida: la mezcla de entrenamiento incluye datos de depuracion, por lo que el modelo puede analizar errores de compilacion o excepciones y proponer correcciones en los lenguajes soportados.
+- Prototipado local con Ollama: el repositorio incluye un `Modelfile` listo para usar con `ollama create` y `ollama run`, lo que permite tener un asistente de codigo local en unos minutos.
+- Integracion en endpoints compatibles con la API de `text-generation-inference`: las etiquetas del repositorio incluyen `endpoints_compatible` y `text-generation-inference`, lo que facilita el despliegue detras de infraestructura de inferencia estandar.
+- Nota de produccion: dado que el modelo esta archivado y sustituido por `SixanAI/SixanAI-Fast-1.2-CODE`, los nuevos desarrollos deberian evaluar la version 1.2 en lugar de esta, reservando la 1.0 para compatibilidad hacia atras.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks absolutos en la informacion disponible. La unica referencia cuantitativa es la comparacion de la version sucesora (`SixanAI/SixanAI-Fast-1.2-CODE`) frente a esta, segun la model card:
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo menciona comparativas relativas del modelo sucesor (SixanAI-Fast-1.1-CODE): +11.09% en IFEval (prompt strict) y +7.50% en GSM8K (modo flexible) frente a este modelo, sin valores absolutos.
+| Metrica | Mejora de la version 1.2 frente a la 1.0 |
+|---|---|
+| GSM8K (strict) | +10.16% |
+| GSM8K (flexible) | +4.17% |
+| IFEval (prompt strict) | +4.25% |
+| IFEval (inst strict) | +3.24% |
+| TruthfulQA | +3.01% |
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia en BFloat16: aproximadamente 10.2 GB de pesos, por lo que se necesitan al menos ~12-14 GB de VRAM para cargar los pesos completos con el tokenizer y buffers de activacion (estimacion basada en el tamano del safetensors).
-- VRAM estimada para GGUF Q4_K_M (3.42 GB): alrededor de 4-6 GB de VRAM o RAM, apto para GPUs de gama media y ejecucion en CPU con llama.cpp u Ollama.
-- Cuantizaciones de la comunidad (Q2_K a Q8_0 / F16): la Q2_K y Q3 permitiran ejecucion en GPUs consumer de 4-6 GB; Q8_0 requiere ~8-10 GB.
-- GPUs recomendadas: para BFloat16, A100, H100, o GPUs consumer de gama alta (RTX 4090, RTX 3090) con al menos 12 GB de VRAM; para Q4_K_M, cualquier GPU consumer desde RTX 3060 de 6 GB, o incluso ejecucion en CPU.
-- Opciones de despliegue: Transformers (auto), llama.cpp via GGUF, Ollama con el Modelfile incluido, y compatibilidad con text-generation-inference (etiqueta del repo). La model card senala que la compatibilidad del tokenizer con vLLM se corrigio en la version 1.1, por lo que vLLM puede presentar problemas en esta version.
-- Latencia y throughput estimados: no disponibles.
+- Inferencia con pesos completos `BFloat16` (10.2 GB): requerira del orden de 12-14 GB de VRAM asumiendo pesos mas cache KV y overhead de ejecucion (estimacion no oficial).
+- Inferencia con GGUF `Q4_K_M` (3.42 GB): cabe en GPU de consumo de 6-8 GB (por ejemplo RTX 3060, RTX 4060, RTX 4070) y puede ejecutarse en CPU.
+- Cuantizaciones `Q2_K` a `Q8_0`/`F16` disponibles en el repositorio de la comunidad `mradermacher/SixanAI-Fast-1-CODE-GGUF`, lo que amplia el rango de memoria segun calidad deseada.
+- Opciones de despliegue: Hugging Face `transformers`, Ollama (con el `Modelfile` incluido), llama.cpp (via GGUF), `text-generation-inference` (etiqueta `endpoints_compatible`).
+- Latencia y throughput: no disponibles en la informacion proporcionada; el autor describe el modelo como "low-latency" y "high-throughput", pero sin cifras.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | Licencia | Estado | Notas |
+| Modelo | Parametros | Contexto | Estado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SixanAI-Fast-1-CODE | No disponible (10.2 GB BF16) | No disponible | Apache 2.0 | Deprecado, reemplazado por 1.1-CODE | Base Gemma 4 E2B-it; GGUF Q4_K_M 3.42 GB |
-| SixanAI-Fast-1.1-CODE | No disponible | No disponible | Apache 2.0 | Activo | Mejora IFEval +11.09% y GSM8K +7.50%; corrige tokenizer vLLM |
-| SixanAI-Fast-1 (general) | No disponible | No disponible | Apache 2.0 | Disponible | Version de conversacion y razonamiento general del mismo autor |
-| google/gemma-4-E2B-it | No disponible en la informacion | No disponible | Apache 2.0 | Base | Modelo base sin ajuste fino de codigo |
+| SixanAI Fast 1 CODE (este modelo) | no disponible | no disponible | Deprecado / archivado | Apache 2.0 | Hugging Face (safetensors + GGUF) |
+| SixanAI Fast 1.2 CODE | no disponible | no disponible | Activo | Apache 2.0 (presumible, misma serie) | Hugging Face |
+| SixanAI Fast 1 (general) | no disponible | no disponible | Activo | Apache 2.0 (presumible, misma serie) | Hugging Face |
+| google/gemma-4-E2B-it (base) | no disponible | no disponible | Activo | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de rendimiento cuantitativos para una comparativa numerica frente a otros modelos de codigo de tamano similar.
+Los datos de parametros y contexto de los modelos comparables y del base no estan disponibles en la informacion proporcionada; no se incluyen cifras que no aparezcan en las fuentes.
 
 ## Limitaciones y advertencias
-
-- Modelo deprecado y archivado por el autor: reemplazado por SixanAI/SixanAI-Fast-1.1-CODE. Su uso en produccion nueva no esta recomendado.
-- Las etiquetas del repo incluyen "deprecated", confirmando el estado obsoleto.
-- No se publican datos de benchmarks absolutos ni de contexto maximo, lo que dificulta evaluar su calidad real.
-- No hay informacion sobre sesgos especificos; al heredar de Gemma 4 E2B-it, puede compartir los sesgos del modelo base.
-- Riesgo de alucinacion en generacion de codigo y explicaciones tecnicas: no se documentan tasas de error ni evaluaciones HumanEval.
-- La licencia Apache 2.0 permite uso comercial, pero el autor remite a TERMS.md (Responsible Use Guidelines) y NOTICE para condiciones y atribucion del modelo base de Google LLC.
-- Compatibilidad con vLLM no garantizada en esta version (corregida en 1.1).
-- El tamano del repo (13.7 GB) incluye pesos BF16 y GGUF; los recuentos de parametros del repo no estan verificados.
+- **Modelo deprecado**: el propio autor lo marca como archivado y sustituido por `SixanAI/SixanAI-Fast-1.2-CODE`, con mejoras medibles en GSM8K, IFEval y TruthfulQA. Usarlo en nuevo codigo de produccion no esta recomendado.
+- Sesgos conocidos: no se documentan en la model card; los sesgos del modelo base Gemma 4 se heredan por el ajuste fino.
+- Riesgo de alucinacion: es esperable en generacion de codigo y explicaciones tecnicas; no se aportan datos de TruthfulQA para esta version.
+- Limitaciones de contexto o idioma: no se especifica la longitud de contexto ni el listado de idiomas soportados, solo la etiqueta `multilingual`.
+- Licencia: Apache 2.0, sin restricciones adicionales declaradas para uso comercial en la informacion disponible; el autor remite a `LICENSE` y `TERMS.md` (Responsible Use Guidelines) y a `NOTICE` para la atribucion del modelo base de Google.
+- Los pesos completos son de 10.2 GB en `BFloat16`; en hardware limitado es necesario usar la cuantizacion GGUF, con la perdida de calidad que ello implica.
+- La etiqueta `image-text-to-text` presente en los metadatos de Hugging Face no esta respaldada por la model card; no asumir capacidades de vision.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/SixanAI/SixanAI-Fast-1-CODE
-- Modelo sucesor: https://huggingface.co/SixanAI/SixanAI-Fast-1.1-CODE
-- Version general: https://huggingface.co/SixanAI/SixanAI-Fast-1
-- Cuantizaciones comunitarias GGUF: https://huggingface.co/mradermacher/SixanAI-Fast-1-CODE-GGUF
-- Modelo base: google/gemma-4-E2B-it (referenciado en la model card; enlace directo a Hugging Face no incluido en la informacion disponible)
+- Repositorio en Hugging Face: https://huggingface.co/SixanAI/SixanAI-Fast-1-CODE
+- Version sucesora (SixanAI Fast 1.2 CODE): https://huggingface.co/SixanAI/SixanAI-Fast-1.2-CODE
+- Version general (SixanAI Fast 1): https://huggingface.co/SixanAI/SixanAI-Fast-1
+- Cuantizaciones GGUF de la comunidad: https://huggingface.co/mradermacher/SixanAI-Fast-1-CODE-GGUF
+- Modelo base: https://huggingface.co/google/gemma-4-E2B-it
+- Los resultados de busqueda web proporcionados no incluyen enlaces relevantes sobre este modelo; el unico resultado devuelto no guarda relacion con el.

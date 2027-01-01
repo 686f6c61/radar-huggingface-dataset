@@ -2,102 +2,103 @@
 
 ## Resumen
 
-Younicorn/opus-mt-ar-en-ONNX es un repositorio de grafos ONNX cuantizados del modelo de traduccion automatica Helsinki-NLP/opus-mt-ar-en, orientado a la traduccion de arabe a ingles. Lo publica el usuario Younicorn como empaquetado de ingenieria sobre el modelo original de la Universidad de Helsinki (grupo Language Technology), y agrupa en un unico repositorio varias precisiones de cuantizacion (fp16, fp8, int16, int8, q8, yd-q4sf16 y mxfp4) con pesos externos en ficheros `*.onnx_data`.
+`Younicorn/opus-mt-ar-en-ONNX` es una conversion a ONNX del modelo de traduccion automatica `Helsinki-NLP/opus-mt-ar-en`, que traduce de arabe a ingles. El modelo original pertenece a la familia Opus-MT, basada en la arquitectura Marian (transformer encoder-decoder), desarrollada por el grupo de investigacion de la Universidad de Helsinki (Language Technology Research Group). Esta version ONNX la publica el usuario Younicorn y su aportacion principal es reunir en un unico repositorio grafos ONNX del mismo modelo en siete precisiones distintas (fp16, fp8, int16, int8, q8, yd-q4sf16 y mxfp4), con pesos externos en archivos `*.onnx_data`.
 
-El modelo subyacente es un transformer de arquitectura Marian, la familia de modelos de traduccion neuronal de OPUS, entrenada para traducir entre arabe y ingles. La relevancia de este repositorio no esta en el modelo en si, sino en la distribucion: permite cargar los grafos directamente con ONNX Runtime en Python, C++, C#, transformers.js o navegador (WebGPU y WASM desde onnxruntime-web 1.30), con artefactos de entre 111 MB y 458 MB segun la precision, lo que facilita el despliegue en entorno cliente y en hardware sin GPU dedicada.
+El objetivo de esta ficha es evaluar rapidamente el modelo: se trata de un traductor de un unico par de idiomas (arabe a ingles), no de un modelo generativo general, por lo que su uso natural es integrarse en aplicaciones de traduccion como componente especializado. La relevancia de esta version reside en la disponibilidad de grafos ONNX listos para ONNX Runtime en Python, C++, C#, WebGPU y WASM, lo que permite desplegar la traduccion tanto en servidor como en navegador sin necesidad de entorno PyTorch.
 
-El repositorio tiene 2,4 GB de tamano total, 0 descargas y 0 likes en el momento de la consulta, y se publica bajo licencia Apache 2.0 heredada del modelo base.
+El repositorio ocupa 2,7 GB porque incluye todas las variantes, pero cada una de las precisiones pesa entre 111 MB y 219 MB, y el autor proporciona mediciones de fidelidad (similitud coseno frente al grafo float32) y velocidad en una RTX 4070 Ti y un Intel i7-8700K.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Marian (modelo base Helsinki-NLP/opus-mt-ar-en) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer encoder-decoder (familia Marian, modelo base Helsinki-NLP/opus-mt-ar-en) |
+| Parametros totales | no disponible (los tamanos de fichero por precision oscilan entre 111 MB y 219 MB) |
+| Parametros activos | no aplica (no es un modelo MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | fp16, fp8 (E4M3, W8A8), int16 (A16W8), int8 estatico (W8A8), q8 dinamico (int8 en pesos y activaciones), yd-q4sf16 (Youni Dynamic, 4,5 bits de media con computo fp16), mxfp4 (MXFP4, bloques de 32) |
+| Tipos de cuantizacion | fp16, fp8 (FP8 E4M3, W8A8), int16 (A16W8), int8 estatico (W8A8), q8 (int8 dinamico), yd-q4sf16 (Youni Dynamic, 4,5 bits de media), mxfp4 (MXFP4, floats de 4 bits en bloques de 32) |
 | Idiomas soportados | arabe (ar) y ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX con pesos externos (`*.onnx_data`) |
+| Formato de pesos | ONNX con pesos externos (`*.onnx_data`); el modelo base original no usa safetensors en esta version, se distribuye exclusivamente en ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo base pertenece a la familia Marian, un transformer encoder-decoder de traduccion neuronal desarrollado en el proyecto OPUS de la Universidad de Helsinki. No se dispone en la informacion proporcionada de detalles sobre el numero de capas, dimensiones de atencion, cabezas, vocabulario ni numero de tokens de entrenamiento. Tampoco se documenta si hubo etapas de RLHF, DPO u otras tecnicas de alineacion; en modelos Marian de traduccion lo habitual es entrenamiento supervisado sobre corpus paralelos, pero este dato no se confirma en la informacion disponible.
+El modelo sigue la arquitectura Marian, un transformer encoder-decoder disenado especificamente para traduccion automatica neuronal. La informacion disponible no detalla el numero de capas, dimensiones de atencion ni el recuento de parametros exacto. Proviene del modelo base `Helsinki-NLP/opus-mt-ar-en`, cuyo entrenamiento y datos originales (numero de tokens, composicion del corpus, posibles tecnicas de ajuste) no se describen en la model card disponible de esta version ONNX.
 
-El trabajo tecnico de este repositorio es la conversion a ONNX y el empaquetado multi-precision. Cada componente se exporta como `onnx/{component}_{precision}.onnx` con sus pesos externos adyacentes. El autor indica que las variantes que perdian calidad o no aportaban nada se eliminaron y no se listan, y que los grafos float32 son la referencia a partir de la cual se generan el resto y no se publican. Para mxfp4 se advierte que ONNX Runtime 1.29 no dispone de kernel que compute floats de 4 bits en el equipo de pruebas, por lo que la calidad se midio decodificando esos pesos a float16; esta pensado para GPUs con computo FP4 nativo.
+La innovacion tecnica de esta version se centra en la cuantizacion y el empaquetado: cada componente del grafo se exporta por separado y por precision (patron `onnx/{component}_{precision}.onnx`), con pesos externos. El autor indica que las variantes que perdian calidad o no aportaban beneficio fueron eliminadas, y que los grafos float32 de referencia no se publican. Para la precision `yd-q4sf16` (llamada Youni Dynamic) se emplean 4,5 bits de media con computo en float16. Para `mxfp4` se almacenan pesos en bloques de 32 con una escala compartida (OCP Microscaling); en la maquina de pruebas no existia kernel FP4, por lo que su fidelidad se midio decodificando los pesos a float16. Respecto al uso en navegador, WebGPU requiere `onnxruntime-web` 1.30 o superior importado como `onnxruntime-web/webgpu`; el proveedor WebGPU antiguo del import `onnxruntime-web` produce salidas incorrectas con algunos grafos fp16, mientras que WASM funciona desde cualquiera de los dos imports.
 
 ## Capacidades
 
-- Traduccion de texto de arabe a ingles (`pipeline_tag: translation`).
-- Ejecucion en ONNX Runtime en Python, C++, C#, transformers.js y navegador.
-- Soporte de WebGPU y WASM en navegador con onnxruntime-web 1.30 o superior; con el import `onnxruntime-web` antiguo, algunos grafos fp16 producen salidas incorrectas.
-- Ejecucion en CPU sin GPU dedicada con las precisiones int8, q8 e int16.
-- Ejecucion en GPU con fp16, yd-q4sf16 y fp8 (TensorRT/CUDA).
-- Soporte de NPU y WebNN con int16 e int8.
-- No se documenta soporte de tool calling, agentes, razonamiento multi-paso, vision, audio ni modo thinking.
+- Traduccion automatica de arabe a ingles con modelos ONNX para ONNX Runtime.
+- Ejecucion en Python, C++, C# y entornos de navegador (onnxruntime-web via WebGPU y WASM).
+- Precisiones binaras optimizadas en varios destinos: GPU (fp16, fp8, yd-q4sf16), CPU (fp16, int16, int8, q8, yd-q4sf16, mxfp4), NPU (int16, int8), TensorRT (fp8, int8, mxfp4), WASM/WebNN (fp16, int16, int8, q8, yd-q4sf16).
+- Soporte de cuantizacion con distintos equilibrios de fidelidad, tamano y velocidad (fidelidad de 0,980 a 1,000 frente al grafo float32).
+- No dispone de capacidades generales de generacion de texto, razonamiento, codigo, matematicas, vision, tool calling ni funcionamiento agente.
+- No posee modo de razonamiento (etiquetas think) ni capacidades de audio.
 
 ## Casos de uso
 
-- Traduccion de documentos en servidor sin GPU: con las variantes q8 (111 MB) o int8 (458 MB) se puede traducir texto arabe a ingles en CPU, con un consumo de proceso de 340 MB y 768 MB respectivamente segun las mediciones del autor.
-- Traduccion en navegador: integracion en una aplicacion web con WebGPU o WASM mediante onnxruntime-web 1.30+, cargando el grafo fp16 y traduciendo en cliente sin enviar el texto a un servidor.
-- Enrutado y moderacion de contenido en tiempo real: procesar entradas en arabe en un backend de bajo coste con q8 y traducir a ingles antes de aplicar clasificadores entrenados en ingles.
-- Normalizacion de datos para pipelines de analitica: traduccion por lotes de resenas o incidencias en arabe a ingles para su ingesta en un almacen de datos o en un buscador.
-- Despliegue en dispositivo o borde: la variante q8 de 111 MB y la mxfp4 de 154 MB permiten ejecutar traduccion en portatiles, mini-PCs o nodos de borde con consumo de memoria limitado.
-- Traduccion asistida en aplicaciones de escritorio: carga directa de los grafos desde C# o C++ con ONNX Runtime, sin dependencia de un servicio de traduccion externo, util en entornos con requisitos de privacidad o conectividad intermitente.
-- Integracion en pipelines de transformers.js para aplicaciones Node.js que necesiten traducir arabe a ingles sin salir del ecosistema JavaScript.
+- Traduccion de documentos internos del arabe al ingles: el modelo procesa texto en lotes mediante ONNX Runtime; para lotes moderados y con GPU, el throughput medido es de 41,3 ejecuciones por segundo en fp16.
+- Preprocesamiento de quejas o formularios en arabE para equipos de analitica en ingles: al traducir las entradas antes del analisis, se elimina la dependencia de personal bilingue.
+- Traduccion en el navegador: los grafos ONNX permiten traducir texto de usuario dentro de la propia page con WebGPU o WASM, sin enviar los datos a un servidor. Se recomienda onnxruntime-web 1.30 o superior.
+- Despliegue en CPU en entornos sin GPU: las variantes int8 (42,6 ejecuciones por segundo en CPU, 706 MB de memoria) y q8 (18,5 ejecuciones por segundo, 340 MB de memoria) son adecuadas para servidores modestos o contenedores.
+- Uso en dispositivos con NPU o aceleradores TensorRT: las variantes int16 e int8 sobre NPU, y fp8/int8/mxfp4 sobre TensorRT, facilitan la integracion en certos sistemas de produccion.
+- Traduccion en aplicaciones de mensajeria o soporte en tiempo real: con una latencia baja y un modelo de ~200 MB en fp16, se puede integrar como microservicio de traduccion en pipelines de atencion al cliente.
+- Prototipado rapido con ONNX Runtime: los grafos son compatibles con C++, C# y atributos ONNX standard, lo que permite incrustar la traduccion en aplicaciones de escritorio.
 
 ## Benchmarks y rendimiento
 
-El autor publica mediciones de fidelidad frente al grafo float32 (similitud del coseno de las salidas sobre entradas reales), velocidad y memoria, obtenidas en una NVIDIA RTX 4070 Ti (12 GB) e Intel i7-8700K con ONNX Runtime 1.29. Cada ejecucion corresponde a una llamada a todos los componentes sobre entradas grabadas.
+No se han publicado resultados de benchmarks (tipo MMLU, HumanEval, GSM8K, BLEU, etc.) en la informacion disponible. El autor si publica mediciones propias de fidelidad, velocidad y memoria de las variantes:
 
-| Precision | Tamano | Plataformas | Fidelidad a float32 | Velocidad | Memoria |
+| Precision | Tamano | Ejecucion | Fidelidad (cosseno a fp32) | Velocidad | Memoria |
 |---|---|---|---|---|---|
 | fp16 | 219 MB | GPU, CPU, WebGPU, WASM | 1,000 | 41,3 runs/s (GPU) | 1.223 MB |
-| fp8 | 168 MB | TensorRT, CUDA | 0,998 | no disponible | no disponible |
-| int16 | 458 MB | NPU, CPU, WebNN, WASM | 1,000 | no disponible | no disponible |
-| int8 | 458 MB | NPU, TensorRT, CPU, WebNN, WASM | 0,986 | 26,7 runs/s (CPU) | 768 MB |
+| fp8 | 168 MB | TensorRT, CUDA | 0,998 | no medida | no medida |
+| int16 | 170 MB | NPU, CPU, WebNN, WASM | 1,000 | no medida | no medida |
+| int8 | 169 MB | NPU, TensorRT, CPU, WebNN, WASM | 0,986 | 42,6 runs/s (CPU) | 706 MB |
 | q8 | 111 MB | CPU, WASM | 0,994 | 18,5 runs/s | 340 MB |
 | yd-q4sf16 | 164 MB | GPU, CPU, WASM | 0,990 | 40,6 runs/s (GPU) | 981 MB |
-| mxfp4 | 154 MB | TensorRT, CPU | 0,980 | no disponible | no disponible |
+| mxfp4 | 154 MB | TensorRT, CPU | 0,980 | no medida | no medida |
 
-No hay resultados de benchmarks de traduccion (BLEU, chrF, MMLU, HumanEval u otros) en la informacion proporcionada.
+Las mediciones se realizaron en una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29, y "run" equivale a una llamada de todos los componentes del modelo. En mxfp4 no se publican velocidad ni memoria porque la maquina de pruebas carecia de kernel FP4. Una celda vacia indica que esa metrica no se midio en las condiciones de esa precision.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con fp16 el proceso ocupa 1.223 MB de memoria; con yd-q4sf16, 981 MB e con int8, 768 MB, segun las mediciones del autor en carga ligera. Un lote mayor o el pool de memoria por defecto de ONNX Runtime incrementan el consumo.
-- GPU recomendadas: el autor no enumera hardware objetivo, solo indica que las variantes fp16, fp8 y yd-q4sf16 estan orientadas a GPU. La referencia de pruebas es una RTX 4070 Ti de 12 GB, y fp8 apunta a TensorRT y CUDA; mxfp4 esta disenada para GPUs con computo FP4.
-- GPU de consumo: el modelo cabe sin problema en GPUs de consumo; con 219 MB (fp16) o 164 MB (yd-q4sf16) de pesos, las cifras de memoria medida (en torno a 1 GB de proceso) son compatibles con tarjetas de 6-8 GB o inferiores.
-- CPU: q8 e int8 son las opciones orientadas a CPU, con 340 MB y 768 MB de proceso respectivamente; int16 tambien contempla CPU y NPU/WebNN.
-- Opciones de despliegue: ONNX Runtime (Python, C++, C#, transformers.js, onnxruntime-web con WebGPU y WASM), TensorRT para fp8, mxfp4 e int8, y proveedores WebNN y NPU para int16 e int8.
-- Latencia y throughput: 41,3 runs/s en GPU con fp16, 40,6 runs/s en GPU con yd-q4sf16, 26,7 runs/s en CPU con int8 y 18,5 runs/s con q8. No se reportan latencias individuales por frase.
+- VRAM estimada: el grafo fp16 consume 1.223 MB de memoria de proceso a carga ligera; yd-q4sf16 consume 981 MB; int8 en CPU consume 706 MB. En GPU con CUDA o TensorRT, las variantes fp16, fp8 y yard-q4sf16 son las recomendadas.
+- GPUs recomendadas: cualquier GPU NVIDIA con CUDA para fp16 (probada en RTX 4070 Ti); TensorRT requiere GPUs que soporten FP8 (fp8) o FP4 (mxfp4). Las precisiones int16 e int8 estan pensadas para NPU, CPU, WebNN y WASM.
+- Consumer GPU: si cabe en GPUs consumer con CUDA y al menos ~2 GB de VRAM, como la RTX 4070 Ti citada; en el caso de WASM/WebGPU en navegador, los recursos dependen del entorno del usuario.
+- Opciones de despliegue: ONNX Runtime en Python, C++, C# y JS (onnxruntime-web); proveedores de ejecucion WebGPU, WASM, WebNN, TensorRT y CPU.
+- Latencia y throughput: 41,3 llamadas/s en GPU fp16, 40,6 llamadas/s en GPU yd-q4sf16, 42,6 llamadas/s en CPU int8, 18,5 llamadas/s en CPU q8. No se detalla la latencia por peticion ni el tamano de lote usado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formatos | Licencia | Observaciones |
-|---|---|---|---|---|---|
-| Younicorn/opus-mt-ar-en-ONNX | no disponible | no disponible | ONNX multi-precision | Apache 2.0 | 7 precisiones, mediciones de fidelidad, velocidad y memoria publicadas |
-| Helsinki-NLP/opus-mt-ar-en | no disponible | no disponible | Safetensors/PyTorch | Apache 2.0 | Modelo base original; requiere PyTorch o conversion para ONNX |
-| Otros modelos Marian OPUS ar-en de Helsinki-NLP | no disponible | no disponible | Safetensors/PyTorch | Apache 2.0 | Misma familia; no se dispone de datos de otras variantes ONNX en la informacion |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Observaciones |
+|---|---|---|---|---|---|---|
+| Younicorn/opus-mt-ar-en-ONNX | no disponible (repo 2,7 GB; 111-219 MB por variante) | no disponible | ar, en | Apache 2.0 | ONNX (multiples precisiones) | Conversion ONNX del modelo Helsinki-NLP; fidelidad medida frente a fp32 |
+| Helsinki-NLP/opus-mt-ar-en | no disponible | no disponible | ar, en | Apache 2.0 | no especificado en la informacion disponible | Modelo base original de la familia Opus-MT/Marian |
+| Otros modelos de traduccion ar-en de la misma familia | no disponible | no disponible | ar, en | no disponible | no disponible | No se dispone de datos comparativos |
 
-No se dispone de datos comparativos de calidad de traduccion (BLEU/chrF) frente a otros sistemas en la informacion proporcionada.
+Las alternativas de la misma tarea o tamano no se han podido contrastar con datos numericos: la informacion disponible no incluye comparaciones con modelos de otros proveedores. La comparativa mas segura es la del modelo base del que deriva: la version ONNX mantiene la calidad del modelo original en fp16 e int16 (fidelidad 1,000) y la reduce ligeramente en int8 (0,986), q8 (0,994), yd-q4sf16 (0,990) y mxfp4 (0,980).
 
 ## Limitaciones y advertencias
 
-- Solo traduce en la direccion arabe a ingles y unicamente cubre esos dos idiomas.
-- La fidelidad inferior a 1 de las cuantizaciones implica perdida de calidad frente al modelo original: int8 queda en 0,986, mxfp4 en 0,980 e yd-q4sf16 en 0,990; en traduccion esa diferencia puede manifestarse como errores lexicales o gramaticales en frases concretas.
-- La cuantizacion int8 estatica y q8 dinamica pueden degradar terminologia tecnica o nombres propios; no se publican evaluaciones de calidad de traduccion.
-- mxfp4 no tiene kernel de computo en ONNX Runtime 1.29 y su velocidad y memoria no se han medido; su uso practico exige GPUs con computo FP4.
-- En navegador, con el import antiguo `onnxruntime-web`, algunos grafos fp16 dan salidas incorrectas; es necesario onnxruntime-web 1.30 o superior con `executionProviders: ["webgpu"]`.
-- Los grafos float32 de referencia no se publican, por lo que no es posible reproducir la fidelidad frente a la referencia desde el repositorio.
-- No se documentan sesgos, riesgo de alucinacion especifico ni limitaciones de longitud de contexto en la informacion disponible.
-- Licencia Apache 2.0 permite uso comercial con las obligaciones habituales de atribucion y aviso de licencia; no hay restricciones adicionales documentadas.
-- Repositorio sin descargas ni likes: no hay evidencia de uso en produccion ni de mantenimiento posterior a su publicacion.
+- El modelo solo traduce arabe a ingles; no es un modelo generativo general y carece de capacidades de razonamiento, codigo o matematicas.
+- No hay informacion sobre sesgos del corpus de entrenamiento original, por lo que pueden aparecer sesgos de genero, dialecto o dominio.
+- Riesgo de alucinacion y errores en entradas ambiguas, propias de los modelos de traduccion neuronal; conviene validar terminos tecnicos y nombres propios.
+- No se documenta la longitud de contexto del modelo; las entradas muy largas pueden degradar la calidad o provocar truncamiento.
+- Limitaciones de idioma: no se documentan variantes dialectales del arabe.
+- En la precision mxfp4, la velocidad y la memoria no se han medido en la maquina de pruebas; su uso en produccion requiere hardware con soporte FP4.
+- Con `onnxruntime-web`, la WebGPU antigua del import `onnxruntime-web` produce salidas incorrectas con algunos grafos fp16; es obligatorio usar `onnxruntime-web/webgpu` 1.30 o superior.
+- Los grafos float32 de referencia no se publican, por lo que no es posible reproducir localmente la medicion de fidelidad frente a fp32.
+- La licencia Apache 2.0 es permisiva y permite uso comercial; sin embargo, conviene revisar las condiciones del modelo base original en caso de redistribucion.
+- La memoria publicada corresponde a carga ligera; lotes mayores o el pool de memoria por defecto de ONNX Runtime incrementan el consumo.
+- El autor de la conversion no es el autor original del modelo; existe un riesgo de mantenimiento si el modelo base se actualiza.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Younicorn/opus-mt-ar-en-ONNX
-- Modelo base: https://huggingface.co/Helsinki-NLP/opus-mt-ar-en
+- Modelo en Hugging Face: https://huggingface.co/Younicorn/opus-mt-ar-en-ONNX
+- Modelo base original: https://huggingface.co/Helsinki-NLP/opus-mt-ar-en
 - ONNX Runtime: https://onnxruntime.ai/
-- onnxruntime-web: https://www.npmjs.com/package/onnxruntime-web
-- Especificacion OCP Microscaling (MXFP4): no disponible en los enlaces proporcionados
+- Documentacion de ONNX Runtime Web: https://onnxruntime.ai/docs/tutorials/web/
+- Repositorio de OPUS-MT: https://github.com/Helsinki-NLP/OPUS-MT
+- Referencia OCP Microscaling (MXFP4): no se ha incluido enlace en la informacion disponible

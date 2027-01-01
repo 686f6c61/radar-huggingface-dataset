@@ -1,97 +1,112 @@
 # ggufvault/Xiaomi-OCR-0-GGUF
 
 ## Resumen
-Xiaomi-OCR-0 es un modelo vision-language especializado en OCR y comprension de documentos, desarrollado por el equipo xiaomi-research. Resuelve la extraccion de texto y estructura a partir de imagenes de documentos: parseo de paginas, visual question answering y extraccion de informacion clave. Los pesos originales estan en `xiaomi-research/Xiaomi-OCR-0` y esta ficha describe la cuantizacion GGUF publicada por el usuario ggufvault.
 
-El modelo parte de la arquitectura `Qwen3_5ForConditionalGeneration` y de la linea upstream `Qwen/Qwen3.5-0.8B-Base`, con un total declarado de 873M parametros (772.845.888 en los metadatos de pesos del Hub). Es relevante ahora por su relacion rendimiento/tamano en OmniDocBench v1.6 (96,83 con 0,8B), por encima de alternativas tambien sub-1B como OvisOCR2 o PaddleOCR-VL-1.6.
+Xiaomi-OCR-0 es un modelo vision-language de 873 millones de parametros orientado a OCR, parsing de documentos y comprension visual de documentos, desarrollado por Xiaomi Research a partir de la arquitectura `Qwen3_5ForConditionalGeneration` (linaje Qwen3.5-0.8B-Base). Resuelve el problema de extraer texto, estructura y contenido semantico de imagenes de documentos (paginas escaneadas, tablas, graficos, capturas de GUI) en entornos donde no es viable servir un VLM de gran tamano.
 
-Esta publicacion GGUF (`Q5_K_M` y `Q4_K_M` con `mmproj`) permite ejecutar el modelo en local con llama.cpp, Ollama, LM Studio, Jan o Open WebUI, bajo licencia Apache 2.0.
+Esta ficha cubre la version GGUF publicada por el usuario ggufvault (`ggufvault/Xiaomi-OCR-0-GGUF`), que ofrece pesos cuantizados estaticos en formatos Q6_K, Q5_K_M y Q4_K_M junto con el proyector multimodal (`mmproj`), listos para ejecutarse en llama.cpp, Ollama, LM Studio, Jan y Open WebUI. El repositorio ocupa 2.1 GB en total y la licencia Apache 2.0 permite uso comercial sin restricciones adicionales.
+
+Su relevancia actual radica en la relacion calidad/tamano: con 0,8B de parametros alcanza 96,83 en OmniDocBench v1.6 y 95,24 en Real5-OmniDocBench, cifras comparables o superiores a modelos de 0,9B-1,2B como TeleOCR, OvisOCR2, PaddleOCR-VL-1.6, MinerU2.5-Pro y GLM-OCR, lo que permite desplegar OCR de alta calidad en hardware de consumo o en CPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `Qwen3_5ForConditionalGeneration` (transformers, multimodal image-text-to-text) |
-| Parametros totales | 873M segun model card (772.845.888 segun metadatos de pesos del Hub) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Qwen3_5ForConditionalGeneration (transformer multimodal con proyector de vision, `mmproj`) |
+| Parametros totales | 873M (772.845.888 segun metadatos del Hub; etiqueta del autor: 873M) |
+| Parametros activos | no disponible (no es un modelo MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF estatico Q5_K_M y Q4_K_M (con fichero `mmproj`) |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (generado con llama.cpp); modelo base en safetensors/transformers |
+| Tipos de cuantizacion | GGUF estatico: Q6_K, Q5_K_M, Q4_K_M; variantes iMatrix/iQuants (IQ4_NL, IQ4_XS, IQ3_M, etc.) en repositorio separado |
+| Idiomas soportados | no disponible (el autor no lista idiomas) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (llama.cpp) + archivo `mmproj` para la torre de vision |
 
-Datos adicionales del repositorio: tamano del repo 2,1 GB, pipeline `image-text-to-text`, plantilla de chat ChatML embebida en `tokenizer.chat_template` (7.755 caracteres, copiada del modelo base), tokens de parada `<|im_end|>` y `<|im_start|>`, y etiquetas think en la plantilla (formato "Thinking-Ready"). El repositorio tiene 0 descargas y 0 likes en la fecha de consulta.
+Datos adicionales del repositorio: template de chat ChatML (Qwen / Thinking-Ready) de 7.755 caracteres, compatible con `--jinja`; tokens de parada `<|im_end|>` y `<|im_start|>`; pipeline `image-text-to-text`; dataset declarado `custom-ocr-centric-corpus`.
 
 ## Arquitectura y entrenamiento
-Se trata de un modelo multimodal generativo construido sobre `Qwen3_5ForConditionalGeneration`, con codificador visual y `mmproj` para proyectar tokens de imagen al espacio de texto, mas un transformer de lenguaje de ~0,8B parametros derivado de `Qwen/Qwen3.5-0.8B-Base`. La plantilla Jinja2 demuestra soporte de imagenes (`<|vision_start|><|image_pad|><|vision_end|>`) y de video (`<|vision_start|><|video_pad|><|vision_end|>`), ademas de bloques de herramientas para function calling.
 
-El dataset declarado es `custom-ocr-centric-corpus`, descrito como un corpus centrado en OCR. No se han publicado en la informacion disponible el numero de tokens de entrenamiento, la composicion detallada del dataset, ni si se aplicaron etapas de RLHF o DPO. Tampoco se documentan innovaciones tecnicas especificas mas alla del pipeline multimodal estandar y el formato de plantilla con soporte de razonamiento.
+El modelo sigue la arquitectura `Qwen3_5ForConditionalGeneration`, es decir, un transformer multimodal compuesto por una torre de vision, un proyector y un backbone de lenguaje derivado de Qwen3.5-0.8B-Base. En la distribucion GGUF el componente visual se entrega como archivo `mmproj` independiente, que llama.cpp carga junto a los pesos cuantizados del modelo de lenguaje. El template de chat es compatible con el modo thinking de la familia Qwen (etiquetas think), aunque la model card no detalla si el modelo base fue entrenado explicitamente para ese modo.
+
+Los datos de entrenamiento del modelo base no estan descritos en la informacion disponible: solo se indica el dataset `custom-ocr-centric-corpus`, sin numero de tokens, composicion, ni si se aplicaron etapas de RLHF o DPO. Para la cuantizacion, el autor de los GGUF declara un corpus de calibracion `vlm_multimodal` (mezcla de probes OCR/GUI/charts, Bartowski v5 y teknium/OpenHermes-2.5), pensado para preservar calidad en prompts de layout OCR, analisis de graficos, grounding de coordenadas y dialogo multimodal.
+
+No se documentan innovaciones tecnicas especificas (decodificacion especulativa, atencion lineal, etc.) en la informacion proporcionada.
 
 ## Capacidades
-- OCR y parseo de documentos: extraccion de texto a partir de imagenes de paginas.
-- Comprension de documentos: interpretacion de layout y estructura documental (las graficas de la model card evaluan "OCR-oriented VQA" y "Real5-OmniDocBench").
-- Visual question answering sobre imagenes y documentos.
-- Extraccion de informacion clave (key information extraction) en formularios, recibos o facturas.
-- Entrada multimodal image-text-to-text, con soporte de marcadores de imagen y de video en la plantilla de chat.
-- Tool calling y function calling: el formato de prompt incluye bloque `# Tools` con `<tools>...</tools>` y salida `<tool_call>`.
-- Plantilla ChatML compatible con modos de razonamiento (etiquetas think).
-- Capacidad conversacional multi-turno mediante bloques `im_start`/`im_end`.
+
+- OCR de documentos: extraccion de texto de imagenes, con soporte implicito de layout (el autor menciona "OCR layout prompts").
+- Parsing y comprension de documentos: interpretacion de estructura de paginas, tablas y graficos (dataset de calibracion con "OCR/GUI/Chart Probes").
+- Visual question answering (VQA) sobre imagenes de documentos.
+- Extraccion de informacion clave (key information extraction).
+- Grounding de coordenadas: el autor cita "coordinate grounding" entre los propositos del calibrado, lo que sugiere capacidad de localizar elementos en la imagen.
+- Dialogo multimodal multi-turno mediante template ChatML.
+- Tool calling / function calling: el template incluye bloque `# Tools` con `<tools>` y respuesta `<tool_call>`, por lo que el formato esta soportado a nivel de plantilla.
+- Modo thinking: el template se etiqueta como "Thinking-Ready" (etiquetas think de la familia Qwen); no se confirma en la model card que el modelo lo use de forma efectiva.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
-- Digitalizacion de archivo historico o administrativo: procesar lotes de escaneos con llama.cpp y volcar el texto extraido a una base de datos, aprovechando que el modelo cabe en 2,1 GB de repo y puede correr en CPU.
-- Extraccion de datos de facturas y albaranes: convertir imagenes de documentos en JSON estructurado con campos clave (importe, fecha, NIF) mediante prompt de key information extraction.
-- Automatizacion de entrada de documentos en un ERP: pipeline que recibe PDF/imagen, llama al modelo con `mmproj` y valida los campos extraidos antes de insertarlos.
-- Asistente de consulta sobre documentos: VQA sobre capturas de manuales o informes para responder preguntas concretas del contenido.
-- Accesibilidad y lectura asistida: transcribir imagenes de libros o apuntes a texto plano en una aplicacion de escritorio empaquetada con Ollama o LM Studio.
-- Verificacion de calidad en pipelines de digitalizacion: ejecutar el modelo sobre la salida de un OCR clasico para detectar errores o extraer la estructura que el OCR no cubre.
-- Integracion en flujos agenticos ligeros: usar el tool calling del formato ChatML para encadenar la extraccion documental con herramientas posteriores (busqueda, validacion).
+
+- Digitalizacion masiva de archivo administrativo: procesar lotes de documentos escaneados en un servidor sin GPU dedicada usando Q4_K_M, extrayendo texto y estructura; el modelo cabe en unos pocos GB de RAM y su licencia Apache 2.0 permite uso en administracion publica sin friccion legal.
+- Extraccion de campos de facturas y albaranes: combinar la capacidad de key information extraction y grounding de coordenadas para devolver pares campo-valor con su posicion en la pagina, integrable en un pipeline de contabilidad.
+- Parsing de tablas y graficos financieros: los probes de chart del corpus de calibracion indican soporte para interpretar graficos; util en informes trimestrales o memorias anuales en PDF.
+- Automatizacion de entrada de datos desde capturas de GUI: el modelo se calibro con "GUI calibration mix", lo que lo hace adecuado para agentes RPA que leen pantallas y localizan botones o campos por coordenadas.
+- OCR en el borde (edge) o en portatil: con 0,8B de parametros y cuantizaciones Q4_K_M/Q5_K_M, puede ejecutarse en Ollama o LM Studio en un portatil moderno para digitalizar documentos localmente sin enviar datos confidenciales a la nube.
+- Asistente de lectura de documentos en aplicaciones de escritorio: integrado via llama.cpp u Open WebUI, permite preguntas en lenguaje natural sobre imagenes de contratos o manuales tecnicos en conversaciones multi-turno con formato ChatML.
+- Preprocesado para RAG documental: usar el modelo como extractor OCR/estructurador antes de indexar en un vector store, reduciendo coste respecto a un VLM generalista de mayor tamano.
 
 ## Benchmarks y rendimiento
-Figuras de referencia del modelo base (0,8B) copiadas de `xiaomi-research/Xiaomi-OCR-0`, antes de cuantizar:
 
-| Modelo | Tamano | OmniDocBench v1.6 | Real5 | Wild |
+Datos copiados por el autor de los GGUF desde la model card del modelo base (cifras previas a la cuantizacion):
+
+| Modelo | Tamano | OmniDocBench v1.6 ↑ | Real5 ↑ | Wild ↑ |
 |---|---:|---:|---:|---:|
-| Xiaomi-OCR-0 | 0.8B | 96,83 | 95,24 | 87,94 |
-| TeleOCR | 1.2B | 96,87 | no disponible | 88,53 |
-| OvisOCR2 | 0.8B | 96,58 | 92,29 | 87,91 |
-| PaddleOCR-VL-1.6 | 0.9B | 96,33 | 93,19 | 87,36 |
-| MinerU2.5-Pro | 1.2B | 95,75 | 88,94 | 87,33 |
-| GLM-OCR | 0.9B | 95,22 | 90,32 | 85,08 |
+| Xiaomi-OCR-0 | 0.8B | 96.83 | 95.24 | 87.94 |
+| TeleOCR | 1.2B | 96.87 | no disponible | 88.53 |
+| OvisOCR2 | 0.8B | 96.58 | 92.29 | 87.91 |
+| PaddleOCR-VL-1.6 | 0.9B | 96.33 | 93.19 | 87.36 |
+| MinerU2.5-Pro | 1.2B | 95.75 | 88.94 | 87.33 |
+| GLM-OCR | 0.9B | 95.22 | 90.32 | 85.08 |
 
-No se han publicado resultados de benchmarks especificos para esta cuantizacion GGUF (`Q5_K_M`/`Q4_K_M`) en la informacion disponible; en un modelo de 0,8B con cuantizacion Q4_K_M es esperable alguna perdida frente a los pesos fp16, pero no hay mediciones publicadas.
+No se han publicado en la informacion disponible resultados de benchmarks de la version GGUF cuantizada (solo del modelo base sin cuantizar). Tampoco hay datos de MMLU, HumanEval ni GSM8K.
 
 ## Requisitos de hardware
-- VRAM estimada: el repositorio GGUF completo ocupa 2,1 GB, por lo que la inferencia con Q4_K_M o Q5_K_M cabe holgadamente en GPUs consumer de 4-8 GB, ademas de en CPU.
-- GPU recomendadas: cualquier GPU con >=8 GB (RTX 3060, RTX 4060, RTX 4090) para cargar el modelo y `mmproj` sin compresion adicional; tambien funciona en integradas modernas con suficiente RAM.
-- Capacidad en consumer GPU: si, tanto en portatiles como en sobremesa; la huella despliega entorno a los 1-2 GB dependiendo de la cuantizacion.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan y Open WebUI (todas listadas en la model card), ademas de `transformers` si se usa el checkpoint base.
-- Latencia y throughput: no disponible; no se han publicado numeros.
-- Nota: al ser un modelo multimodal, el rendimiento esta dominado por el preprocesado de imagenes y la generacion de tokens de texto; para documentos largos conviene limitar resolucion de imagen.
+
+- VRAM estimada (solo pesos, sin contar overhead de contexto ni buffers de vision): Q6_K en torno a 0,7-0,8 GB, Q5_K_M en torno a 0,6-0,7 GB y Q4_K_M en torno a 0,5-0,6 GB, mas el `mmproj` (no se indica su tamano exacto; el repo completo ocupa 2,1 GB con todas las variantes).
+- Cabe en cualquier GPU de consumo actual: RTX 3060 12 GB, RTX 4060 8 GB, RTX 4090, e incluso GPUs integradas o CPU con unos pocos GB de RAM libre.
+- GPU de datacenter (A100, H100) innecesarias para inferencia; solo tendrian sentido para servir muchas peticiones concurrentes en paralelo.
+- Despliegue: llama.cpp, Ollama, LM Studio, Jan y Open WebUI (mencionados por el autor); tambien es posible usar transformers con los pesos originales del modelo base.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | OmniDocBench v1.6 | Licencia | Disponibilidad |
-|---|---:|---|---:|---|---|
-| Xiaomi-OCR-0 (GGUF, esta ficha) | 0.8B | no disponible | 96,83 | apache-2.0 | GGUF local (Ollama, llama.cpp) |
-| TeleOCR | 1.2B | no disponible | 96,87 | no disponible | no disponible |
-| OvisOCR2 | 0.8B | no disponible | 96,58 | no disponible | no disponible |
-| PaddleOCR-VL-1.6 | 0.9B | no disponible | 96,33 | no disponible | no disponible |
+| Modelo | Parametros | Contexto | OmniDocBench v1.6 | Real5 | Wild | Licencia | Disponibilidad |
+|---|---:|---|---:|---:|---:|---|---|
+| Xiaomi-OCR-0 (GGUF) | 0.8B | no disponible | 96.83 | 95.24 | 87.94 | Apache 2.0 | Hugging Face (GGUF y original) |
+| TeleOCR | 1.2B | no disponible | 96.87 | no disponible | 88.53 | no disponible | no disponible en la informacion |
+| OvisOCR2 | 0.8B | no disponible | 96.58 | 92.29 | 87.91 | no disponible | no disponible en la informacion |
+| PaddleOCR-VL-1.6 | 0.9B | no disponible | 96.33 | 93.19 | 87.36 | no disponible | no disponible en la informacion |
+| MinerU2.5-Pro | 1.2B | no disponible | 95.75 | 88.94 | 87.33 | no disponible | no disponible en la informacion |
+| GLM-OCR | 0.9B | no disponible | 95.22 | 90.32 | 85.08 | no disponible | no disponible en la informacion |
 
-La ventaja de Xiaomi-OCR-0 frente a TeleOCR es el menor tamano (0,8B vs 1,2B) y el mejor resultado en Real5 (95,24) y Wild (87,94) dentro de su categoria, aunque TeleOCR le supera ligeramente en OmniDocBench v1.6 (96,87 vs 96,83). Frente a OvisOCR2 y PaddleOCR-VL-1.6, el modelo queda por delante en las tres metricas del benchmark.
+Xiaomi-OCR-0 destaca en Real5 (95,24, el mejor de la tabla) y queda a 0,04 puntos de TeleOCR en OmniDocBench v1.6 pese a tener un 33% menos de parametros. La comparativa de licencias y contexto no puede completarse por falta de datos de los modelos competidores.
 
 ## Limitaciones y advertencias
-- Sesgos conocidos: no documentados en la model card; al entrenarse sobre un corpus centrado en OCR, puede degradar en tareas generativas generales o en idiomas poco representados.
-- Riesgo de alucinacion: como modelo generativo puede inventar texto o campos si la imagen es de baja calidad o el documento esta danado; conviene validar la salida en extraccion estructurada.
-- Ausencia de datos de idiomas: la ficha no declara que idiomas soporta; no se debe asumir castellano u otros idiomas sin probar.
-- Longitud de contexto no disponible: no se debe asumir un contexto largo para documentos extensos; hay que trocear las paginas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base `xiaomi-research/Xiaomi-OCR-0` y de la linea `Qwen3.5-0.8B-Base` por si imponen condiciones adicionales.
-- Cuantizacion: los datos de benchmark son del modelo base sin cuantizar; la calidad con Q4_K_M puede ser inferior. Se recomienda evaluar en una muestra interna antes de produccion.
-- Repositorio recien creado con 0 descargas: no hay validacion de la comunidad ni pruebas de estabilidad publicadas.
+
+- Sesgos conocidos: no disponibles en la informacion proporcionada; al estar especializado en OCR y documentos, es previsible un rendimiento limitado en tareas generales de lenguaje o vision fuera de ese dominio.
+- Riesgo de alucinacion: como todo VLM, puede inventar texto en imagenes de baja calidad o confundir caracteres; no hay evaluaciones de tasa de alucinacion publicadas.
+- Idiomas: la model card no declara idiomas soportados, por lo que no se puede garantizar el rendimiento en castellano u otras lenguas distintas de las usadas en `custom-ocr-centric-corpus`.
+- Longitud de contexto: no disponible; esto impide planificar documentos muy largos sin troceado previo.
+- Cuantizacion: los benchmarks publicados corresponden al modelo base sin cuantizar; las versiones Q4_K_M/Q5_K_M/Q6_K pueden degradar ligeramente la precision en OCR de texto pequeno o tablas densas. Conviene validar con una muestra propia antes de produccion.
+- Licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion y aviso de cambios; no impone restricciones de uso adicionales conocidas.
+- El repositorio GGUF es una cuantizacion de terceros (ggufvault), no oficial de Xiaomi; la trazabilidad de la calibracion depende del autor de la cuantizacion.
+- El archivo `mmproj` es imprescindible para el modo multimodal: cargar solo el GGUF de lenguaje desactiva la vision.
+- La plantilla de chat incluye soporte de thinking y tool calling, pero no hay evidencia publicada de que el modelo base aproveche esas capacidades de forma fiable.
 
 ## Enlaces
-- Hugging Face (esta cuantizacion): https://huggingface.co/ggufvault/Xiaomi-OCR-0-GGUF
+
+- Repositorio GGUF: https://huggingface.co/ggufvault/Xiaomi-OCR-0-GGUF
 - Modelo base: https://huggingface.co/xiaomi-research/Xiaomi-OCR-0
-- Modelo upstream: https://huggingface.co/Qwen/Qwen3.5-0.8B-Base
+- Linaje upstream: https://huggingface.co/Qwen/Qwen3.5-0.8B-Base
+- Variantes iMatrix/iQuants: https://huggingface.co/ggufvault/Xiaomi-OCR-0-i1-GGUF
 - Perfil del cuantizador: https://huggingface.co/ggufvault
-- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp
-- Imagenes de benchmark del modelo base (en la model card): `assets/omni-parameters.png`, `assets/vqa-parameters.png`, `assets/real5-parameters.png`
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Activos graficos del modelo base: https://huggingface.co/xiaomi-research/Xiaomi-OCR-0/resolve/main/assets/omni-parameters.png , https://huggingface.co/xiaomi-research/Xiaomi-OCR-0/resolve/main/assets/vqa-parameters.png , https://huggingface.co/xiaomi-research/Xiaomi-OCR-0/resolve/main/assets/real5-parameters.png

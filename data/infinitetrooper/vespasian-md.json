@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 52,
+  "downloads_30d": 61,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -47,13 +47,13 @@
       "task": "Pokémon VGC doubles, Regulation M-D",
       "dataset": "1,000 games against a bot that always picks the most damage",
       "metric": "Games won (%)",
-      "value": 73.6
+      "value": 74.6
     },
     {
       "task": "Pokémon VGC doubles, Regulation M-D",
-      "dataset": "1,000 games against a bot that plays at random",
-      "metric": "Games won (%)",
-      "value": 99.7
+      "dataset": "Rated best-of-one games on Pokémon Showdown, with look-ahead",
+      "metric": "Highest Elo reached",
+      "value": 1715
     }
   ],
   "sources": []

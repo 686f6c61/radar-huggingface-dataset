@@ -5,7 +5,7 @@
   "author": "matched-ports-anon",
   "url": "https://huggingface.co/matched-ports-anon/Qwen2.5-7B-q7fw-TN-100k",
   "created_at": "2026-12-22T20:40:20.000Z",
-  "updated_at": "2026-12-22T20:42:20.000Z",
+  "updated_at": "2026-12-31T20:20:52.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -31,7 +31,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 49,
+  "downloads_30d": 51,
   "trending_score": 0,
   "parameters": 7615616512,
   "parameters_human": "7.62B",

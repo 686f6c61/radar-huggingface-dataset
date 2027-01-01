@@ -2,78 +2,98 @@
 
 ## Resumen
 
-`firzahdzm/susnet56-ff-38c481cf-d37a-4af1-bf8c-fe94c050a1f2-c9e3004` es un repositorio de artefactos publicado en Hugging Face, no una model card convencional de un modelo de lenguaje. Segun la descripcion del autor, contiene el material de una ejecucion de validacion ("val run") de un pipeline denominado pipeline freeform, correspondiente a la task `38c481cf` del torneo del 21/12 (lengan TR3), con especificacion 1:1, `PC_LOG=1` y jurado `f2ad9c40`.
+`firzahdzm/susnet56-ff-38c481cf-d37a-4af1-bf8c-fe94c050a1f2-c9e3004` es, segun su model card, un artefacto de compresion experimental denominado "susnet56-ff" (freeform) generado por el autor `firzahdzm` para la tarea `38c481cf` de la ronda 3 del torneo de compresion "Gradients 21/12". No es un modelo de lenguaje convencional con una arquitectura y un entrenamiento documentados, sino un conjunto de pesos/artefacto evaluado por un jurado con una metrica de tamano penalizado por perdida (test_loss).
 
-El codigo asociado es la rama `ff-pendaratan-r-2812` en el commit `c9e3004`, que parte de `develop-compress` en `0af4e28` y anade tres correcciones activadas por defecto (sin interruptor): repeticion exacta de la fase inicial (`PC_FF2_DET`), reinicio suave de margen en la fase de entrenamiento (`PC_FF2_R_LAND`) y retorno de una ejecucion de entrenamiento fallida a la ultima copia de la puerta (`PC_FF2_R_BACK`). El autor aclara que no es una entrega de torneo y que el commit no esta integrado en `develop-compress`.
+El artefacto ocupa 869.672.622 bytes en la parte evaluada por el jurado, con un test_loss de 0.5262057 frente a una referencia de 0.4698019 (delta de +0.0564 sobre un presupuesto de 0.05 nats), lo que produce una penalizacion de x1.0678 y una puntuacion final de 928.648.184 (menor es mejor). Segun el propio autor, esta puntuacion mejora en un 11,25 % al mejor resultado previo de la tarea en el torneo (1.046.419.797).
 
-El repositorio ocupa 2,2 GB e incluye `artefactos/` (lo evaluado por el jurado), `log/` (ejecuciones, resultados y pasos), `VONIS.md` y `vonis_ringkas.json`. Los datos de la task no se incluyen. No hay informacion que lo identifique como un modelo entrenado con pesos descargables, por lo que las secciones tecnicas siguientes reflejan la ausencia de datos disponibles.
+La relevancia de este repositorio es limitada fuera del contexto del torneo: la model card esta redactada en indonesio, no documenta arquitectura, parametros, contexto ni licencia, y el autor indica explicitamente que "no es una entrega del torneo". El repo tiene 0 descargas y 1 like en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio se describe como artefactos de un pipeline de validacion, no como una arquitectura de modelo) |
+| Arquitectura | no disponible (artefacto de compresion "susnet56-ff", no se describe en la model card) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | no disponibles |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (el contenido declarado son artefactos y logs; no se especifica safetensors, GGUF ni otro formato de pesos) |
+| Formato de pesos | contenido en `artefak/` (formato concreto no especificado); repo de 0.9 GB |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible describe un pipeline de ejecucion y evaluacion, no la arquitectura interna de una red. El autor menciona una "fase inicial" y una "fase de entrenamiento" dentro del pipeline, con un kernel de entrenamiento GPU que no es reproducible de forma exacta, lo que deja una dispersion residual pequena entre ejecuciones. Las tres correcciones citadas afectan al determinismo de la fase inicial, al reinicio de margen durante el entrenamiento y a la recuperacion ante ejecuciones fallidas.
+La model card no documenta arquitectura de red, numero de parametros ni proceso de entrenamiento. Lo unico que se describe es que se trata de una "pipeline de compresion freeform SUSNET56" para una tarea concreta identificada como `38c481cf`, correspondiente a la ronda 3 (grupo) del torneo de compresion "Gradients 21/12". El codigo asociado se identifica como `c9e3004` (rama `ff-pendaratan-r-2812`), "por defecto sin interruptores".
 
-Segun las notas del autor, una prueba pequena del 28/12 mostro que dos ejecuciones identicas coincidian hasta antes de la fase de entrenamiento. El coste de computo de la correccion de la fase inicial se estima en unos 12 segundos (0,44 % del presupuesto, prueba pequena del 28/12). El autor advierte explicitamente que una sola ejecucion por task no demuestra consistencia. No se dispone de datos sobre tokens de entrenamiento, composicion del dataset, tecnicas de alineacion (RLHF, DPO) ni innovaciones de arquitectura.
+El artefacto se evalua con una metrica basada en el tamano del modelo y la perdida de test: `Skor = tamano x exp(curvatura x max(0, exceso - presupuesto)^2)`, donde menor es mejor. Los datos concretos reportados son: test_loss 0.5262057, referencia 0.4698019, exceso +0.0564, presupuesto 0.05 nats, penalizacion x1.0678 y puntuacion 928.648.184. El card advierte ademas que los campos de penalizacion y estado de los ficheros de log (`log/res/result.json` y `VONIS.md`) se calcularon con una formula interna antigua (rodilla 1.04, cap 1.08, curvatura 2500) y no coinciden con la puntuacion valida del evaluador.
 
 ## Capacidades
 
-- El repositorio no declara capacidades de modelo (generacion de texto, codigo, vision, etc.); no disponible.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes o razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidad especial declarada: ejecucion de un pipeline freeform con modo de log activado (`PC_LOG=1`), evaluACION por jurado (`f2ad9c40`) y control de determinismo de la fase inicial (`PC_FF2_DET`).
+- No se describen capacidades de generacion de texto, codigo, matematicas, vision ni audio.
+- No hay informacion sobre soporte de tool calling o function calling.
+- No hay informacion sobre uso como agente ni razonamiento en varios pasos.
+- No hay informacion sobre idiomas soportados.
+- No hay informacion sobre modos especiales (thinking, vision, audio).
+- La unica "capacidad" documentada es la de servir como artefacto comprimido para una tarea de evaluacion concreta del torneo mencionado.
 
 ## Casos de uso
 
-- Reproduccion y auditoria de ejecuciones de validacion: el repositorio reune artefactos, logs de ejecucion, resultados y pasos, asi que puede usarse para reconstruir que hizo el pipeline en la task `38c481cf` y verificar las afirmaciones recogidas en `VONIS.md` y `vonis_ringkas.json`.
-- Revision de parches de determinismo: las tres correcciones activadas por defecto (`PC_FF2_DET`, `PC_FF2_R_LAND`, `PC_FF2_R_BACK`) pueden revisarse como referencia para disenar entornos de entrenamiento mas reproducibles en otros pipelines.
-- Trazabilidad de costes de computo: los logs permiten contrastar la estimacion de 12 segundos (0,44 % del presupuesto) del arreglo de la fase inicial con los tiempos reales registrados.
-- Comparacion entre versiones de codigo: al documentarse la base (`develop-compress` en `0af4e28`) y la rama (`ff-pendaratan-r-2812` en `c9e3004`), sirve como punto de partida para diffs entre el estado anterior y el actual.
-- Seguimiento de reclamaciones de calidad: la advertencia del autor sobre la dispersion residual del kernel GPU y sobre la insuficiencia de una sola ejecucion por task puede usarse como criterio de aceptacion en revisiones internas.
-- Archivo de evidencia para un jurado o proceso de evaluacion: la estructura `artefactos/`, `log/`, `VONIS.md` y `vonis_ringkas.json` encaja con un paquete de entrega auditable, aunque el autor aclara que este commit no es una entrega de torneo.
+- Evaluacion de tecnicas de compresion de modelos: el artefacto sirve como referencia de los resultados de una pipeline "susnet56-ff" para comparar tamano frente a perdida en una tarea concreta.
+- Reproduccion de experimentos del torneo "Gradients 21/12": el repositorio incluye `artefak/` (evaluado por el jurado) y `log/` (res, run, steps), lo que permite inspeccionar el proceso de esa ejecucion.
+- Analisis de metricas penalizadas: el card documenta la discrepancia entre la formula antigua del evaluador interno y la metrica valida basada en presupuesto en nats, util para auditar resultados historicos del torneo.
+- Investigacion sobre artefactos "freeform": permite estudiar un caso real de artefacto sin restricciones formales de formato y su impacto en la perdida de test.
+- Comparativa entre rondas del torneo: con los cuatro repos `susnet56-ff-r*` de la coleccion del autor se pueden comparar resultados de las distintas rondas.
+- Documentacion de discrepancias evaluador/validador: los ficheros de log y `VONIS.md` sirven como ejemplo de que el estado reportado no siempre refleja la puntuacion valida.
+
+No se identifican casos de uso de inferencia convencional, porque el material disponible no describe un modelo de lenguaje utilizable.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible (no hay MMLU, HumanEval, GSM8K ni similares). Los unicos numeros reportados son de la tarea del torneo:
+
+| Metrica | Valor |
+|---|---|
+| Test loss | 0.5262057 |
+| Test loss de referencia | 0.4698019 |
+| Exceso de perdida | +0.0564 |
+| Presupuesto | 0.05 nats |
+| Penalizacion | x1.0678 |
+| Tamano del artefacto evaluado | 869.672.622 bytes |
+| Puntuacion (tamano x penalizacion) | 928.648.184 |
+| Mejor puntuacion previa en la tarea | 1.046.419.797 |
+| Diferencia frente al mejor | -11,25 % (mejora) |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no se identifica un modelo con pesos desplegables).
-- GPU recomendadas: no disponible; el autor menciona un kernel de entrenamiento GPU no reproducible, sin especificar modelo de GPU.
-- Cabe en GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponibles.
-- Latencia y throughput: no disponibles; el unico dato numerico es el coste de computo del arreglo de la fase inicial, unos 12 segundos (0,44 % del presupuesto) en la prueba pequena del 28/12.
-- Espacio en disco: el repositorio ocupa 2,2 GB.
+- VRAM estimada para inferencia: no disponible; no se documenta un modelo ejecutable ni pesos en formato de inferencia estandar.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumidor: no disponible.
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponibles y no aplicables segun la informacion descrita.
+- Latencia y throughput: no disponibles.
+- Unica cifra de recursos relevante: el repositorio ocupa 0.9 GB y el artefacto evaluado 869.672.622 bytes, lo que permite manejar el artefacto en cualquier maquina con aproximadamente 1 GB de almacenamiento libre.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no identifica un modelo de la misma categoria ni alternativas comparables.
+No hay modelos comparables documentados en la informacion disponible. La unica comparacion posible es con el mejor resultado de la misma tarea en el torneo, segun el propio card:
+
+| Entrada | Puntuacion | Notas |
+|---|---|---|
+| Este artefacto (`susnet56-ff-...-c9e3004`) | 928.648.184 | Mejora del 11,25 % |
+| Mejor resultado previo de la tarea `38c481cf` | 1.046.419.797 | Reportado en el card |
+| `susnet56-ff-r*` (coleccion "susnet56 ff 21/12") | no disponible | Cuatro repos del mismo autor, sin valores en la informacion disponible |
 
 ## Limitaciones y advertencias
 
-- El repositorio no es un modelo listo para inferencia: se describe como paquete de artefactos y logs de una ejecucion de validacion, sin pesos ni configuracion de uso declarados.
-- La fase de entrenamiento usa reloj y kernel GPU no reproducibles de forma exacta, por lo que persiste una dispersion residual pequena entre ejecuciones.
-- El autor advierte que una unica ejecucion por task no demuestra consistencia; cualquier conclusion sobre el pipeline requiere repeticiones.
-- El commit `c9e3004` no esta integrado en `develop-compress` y no es una entrega de torneo.
-- Los resultados de la ejecucion del 28/12 (codigo `develop-compress` en `0af4e28`) no se incluyen en el repositorio.
-- Los datos de la task no se distribuyen, lo que impide reproducir la ejecucion completa solo con este repositorio.
-- Licencia no disponible: no consta permiso explicito de uso comercial, modificacion ni redistribucion.
-- Descargas y likes en el momento de la consulta: 0 y 0, sin senales de adopcion ni validacion por terceros.
-- La model card esta redactada en indonesio, con terminologia interna del proyecto (`lengan TR3`, `juri`, `vonis`) sin definicion publica.
+- La model card esta en indonesio y no documenta arquitectura, parametros, licencia ni idiomas; no es posible evaluar el artefacto como modelo de IA convencional.
+- Licencia no disponible: no se puede asumir permiso de uso comercial ni redistribucion.
+- El estado reportado en los logs (`passed_bar` false, `ln_penalty` 16,02, `S` vacio) no coincide con la puntuacion valida segun el autor, que explica la discrepancia por el uso de una formula antigua en la herramienta de prueba interna.
+- El exceso de perdida (+0.0564) supera el presupuesto (0.05 nats), por lo que la puntuacion incorpora una penalizacion por perdida; conviene revisar la sensibilidad de la metrica antes de comparar con otras entradas.
+- El autor indica que no es una entrega del torneo, por lo que no debe considerarse un resultado oficial validado del mismo.
+- No se incluyen los datos de la tarea, lo que limita la reproducibilidad completa.
+- Riesgo de sesgo y de alucinacion: no evaluable; no se documenta comportamiento generativo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/firzahdzm/susnet56-ff-38c481cf-d37a-4af1-bf8c-fe94c050a1f2-c9e3004
-- Otros enlaces (paper, blog, repositorio de codigo, demo): no disponibles en la informacion proporcionada.
+- Coleccion HF "susnet56 ff 21/12": referenciada en la model card pero sin URL en la informacion disponible.
+- Paper, blog, repositorio de codigo o demo: no disponibles en la informacion proporcionada.

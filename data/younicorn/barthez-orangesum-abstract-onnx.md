@@ -2,94 +2,106 @@
 
 ## Resumen
 
-`barthez-orangesum-abstract-ONNX` es un repositorio de grafos ONNX cuantizados del modelo `moussaKam/barthez-orangesum-abstract`, un modelo BARTinel (arquitectura mBART/BART) especializado en resumen abstractivo de textos en frances. Lo publica el usuario Younicorn y su proposito es ofrecer todas las precisiones de cuantizacion en un unico repositorio (`onnx/{component}_{precision}.onnx` con pesos externos `*.onnx_data`), de forma que cualquier runtime de ONNX Runtime (Python, C++, C#, transformers.js) pueda cargarlas directamente.
+`barthez-orangesum-abstract-ONNX` es una exportación a formato ONNX del modelo `moussaKam/barthez-orangesum-abstract`, un modelo BART/mBART preentrenado en francés y afinado para la tarea de resumen abstractivo de artículos científicos (conjunto de datos OrangeSum). Lo publica el usuario Younicorn y su aportación principal no es un modelo nuevo, sino un paquete de grafos ONNX en varias precisiones (fp16, int16, int8, q8 y una cuantización dinámica propietaria `yd-q8mf16`) que permite ejecutar el mismo modelo base con ONNX Runtime en CPU, GPU, NPU, WebGPU y WASM.
 
-El modelo resuelve la tarea de resumir documentos en frances, y su relevancia radica en que agrupa variantes de 16, 8 y 8,4 bits (con y sin salida float16) pensadas para ejecucion tanto en GPU como en CPU, WebGPU y WASM. El repo ocupa 5,7 GB y tiene 112 descargas y 0 likes. La licencia es Apache 2.0.
+La relevancia de esta ficha es práctica: unifica en un solo repositorio todas las precisiones del modelo base con pesos externos `*.onnx_data`, de modo que cualquier programa de ONNX Runtime (Python, C++, C#, transformers.js) puede cargarlas directamente, incluido el navegador con onnxruntime-web 1.30 o superior. El repositorio ocupa 6,9 GB, las descargas registradas son 134 y la licencia heredada del modelo base es Apache 2.0.
+
+El modelo está orientado exclusivamente al idioma francés y a la tarea de summarization. No se dispone de información sobre parámetros totales o longitud de contexto del modelo base en los datos proporcionados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BART/mBART (transformer encoder-decoder, text2text-generation) |
+| Arquitectura | BART/mBART (transformer encoder-decoder), exportado a ONNX |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | fp16, yd-q8mf16 (8,4 bits, Youni Dynamic, computo float16), int16 (A16W8), int8 (W8A8 estatico), q8 (int8 dinamico) |
-| Idiomas soportados | Frances (segun la model card) |
+| Tipos de cuantizacion | fp16, yd-q8mf16 (8,4 bits de media, cómputo fp16), int16 (A16W8), int8 estático (W8A8), q8 dinámico |
+| Idiomas soportados | francés (`fr`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (grafos con pesos externos en `*.onnx_data`) |
+| Formato de pesos | ONNX con pesos externos (`*.onnx_data`) |
 
-Tamano de cada variante segun la model card: fp16 433 MB, yd-q8mf16 261 MB, int16 699 MB, int8 699 MB, q8 218 MB.
+Precisiones disponibles en el repositorio, según la model card (medidas en una NVIDIA RTX 4070 Ti de 12 GB y un Intel i7-8700K con ONNX Runtime 1.29):
+
+| Precisión | Tamaño | Ejecuta en | Calidad (ROUGE-L OrangeSum) | Fidelidad a fp32 | Velocidad | Memoria |
+|---|---|---|---|---|---|---|
+| `fp16` | 433 MB | GPU, CPU, WebGPU, WASM | 22,83 % | 1,000 | 38,2 ejecuciones/s (GPU) | 783 MB |
+| `yd-q8mf16` | 261 MB | GPU, CPU, WebGPU, WASM | 23,06 % | 1,000 | 35,5 ejecuciones/s (GPU) | 703 MB |
+| `int16` | 354 MB | NPU, CPU, WebNN, WASM | no disponible | 1,000 | no disponible | no disponible |
+| `int8` | 354 MB | NPU, TensorRT, CPU, WebNN, WASM | no disponible | 0,986 | 25,8 ejecuciones/s (CPU) | 675 MB |
+| `q8` | 232 MB | CPU, WASM | 24,59 % | 0,996 | 4,3 ejecuciones/s | 312 MB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es la conversion a ONNX del original `moussaKam/barthez-orangesum-abstract`, un modelo de la familia BART/mBART especializado en generacion de resumen abstractivo en frances. La ficha del repositorio no describe los datos de entrenamiento, el numero de tokens ni si hubo RLHF o DPO; esa informacion corresponde al modelo base y no esta en la informacion disponible.
+El modelo subyacente es `moussaKam/barthez-orangesum-abstract`, un BART/mBART ajustado para resumen abstractivo en francés sobre el corpus OrangeSum. La model card de esta exportación no detalla el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de alineación como RLHF o DPO; esos datos corresponden al modelo base y no están incluidos en la información disponible.
 
-La innovacion tecnica de este repositorio es la cuantizacion en multiples precisiones con evaluacion de fidelidad: la card reporta la similitud coseno de la salida frente al grafo float32 (referencia no publicada), con 1,000 para `int16` y 0,986 para `int8`. Ademas propone una precision propia, `yd-q8mf16` (Youni Dynamic, 8,4 bits de media con computo float16). Las variantes que perdian calidad o no aportaban se eliminaron del repositorio.
+La innovación técnica de este repositorio es el empaquetado ONNX multi-precisión: grafos separados por componente y precisión con pesos externos, más una cuantización dinámica propia llamada Youni Dynamic (`yd-q8mf16`), de 8,4 bits de media con cómputo en fp16, que mantiene fidelidad 1,000 respecto a fp32 y ofrece 35,5 ejecuciones/s en GPU con solo 261 MB. Las variantes que perdían calidad o no aportaban ganancia fueron eliminadas del repositorio. Los grafos fp32 de referencia no se publican.
 
 ## Capacidades
 
-- Generacion de texto y resumen abstractivo en frances (pipeline `summarization`).
-- Traduccion/parafraseo implicitos derivados de la arquitectura mBART (no documentado en la card).
-- Ejecucion en GPU, CPU, NPU, WebGPU y WASM segun la precision.
-- Soporte de `onnxruntime-web` (WebGPU y WASM) desde la version 1.30.
-- No se documentan soporte de tool calling, modo thinking, vision ni audio.
+- Generación de resumen abstractivo en francés (tarea principal, pipeline `summarization`).
+- Resumen de artículos científicos, ámbito original del ajuste OrangeSum.
+- Ejecución multiplataforma mediante ONNX Runtime: Python, C++, C#, transformers.js.
+- Ejecución en navegador con onnxruntime-web 1.30 o superior (WebGPU y WASM).
+- Ejecución en NPU y WebNN en las precisiones int16 e int8.
+- Soporte de cuantización dinámica de 8 bits con fidelidad prácticamente idéntica a fp32.
+- No se documentan capacidades de tool calling, agentes, visión, audio, modo de razonamiento ni multilingüismo más allá del francés.
 
 ## Casos de uso
 
-- Resumen de articulos de prensa en frances: el modelo condensa noticias en resumen abstractivo; su tamano (218 MB en `q8`) permite despliegue en servidor modesto.
-- Resumen de documentacion legal o administrativa en frances, ejecutandolo en CPU con la variante `q8` (248 MB de memoria de proceso medida).
-- Resumen en navegador sin backend: con `onnxruntime-web` 1.30 y la variante `yd-q8mf16` (261 MB), se puede resumir texto en el cliente via WebGPU.
-- Generacion de resumenes en pipelines de extraccion de datos desde la linea de comandos con ONNX Runtime en C++ o C#.
-- Ejecucion en dispositivos sin GPU mediante la variante `q8` o `int8` sobre CPU (medidas en la card: 10,1 runs/s en CPU para `int8`).
-- Integracion en aplicaciones edge con presupuesto de memoria muy bajo: `q8` con 248 MB de pico de proceso.
-- Generacion de resumenes batch en GPU con `fp16` (38,2 runs/s en RTX 4070 Ti) o `yd-q8mf16` (35,5 runs/s), priorizando throughput moderado frente a memoria.
+- Resumen de artículos científicos en francés: el modelo está ajustado específicamente sobre OrangeSum, por lo que puede condensar abstracts y textos académicos en francés con una calidad medida de ROUGE-L entre 22,83 % y 24,59 % según la precisión elegida.
+- Procesamiento por lotes en servidores sin GPU: la variante `q8` (232 MB, 312 MB de memoria, 4,3 ejecuciones/s en CPU) permite resumir documentos en infraestructura CPU-only con un consumo de memoria muy bajo.
+- Inferencia en navegador: con onnxruntime-web 1.30 o superior y `executionProviders: ["webgpu"]`, la variante `fp16` o `yd-q8mf16` permite resumir texto en el cliente sin enviar datos a un servidor, útil para aplicaciones web de privacidad.
+- Servicio de resumen con baja latencia en GPU: `fp16` alcanza 38,2 ejecuciones/s y `yd-q8mf16` 35,5 ejecuciones/s en una RTX 4070 Ti, adecuado para APIs de resumen en tiempo casi real.
+- Despliegue en dispositivos con NPU: las variantes `int16` e `int8` están pensadas para NPU y WebNN, lo que permite integrar el resumen en portátiles y equipos de borde compatibles.
+- Integración en pipelines C++ o C#: al ser grafos ONNX estándar con pesos externos, se pueden cargar desde aplicaciones nativas sin dependencias de Python, por ejemplo en herramientas de escritorio de gestión documental.
+- Resumen de contenido editorial francófono: para medios o plataformas con contenido en francés, el modelo puede generar resúmenes automáticos de noticias o entradas largas con una huella de memoria inferior a 800 MB.
 
 ## Benchmarks y rendimiento
 
-| Precision | Tamano | Plataforma | Calidad medida | Velocidad | Memoria |
-|---|---|---|---|---|---|
-| fp16 | 433 MB | GPU, CPU, WebGPU, WASM | rougeL 22,83 % (orangesum) | 38,2 runs/s (GPU) | 783 MB |
-| yd-q8mf16 | 261 MB | GPU, CPU, WebGPU, WASM | rougeL 23,06 % (orangesum) | 35,5 runs/s (GPU) | 703 MB |
-| int16 | 699 MB | NPU, CPU, WebNN, WASM | fidelidad 1,000 frente a float32 | no disponible | no disponible |
-| int8 | 699 MB | NPU, TensorRT, CPU, WebNN, WASM | fidelidad 0,986 frente a float32 | 10,1 runs/s (CPU) | 745 MB |
-| q8 | 218 MB | CPU, WASM | rougeL 24,59 % (orangesum) | 21,3 runs/s (CPU) | 248 MB |
+Los únicos datos de calidad publicados en la información disponible son los ROUGE-L sobre OrangeSum para tres precisiones, junto con la fidelidad coseno frente al grafo fp32 y las métricas de velocidad y memoria:
 
-Medido por el autor en una NVIDIA RTX 4070 Ti (12 GB) e Intel i7-8700K con ONNX Runtime 1.29. La unidad "run" es una llamada a cada componente sobre entradas registradas. Los datos corresponden al dataset y tarea de referencia del modelo base.
+| Precisión | ROUGE-L OrangeSum | Fidelidad a fp32 | Velocidad | Memoria |
+|---|---|---|---|---|
+| `fp16` | 22,83 % | 1,000 | 38,2 ejecuciones/s (GPU) | 783 MB |
+| `yd-q8mf16` | 23,06 % | 1,000 | 35,5 ejecuciones/s (GPU) | 703 MB |
+| `q8` | 24,59 % | 0,996 | 4,3 ejecuciones/s (CPU) | 312 MB |
+| `int8` | no disponible | 0,986 | 25,8 ejecuciones/s (CPU) | 675 MB |
+| `int16` | no disponible | 1,000 | no disponible | no disponible |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/pico de memoria: 783 MB (`fp16`, GPU), 703 MB (`yd-q8mf16`, GPU), 745 MB (`int8`), 248 MB (`q8`). No hay dato separado de para `int16`.
-- GPU compatible con ejecucion en CUDA (medicion del autor en RTX 4070 Ti 12 GB). Cualquier GPU con CUDA y 1 GB de VRAM libre deberia ejecutar las variantes GPU en el supuesto del autor.
-- CPU: Intel i7-8700K medido; `int8` rinde 10,1 runs/s y `q8` 21,3 runs/s.
-- Navegador: requiere `onnxruntime-web` 1.30 o superior para WebGPU; WASM disponible en cualquier version pero con rendimiento inferior.
-- Despliegue: ONNX Runtime en Python, C++, C#, WebNN (browser) y TensorRT per precision. No se documenta vLLM ni llama.cpp (no aplica a modelos ONNX).
-- Latencia: no se proporciona latencia en milisegundos; solo throughput en runs/s bajo entradas registradas.
+- VRAM estimada para inferencia: inferior a 1 GB en todas las precisiones (783 MB en `fp16`, 703 MB en `yd-q8mf16`, 675 MB en `int8`, 312 MB en `q8`) según las mediciones del autor con carga ligera.
+- GPU recomendadas: el autor midió sobre una NVIDIA RTX 4070 Ti de 12 GB; cualquier GPU consumer moderna con soporte CUDA debería ser suficiente dado el reducido consumo de memoria.
+- Cabe en GPU consumer: sí, con holgura; el modelo ocupa menos de 1 GB de memoria en las precisiones medidas.
+- Opciones de despliegue: ONNX Runtime (Python, C++, C#), onnxruntime-web 1.30 o superior (WebGPU y WASM), TensorRT, WebNN. No se documentan despliegues con vLLM, llama.cpp ni Ollama en la información disponible.
+- Latencia y throughput: 38,2 ejecuciones/s en GPU (`fp16`), 35,5 ejecuciones/s en GPU (`yd-q8mf16`), 25,8 ejecuciones/s en CPU (`int8`) y 4,3 ejecuciones/s en CPU (`q8`). Cada ejecución corresponde a una llamada de todos los componentes sobre entradas grabadas.
+- Nota: con lotes mayores o el pool de memoria por defecto de ONNX Runtime, el consumo de memoria aumenta respecto a las cifras indicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Contexto | Calidad | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| barthez-orangesum-abstract-ONNX | BART/mBART ONNX cuantizado | no disponible | ROUGE-L 22,83-24,59 % en orangesum | Apache 2.0 | Hugging Face, ONNX Runtime |
-| moussaKam/barthez-orangesum-abstract (base) | BART/mBART PyTorch | no disponible | no disponible | Apache 2.0 | Hugging Face |
-| mBart-large-cnn (transformers) | mBART | 1.024 tokens | no disponible | MIT (según versión) | Hugging Face |
-| CamemBERT / BARThez (resumen) | BART frances | no disponible | no disponible | MIT/Apache | Hugging Face |
+| Modelo | Precisión / tamaño | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| `Younicorn/barthez-orangesum-abstract-ONNX` | 232–433 MB según precisión | francés | Apache 2.0 | ONNX multi-precisión en HF |
+| `moussaKam/barthez-orangesum-abstract` | no disponible | francés | Apache 2.0 | Modelo base en HF (pesos PyTorch) |
 
-La comparativa con modelos similares es parcial: no se dispone de resultados publicados de estos alternativos en la informacion suministrada, por lo que solo se comparan por categoria y disponibilidad.
+No se dispone de datos suficientes en la información proporcionada para comparar con otros modelos de resumen en francés; no disponible.
 
 ## Limitaciones y advertencias
 
-- Solo frances: la model card declara idioma `fr`; no se garantiza calidad en castellano ni otros idiomas.
-- Riesgo de alucinacion: los modelos generativos de resumen abstractivo pueden introducir contenido no presente en la fuente; la card no documenta mitigaciones.
-- Que la variante `q8` tenga un ROUGE-L mayor (24,59 %) que `fp16` (22,83 %) en una medicion no implica que `q8` sea sistematicamente superior; puede deberse al ruido del dataset y debe validarse en produccion.
-- Los grafos float32 de referencia no se publican, lo que dificulta la reproduccion y auditoria de la precision.
-- La cardinalidad del modelo es pequena (112 descargas, 0 likes); no hay evidencia de uso comunitario ni mantenimiento continuo.
-- No se declaran terminos de licencia mas alla de Apache 2.0.
-- Restriccion de runtime: en navegador, WebGPU requiere versiones de `onnxruntime-web` concretas; las versiones antiguas pueden dar salidas incorrectas.
+- El modelo solo está entrenado y validado para francés; no se documenta soporte de otros idiomas.
+- Está especializado en resumen abstractivo de textos académicos (OrangeSum); su rendimiento en otros dominios o géneros no está medido.
+- No se publican los grafos fp32 de referencia, por lo que la reproducibilidad exacta frente al original no es verificable directamente.
+- Riesgo de alucinación inherente a los modelos generativos de resumen abstractivo, no cuantificado en la información disponible.
+- En navegador, la importación simple de `onnxruntime-web` usa el proveedor WebGPU antiguo: las capas de 8 bits (`yd-q8mf16`) no cargan y algunos grafos `fp16` producen salidas incorrectas. Es obligatorio importar `onnxruntime-web/webgpu` (1.30 o superior) y crear la sesión con `executionProviders: ["webgpu"]`.
+- La cuantización `yd-q8mf16` es una técnica propietaria del autor sin documentación técnica detallada; su portabilidad fuera de ONNX Runtime no está garantizada.
+- Licencia Apache 2.0: permite uso comercial, pero deben conservarse los avisos de licencia y atribución correspondientes.
+- El repositorio ocupa 6,9 GB por contener todas las precisiones; en despliegue solo se carga una precisión a la vez.
+- No hay datos sobre sesgos del modelo base en la información disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Younicorn/barthez-orangesum-abstract-ONNX
+- Modelo en Hugging Face: https://huggingface.co/Younicorn/barthez-orangesum-abstract-ONNX
 - Modelo base: https://huggingface.co/moussaKam/barthez-orangesum-abstract
-- ONNX Runtime: https://onnxruntime.ai/ (referencia de la card a onnxruntime-web 1.30)
-- No se han encontrado papers, blogs ni demos en la informacion proporcionada.

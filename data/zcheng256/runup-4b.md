@@ -2,99 +2,109 @@
 
 ## Resumen
 
-RunUp-4B es un modelo de vision-lenguaje orientado a la manipulacion robotica en bucle cerrado, desarrollado por zcheng256 como un ajuste fino de Qwen/Qwen3.5-4B. Recibe dos vistas de camara (fija y de muneca), el estado del robot y el historial de interaccion, y emite un unico comando de efector final en formato JSON. El problema que resuelve es convertir instrucciones en lenguaje natural y observaciones visuales en acciones de control continuas, cubriendo tareas del benchmark LIBERO (espacial, objetos, objetivos y tareas largas).
+RunUp-4B es un modelo de política (policy) para manipulación robótica en bucle cerrado, desarrollado por zcheng256 sobre la base de Qwen3.5-4B. El modelo consume dos vistas de cámara, el estado del robot y el historial de interacción, y emite un único comando de efector final por paso. Con 5.174.964.736 parámetros totales y un formato de pesos safetensors, está pensado para inferencia multimodal imagen-texto compatible con transformers.
 
-Su relevancia reside en el coste: completa el post-entrenamiento supervisado con 10,69 horas-GPU de A100 y alcanza un 87,15% de exito en 2.000 episodios LIBERO, con una mejora de +1,75 puntos sobre el control sin mid-training visual. El modelo tiene 5.174.964.736 parametros en pesos completos y se distribuye en safetensors bajo licencia Apache 2.0.
+Su relevancia radica en la eficiencia del post-entrenamiento: con 10,69 horas de GPU A100 de fine-tuning supervisado (2.656 actualizaciones sobre 169.984 respuestas supervisadas) alcanza un 87,15% de éxito en LIBERO (1.743 de 2.000 episodios), lo que lo sitúa como una alternativa ligera frente a políticas robóticas de mayor tamaño. Se publica bajo licencia Apache 2.0, con el dataset de entrenamiento y los resultados de evaluación liberados.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (vision-lenguaje) derivado de Qwen/Qwen3.5-4B; detalles internos no disponibles |
-| Parametros totales | 5.174.964.736 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (los ejemplos usan BF16) |
-| Idiomas soportados | en |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
+| Arquitectura | Vision-language model basado en Qwen3.5-4B (transformer); el tipo exacto no se detalla más allá de la clase qwen3_5 |
+| Parámetros totales | 5.174.964.736 (según metadatos del Hub) |
+| Parámetros activos | No aplica; no se indica que sea MoE |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible (solo se distribuyen pesos en safetensors) |
+| Idiomas soportados | Inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (librería transformers); tamaño del repositorio: 10,4 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-4B y se adapta mediante tres etapas de aprendizaje supervisado. La primera, mid-training de lenguaje (32 actualizaciones, 0,545 horas-GPU de A100), entrena la conversion de instrucciones y objetivos recordados en comandos relativos. La segunda, mid-training visual (64 actualizaciones, 0,486 horas-GPU), practica la inferencia de movimiento, la prediccion de resultados y la respuesta ante acciones fallidas. La tercera es SFT multiturno (2.560 actualizaciones, 9,663 horas-GPU) sobre 2,5 pasadas, orientada a completar tareas largas y recuperarse de errores.
+RunUp-4B parte de Qwen3.5-4B y se especializa mediante tres etapas de entrenamiento con entropía cruzada, en las que cada actualización cubre 64 respuestas supervisadas. La primera etapa es mid-training de lenguaje (32 actualizaciones, 0,545 horas A100) para convertir instrucciones y objetivos recordados en comandos relativos. La segunda es mid-training visual (64 actualizaciones, 0,486 horas A100), con el codificador de visión congelado y entrenamiento del fusionador visual, orientada a inferir movimiento, predecir resultados y responder a acciones fallidas. La tercera es SFT multiturno (2.560 actualizaciones, 9,663 horas A100) repartida en 2,5 pasadas, donde la proporción de respuestas de tareas Long crece del 25% al 40% y al 55% a lo largo de las pasadas, con el objetivo de completar tareas más largas y recuperarse de errores.
 
-En total, 2.656 actualizaciones sobre 169.984 respuestas supervisadas, con 10,694 horas-GPU de A100; en ocho A100 de 80 GB las actualizaciones registradas tardaron 1 h 20 min 12 s. No se emplea RLHF ni DPO: todas las etapas son supervisadas. El dataset RunUp-4B-Data incluye dialogos originales, imagenes, mascaras de supervision y orden de lotes. La comparacion con el control indica que el mid-training visual incrementa las finalizaciones de 1.708 a 1.743, y 22 de los 35 exitos adicionales corresponden a tareas largas.
+En total, el entrenamiento comprende 2.656 actualizaciones y 169.984 respuestas supervisadas, con un coste registrado de 10,694 horas A100; en ocho A100 de 80 GB las actualizaciones registradas tardaron 1 h 20 min 12 s. Esta cifra excluye el preentrenamiento base, la preparación de datos, la inferencia del modelo profesor, la extracción de características, la evaluación y las ejecuciones exploratorias. El dataset RunUp-4B-Data incluye los diálogos originales, las imágenes, las máscaras de supervisión y el orden de los lotes.
 
 ## Capacidades
 
-- Generacion de comandos de efector final en JSON a partir de instrucciones en lenguaje natural.
-- Comprension de vision multi-camara: vista fija (`[agentview]`) y vista de muneca (`[wrist]`), ambas a 512 x 512 RGB.
-- Integracion del estado del robot y del historial de interaccion en la decision.
-- Razonamiento multiturno para tareas largas y recuperacion ante acciones fallidas.
-- Capacidad de prediccion de resultados y respuesta a acciones no ejecutadas correctamente.
-- Uso como agente robotico en bucle cerrado (policy), no como chatbot general.
-- Idioma: ingles unicamente.
-- No se documentan tool calling, function calling generico ni modo de vision para imagenes arbitrarias fuera del dominio de manipulacion.
+- Generación de comandos de efector final en bucle cerrado a partir de dos vistas de cámara (cámara fija y cámara de muñeca), el estado del robot y el historial de interacción.
+- Razonamiento visual: inferencia de movimiento y predicción de resultados a partir de observaciones imagen-texto.
+- Recuperación de errores y respuesta a acciones fallidas en tareas multiturno.
+- Ejecución de tareas de manipulación de horizonte largo (suite Long de LIBERO).
+- Modo de razonamiento desactivable: la evaluación se realizó con decodificación codiciosa y "thinking disabled".
+- Soporte de conversación multiturno con historial (pipeline image-text-to-text).
+- Capacidades generales heredadas del modelo base Qwen3.5-4B: no detalladas en la información disponible.
+- Idiomas: inglés.
 
 ## Casos de uso
 
-- Manipulacion en bucle cerrado en simulacion LIBERO: el modelo consume estado y dos camaras y emite un comando por paso, siendo adecuado por su 87,15% de exito en 2.000 episodios.
-- Tareas largas con varios subtareas: el SFT multiturno sobre 2,5 pasadas permite encadenar acciones y recuperarse de errores, con 74,2% en la categoria Long.
-- Control de brazo robotico en laboratorio con una sola A100: la latencia media de 0,692 s por decision (mediana 0,672 s, p95 0,792 s) encaja en bucles de control de baja frecuencia.
-- Investigacion en mid-training visual: el modelo y su dataset permiten reproducir la comparacion entre control y RunUp-4B con el mismo horario de SFT.
-- Evaluacion comparativa de politicas roboticas: el repositorio RUA-RunUp y el leaderboard RUA permiten situar el modelo frente a otras politicas.
-- Prototipado de agentes roboticos con pocos recursos: el entrenamiento completo cabe en 10,694 horas-GPU de A100 y el repo ocupa 10,4 GB.
-- Integracion en pipelines de investigacion con Transformers 5.10.4, PyTorch, Accelerate y Pillow sobre GPU con soporte BF16.
+- Manipulación robótica en bucle cerrado en entornos simulados tipo LIBERO: el modelo recibe dos vistas de cámara y el estado del robot en cada paso y emite un comando de efector final, con un 87,15% de éxito agregado sobre 2.000 episodios, lo que permite prototipar políticas de manipulación sin entrenar desde cero.
+- Tareas de horizonte largo con recuperación de errores, como "pon el bol negro en el cajón inferior y ciérralo": el SFT multiturno sobre 2,5 pasadas con proporción creciente de tareas Long (hasta el 55%) prepara al modelo para secuencias de decenas de acciones y para reaccionar a acciones fallidas.
+- Investigación en políticas robóticas eficientes en coste: con 10,69 horas A100 de post-entrenamiento y un modelo de ~5,2 mil millones de parámetros, sirve como línea base reproducible (dataset, máscaras y orden de lotes publicados) para comparar métodos de mid-training y SFT en robótica.
+- Evaluación comparativa en leaderboard: el modelo está registrado en el RUA Leaderboard y sus trazas de episodios e historiales de estado están publicados, lo que permite reproducir y auditar resultados frente a otras 17 políticas.
+- Despliegue de inferencia de baja latencia en una sola GPU: con vLLM en una A100 80 GB, una petición a la vez, el modelo promedia 0,692 s por decisión (mediana 0,672 s, percentil 95 0,792 s) sobre 320 decisiones de 80 arranques, encajando en bucles de control a decenas de hercios si se solapa con la ejecución del simulador.
+- Análisis de componentes visuales del control: al mantener congelado el codificador de visión y entrenar solo el fusionador visual en las etapas multimodales, el modelo es útil para estudiar cuánto del rendimiento proviene de la representación visual preentrenada del base y cuánto del ajuste de la fusión.
+- Generación de datos y destilación: las respuestas supervisadas y el esquema de entrenamiento por etapas (lenguaje, visual, multiturno) pueden reutilizarse para destilar políticas más pequeñas o para generar diálogos de robot-use-agent en inglés.
 
 ## Benchmarks y rendimiento
 
-Evaluacion en LIBERO: 40 tareas con 50 inicios cada una, un intento por inicio.
+Resultados en LIBERO con decodificación codiciosa, razonamiento desactivado y 50 estados iniciales por tarea en 40 tareas (2.000 episodios):
 
-| Tasa de exito (%) | Spatial | Object | Goal | Long | LIBERO |
-|:---|---:|---:|---:|---:|---:|
-| Language + SFT (control) | 87,8 | 97,8 | 86,2 | 69,8 | 85,40 |
-| RunUp-4B | 88,8 | 98,8 | 86,8 | 74,2 | 87,15 |
-| Ganancia (puntos porcentuales) | +1,0 | +1,0 | +0,6 | +4,4 | +1,75 |
+| Suite | Episodios con éxito | Tasa de éxito |
+|---|---:|---:|
+| Spatial | 444 / 500 | 88,80% |
+| Object | 494 / 500 | 98,80% |
+| Goal | 434 / 500 | 86,80% |
+| Long | 371 / 500 | 74,20% |
+| **LIBERO** | **1.743 / 2.000** | **87,15%** |
 
-Rendimiento de inferencia: una A100, 0,692 s por decision de media sobre 320 decisiones de 80 inicios; mediana 0,672 s y percentil 95 de 0,792 s, sin optimizaciones especificas de inferencia. No se han publicado resultados de MMLU, HumanEval ni GSM8K en la informacion disponible.
+Latencia con una GPU (A100 80 GB, vLLM, una petición a la vez, 320 decisiones de 80 arranques):
+
+| Métrica | Valor |
+|---|---:|
+| Media | 0,692 s por decisión |
+| Mediana | 0,672 s |
+| Percentil 95 | 0,792 s |
+
+El vídeo de ejemplo (tarea Long 3, arranque 7) combina 13,45 s de tiempo de decisión medido con 10,60 s de movimiento a 20 Hz, más 0,9 s de retención en el último fotograma; ambos tiempos excluyen la sobrecarga de simulador y renderizado. No se han publicado en la información disponible resultados de benchmarks generales como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; con 5,17 mil millones de parametros en BF16 se situa en torno a 10-12 GB de pesos mas el coste de las imagenes, aunque el autor no publica la cifra.
-- GPU recomendadas: el autor evalua en A100 (80 GB) y el repositorio incluye un benchmark y demo en una sola GPU.
-- GPU de consumo: no se documenta compatibilidad con RTX 4090 u otras GPU de consumo.
-- Despliegue: Transformers 5.10.4 con AutoModelForImageTextToText, PyTorch, Accelerate y Pillow; no se describen integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 0,692 s por decision de media en una A100 sobre 320 decisiones; el demo de la tarea "drawer" ejecuta 19 acciones en 13,45 s de tiempo de decision medido y 10,60 s de movimiento a 20 Hz, excluyendo simulacion y renderizado.
+- VRAM estimada: no disponible de forma explícita; con 5.174.964.736 parámetros (unos 5,17 mil millones), un despliegue en bf16 requiere del orden de 10-11 GB solo de pesos, más memoria para el codificador de visión, las dos imágenes de entrada y la caché. El repositorio ocupa 10,4 GB.
+- GPU recomendada: A100 80 GB, configuración usada para todas las mediciones publicadas (entrenamiento en 8 x A100 80 GB y latencia en 1 x A100 80 GB).
+- Encaje en GPU de consumo: no verificado en la información disponible; el tamaño de pesos permitiría en principio tarjetas de 16-24 GB en bf16 o cuantizadas, pero no hay datos publicados de latencia ni de tasa de éxito en esas configuraciones.
+- Opciones de despliegue: vLLM (usado y medido por el autor, sin optimizaciones específicas de política); transformers (librería declarada); no se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 0,692 s por decisión de media en A100 80 GB con vLLM y una petición concurrente; mediana 0,672 s y p95 0,792 s. Los tiempos se midieron desde una observación preparada hasta el análisis del comando, y excluyen la ejecución del simulador y la decodificación de imágenes. No hay datos de throughput con concurrencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| RunUp-4B | 5.174.964.736 | no disponible | 87,15% en LIBERO (2.000 episodios) | apache-2.0 | Hugging Face (85 descargas, 1 like) |
-| Qwen/Qwen3.5-4B (base) | no disponible | no disponible | no disponible como politica robotica | no disponible | Hugging Face |
-| Control Language + SFT | derivado de Qwen3.5-4B | no disponible | 85,40% en LIBERO | no disponible | interno al estudio, salvo datos en RunUp-4B-Data |
+La información disponible no incluye comparativas numéricas por modelo contra alternativas de manipulación robótica. El autor remite a una comparativa de coste de entrenamiento y puntuación de 17 modelos y a un leaderboard propio, pero no se detallan sus cifras.
 
-El unico punto de comparacion directo publicado es el control sin mid-training visual (85,40% frente a 87,15%). No hay datos de otros modelos de la misma categoria en la informacion proporcionada.
+| Modelo | Parámetros | Contexto | LIBERO | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| RunUp-4B | 5,17 mil millones | No disponible | 87,15% (1.743/2.000) | Apache 2.0 | Hugging Face, dataset y trazas de evaluación publicados |
+| Alternativas de la misma categoría | No disponible | No disponible | No disponible (17 modelos en la comparativa del autor, sin cifras detalladas) | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no se declaran capacidades multilingues.
-- Modelo especializado en manipulacion robotica LIBERO; su rendimiento en otros dominios o tareas de vision-lenguaje generales no esta documentado.
-- Riesgo de alucinacion no evaluado en la informacion disponible; el uso en bucle cerrado requiere validacion de comandos.
-- No se documenta comportamiento fuera de distribucion ni robustez ante camaras, estados o tareas no vistas en el SFT.
-- La latencia de 0,692 s por decision en A100 puede ser limitante para bucles de control de alta frecuencia.
-- Aunque la licencia es Apache 2.0, no se detallan las condiciones del dataset RunUp-4B-Data ni de los datos de evaluacion.
-- Las cifras de tiempo de entrenamiento excluyen preentrenamiento base, preparacion de datos, inferencia del teacher, extraccion de caracteristicas y ejecuciones de desarrollo.
-- El formato de conversacion exige un system prompt con convenciones de camaras y tarea; no seguirlo puede degradar las respuestas.
+- Especialización estrecha: es una política de manipulación entrenada para LIBERO y el formato de observación de dos cámaras más estado del robot; el uso fuera de ese esquema de entrada no está validado.
+- Solo inglés: la model card declara únicamente el idioma "en"; no hay datos de rendimiento en castellano u otros idiomas.
+- Long es la suite más débil: 74,20% de éxito frente a 98,80% en Object, por lo que las tareas de horizonte largo tienen un riesgo de fallo notable.
+- Riesgo de alucinación y de comandos incorrectos: no se han publicado tasas de error por tipo de fallo ni mecanismos de seguridad de movimiento; en un robot real, un comando erróneo puede tener consecuencias físicas.
+- Longitud de contexto no disponible: no se puede planificar el presupuesto de historial de interacción con datos oficiales.
+- Las cifras de entrenamiento y latencia excluyen el preentrenamiento base, la preparación de datos, la inferencia del profesor, la extracción de características y la evaluación; las comparativas de coste con otros aceleradores se basan en equivalencias de hardware estimadas.
+- La latencia reportada excluye la ejecución del simulador y la decodificación de imágenes, así que no refleja el coste de extremo a extremo en un bucle real.
+- Licencia Apache 2.0: permite uso comercial con las obligaciones habituales de atribución y notificación, pero conviene revisar aparte las condiciones del modelo base Qwen3.5-4B y del dataset liberado.
+- Repositorio con pocas descargas (171) y 1 like en el momento de la consulta: proyecto reciente (actualizado el 30 de diciembre de 2026), sin evidencia de uso en producción.
+- No se han publicado cuantizaciones oficiales; desplegar en GPU de consumo exige cuantizar por cuenta propia y volver a validar la tasa de éxito, porque la evaluación se hizo en precisión completa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/zcheng256/RunUp-4B
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
 - Dataset de entrenamiento: https://huggingface.co/datasets/zcheng256/RunUp-4B-Data
-- Resultados pares (outcomes): https://huggingface.co/datasets/zcheng256/RunUp-4B-Data/tree/main/outcomes
-- Trazas de evaluacion LIBERO: https://huggingface.co/datasets/zcheng256/rehearse-4b-libero-eval-results
-- Repositorio GitHub RUA-RunUp: https://github.com/JayCheng113/RUA-RunUp
-- RUA Leaderboard: https://littleor.github.io/RUA-Leaderboards/model/rehearse-4b/
-- Demo de la tarea drawer: https://huggingface.co/zcheng256/RunUp-4B/resolve/main/assets/drawer.mp4
-- Poster de la demo: https://huggingface.co/zcheng256/RunUp-4B/resolve/main/assets/drawer.jpg
+- Resultados de evaluación LIBERO (trazas e historiales de estado): https://huggingface.co/datasets/zcheng256/runup-4b-libero-eval-results
+- Repositorio GitHub (RUA-RunUp): https://github.com/JayCheng113/RUA-RunUp
+- Coste de entrenamiento y comparativa de éxito en LIBERO: https://github.com/JayCheng113/RUA-RunUp#training-cost-and-libero-success
+- Figuras de comparativa de coste: https://github.com/JayCheng113/RUA-RunUp/tree/main/docs/figures
+- RUA Leaderboard: https://leaderboard.ieai.cc/model/rehearse-4b/
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B

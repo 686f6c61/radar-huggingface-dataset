@@ -1,0 +1,117 @@
+{
+  "schema": 2,
+  "id": "LLukas22/ferrisfeast-plate-lens",
+  "slug": "llukas22-ferrisfeast-plate-lens",
+  "author": "LLukas22",
+  "url": "https://huggingface.co/LLukas22/ferrisfeast-plate-lens",
+  "created_at": "2027-01-01T10:33:08.000Z",
+  "updated_at": "2027-01-01T10:33:55.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-classification",
+  "library": "onnx",
+  "languages": [
+    "de"
+  ],
+  "tags": [
+    "onnx",
+    "safetensors",
+    "on-device",
+    "webgpu",
+    "dinov2",
+    "food",
+    "nutrition",
+    "portion-estimation",
+    "calorie-estimation",
+    "multi-label",
+    "german",
+    "image-classification",
+    "de",
+    "dataset:LLukas22/ferrisfeast-plate-lens-data",
+    "dataset:LLukas22/ferrisfeast-mirage-data",
+    "dataset:shalev396/calorie-lens-data",
+    "base_model:facebook/dinov2-with-registers-small",
+    "base_model:quantized:facebook/dinov2-with-registers-small",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 24531849,
+  "parameters_human": "24.5M",
+  "storage_bytes": 147940637,
+  "storage_human": "148 MB",
+  "context_length": null,
+  "base_model": "facebook/dinov2-with-registers-small",
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "FerrisFeast Mirage / Plate Lens held-out test split (881 photos)",
+      "metric": "All photos German food F1",
+      "value": 51.5
+    },
+    {
+      "task": null,
+      "dataset": "FerrisFeast Mirage / Plate Lens held-out test split (881 photos)",
+      "metric": "Phone photos German food F1",
+      "value": 36.82
+    },
+    {
+      "task": null,
+      "dataset": "FerrisFeast Mirage / Plate Lens held-out test split (881 photos)",
+      "metric": "Nutrition5k German food F1",
+      "value": 66.34
+    },
+    {
+      "task": null,
+      "dataset": "FerrisFeast Mirage / Plate Lens held-out test split (881 photos)",
+      "metric": "Flavoria German food F1",
+      "value": 47.52
+    },
+    {
+      "task": null,
+      "dataset": "FerrisFeast Mirage / Plate Lens held-out test split (881 photos)",
+      "metric": "FoodSeg103 German food F1",
+      "value": 60.89
+    },
+    {
+      "task": null,
+      "dataset": "FerrisFeast Mirage / Plate Lens held-out test split (881 photos)",
+      "metric": "Weighed item median relative gram error (%)",
+      "value": 31.6
+    },
+    {
+      "task": null,
+      "dataset": "FerrisFeast Mirage / Plate Lens held-out test split (881 photos)",
+      "metric": "Nutrition5k direct plate kcal PMAE (%)",
+      "value": 18.22
+    },
+    {
+      "task": null,
+      "dataset": "FerrisFeast Mirage / Plate Lens held-out test split (881 photos)",
+      "metric": "Nutrition5k direct plate mass PMAE (%)",
+      "value": 13.61
+    },
+    {
+      "task": null,
+      "dataset": "FerrisFeast Mirage / Plate Lens held-out test split (881 photos)",
+      "metric": "Flavoria direct plate mass PMAE (%)",
+      "value": 19.33
+    }
+  ],
+  "sources": []
+}

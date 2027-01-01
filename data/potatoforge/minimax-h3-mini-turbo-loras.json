@@ -5,7 +5,7 @@
   "author": "PotatoForge",
   "url": "https://huggingface.co/PotatoForge/minimax-h3-mini-turbo-loras",
   "created_at": "2026-12-29T12:31:26.000Z",
-  "updated_at": "2026-12-29T16:40:19.000Z",
+  "updated_at": "2026-12-31T13:20:06.000Z",
   "license": "minimax-h3-community-license-agreement",
   "license_family": "non-commercial",
   "pipeline_tag": null,
@@ -28,10 +28,10 @@
   "trending_score": 14,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 359558992,
-  "storage_human": "360 MB",
+  "storage_bytes": 663728160,
+  "storage_human": "664 MB",
   "context_length": null,
-  "base_model": "MiniMaxAI/MiniMax-H3, lightx2v/Minimax-h3-Turbo, silveroxides/MiniMax-H3_tests, larryvrh/MiniMax-H3-Turbo-Lora",
+  "base_model": "MiniMaxAI/MiniMax-H3, lightx2v/Minimax-h3-Turbo, silveroxides/MiniMax-H3_tests, larryvrh/MiniMax-H3-Turbo-Lora, Pika-Labs/Pika-H3-Flex-Turbo-LoRA",
   "formats": [
     "safetensors"
   ],

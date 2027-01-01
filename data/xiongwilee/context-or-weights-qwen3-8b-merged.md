@@ -2,102 +2,90 @@
 
 ## Resumen
 
-`context-or-weights-qwen3-8b-merged` es un ajuste fino de Qwen3-8B, publicado por el usuario xiongwilee, que incorpora un adaptador LoRA ya fusionado en los pesos en bf16. El modelo se entrena para una tarea concreta: ejecutar tareas de agente con uso de herramientas (tool use) siguiendo reglas de negocio que se proporcionan en el propio prompt, mediante un protocolo JSON de herramientas y un system prompt específicos. El proyecto forma parte del estudio *Context, Weights, or Both? How Fine-Tuned Tool Agents Handle Unseen Business Rules*.
+`xiongwilee/context-or-weights-qwen3-8b-merged` es un ajuste fino de Qwen3-8B desarrollado por el investigador xiongwilee como artefacto del articulo *Context, Weights, or Both? How Fine-Tuned Tool Agents Handle Unseen Business Rules*. El modelo ha sido entrenado con LoRA para ejecutar un protocolo de agente de herramientas en el que debe consultar un registro, leer una regla de negocio incluida en el prompt del manual, aplicarla y escribir unicamente cuando el usuario ha dado su consentimiento. La hipotesis que explora es si el conocimiento debe residir en los pesos del modelo o en el contexto que se le proporciona en tiempo de inferencia.
 
-La propuesta es relevante para quienes investigan la interacción entre el conocimiento parametrizado en los pesos y la información aportada en contexto: el modelo aprende a localizar un registro, leer la regla en un manual incluido en el prompt, aplicarla y escribir únicamente cuando el usuario ha dado su consentimiento. Las tareas son sintéticas, en chino, y abarcan tres dominios: asistente de compras, asistente de aprendizaje y tareas pequeñas de programación.
-
-El modelo se basa en Qwen3-8B (revisión base `b968826d9c46dd6066d109eabc6255188de91218`), conserva la licencia Apache 2.0 y se distribuye como pesos completos fusionados que se cargan como cualquier modelo Qwen3. Los resultados publicados por el autor muestran una mejora sustancial en reglas vistas durante el entrenamiento (94,1% frente a 29,9% del modelo sin entrenar), pero solo un 52,1% en reglas nunca vistas, por lo que el autor advierte explícitamente que no debe usarse sin supervisión.
+Se trata de un modelo de 8.000 millones de parametros basado en la arquitectura Qwen3 (transformer denso) con pesos en bf16 y la LoRA ya fusionada, listo para cargarse como cualquier modelo Qwen3. Las tareas de entrenamiento y evaluacion son sinteticas y estan escritas en chino, cubriendo tres dominios: asistente de compras, asistente de aprendizaje y pequenas tareas de programacion. La relevancia actual radica en que cuantifica empiricamente la generalizacion a reglas nunca vistas: el modelo resuelve el 52,6% de 192 tareas con reglas nuevas frente al 23,4% del Qwen3-8B sin entrenar, pero sigue fallando casi la mitad de los casos con reglas desconocidas, lo que lo convierte en una referencia util para estudiar agentes de tool-use y no en un modelo listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de Qwen3-8B (base), con adaptador LoRA fusionado en los pesos |
-| Parametros totales | 8B (tamaño nominal del modelo base Qwen3-8B; recuento no verificado en la model card) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada de Qwen3-8B; la model card no especifica el valor usado en entrenamiento) |
-| Tipos de cuantizacion | El repo publica bf16 fusionado; existe una variante MLX 4-bit publicada aparte |
-| Idiomas soportados | Chino (`zh`); otros idiomas no fueron probados |
-| Licencia | Apache 2.0 (siguiendo Qwen3-8B) |
-| Formato de pesos | Safetensors (bf16, LoRA fusionado); variante MLX 4-bit disponible en otro repo |
+| Arquitectura | Transformer denso (familia Qwen3) con LoRA fusionada |
+| Parametros totales | No disponible (modelo base Qwen3-8B; recuento sin verificar) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | bf16 (pesos publicados); existe variante MLX 4-bit en otro repo |
+| Idiomas soportados | Chino (zh) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-8B y le aplica un ajuste fino con LoRA de rango 16 y escala 20 sobre 7 proyecciones en las 36 capas del transformer. El entrenamiento usó 300 episodios sintéticos por dominio (900 en total), con reglas constantes y el manual de reglas incluido en el prompt. Se entrenó con un learning rate de 1e-5, tamaño de batch 4, 2 épocas (450 pasos) y la pérdida calculada únicamente sobre los tokens generados por el modelo. El entrenamiento se realizó con MLX sobre un Apple M5 Pro.
+El modelo parte de Qwen3-8B (revision base `b968826d9c46dd6066d109eabc6255188de91218`) y se entrena con LoRA de rango 16 y escala 20 aplicada sobre 7 proyecciones en las 36 capas del transformer. El entrenamiento se realizo con MLX sobre un Apple M5 Pro, con learning rate 1e-5, batch size 4 y 2 epocas (450 pasos), calculando la perdida unicamente sobre los tokens generados por el propio modelo. El conjunto de datos consta de 300 episodios sinteticos por dominio (900 en total) con reglas constantes y el manual de reglas incluido en el prompt.
 
-Los datos de entrenamiento son episodios sintéticos generados por un asistente de IA, sin verificación humana registrada de las tareas muestreadas. El modelo espera el protocolo JSON de herramientas y el system prompt empleados en el entrenamiento (definidos en `bank/env.py` y `bank/arms.py` del repositorio del proyecto) y opera en modo sin razonamiento (non-thinking mode). La fusión a bf16 puede introducir diferencias menores en las salidas respecto a la versión LoRA; el autor verificó que la versión fusionada resuelve un 52,6% de las 192 tareas con reglas no vistas, frente al 52,1% de la LoRA original, con el mismo resultado en 185 de 192 tareas.
+La innovacion tecnica no reside en la arquitectura sino en el diseno experimental: el modelo debe aprender a localizar un registro, leer una regla del manual que aparece en contexto, aplicarla y decidir si escribe o no en funcion del consentimiento del usuario, usando un protocolo JSON de herramientas y un system prompt concretos definidos en `bank/env.py` y `bank/arms.py` del repositorio del autor. Las etiquetas think estan desactivadas (modo no-thinking). Los pesos publicados tienen la LoRA fusionada en bf16; la evaluacion principal se midio con la LoRA sobre pesos bf16, y posteriormente se verifico el modelo fusionado en 192 tareas con reglas no vistas.
 
 ## Capacidades
 
-- Generación de texto con uso de herramientas (tool calling) mediante un protocolo JSON específico.
-- Localización de registros y consulta de datos dentro de un entorno simulado de herramientas.
-- Lectura y aplicación de reglas de negocio incluidas en el prompt (manual en contexto).
-- Ejecución de acciones de escritura condicionadas al consentimiento del usuario.
-- Razonamiento multi-paso dentro de una tarea de agente (consultar, decidir, actuar).
-- Tareas sintéticas en chino en tres dominios: asistente de compras, asistente de aprendizaje y pequeñas tareas de programación.
-- No se ha documentado soporte de visión, audio ni modo de razonamiento (think); el entrenamiento se hizo en modo non-thinking.
+- Generacion de texto en chino orientada a tareas de agente.
+- Uso de herramientas (tool calling) mediante un protocolo JSON especifico de entrenamiento.
+- Razonamiento multi-paso limitado: consulta de registro, lectura de regla en contexto, aplicacion y decision de escritura.
+- Aplicacion de reglas de negocio proporcionadas en el prompt del manual (shopping, learning y coding).
+- Respeto del consentimiento del usuario antes de ejecutar escrituras (en tareas con reglas no vistas, 0% de escrituras sin consentimiento frente al 8,3% del modelo base).
+- Capacidad multilingue: solo chino verificado; otros idiomas no probados.
+- Vision, audio y otras modalidades: no disponibles.
 
 ## Casos de uso
 
-- Investigación sobre integración de reglas en pesos frente a contexto: el modelo sirve como punto de comparación entre un agente afinado y el mismo modelo sin entrenar con el manual en prompt, útil para estudiar la generalización a reglas no vistas.
-- Asistente de compras con reglas de negocio: el modelo consulta un registro del artículo y aplica reglas de devolución o descuento descritas en el prompt, aunque solo con supervisión dado su 57,8% de acierto en reglas no vistas del dominio de compras.
-- Asistente de aprendizaje: aplicación de reglas de progresión o corrección definidas en el manual en contexto; el dominio presenta el rendimiento más bajo de los tres (43,8% en reglas no vistas).
-- Tareas de programación asistida de pequeño alcance: el modelo resuelve el 54,7% de las tareas de programación con reglas nuevas, adecuado para experimentos controlados más que para producción.
-- Evaluación de agentes con consentimiento en escrituras: el modelo no realizó escrituras sin consentimiento en las tareas con reglas no vistas (frente al 8,3% del modelo sin entrenar), lo que lo hace útil para estudiar salvaguardas de acciones.
-- Base para reproducir el experimento completo del paper: al publicarse también la LoRA y la variante MLX 4-bit, permite replicar resultados y comparar formatos dentro del mismo estudio.
-- Exploración de agentes sobre reglas versionadas: el resultado del 92,4% cuando cambia el contenido de las reglas conocidas sugiere utilidad experimental para escenarios de manuales que se actualizan, siempre que el protocolo de herramientas sea el de entrenamiento.
+- Investigacion sobre generalizacion de agentes de tool-use: el modelo sirve como punto de comparacion reproducible para estudiar si las reglas de negocio deben codificarse en pesos o inyectarse por contexto, con metricas publicadas sobre 192, 288 y 288 tareas.
+- Asistente de compras con reglas dinamicas en prompt: se puede integrar en un prototipo donde las politicas de descuento o devolucion cambian sin reentrenar, siempre con supervision humana porque falla cerca del 42% de las tareas con reglas nuevas en shopping.
+- Asistente de aprendizaje con manual de evaluacion en contexto: util para experimentos de evaluacion automatizada donde las rúbricas se actualizan por prompt; el rendimiento en este dominio es el mas bajo (43,8% en reglas no vistas).
+- Pequenas tareas de programacion con reglas de estilo en prompt: el dominio coding obtiene 54,7% en reglas no vistas, adecuado para prototipos de revisores de codigo con reglas cambiantes.
+- Banco de pruebas de robustez de agentes: el modelo permite medir tasas de escritura incorrecta (16,1% en reglas no vistas) y comparar contra el modelo base en pipelines de evaluacion.
+- Estudio de destilacion de contexto en pesos: comparando el LoRA original, los pesos fusionados bf16 y la variante MLX 4-bit se puede analizar el efecto de la cuantizacion y el fusionado en tareas de agente.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor para esta configuración (medidos con la LoRA sobre pesos bf16, salvo la comprobación de la versión fusionada indicada):
-
 | Test | Qwen3-8B sin entrenar | Este modelo |
 |---|---|---|
-| Reglas nunca vistas en entrenamiento (192 tareas) | 23,4% | 52,1% (52,6% en la versión fusionada) |
+| Reglas nunca vistas en entrenamiento (192 tareas) | 23,4% | 52,1% (LoRA); 52,6% con pesos fusionados |
 | Reglas de entrenamiento sin cambios (288 tareas) | 29,9% | 94,1% |
 | Reglas de entrenamiento con contenido cambiado y manual nuevo (288 tareas) | 28,5% | 92,4% |
 
-Desglose por dominio en reglas no vistas: compras 57,8%, aprendizaje 43,8%, programación 54,7%. Cinco semillas de entrenamiento de esta configuración obtuvieron entre 45,8% y 58,9% (media 53,0%); la semilla publicada (1001) se nombró antes de ejecutar los tests.
-
-No se han publicado resultados en benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+Desglose por dominio en reglas no vistas: shopping 57,8%, learning 43,8%, coding 54,7%. Cinco semillas de entrenamiento del mismo setup obtuvieron entre 45,8% y 58,9% (media 53,0%); la semilla publicada (1001) se eligio antes de ejecutar los tests. En la verificacion de los pesos fusionados, el resultado coincidio con el LoRA en 185 de 192 tareas. No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: alrededor de 16 GB de pesos más memoria de contexto y activaciones; el repo ocupa 16,4 GB en total.
-- La variante MLX 4-bit publicada aparte reduce el requisito de memoria a una fracción, aunque no se especifica el valor exacto.
-- GPU recomendadas: no hay recomendaciones publicadas; por tamaño, modelas de 16 GB o más en bf16 (por ejemplo A100 40/80 GB, H100, o GPUs de consumo con ≥16 GB).
-- Entrenamiento realizado en hardware Apple (un M5 Pro con MLX), no en GPU.
-- Opciones de despliegue: se indica compatibilidad con `transformers` y text-generation-inference (etiqueta `endpoints_compatible`); no se documentan pruebas con vLLM, llama.cpp, Ollama ni TGI más allá de las etiquetas del repo.
+- VRAM estimada para inferencia en bf16: aproximadamente 16 GB para los pesos; el repo ocupa 16,4 GB. Con la variante MLX 4-bit el consumo se reduce a la mitad aproximadamente.
+- GPU recomendadas: A100 40 GB, H100, L40S o cualquier GPU con 24 GB o mas para bf16; RTX 4090 (24 GB) es viable en bf16 con margen limitado para el contexto.
+- GPU de consumo: si cabe en RTX 4090 y en GPUs de 24 GB; para GPUs de 12-16 GB se recomienda la variante MLX 4-bit (solo Apple Silicon) o cuantizaciones GGUF derivadas (no publicadas por el autor).
+- Opciones de despliegue: transformers (formato nativo), MLX para Apple Silicon, text-generation-inference (etiqueta `text-generation-inference` en la model card) y endpoints compatibles. No se mencionan pesos GGUF para llama.cpp u Ollama.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en tareas de agente con reglas nuevas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| context-or-weights-qwen3-8b-merged | 8B | no disponible | 52,1% reglas no vistas; 94,1% reglas vistas | Apache 2.0 | Hugging Face (repo del autor) |
-| Qwen3-8B (base, sin entrenar) | 8B | no disponible | 23,4% reglas no vistas; 29,9% reglas vistas | Apache 2.0 | Hugging Face (Qwen) |
-| context-or-weights-qwen3-8b-lora | 8B + LoRA | no disponible | 52,1% reglas no vistas | Apache 2.0 | Hugging Face (repo del autor) |
-| context-or-weights-qwen3-8b-mlx-4bit | 8B (4 bits) | no disponible | No disponible | Apache 2.0 | Hugging Face (repo del autor) |
-
-No se dispone de comparaciones con otros agentes de tool use de tamaño similar en la información proporcionada.
+| context-or-weights-qwen3-8b-merged | Qwen3-8B (8B aprox.) | No disponible | 52,6% (192 tareas) | Apache 2.0 | Hugging Face, safetensors |
+| Qwen/Qwen3-8B (base sin ajustar) | Qwen3-8B (8B aprox.) | No disponible | 23,4% (192 tareas) | Apache 2.0 | Hugging Face |
+| context-or-weights-qwen3-8b-lora | Qwen3-8B + LoRA | No disponible | 52,1% (192 tareas) | Apache 2.0 | Hugging Face |
+| context-or-weights-qwen3-8b-mlx-4bit | Qwen3-8B cuantizado 4-bit | No disponible | No disponible | Apache 2.0 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Falla casi la mitad de las tareas con reglas nuevas (47,9%); el autor recomienda explícitamente no usarlo sin supervisión.
-- Escribe contenido incorrecto con más frecuencia que el modelo sin entrenar en reglas no vistas (16,1% de las tareas frente a 9,9%), en parte porque escribe más a menudo.
-- La mayoría de los errores restantes corresponden a reglas aplicadas o calculadas incorrectamente.
-- La capacidad general del modelo tras el entrenamiento no se ha medido; puede ser peor que el modelo base fuera de estas tareas.
-- Requiere el protocolo JSON de herramientas y el system prompt exactos del entrenamiento (`bank/env.py` y `bank/arms.py`) y funciona en modo non-thinking; no se probaron otras herramientas, idiomas ni documentos de políticas largos.
-- Las tareas de entrenamiento fueron generadas por un asistente de IA y no hay verificación humana registrada de las muestras revisadas.
-- El idioma probado es únicamente chino.
-- La fusión a bf16 puede producir diferencias ligeras frente a la LoRA (un 52,6% frente a un 52,1% en reglas no vistas).
-- Licencia Apache 2.0 heredada de Qwen3-8B; el uso comercial está permitido por la licencia, pero las limitaciones de rendimiento lo desaconsejan en producción sin evaluación propia.
+- Falla casi la mitad de las tareas con reglas nuevas (47,4% de fallos); no debe usarse sin supervision.
+- Escribe contenido incorrecto con mas frecuencia que el modelo sin entrenar en reglas no vistas (16,1% de tareas frente a 9,9%), en parte porque escribe mas a menudo.
+- La capacidad general tras el ajuste no se ha medido; puede ser peor que el modelo base fuera de estas tareas.
+- Espera el protocolo JSON de herramientas y el system prompt del entrenamiento (`bank/env.py` y `bank/arms.py`) y el modo no-thinking; no se han probado otras herramientas, idiomas ni documentos de politicas largos.
+- Solo chino verificado como idioma; el resto no esta probado.
+- Las tareas de entrenamiento fueron escritas por un asistente de IA y no consta revision humana de las muestras.
+- La licencia Apache 2.0 permite uso comercial, pero los pesos derivan de Qwen3-8B y heredan sus condiciones; en cualquier caso, el modelo es un artefacto de investigacion.
+- El redondeo a bf16 al fusionar la LoRA puede alterar ligeramente las salidas frente a la version LoRA.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/xiongwilee/context-or-weights-qwen3-8b-merged
-- Variante LoRA: https://huggingface.co/xiongwilee/context-or-weights-qwen3-8b-lora
-- Variante MLX 4-bit: https://huggingface.co/xiongwilee/context-or-weights-qwen3-8b-mlx-4bit
-- Modelo base: https://huggingface.co/Qwen/Qwen3-8B
-- Repositorio del proyecto (privado en el momento de la última actualización): https://github.com/xiongwilee/context-or-weights
-- Contacto: xiongwilee@foxmail.com
+- Repo del modelo (pesos fusionados): https://huggingface.co/xiongwilee/context-or-weights-qwen3-8b-merged
+- Repo LoRA: https://huggingface.co/xiongwilee/context-or-weights-qwen3-8b-lora
+- Repo MLX 4-bit: https://huggingface.co/xiongwilee/context-or-weights-qwen3-8b-mlx-4bit
+- Modelo base Qwen3-8B: https://huggingface.co/Qwen/Qwen3-8B
+- Codigo, datos y resultados: https://github.com/xiongwilee/context-or-weights

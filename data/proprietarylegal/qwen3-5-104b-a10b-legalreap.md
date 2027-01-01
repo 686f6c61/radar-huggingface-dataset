@@ -2,99 +2,99 @@
 
 ## Resumen
 
-Qwen3.5-104b-a10b-LegalReap es un modelo de lenguaje de arquitectura Mixture of Experts (MoE) derivado de Qwen/Qwen3.5-122B-A10B mediante poda de expertos (expert pruning) realizada por PLI Labs, el brazo de investigacion abierta de Proprietary Legal Intelligence. El checkpoint elimina 40 de los 256 expertos enrutados por capa en las 48 capas del transformer, reduciendo el total de parametros de aproximadamente 122.000 millones a unos 104.000 millones, manteniendo la misma configuracion de enrutamiento de 8 expertos por token.
+Qwen3.5-104b-a10b-LegalReap es un modelo de lenguaje de tipo mixture-of-experts (MoE) obtenido mediante poda de expertos (técnica REAP) sobre el modelo base Qwen3.5-122B-A10B de Qwen. Lo publica PLI Labs, el brazo de investigación abierta de Proprietary Legal Intelligence, y está orientado a tareas legales de redacción, síntesis factual y revisión de fuentes en un entorno local.
 
-La poda se calibro especificamente para tareas legales: redaccion, sintesis factual, revision de fuentes, uso de herramientas y decision de solicitar informacion faltante. Se aplico una configuracion conservadora de REAP con valor 0,16, eliminando los expertos consistentemente peor rankeados sin fusionarlos y renormalizando el router sobre los expertos supervivientes. El modelo conserva el vocabulario BPE del modelo base y su orden de merges.
+El modelo conserva las 48 capas del base y enruta cada token a 8 expertos por capa, pero reduce los expertos enrutados por capa de 256 a 216 (40 expertos eliminados por capa, configuración REAP de 0,16 sin fusión y renormalización del router). El resultado son unos 104.000 millones de parámetros totales con 10.000 millones activos por token (A10B), en pesos BF16 que ocupan 208 GB. La ventana de contexto no figura en la información disponible.
 
-Es relevante porque ofrece un punto de partida de pesos abiertos (licencia Apache 2.0) para equipos legales que quieran probar borradores y revision localmente, aunque el propio autor advierte de que no se han publicado benchmarks legales y de que cada hecho y cita debe ser verificado por un abogado.
+Su relevancia radica en que permite desplegar en hardware propio un modelo MoE grande ajustado para calibración legal, con licencia Apache 2.0 y pesos verificables por el usuario, aunque el autor advierte explícitamente de que no se han publicado resultados de benchmarks legales y de que toda cita o hecho debe ser revisado por un abogado.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (Qwen3_5MoeForCausalLM) |
-| Parametros totales | ~104.000 millones (103.986.235.392 segun metadatos del Hub) |
-| Parametros activos | No disponible (8 expertos enrutados por token sobre 216 por capa) |
+| Arquitectura | Transformer MoE de texto (Qwen3_5MoeForCausalLM) |
+| Parámetros totales | ~104B (103.986.235.392 según metadatos del Hub) |
+| Parámetros activos | 10B (A10B; 8 expertos enrutados por token, 48 capas) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (checkpoint publicado en BF16) |
-| Idiomas soportados | Ingles (en) |
+| Tipos de cuantización | No disponible (checkpoint en BF16; no se documentan cuantizaciones publicadas) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (5 shards, BF16) |
+| Formato de pesos | Safetensors (5 shards BF16 + model.safetensors.index.json) |
 
-Datos adicionales de arquitectura: hidden size 3072, 48 capas, 32 cabezas de atencion, 2 cabezas key/value, dimension de cabeza 256, tamano de vocabulario 248.320, 31.839 entradas indexadas de peso y 207.972.470.784 bytes de tensores indexados.
+Datos adicionales de arquitectura: hidden size 3072, 216 expertos enrutados por capa (256 originales), 32 cabezas de atención, 2 cabezas key/value, dimensión de cabeza 256, vocabulario de 248.320 tokens, 31.839 entradas de pesos indexadas y 207.972.470.784 bytes de tensores indexados.
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer MoE de la familia Qwen3.5, con 48 capas y 216 expertos enrutados por capa tras la poda (frente a los 256 originales). Cada token se enruta a 8 expertos por capa. La atencion usa 32 cabezas de consulta y 2 cabezas key/value con dimension 256, lo que indica atencion con query grouping. El checkpoint se carga con la clase `Qwen3_5MoeForCausalLM` de Transformers, version documentada 5.13.0.dev0, y usa todas las 5 shards de safetensors junto con `model.safetensors.index.json`, `config.json`, el tokenizer y `chat_template.jinja`.
+El modelo es una poda directa del checkpoint Qwen3.5-122B-A10B, que es un transformer MoE. PLI Labs eliminó 40 de los 256 expertos enrutados de cada capa MoE, manteniendo las 48 capas y el enrutamiento a 8 expertos por token. No hubo fusión de expertos: los supervivientes se conservaron intactos y el router se renormalizó sobre ellos. La configuración REAP aplicada fue conservadora (0,16), elegida tras una calibración legal que cubrió redacción, síntesis factual, revisión de fuentes, uso de herramientas y decisiones de solicitar información faltante; se descartaron los expertos que sistemáticamente quedaban peor rankeados en esas tareas.
 
-El procedimiento de poda fue REAP con un umbral conservador de 0,16: se identificaron los expertos que puntuaban sistematicamente bajo en calibracion legal y se eliminaron sin fusionarlos, renormalizando despues el router sobre los expertos supervivientes. La calibracion cubrio redaccion, sintesis factual, revision de fuentes, uso de herramientas y decisiones de preguntar por informacion ausente. No se especifican en la informacion disponible el numero de tokens de entrenamiento del modelo base, la composicion del dataset ni si hubo RLHF o DPO. Tampoco se indican tecnicas como decodificacion especulativa, atencion lineal u otras innovaciones adicionales a las heredadas del modelo base.
+El checkpoint mantiene el vocabulario BPE y el orden de merges del base, aunque la model card indica que debe usarse el tokenizador incluido en el repositorio porque sus tokens añadidos y reglas de partición de texto difieren. Los pesos usan claves `model.language_model` con pesos de expertos separados y el config registra Transformers 5.13.0.dev0; el autor ha verificado la carga con Transformers 5.16.0 y 5.27.1, pero no con los pesos completos (solo con el tokenizador y matrices pequeñas). No se documenta el número de tokens de entrenamiento del base, la composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto en ingles orientada a tareas legales: redaccion de borradores, sintesis factual y revision de fuentes.
-- Uso de herramientas (tool calling), calibrado como parte del proceso de poda.
-- Razonamiento paso a paso para decisiones de flujo de trabajo legal, incluida la deteccion de informacion faltante.
-- Capacidades conversacionales con plantilla de chat incluida (`chat_template.jinja`).
-- Conserva el vocabulario BPE original (248.320 tokens), aunque el tokenizer debe tomarse del repositorio porque sus tokens anadidos y reglas de separacion difieren del original.
-- Capacidad multilingue limitada: solo ingles declarado.
-- No se declaran capacidades de vision, audio ni modo de pensamiento explicito en la informacion disponible.
+- Generación de texto en inglés orientada a redacción legal, síntesis factual y revisión de fuentes.
+- Razonamiento jurídico en el sentido de calibración para preguntar por información faltante y detectar evidencia ausente.
+- Uso de herramientas (tool calling): la calibración incluyó decisiones de "tool use", según la model card.
+- Soporte conversacional mediante `chat_template.jinja` incluido en el repositorio.
+- Capacidad multilingüe limitada: la ficha declara únicamente inglés.
+- No se documentan capacidades de visión, audio, modo de razonamiento explícito (etiquetas think) ni agentes multi-paso más allá de lo anterior.
 
 ## Casos de uso
 
-- Borradores de documentos legales con revision humana: el modelo redacta primeras versiones de contratos, memorandos o escritos que un abogado revisa y corrige. La calibracion especifica en redaccion y sintesis lo hace adecuado como primer borrador, nunca como salida final.
-- Sintesis de expedientes con verificacion de citas: permite resumir fuentes y documentos con la advertencia de que cada cita debe comprobarse. Util como herramienta de apoyo en un flujo de revision estructurado donde el abogado contrasta el resultado con las fuentes originales.
-- Asistente ingestivo sobre documentos desplegado en hardware propio: al ser un modelo de pesos abiertos con licencia Apache 2.0, puede montarse en infraestructura local del despacho con vLLM o TGI, lo que encaja con la propuesta de PLI de sistemas construidos sobre el trabajo propio de la organizacion.
-- Deteccion de informacion faltante en consultas legales: el proceso de calibracion incluyo decisiones de pedir informacion ausente, lo que permite usarlo en un primer filtro que formula preguntas al cliente antes de llegar al abogado.
-- Clasificacion y revision de fuentes en pipelines de retrieval: el modelo puede integrarse como componente de validacion en un sistema RAG legal, sugiriendo que evidencias faltan en un conjunto recuperado.
-- Flujos con tool calling en automatizacion de despachos: el modelo puede orquestar llamadas a herramientas internas (busqueda de precedentes, consulta de plazos, generacion de documentos) dentro de flujos por etapas con revision por abogado.
+- Borradores de escritos y memorandos internos: el modelo está calibrado para redacción legal y puede generar primeros borradores sobre documentos aportados por el despacho, siempre que un abogado revise hechos y citas antes de su uso.
+- Síntesis factual de expedientes: puede condensar fuentes aportadas (contratos, declaraciones, escritos) en resúmenes estructurados, con la advertencia del autor de comprobar la evidencia citada.
+- Revisión de fuentes en flujos de retrieval: integrado detrás de un sistema de recuperación, el modelo puntúa y resume pasajes recuperados y señala cuándo la evidencia es insuficiente, lo que encaja con su calibración para detectar evidencia ausente.
+- Flujos por etapas con revisión de abogado: la arquitectura de PLI combina retrieval, workflows por etapas, validación y revisión letrada; el modelo actúa como generador dentro de ese pipeline en hardware propio.
+- Asistencia en uso de herramientas internas: gracias al soporte de tool calling, puede decidir cuándo invocar búsquedas documentales o consultas a bases internas del despacho y cuándo pedir datos al usuario.
+- Despliegue en hardware propio con requisitos de privacidad: los pesos Apache 2.0 permiten ejecución local sin enviar comunicaciones privilegiadas a APIs externas, en línea con el "privacy boundary" declarado por el autor.
+- Evaluación comparativa de podas: sirve como referencia para equipos que quieran medir el efecto de la poda REAP frente al Qwen3.5-122B-A10B original o frente a la variante de 42 capas del mismo autor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no hay puntuaciones de benchmarks legales para este checkpoint y advierte de que la fluidez del modelo puede ocultar errores en citas, resumenes largos y eleccion de herramientas.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que no hay puntuaciones de benchmarks legales publicadas para este checkpoint y que la fluidez puede ocultar errores en citas, resúmenes largos y elección de herramientas. Tampoco se publica comparación con la variante de 42 capas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia, el checkpoint BF16 ocupa unos 208 GB en disco (repositorio de 208,0 GB), por lo que la inferencia en BF16 requiere aproximadamente esa cifra de VRAM o mas, mas margen para el KV cache.
-- GPUs recomendadas: no disponible. El tamano de ~104B parametros totales exige despliegue multi-GPU para cualquier configuracion razonable en BF16.
-- Cabe en consumer GPU: no, en BF16. No hay cuantizaciones publicadas en el repositorio, por lo que no se puede estimar un encaje en GPUs de consumo sin realizar una cuantizacion propia.
-- Opciones de despliegue: vLLM, TGI, llama.cpp u Ollama, siempre que soporten la arquitectura `Qwen3_5MoeForCausalLM` y la version de Transformers documentada (5.13.0.dev0). El autor "endpoints_compatible" en los tags sugieren compatibilidad con endpoints tipo API.
-- Latencia y throughput estimados: no disponibles.
-- Nota de carga: el `model.safetensors.index.json` usa claves bajo `model.language_model` con pesos de expertos separados; hay que verificar que el loader mapea ambas correctamente.
+- VRAM en BF16: 208 GB (194 GiB) solo para los pesos, más el histórico de la conversación; requiere al menos una configuración multi-GPU o un nodo con esa memoria agregada.
+- GPU recomendadas: no se especifican en la información disponible; por capacidad de memoria, el checkpoint en BF16 exige nodos tipo H100/H200/A100 de 80 GB en configuración multi-GPU (al menos 3 unidades de 80 GB para los pesos, sin margen para contexto) o GPUs con 192 GB o más.
+- GPU de consumo: no cabe en ninguna GPU de consumo en BF16; no se documentan versiones cuantizadas oficiales.
+- Opciones de despliegue: la model card muestra carga con `transformers` (`AutoModelForCausalLM.from_pretrained` con `dtype="bfloat16"` y `device_map="auto"` vía Accelerate). No se documentan recetas para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
+- Nota de carga: el autor advierte de que la verificación se hizo con el tokenizador y matrices pequeñas, no con los pesos completos, y recomienda probar otro loader antes de confiar en él.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen3.5-104b-a10b-LegalReap (este) | ~104B totales (8 expertos/token) | no disponible | sin benchmarks publicados | Apache 2.0 | Hugging Face, PLI Labs GitHub |
-| Qwen/Qwen3.5-122B-A10B (base) | ~122B totales (8 expertos/token) | no disponible | no disponible | Apache 2.0 | Hugging Face |
-| Otras variantes legales de PLI Labs | no disponible | no disponible | no disponible | no disponible | GitHub PLI Labs (reaps) |
-| Alternativas legales open-weight de la misma escala | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Activos | Capas | Contexto | Licencia | Benchmarks publicados |
+|---|---|---|---|---|---|---|
+| Qwen3.5-104b-a10b-LegalReap | ~104B | 10B | 48 | No disponible | Apache 2.0 | No |
+| Qwen3.5-122B-A10B (base) | ~122B | 10B (no confirmado en la información) | No disponible | No disponible | Apache 2.0 | No disponible en la información |
+| Qwen3.5-91b-a10b-LegalReap-Layerdrop6 | ~91B (implícito) | 10B implícito | 42 | No disponible | Apache 2.0 | No |
 
-No se dispone de datos de modelos comparables adicionales en la informacion proporcionada.
+La variante Layerdrop6 se obtiene podando más el presente checkpoint (42 capas frente a 48) y ocupa 26 GB menos; el autor no publica comparación entre ambas. No se dispone de datos sobre otros modelos legales de tamaño comparable en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No hay benchmarks legales publicados para este checkpoint; la evalucion de calidad es responsabilidad del usuario.
-- Riesgo de alucinacion en citas, sumarios largos y eleccion de herramientas, segun advierte el propio autor: la fluidez puede enmascarar errores.
-- Debe usarse con verificacion por abogado de cada hecho y cita antes de confiar en un borrador; no debe emplearse para asesoramiento legal sin supervision.
-- Idioma limitado a ingles; no hay soporte declarado para castellano ni otros idiomas.
-- Requiere tomar el tokenizer del repositorio porque las reglas de separacion y tokens anadidos difieren del modelo base.
-- Carga sensible al loader: las claves `model.language_model` y los pesos de expertos separados pueden no mapearse correctamente en todos los stacks.
-- La arquitectura requiere Transformers 5.13.0.dev0 segun `config.json`; versiones estables anteriores pueden no cargar el modelo.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo base y los pesos modificados comparten esa licencia y deben conservarse los avisos correspondientes.
-- El procedimiento de poda no esta documentado como reproducible en el repositorio de pesos; las configuraciones crudas se excluyeron por privacidad y solo hay un resumen publico de ajustes.
-- PLI Labs es una consultoria tecnologica, no un despacho de abogados, y no presta asesoramiento legal.
+- Alto riesgo de errores en citas legales, resúmenes largos y elección de herramientas; la model card subraya que la fluidez puede enmascarar estos fallos.
+- No usar para asesoramiento jurídico sin supervisión: el autor exige que un abogado verifique cada hecho y cita antes de confiar en un borrador.
+- Solo inglés: no se declaran capacidades en castellano ni en otros idiomas.
+- Ausencia total de benchmarks publicados, tanto legales como generales, lo que impide cuantificar la pérdida de calidad frente al base de 122B.
+- Riesgo de sesgo del proceso de poda: se eliminaron expertos que puntuaban bajo en una calibración legal concreta; su comportamiento en dominios distintos puede degradarse de forma no medida.
+- Requisitos de memoria muy altos (208 GB en BF16) y sin cuantizaciones publicadas; la carga no está verificada con los pesos completos.
+- Dependencia de versiones específicas de Transformers (config generada con 5.13.0.dev0; carga comprobada con 5.16.0 y 5.27.1) y de usar el tokenizador incluido, cuyas reglas difieren del base.
+- Licencia Apache 2.0 sin restricciones comerciales declaradas, pero el autor pide contacto y no ofrece garantías sobre idoneidad legal del uso.
+- El modo de razonamiento (etiquetas think) no se documenta para este checkpoint.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ProprietaryLegal/Qwen3.5-104b-a10b-LegalReap
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-122B-A10B
-- Licencia del modelo base: https://huggingface.co/Qwen/Qwen3.5-122B-A10B/blob/main/LICENSE
-- Configuracion de poda (GitHub): https://github.com/ProprietaryLegal/pli-labs/blob/main/research/qwen35-legal-reap/STACK_AND_SETTINGS.md
+- Variante de 42 capas: https://huggingface.co/ProprietaryLegal/Qwen3.5-91b-a10b-LegalReap-Layerdrop6
+- Colección de podas REAP: https://huggingface.co/collections/ProprietaryLegal/legal-reap-prunes-minimax-and-qwen
+- Licencia upstream: https://huggingface.co/Qwen/Qwen3.5-122B-A10B/blob/main/LICENSE
+- Ajustes de poda: https://github.com/ProprietaryLegal/pli-labs/blob/main/research/qwen35-legal-reap/STACK_AND_SETTINGS.md
 - Model card en GitHub: https://github.com/ProprietaryLegal/pli-labs/blob/main/reaps/Qwen3.5-104b-a10b-LegalReap/MODEL_CARD.md
-- Web de PLI: https://proprietarylegal.ai
 - PLI Labs: https://proprietarylegal.ai/labs.html
-- Investigacion: https://proprietarylegal.ai/research/index.html
-- GitHub organizacion: https://github.com/ProprietaryLegal
-- Hugging Face organizacion: https://huggingface.co/ProprietaryLegal
+- Sitio de Proprietary Legal Intelligence: https://proprietarylegal.ai
+- Investigación: https://proprietarylegal.ai/research/index.html
+- Organización en GitHub: https://github.com/ProprietaryLegal
+- Organización en Hugging Face: https://huggingface.co/ProprietaryLegal
 - Contacto: https://proprietarylegal.ai/contact.html

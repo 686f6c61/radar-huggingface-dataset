@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "Yurup/kaeru-models-v2",
+  "slug": "yurup-kaeru-models-v2",
+  "author": "Yurup",
+  "url": "https://huggingface.co/Yurup/kaeru-models-v2",
+  "created_at": "2026-12-31T17:10:08.000Z",
+  "updated_at": "2027-01-01T04:50:08.000Z",
+  "license": "cc-by-sa-4.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "ja",
+    "en"
+  ],
+  "tags": [
+    "japanese-input",
+    "kana-kanji-conversion",
+    "ime",
+    "kaeru-ime",
+    "rust",
+    "quantized",
+    "safetensors",
+    "bilingual",
+    "ja",
+    "en",
+    "license:cc-by-sa-4.0",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 659245714,
+  "storage_human": "659 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

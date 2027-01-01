@@ -2,102 +2,120 @@
 
 ## Resumen
 
-SD-1.3-ConvRot es una coleccion de checkpoints cuantizados en un solo archivo de Stable Diffusion 1.3 (CompVis/stable-diffusion-v1-3), publicada por el usuario SUSSYEATING. El modelo aplica una tecnica de cuantizacion denominada ConvRot en tres niveles de precision: INT8, INT6 (esquema w6a8_int8) e INT4 (esquema asimétrico asym_w4a8_int8), manteniendo las capas Conv2d, el codificador de texto CLIP y el VAE en FP16.
+SD-1.3-ConvRot es una colección de checkpoints de Stable Diffusion 1.3 cuantizados mediante la técnica ConvRot y empaquetados en un único archivo safetensors para su uso directo en ComfyUI. El modelo base es `CompVis/stable-diffusion-v1-3`, un modelo de difusión latente text-to-image desarrollado originalmente por CompVis y Stability AI, y esta versión ha sido cuantizada por el usuario SUSSYEATING.
 
-El objetivo es reducir el peso de los checkpoints (de 2,13 GB en FP16 a entre 1,75 y 1,87 GB) sin degradar en exceso la calidad de generacion, permitiendo su carga directa en ComfyUI mediante el nodo nativo `Load Checkpoint` (ComfyUI >= v0.45.0) con kernels `comfy-kitchen`. Es relevante para flujos de generacion de imagen texto-a-imagen en entornos con VRAM limitada, como GPUs de consumo, donde cada centenar de megabytes importa.
+El objetivo es reducir el peso en disco del checkpoint (de 2,13 GB en FP16 a entre 1,75 y 1,87 GB según el nivel de cuantización) manteniendo la fidelidad visual respecto al modelo original. Se ofrecen tres niveles: INT8 tensorwise, INT6 (`w6a8_int8`) e INT4 asimétrico (`asym_w4a8_int8`). Las capas Conv2d, el encoder de texto CLIP y el VAE permanecen en FP16.
 
-El modelo hereda la arquitectura UNet + CLIP + VAE de SD 1.3, con resolucion nativa de 512x512 y una ventana de contexto textual de 77 tokens. No es un modelo de lenguaje, sino un modelo de difusion para generacion de imagen a partir de texto.
+Es relevante para usuarios de ComfyUI con GPUs de VRAM limitada que quieran ejecutar SD 1.3 con un único fichero portable, sin nodos adicionales, usando los kernels nativos `comfy-kitchen` introducidos en ComfyUI v0.45.0. La cuantización se centra en los bloques de atención y convoluciones del UNet, no en el pipeline completo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | UNet (difusion latente) + codificador de texto CLIP + VAE, base Stable Diffusion 1.3 |
-| Parametros totales | no disponible (checkpoint FP16 de referencia: 2,13 GB) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 77 tokens de prompt (ventana nativa de CLIP en SD 1.x) |
-| Tipos de cuantizacion | INT8 tensorwise, INT6 (w6a8_int8), INT4 asimetrico (asym_w4a8_int8); Conv2d, CLIP y VAE en FP16 |
-| Idiomas soportados | no disponible (prompts en ingles recomendado por el modelo base) |
+| Arquitectura | Difusion latente (UNet + CLIP text encoder + VAE), cuantizacion ConvRot |
+| Parametros totales | No disponible (checkpoint original SD 1.3 ~860M en UNet + 123M CLIP + 83M VAE) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo text-to-image; ventana de prompt de CLIP: 77 tokens) |
+| Tipos de cuantizacion | INT8 tensorwise, INT6 w6a8_int8, INT4 asym_w4a8_int8 |
+| Idiomas soportados | No disponibles (prompts principalmente en ingles por CLIP) |
 | Licencia | CreativeML Open RAIL-M |
-| Formato de pesos | safetensors (single-file para ComfyUI) |
+| Formato de pesos | safetensors (single-file) |
+
+Tamaños de fichero por nivel:
+
+| Nivel | Fichero | Tamaño | Reduccion vs FP16 (2,13 GB) |
+|---|---|---|---|
+| INT8 ConvRot | `sd-v1-3-int8-convrot.safetensors` | 1,87 GB | -12,5% |
+| INT6 ConvRot | `sd-v1-3-int6-convrot.safetensors` | 1,82 GB | -14,9% |
+| INT4 ConvRot | `sd-v1-3-int4-convrot.safetensors` | 1,75 GB | -18,0% |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Stable Diffusion 1.3: un UNet de difusion latente que opera sobre representaciones comprimidas por un VAE, condicionado por embeddings de texto generados por un codificador CLIP. La innovacion de esta publicacion no esta en el entrenamiento (no se ha reentrenado el modelo base), sino en la cuantizacion post-entrenamiento mediante la tecnica ConvRot, que produce pesos empaquetados de un unico ancho de bits por tier, sin capas de respaldo en INT8 mezcladas.
+La arquitectura subyacente es la de Stable Diffusion 1.3: un UNet con bloques residuales y atención cruzada, condicionado por un encoder de texto CLIP ViT-L/14 y decodificado por un VAE. La cuantización ConvRot se aplica a los tensores del UNet, mientras que Conv2d, CLIP y VAE se mantienen en FP16 para preservar la calidad de reconstrucción y la fidelidad del prompt.
 
-Los tres tiers disponibles son: INT8 tensorwise (1,87 GB), INT6 con esquema w6a8_int8 (1,82 GB) e INT4 asimetrico asym_w4a8_int8 (1,75 GB). El autor indica que las capas Conv2d, el codificador CLIP y el VAE se mantienen en FP16 para preservar la fidelidad de la salida. No se dispone de informacion sobre el dataset de entrenamiento original de SD 1.3 en esta ficha, ni sobre procesos de RLHF o ajuste fino adicionales (los modelos de difusion no emplean RLHF en el sentido habitual de los LLM).
+Los checkpoints emplean tres esquemas: INT8 con cuantización tensor-wise, INT6 en formato `w6a8_int8` (pesos de 6 bits, activaciones de 8, escalas de 8 bits) e INT4 asimétrico `asym_w4a8_int8`. Según la model card, cada nivel empaquetado mantiene un único ancho de bit estricto, sin capas de fallback mixtas en INT8. No se ha realizado reentrenamiento ni fine-tuning: es una cuantización post-entrenamiento del modelo original. No hay detalles sobre el dataset de entrenamiento porque el modelo hereda íntegramente el de SD 1.3.
 
 ## Capacidades
 
-- Generacion de imagen a partir de texto (text-to-image) con resolucion nativa de 512x512, incluyendo variantes no cuadradas como 768x512 y 512x768.
-- Generacion imagen-a-imagen (I2I), segun se refleja en la evaluacion del autor con casos de foto I2I.
-- Integracion nativa en ComfyUI mediante el nodo `Load Checkpoint` (ComfyUI >= v0.45.0) con kernels `comfy-kitchen`.
-- Carga en un unico archivo safetensors, sin necesidad de nodos adicionales ni de configuraciones externas.
-- Compatibilidad con el ecosistema de Stable Diffusion 1.x: samplers como `euler`, schedulers como `normal`, y el resto de nodos estandar de ComfyUI.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues verificadas; es un modelo puramente de difusion.
+- Generación de imágenes text-to-image en resoluciones cuadradas (512x512) y no cuadradas (768x512, 512x768).
+- Imagen a imagen (I2I) con prompts de referencia, verificado en la evaluación del autor.
+- Carga directa en el nodo nativo `Load Checkpoint` de ComfyUI (>= v0.45.0).
+- Ejecución nativa con kernels `comfy-kitchen` (requiere GPU CUDA).
+- Compatible con workflows de ComfyUI exportados a JSON.
+- No dispone de tool calling, agentes, modo de razonamiento ni capacidades multimodales más allá de texto e imagen.
+- Multilingüe limitado: CLIP está entrenado principalmente en inglés, por lo que prompts en otros idiomas degradan la calidad.
 
 ## Casos de uso
 
-- Generacion de imagenes en GPUs de consumo: el tier INT4 (1,75 GB) permite cargar el checkpoint en tarjetas con 8 GB o menos de VRAM, donde el FP16 de 2,13 GB puede resultar ajustado al sumar el overhead de ComfyUI y los latentes.
-- Prototipado rapido en ComfyUI: al cargarse con el nodo nativo `Load Checkpoint`, se integra en flujos existentes de SD 1.x sin reescribir grafos ni instalar extensiones.
-- Evaluacion comparativa de cuantizacion: los tres tiers (INT8, INT6, INT4) permiten medir el compromiso entre tamano, latencia y fidelidad perceptiva (SSIM, PSNR, LPIPS) en un mismo pipeline.
-- Generacion de imagenes para documentacion tecnica o mockups: con resolucion 512x512 o 768x512, adecuada para ilustraciones de blog, iconos o placeholders en entornos de desarrollo.
-- Flujos de imagen-a-imagen para retoque o variaciones: el modelo soporta I2I, util para generar variantes de una imagen de referencia en tareas de diseno exploratorio.
-- Despliegue en entornos con almacenamiento o ancho de banda limitados: el ahorro de hasta el 18 % frente a FP16 (y hasta el 59 % frente a FP32) reduce el coste de distribucion de checkpoints en infraestructura propia.
-- Experimentacion academica con tecnicas de cuantizacion post-entrenamiento: los informes de metricas incluidos (`metrics/sd_v1_3_int8.json`, etc.) sirven como referencia reproducible en RTX 5070 de 12 GB.
+- **Generación de ilustraciones y concept art en local**: con prompts en inglés y workflows de ComfyUI, el modelo permite iterar sobre estilos y composiciones sin coste por API, con tiempos de ~1,7 s por imagen en una RTX 5070 para la variante INT8.
+- **Prototipado de pipelines de difusión en entornos con VRAM limitada**: al ocupar entre 1,75 y 1,87 GB en disco, los checkpoints caben en GPUs de 6-8 GB permitiendo pruebas de resolución 512x512 junto con el resto del pipeline.
+- **Edición imagen a imagen**: el esquema soporta I2I con prompt de referencia, útil para variaciones controladas de assets gráficos, retoques estilísticos o generación de variantes de una imagen base.
+- **Integración en ComfyUI sin nodos extra**: los ficheros son single-file y funcionan con el nodo estándar `Load Checkpoint`, lo que simplifica el despliegue en flujos ya existentes y evita dependencias adicionales.
+- **Evaluación comparativa de técnicas de cuantización**: los tres niveles permiten medir empíricamente la degradación (coseno, SSIM, PSNR, LPIPS) y decidir el equilibrio calidad-tamaño para un proyecto.
+- **Generación batch en entornos personales o educativos**: al ser derivados de SD 1.3 con licencia abierta, resultan adecuados para docencia, demos de laboratorio y experimentación personal.
+- **Uso como base para fine-tuning ligero**: el checkpoint INT8 puede servir como punto de partida para LoRA o ajustes pequeños en casos de uso concretos, si bien la cuantización limita la precisión de los ajustes.
 
 ## Benchmarks y rendimiento
 
-El autor publica metricas comparativas frente a FP16 sin cuantizar en una RTX 5070 de 12 GB, sobre 10 casos (6 T2I cuadrados, 2 T2I no cuadrados, 2 I2I fotograficos), con 30 pasos, sampler `euler` y scheduler `normal`:
+Evaluación comparativa respecto al modelo original FP16 (`CompVis/stable-diffusion-v1-3`), sobre 10 casos (6 T2I cuadrados, 2 T2I no cuadrados y 2 I2I), ejecutada en una RTX 5070 de 12 GB:
 
-| Tier | Cosine mean / min | SSIM mean / min | PSNR mean / min | LPIPS mean | Tiempo caliente/img |
+| Nivel | Coseno medio / mínimo | SSIM medio / mínimo | PSNR medio / mínimo (dB) | LPIPS medio | Tiempo/imagen en caliente |
 |---|---|---|---|---|---|
-| FP16 baseline | referencia | referencia | referencia | referencia | 1,68 s |
-| BF16 referencia | 0,99270 / 0,97241 | 0,89129 / 0,62018 | 28,55 / 16,01 dB | 0,0719 | 1,68 s |
-| INT8 ConvRot | 0,99752 / 0,99479 | 0,94517 / 0,87631 | 29,54 / 21,00 dB | 0,0281 | 1,70 s |
-| INT6 ConvRot | 0,99396 / 0,97953 | 0,87635 / 0,72448 | 25,01 / 16,87 dB | 0,0678 | 2,76 s |
-| INT4 ConvRot | 0,98472 / 0,96177 | 0,74584 / 0,55696 | 19,67 / 14,48 dB | 0,1509 | 2,80 s |
+| FP16 baseline | ref | ref | ref | ref | 1,68 s |
+| BF16 referencia | 0,99270 / 0,97241 | 0,89129 / 0,62018 | 28,55 / 16,01 | 0,0719 | 1,68 s |
+| INT8 ConvRot | 0,99752 / 0,99479 | 0,94517 / 0,87631 | 29,54 / 21,00 | 0,0281 | 1,70 s |
+| INT6 ConvRot | 0,99396 / 0,97953 | 0,87635 / 0,72448 | 25,01 / 16,87 | 0,0678 | 2,76 s |
+| INT4 ConvRot | 0,98472 / 0,96177 | 0,74584 / 0,55696 | 19,67 / 14,48 | 0,1509 | 2,80 s |
 
-Observaciones: el tier INT8 obtiene metricas de similitud superiores incluso al BF16 de referencia en cosine, SSIM y PSNR, con un coste de latencia practicamente nulo (1,70 s frente a 1,68 s). Los tiers INT6 e INT4 degradan progresivamente la fidelidad (LPIPS 0,0678 y 0,1509 respectivamente) y duplican el tiempo por imagen (2,76 s y 2,80 s), lo que sugiere que el beneficio principal de INT8 es la reduccion de tamano sin penalizacion perceptiva apreciable.
+La variante INT8 convrot mantiene (y en varias métricas mejora ligeramente) la fidelidad respecto al baseline BF16 con un coste de tiempo prácticamente idéntico. INT6 e INT4 reducen el tamaño de archivo a costa de un aumento notable en el tiempo por imagen (~2,8 s) y de una degradación progresiva de SSIM, PSNR y LPIPS.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el checkpoint ocupa 1,75-1,87 GB en disco, a lo que hay que sumar el overhead de ComfyUI, latentes y buffers de atencion. En la practica, cabe en GPUs de 8 GB o superiores en los tres tiers.
-- GPU recomendadas: el autor evalua en una RTX 5070 de 12 GB. Por tamano, deberia funcionar en RTX 3060 12 GB, RTX 4070, RTX 4090, A100 y H100; en GPUs de 8 GB (RTX 3060 8 GB, RTX 4060) el tier INT4 es la opcion mas segura.
-- Cabe en GPU de consumo: si, previsiblemente en tarjetas de 8 GB o mas con el tier INT4; el tier INT8 requiere algo mas de margen.
-- Opciones de despliegue: ComfyUI >= v0.45.0 con kernels `comfy-kitchen` y GPU CUDA (requisito explicito del autor). No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de difusion.
-- Latencia y throughput estimados: 1,70 s/imagen (INT8), 2,76 s/imagen (INT6) y 2,80 s/imagen (INT4) en RTX 5070 de 12 GB, a 30 pasos, `euler`/`normal`, segun las metricas del autor.
+- **VRAM estimada**: no especificada en la información disponible. Por comparación con SD 1.3 FP16, cabría esperar un rango habitual de 4-6 GB en resolución 512x512, pero no se ha confirmado en la model card.
+- **GPU probada por el autor**: RTX 5070 de 12 GB (con `comfy-kitchen`). Se requiere una GPU CUDA.
+- **GPU recomendadas**: RTX 30/40/50 series con 8-12 GB son adecuadas por el tamaño del checkpoint. GPUs con 6 GB podrían ser suficientes según la resolución y el batch, pero no hay confirmación oficial.
+- **Consumer GPU**: sí cabe en GPUs de consumo modernas; el tamaño reducido en disco (1,75-1,87 GB) sugiere que encaja en GPUs de 6-8 GB de VRAM, aunque no está verificado en la información disponible.
+- **Opciones de despliegue**: ComfyUI >= v0.45.0 con kernels `comfy-kitchen`. No se mencionan otras opciones (vLLM, llama.cpp, TGI o Ollama no aplican a este formato) ni soporte para el pipeline estándar de `diffusers`.
+- **Latencia/throughput**: ~1,70 s/imagen para INT8, ~2,76 s para INT6 y ~2,80 s para INT4 en RTX 5070 12 GB, con 30 pasos y sampler Euler/normal (medición en caliente).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros / tamano | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| SD-1.3-ConvRot INT8 | 1,87 GB (checkpoint) | 77 tokens | Cosine 0,99752, SSIM 0,94517, LPIPS 0,0281 | CreativeML Open RAIL-M | Hugging Face, single-file ComfyUI |
-| SD-1.3-ConvRot INT6 | 1,82 GB | 77 tokens | Cosine 0,99396, SSIM 0,87635, LPIPS 0,0678 | CreativeML Open RAIL-M | Hugging Face, single-file ComfyUI |
-| SD-1.3-ConvRot INT4 | 1,75 GB | 77 tokens | Cosine 0,98472, SSIM 0,74584, LPIPS 0,1509 | CreativeML Open RAIL-M | Hugging Face, single-file ComfyUI |
-| CompVis/stable-diffusion-v1-3 (FP16) | 2,13 GB | 77 tokens | Referencia | CreativeML Open RAIL-M | Hugging Face |
-| SUSSYEATING/SD-1.5-ConvRot | no disponible | 77 tokens | no disponible | CreativeML Open RAIL-M | Hugging Face |
-| SUSSYEATING/SD-1.4-ConvRot | no disponible | 77 tokens | no disponible | CreativeML Open RAIL-M | Hugging Face |
+| Modelo | Tamaño de archivo | Cuantizacion | Licencia | Observaciones |
+|---|---|---|---|---|
+| **SUSSYEATING/SD-1.3-ConvRot** (este) | 1,75-1,87 GB | INT8, INT6, INT4 ConvRot | CreativeML Open RAIL-M | Single-file para ComfyUI, kernels comfy-kitchen |
+| `CompVis/stable-diffusion-v1-3` (FP16) | ~2,13 GB | Sin cuantizar | CreativeML Open RAIL-M | Referencia oficial, requiere formato diffusers o ComfyUI |
+| `SUSSYEATING/SD-1.5-ConvRot` | No disponible | INT8/INT6/INT4 ConvRot | CreativeML Open RAIL-M | Misma serie, pero sobre SD 1.5 |
+| `SUSSYEATING/SD-1.4-ConvRot` | No disponible | INT8/INT6/INT4 ConvRot | CreativeML Open RAIL-M | Misma serie, sobre SD 1.4 |
+| `SUSSYEATING/SD-1.2-ConvRot` | No disponible | INT8/INT6/INT4 ConvRot | CreativeML Open RAIL-M | Misma serie, sobre SD 1.2 |
+| `SUSSYEATING/SD-1.1-ConvRot` | No disponible | INT8/INT6/INT4 ConvRot | CreativeML Open RAIL-M | Misma serie, sobre SD 1.1 |
 
-La comparativa directa mas relevante es frente al checkpoint FP16 original de SD 1.3: los tres tiers reducen el tamano entre un 12,5 % y un 18,0 % manteniendo (INT8) o degradando moderadamente (INT6, INT4) la fidelidad. Los repositorios hermanos SD-1.1, SD-1.2, SD-1.4 y SD-1.5 ConvRot del mismo autor ofrecen la misma tecnica sobre otras versiones del modelo base, aunque no se dispone de sus metricas en esta ficha.
+No se dispone de comparativas cuantitativas con otras técnicas (GPTQ, AWQ, GGUF para difusión) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: hereda los sesgos del dataset de entrenamiento de Stable Diffusion 1.3 (LAION), no documentados en la model card. Puede reproducir estereotipos de genero, raza o profesion presentes en el corpus original.
-- Riesgo de alucinacion: no aplica en el sentido de los LLM, pero el modelo puede generar contenido visual incoherente, artefactos o composiciones incorrectas, especialmente en los tiers INT6 e INT4, donde la fidelidad perceptiva (LPIPS 0,0678 y 0,1509) se degrada de forma apreciable.
-- Limitaciones de contexto e idioma: la ventana de 77 tokens de CLIP limita prompts largos; el modelo base esta entrenado principalmente en ingles, y no se declaran idiomas soportados.
-- Restricciones de licencia: CreativeML Open RAIL-M impone restricciones de uso basadas en el anexo A (uso comercial permitido con condiciones, prohibicion de usos daninos). Cualquier redistribucion debe acompanar `LICENSE.md` y `NOTICE`, tal como exige la seccion III, parrafo 5.
-- Caveat de produccion: requiere ComfyUI >= v0.45.0 y GPU CUDA con kernels `comfy-kitchen`; no funciona en CPU ni en versiones antiguas de ComfyUI. El tier INT4 duplica el tiempo por imagen respecto a FP16 en las pruebas del autor, por lo que el ahorro de memoria tiene un coste de latencia.
-- El modelo tiene un uso muy bajo en la comunidad (76 descargas, 0 likes en el momento de la consulta) y no cuenta con validacion independiente fuera de las metricas del propio autor.
-- No se ha publicado informacion sobre el proceso de cuantizacion ConvRot en esta ficha (paper, codigo de referencia), lo que dificulta auditar la reproducibilidad de los resultados.
+- **Sesgos**: heredados de SD 1.3 y su dataset de entrenamiento (LAION), con sesgos demográficos y culturales documentados en el modelo original; la cuantización no los corrige.
+- **Riesgo de alucinación visual**: como todos los modelos de difusión, puede producir anatomías incorrectas, texto ilegible y detalles inconsistentes en escenas complejas.
+- **Degradación por cuantización**: INT4 muestra pérdida notable de fidelidad (LPIPS 0,1509 frente a 0,0281 en INT8). Para producción se recomienda INT8.
+- **Idioma**: CLIP está entrenado primordialmente en inglés; prompts en castellano u otros idiomas degradan la calidad de forma sustancial.
+- **Compatibilidad restringida**: requiere ComfyUI >= v0.45.0 y kernels `comfy-kitchen` con GPU CUDA. No está indicado para diffusers, WebUI clásico ni CPUs.
+- **Licencia CreativeML Open RAIL-M**: impone restricciones de uso (Use-Based Restrictions del anexo A) que prohíben finalidades ilegales, daño, desinformación, etc. La redistribución debe incluir `LICENSE.md` y `NOTICE`. No es una licencia permisiva sin condiciones; revisar antes de uso comercial.
+- **Sin paridad con SDXL o modelos posteriores**: SD 1.3 tiene menor calidad y resolución que modelos más recientes; usarlo en producción requiere asumir esa brecha.
+- **Resolución efectiva**: aunque se evalúan 768x512 y 512x768, SD 1.3 no fue entrenado nativamente a resoluciones altas; artefactos por encima de 512 en el lado corto son frecuentes.
+- **Sin garantía de soporte a largo plazo**: al ser un checkpoint comunitario de un único autor y con 0 likes, el mantenimiento y las actualizaciones no están garantizados.
+- **Requiere validación propia**: el autor solo reporta métricas en una RTX 5070; el rendimiento en otras GPUs y drivers puede variar.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/SUSSYEATING/SD-1.3-ConvRot
 - Modelo base: https://huggingface.co/CompVis/stable-diffusion-v1-3
-- Repositorio hermano SD 1.5: https://huggingface.co/SUSSYEATING/SD-1.5-ConvRot
-- Repositorio hermano SD 1.4: https://huggingface.co/SUSSYEATING/SD-1.4-ConvRot
-- Repositorio hermano SD 1.2: https://huggingface.co/SUSSYEATING/SD-1.2-ConvRot
-- Repositorio hermano SD 1.1: https://huggingface.co/SUSSYEATING/SD-1.1-ConvRot
-- Licencia (CreativeML Open RAIL-M): https://huggingface.co/SUSSYEATING/SD-1.3-ConvRot/blob/main/LICENSE.md
-- Aviso de atribucion: https://huggingface.co/SUSSYEATING/SD-1.3-ConvRot/blob/main/NOTICE
+- Repositorios relacionados:
+  - https://huggingface.co/SUSSYEATING/SD-1.5-ConvRot
+  - https://huggingface.co/SUSSYEATING/SD-1.4-ConvRot
+  - https://huggingface.co/SUSSYEATING/SD-1.2-ConvRot
+  - https://huggingface.co/SUSSYEATING/SD-1.1-ConvRot
+- Ficheros de metrica incluidos en el repo:
+  - `./metrics/sd_v1_3_int8.json`
+  - `./metrics/sd_v1_3_int6.json`
+  - `./metrics/sd_v1_3_int4.json`
+- Workflow de ejemplo incluido en el repo: `./workflows/sd_1_3_t2i.json` y `./workflows/sd_1_3_t2i.png`
+- Licencia: `./LICENSE.md` y `./NOTICE` dentro del repositorio

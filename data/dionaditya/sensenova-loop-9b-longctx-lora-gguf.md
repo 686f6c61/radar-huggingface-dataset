@@ -2,92 +2,95 @@
 
 ## Resumen
 
-SenseNova-Loop-9B long-context LoRA GGUF es una build cuantizada en formato GGUF de un adaptador LoRA de contexto largo (r=32, alpha=64) fusionado sobre el modelo base SenseNova-Loop-9B, publicado por el usuario dionaditya. El modelo base pertenece a la familia SenseNova-Loop de 9B parámetros, orientada a generación de texto conversacional y tareas de contexto extendido en inglés y chino.
+SenseNova-Loop-9B long-context LoRA — GGUF es una conversión a formato GGUF del adaptador LoRA de contexto largo (r=32, alpha=64) entrenado por el usuario dionaditya sobre el modelo base SenseNova-Loop-9B, de la familia SenseNova de SenseTime (la model card no detalla el desarrollador del modelo base). El adaptador se fusionó en los pesos base mediante `scripts/merge_lora.py` y se convirtió primero a BF16 y después a cuantizaciones Q4_K_M y Q2_K con una build de llama.cpp que añade soporte para la arquitectura `sensenova_loop` y MTP.
 
-La relevancia de esta ficha radica en que permite ejecutar el modelo en hardware de consumo mediante cuantización Q4_K_M (5,82 GB), con soporte de contexto de hasta 8K tokens en equipos Apple Silicon de 24 GB. El adaptador LoRA fue entrenado durante 180 pasos con ventana de 16K tokens sin truncado de muestras, sobre 6,45 millones de tokens, con una pérdida de evaluación que bajó de 0,3211 a 0,2930.
+El propósito del paquete es ofrecer una distribucion lista para ejecutar en local con llama.cpp, llama-server (API compatible con OpenAI) y presumiblemente LM Studio, con dos variantes de compromiso calidad/tamano: una Q4_K_M de 5,82 GB orientada a Macs de 24 GB y una Q2_K de 2,91 GB (2,65 bpw) pensada para telefonos de 4 GB de RAM como un iPhone 12. El LoRA se entrenó durante 180 pasos con ventana de 16k y 32.768 tokens por paso (6,45M tokens en total), con una pérdida de evaluación que bajó de 0,3211 a 0,2930.
 
-La licencia es Apache 2.0 y el formato de pesos es GGUF, pensado para su uso con llama.cpp (requiere una build con soporte para la arquitectura `sensenova_loop`, aún no fusionada en master).
+Su relevancia ahora es doble: por un lado, demuestra que la arquitectura SenseNova-Loop puede ejecutarse en cuantizaciones agresivas manteniendo coherencia; por otro, el soporte en llama.cpp depende todavía de un PR no fusionado en master (#32588), lo que condiciona cualquier despliegue en producción.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | SenseNova-Loop (transformer con MTP y enrutamiento mHC, según la model card) |
-| Parámetros totales | 9B (según el nombre del modelo base; recuento sin verificar) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | 16K durante entrenamiento; 8K recomendado en inferencia con 24 GB (configurable hasta el límite del modelo base) |
-| Tipos de cuantización | Q4_K_M (5,82 GB); mHC routing, conv y norms mantenidos en F32 |
-| Idiomas soportados | inglés (en), chino (zh) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (tokenizer y chat template embebidos) |
+| Arquitectura | SenseNova-Loop (soporte en llama.cpp: `sensenova_loop` arch + MTP); no se detalla si es transformer puro, híbrido o con routing tipo MoE |
+| Parametros totales | 9B segun el nombre del modelo base; el autor advierte que el recuento de parametros del repo no esta verificado |
+| Parametros activos | no disponible |
+| Longitud de contexto | 16k ventana de entrenamiento; ejemplo de ejecucion documentado con -c 8192 y 7 GB totales en Apple Silicon de 24 GB; hasta 2048 tokens recomendados en la build Q2_K para telefonos |
+| Tipos de cuantizacion | Q4_K_M y Q2_K (requantizacion de Q4_K_M, 2,65 bpw); puntas de embedding y tensores ffn_down/attn_v/attn_qkv_gate forzados a Q2_K en la variante Q2_K; routing mHC, conv y norms mantenidos en F32 |
+| Idiomas soportados | en, zh |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (safetensors del adaptador LoRA fusionado y BF16 fuente no publicados en este repo) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base SenseNova-Loop-9B emplea una arquitectura denominada `sensenova_loop` en llama.cpp, con soporte de MTP (multi-token prediction) y enrutamiento mHC. Sobre este base se aplicó un adaptador LoRA con rango r=32 y alpha=64, fusionado en los pesos mediante `scripts/merge_lora.py` del repositorio `github.com/dionaditya/snl-loop-lora`.
+El modelo base SenseNova-Loop-9B se distribuye en este repo en dos builds GGUF generados con la PR #32588 de llama.cpp, que implementa la arquitectura `sensenova_loop` junto con soporte MTP (multi-token prediction). La model card no describe en detalle el bloque base, pero menciona componentes de routing mHC, capas convolucionales y normas que se mantienen en F32 incluso en las cuantizaciones agresivas. El tokenizer y la plantilla de chat van embebidos en el GGUF.
 
-El entrenamiento del adaptador consistió en 180 pasos de 32.768 tokens por paso, con una ventana de 16K tokens sin truncado de muestras, sumando 6,45 millones de tokens. La pérdida de evaluación pasó de 0,3211 a 0,2930. Durante el entrenamiento se cuantizó el modelo base a 4-bit NF4 sobre una RTX 4090 de 24 GB, alcanzando aproximadamente 600 tokens por segundo con un pico de 20 GiB de memoria. La conversión a GGUF se realizó con la PR #32588 de llama.cpp (commit `0c2287f9c`) y la cuantización con `llama-quantize` estándar, sin imatrix.
+El adaptador LoRA se entrenó con 180 pasos de 32.768 tokens (6,45M tokens en total), ventana de 16k sin truncar muestras, y una pérdida de evaluación que pasó de 0,3211 a 0,2930. El entrenamiento se hizo sobre una RTX 4090 de 24 GB con pesos base cuantizados a 4-bit NF4, a ~600 tok/s y un pico de 20 GiB de VRAM. La model card no especifica la composición del dataset (mezcla de idiomas, proporción de contexto largo, código o matemáticas) ni si hubo ajuste con RLHF o DPO. La conversión a GGUF usó el commit `0c2287f9c` de la PR #32588 y cuantización stock con `llama-quantize` (sin imatrix).
 
 ## Capacidades
 
 - Generación de texto conversacional en inglés y chino.
-- Razonamiento y generación de código (el ejemplo de la model card muestra la generación de una animación SVG de 120 líneas).
-- Contexto extendido: entrenado con ventana de 16K tokens, útil para documentos largos y conversaciones multi-turno.
-- Soporte de chat template embebido (compatible con `--jinja` en llama.cpp).
-- Compatibilidad con servidor OpenAI-compatible vía `llama-server`.
-- Capacidades de agente y tool calling: no disponible en la información proporcionada.
-- Capacidades de visión o audio: no disponible.
-- Modo de razonamiento con etiquetas think: no disponible.
+- Razonamiento y generación de código demostrados en los ejemplos de la model card (una animación SVG de 120 líneas de un satélite en órbita).
+- Capacidad de manejar contexto relativamente largo (entrenado a 16k, evaluado a 8192 tokens en los ejemplos).
+- Compatibilidad con plantilla de chat Jinja (`--jinja`) y modo servidor compatible con OpenAI mediante `llama-server`.
+- MTP (predicción multi-token) soportado por la build de llama.cpp asociada, orientado a reducir latencia de decodificación.
+- Ajuste fino específico de contexto largo mediante el LoRA fusionado.
+- Tool calling y modo agente: no documentado en la model card.
+- Capacidades multimodales (visión, audio): no documentadas.
 
 ## Casos de uso
 
-- Generación de código en local: el modelo puede producir código como animaciones SVG o scripts completos usando llama.cpp en un equipo Apple Silicon de 24 GB, aprovechando la cuantización Q4_K_M y el contexto de 8K.
-- Asistente conversacional bilingüe inglés-chino: el soporte nativo de ambos idiomas permite desplegar un chatbot local para usuarios que trabajan en entornos mixtos.
-- Procesamiento de documentos largos: la ventana de entrenamiento de 16K tokens permite resumir o analizar contratos, informes o artículos extensos sin dividirlos en fragmentos.
-- Servidor OpenAI-compatible en local: mediante `llama-server` se puede exponer una API compatible con OpenAI para integrar el modelo en aplicaciones existentes sin cambios de código.
-- Prototipado de aplicaciones de contexto largo: el adaptador LoRA específico para long-context permite experimentar con tareas que requieren mantener información durante miles de tokens en un entorno de desarrollo con recursos limitados.
-- Inferencia en portátiles Apple Silicon: la configuración recomendada (`-ngl 99 -fa on`, 8K de contexto, ~7 GB con KV cache) permite ejecutar el modelo en Macs de 24 GB sin GPU dedicada.
-- Evaluación de arquitecturas experimentales: el soporte de MTP y enrutamiento mHC lo hace útil para investigar técnicas de predicción multi-token y enrutamiento dinámico en modelos de 9B.
+- Ejecución local en Mac Apple Silicon: con la build Q4_K_M (5,82 GB), llama.cpp con Metal (`-ngl 99 -fa on`) y contexto de 8192, el modelo cabe en 7 GB totales incluyendo KV cache en máquinas de 24 GB; ideal para prototipado sin GPU dedicada.
+- Servidor de chat interno compatible con OpenAI: `llama-server -c 8192 --port 8080` expone el modelo con endpoints compatibles con OpenAI sin infraestructura extra, útil para herramientas que ya hablan el formato de la API de OpenAI.
+- Experimentación con contexto largo de hasta 16k sin servidores cloud: útil para resumen de documentos técnicos en inglés o chino, o para conversaciones multi-turno extensas, aunque el autor recomienda contextos de 8k para mantener el uso de memoria por debajo de 7 GB en Mac de 24 GB.
+- Inferencia en móviles: la build Q2_K (2,91 GB) cabe en un iPhone 12 con 4 GB de RAM usando LM Studio o llama-cli con `-c 2048` y `-n 256`, orientada a casos puntuales (resúmenes cortos, respuestas conversacionales breves) con presupuesto de memoria ajustado.
+- Prototipado de asistentes en chino e inglés: la mezcla de idiomas en, zh del modelo base lo hace apropiado para aplicaciones bilingües; el LoRA de contexto largo aporta cierta capacidad de resumen y diálogo con historial amplio.
+- Integración en pipelines de generación de código en local: el ejemplo de SVG del README demuestra generación estructurada de código; puede usarse en tutores de código locales o generadores de snippets a baja escala, aunque no se documenta tool calling.
+- Experimentación académica con arquitecturas SenseNova-Loop y MTP: el repo sirve como referencia para quien quiera reproducir cuantizaciones Q2_K preservando componentes críticos (routing mHC, conv, norms) en F32.
+- Generación de texto en entornos sin GPU: aunque el Q2_K es más agresivo en calidad, permite correr el modelo en CPU en portátiles modestos con contexto corto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La única métrica de rendimiento documentada es la pérdida de evaluación del entrenamiento del LoRA (0,3211 → 0,2930) y el throughput durante el entrenamiento en RTX 4090 (~600 tok/s), que no son comparables con MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 7 GB con contexto de 8K en cuantización Q4_K_M, incluyendo KV cache.
-- GPU recomendadas: Apple Silicon de 24 GB (M-series) es el hardware objetivo declarado; también puede ejecutarse en GPUs con al menos 8 GB de VRAM.
-- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) y en Macs de 24 GB; el tamaño del archivo cuantizado es de 5,82 GB.
-- Opciones de despliegue: llama.cpp (requiere build con la PR #32588), `llama-cli` y `llama-server` (OpenAI-compatible). No se menciona soporte para vLLM, Ollama o TGI.
-- Latencia y throughput estimados: no disponible para inferencia; durante el entrenamiento se alcanzaron ~600 tok/s en una RTX 4090 con el modelo base en 4-bit NF4.
-- Script de conveniencia: `run_mac.sh` en `github.com/dionaditya/snl-loop-lora` automatiza la compilación, descarga y ejecución en Mac.
+- VRAM/RAM para inferencia: Q4_K_M (5,82 GB) con contexto de 8192 en Apple Silicon de 24 GB ocupa ~7 GB totales (pesos + KV cache); Q2_K (2,91 GB) está pensado para equipos con 4 GB de RAM en contexto corto (1–2k tokens, ejemplo con -c 2048).
+- GPU recomendadas: la model card menciona RTX 4090 24 GB solo para el entrenamiento (4-bit NF4, ~600 tok/s, pico de 20 GiB). No se dan recomendaciones específicas de GPU para inferencia, más allá de Apple Silicon (Metal) y GPU con soporte de llama.cpp.
+- En GPU de consumo: con Q4_K_M (5,82 GB), cabría en GPUs de 8-12 GB de VRAM o más, aunque la model card no lo verifica; el Q2_K (2,91 GB) cabe con holgura en GPUs de 4-6 GB y en móviles de 4 GB de RAM.
+- Opciones de despliegue: llama.cpp (requiere la PR #32588, no fusionada en master; compilar con `cmake -B build -DGGML_METAL=ON` y los objetivos `llama-cli` y `llama-server`), llama-server con API compatible OpenAI; LM Studio para móvil según la model card (Q2_K en iPhone 12); script `run_mac.sh` disponible en el repo del autor para build + descarga + chat/servidor.
+- Latencia y throughput estimados en inferencia: no disponibles. Solo se cita soporte MTP como mecanismo de aceleración.
+- Verificación de carga: la model card confirma carga y generación coherente con `llama-cli` de la rama PR en la build Q2_K.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| SenseNova-Loop-9B long-context LoRA GGUF | 9B | 16K (entrenamiento) / 8K (recomendado en 24 GB) | Apache 2.0 | Hugging Face (GGUF) | Adaptador LoRA fusionado, requiere llama.cpp con PR #32588 |
-| SenseNova-Loop-9B (base) | 9B | no disponible | no disponible en la información | Hugging Face | Modelo base sin adaptador long-context |
-| dionaditya/sensenova-loop-9b-longctx-lora | 9B | 16K (entrenamiento) | Apache 2.0 | Hugging Face | Adaptador LoRA en formato original (no GGUF) |
+| Modelo | Parametros | Contexto | Licencia | Formato/Disponibilidad |
+|---|---|---|---|---|
+| SenseNova-Loop-9B long-context LoRA GGUF (este repo) | 9B (según nombre) | Entrenado a 16k, uso documentado a 8k | Apache-2.0 | GGUF Q4_K_M (5,82 GB) y Q2_K (2,91 GB); requiere llama.cpp PR #32588 |
+| SenseNova-Loop-9B (base) | 9B | no disponible | no disponible en esta ficha | Pesos base referenciados en la model card |
+| dionaditya/sensenova-loop-9b-longctx-lora (adaptador) | LoRA r=32, alpha=64 | 16k durante entrenamiento | Apache-2.0 | Adaptador PEFT; no es GGUF |
 
-No se dispone de datos de benchmarks para comparar el rendimiento con alternativas de la misma categoría.
+No se dispone de información en las fuentes proporcionadas sobre modelos comparables de otros desarrolladores (tamaño 9B, contexto largo, GGUF) con la que construir una comparación numérica rigurosa. La comparativa se limita a las tres piezas del propio ecosistema del autor (base, adaptador, GGUF). Cualquier comparación con otros modelos de la misma categoría queda como no disponible.
 
 ## Limitaciones y advertencias
 
-- El soporte de `sensenova_loop` en llama.cpp aún no está fusionado en master; es necesario compilar desde la rama de la PR #32588, lo que complica el despliegue en producción.
-- Solo se ha publicado una cuantización (Q4_K_M); no hay variantes Q8, Q5 o Q6 disponibles en el repositorio.
-- Idiomas limitados a inglés y chino; no hay soporte declarado para español ni otros idiomas.
-- El recuento de parámetros no está verificado; el tamaño de 9B proviene del nombre del modelo base.
-- Riesgo de alucinación: no se ha documentado evaluación específica de fidelidad; como modelo de 9B cuantizado a 4-bit, puede degradarse en tareas de razonamiento complejo.
-- Sesgos conocidos: no disponible en la información proporcionada.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base SenseNova-Loop-9B debe verificarse por separado para confirmar compatibilidad de licencias.
-- La cuantización Q4_K_M sin imatrix puede introducir pérdida de calidad frente al BF16 original, especialmente en tareas sensibles a precisión numérica.
-- El adaptador LoRA fue entrenado con solo 6,45 millones de tokens y 180 pasos, lo que sugiere un ajuste limitado que podría no generalizar a dominios muy distintos del conjunto de entrenamiento.
-- El repositorio tiene 0 descargas y 0 likes, por lo que no hay validación comunitaria del rendimiento real.
+- Requiere llama.cpp con la PR #32588 (no fusionada en master): cualquier despliegue automatizado debe fijar el commit `0c2287f9c` o el head de la PR; cambios en la API de llama.cpp pueden romper la carga.
+- Cuantización agresiva en Q2_K: 2,65 bpw con tensores de atención y FFN forzados a Q2_K implican pérdida notable de calidad; la model card recomienda contextos de 1–2k tokens en esta variante, no es apta para tareas de precisión.
+- Idiomas limitados a en y zh: el uso en castellano no está soportado oficialmente y probablemente produzca degradación de calidad.
+- El recuento de parámetros de 9B procede del nombre del modelo base; el propio Hugging Face advierte que no está verificado y no debe inferirse VRAM a partir de él.
+- No hay benchmarks publicados: no se pueden comparar cuantitativamente con otros modelos 9B antes de desplegar en producción.
+- Riesgo de alucinación no evaluado: la pérdida de evaluación del LoRA (0,2930) no informa sobre tasas de alucinación ni factualidad.
+- Sesgos: no documentados; la composición del dataset de entrenamiento del LoRA no se detalla, lo que impide evaluar sesgos de dominio o idioma.
+- Licencia Apache-2.0 declarada en el repo: compatible con uso comercial en principio, pero conviene verificar la licencia del modelo base SenseNova-Loop-9B en el repo original, no incluida en la información disponible.
+- Tool calling y función de agente no documentados: no asumir compatibilidad con pipelines que requieran function calling.
+- KV cache en móviles: en el Q2_K con 4 GB de RAM es imprescindible mantener el contexto corto (la model card recomienda 1–2k tokens).
 
 ## Enlaces
 
-- Hugging Face (GGUF): https://huggingface.co/dionaditya/sensenova-loop-9b-longctx-lora-gguf
-- Adaptador LoRA original: https://huggingface.co/dionaditya/sensenova-loop-9b-longctx-lora
+- Repo Hugging Face: https://huggingface.co/dionaditya/sensenova-loop-9b-longctx-lora-gguf
+- Adaptador LoRA fuente: https://huggingface.co/dionaditya/sensenova-loop-9b-longctx-lora
 - Modelo base: https://huggingface.co/sensenova/SenseNova-Loop-9B
-- Repositorio de scripts: https://github.com/dionaditya/snl-loop-lora
-- PR de llama.cpp con soporte `sensenova_loop`: https://github.com/ggml-org/llama.cpp/pull/32588
+- Repositorio del autor (scripts, `run_mac.sh`, `merge_lora.py`): https://github.com/dionaditya/snl-loop-lora
+- PR de llama.cpp con soporte `sensenova_loop` + MTP: https://github.com/ggml-org/llama.cpp/pull/32588
+- Espejo directo con soporte Range: https://loop.qilion.web.id/gguf/
+- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp

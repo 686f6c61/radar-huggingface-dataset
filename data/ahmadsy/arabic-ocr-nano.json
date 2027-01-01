@@ -5,7 +5,7 @@
   "author": "ahmadsy",
   "url": "https://huggingface.co/ahmadsy/arabic-ocr-nano",
   "created_at": "2026-12-12T09:56:45.000Z",
-  "updated_at": "2026-12-24T06:15:30.000Z",
+  "updated_at": "2026-12-31T19:21:08.000Z",
   "license": "cc-by-sa-4.0",
   "license_family": "oss",
   "pipeline_tag": "image-to-text",
@@ -20,6 +20,7 @@
     "arabic-ocr",
     "printed-text",
     "document-ocr",
+    "book-ocr",
     "text-recognition",
     "text-detection",
     "line-detection",
@@ -30,7 +31,6 @@
     "tiny",
     "cpu",
     "on-device",
-    "edge",
     "digitization",
     "image-to-text",
     "ar",
@@ -43,8 +43,8 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 27166889,
-  "storage_human": "27 MB",
+  "storage_bytes": 77591886,
+  "storage_human": "78 MB",
   "context_length": null,
   "base_model": null,
   "formats": [
@@ -62,21 +62,21 @@
   "benchmarks": [
     {
       "task": "Arabic printed page OCR",
-      "dataset": "SARD (held-out part)",
-      "metric": "CER (%, marks removed)",
-      "value": 1.2
+      "dataset": "SARD (regular part, 240 pages)",
+      "metric": "CER (%, KITAB recipe)",
+      "value": 0.89
     },
     {
       "task": "Arabic printed page OCR",
-      "dataset": "KITAB-Bench hindawi (held-out part)",
-      "metric": "CER (%, marks removed)",
-      "value": 8.3
+      "dataset": "KITAB-Bench hindawi (200 pages)",
+      "metric": "CER (%, KITAB recipe)",
+      "value": 2.85
     },
     {
       "task": "Arabic printed page OCR",
-      "dataset": "Misraj real documents (held-out part)",
-      "metric": "CER (%, marks removed)",
-      "value": 20.2
+      "dataset": "Misraj-DocOCR (400 pages)",
+      "metric": "CER (%, KITAB recipe)",
+      "value": 20.56
     }
   ],
   "sources": []

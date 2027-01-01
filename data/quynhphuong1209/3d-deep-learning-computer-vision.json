@@ -90,5 +90,21 @@
       "value": 0.5717
     }
   ],
-  "sources": []
+  "sources": [
+    {
+      "title": "Translate written words - Computer - Google Translate Help",
+      "url": "https://support.google.com/translate/answer/6142478?hl=en&co=GENIE.Platform%3DDesktop",
+      "snippet": "On your computer, open Google Translate. At the top of the screen, select the languages to translate. From: Choose a language or …"
+    },
+    {
+      "title": "Translate documents and websites - Computer - Google Help",
+      "url": "https://support.google.com/translate/answer/2534559?hl=en-gb&co=GENIE.Platform%3DDesktop",
+      "snippet": "At the top, click Documents. Choose the languages to translate to and from. To automatically set the original language of a website, …"
+    },
+    {
+      "title": "Download & use Google Translate - Computer - Google Translate Help",
+      "url": "https://support.google.com/translate/answer/6350850?hl=en&co=GENIE.Platform%3DDesktop",
+      "snippet": "You can translate text, handwriting, photos, and speech in over 200 languages with the Google Translate app. You can also use …"
+    }
+  ]
 }

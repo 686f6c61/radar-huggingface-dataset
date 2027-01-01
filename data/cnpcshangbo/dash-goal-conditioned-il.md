@@ -2,55 +2,58 @@
 
 ## Resumen
 
-`cnpcshangbo/dash-goal-conditioned-il` es una política de imitación condicionada por objetivo (goal-conditioned imitation learning) para el robot educativo Wonder Workshop Dash. Desarrollada por el usuario cnpcshangbo, predice el desplazamiento del robot en el siguiente segundo (avance, desplazamiento lateral y cambio de rumbo) a partir de un fotograma en escala de grises de 64x48 px capturado con un móvil, el desplazamiento del segundo anterior y una posición objetivo expresada en el marco del robot.
+Dash goal-conditioned imitation learning v1 es una política de imitación condicionada por objetivo para el robot educativo Wonder Workshop Dash, publicada por el usuario cnpcshangbo. El modelo predice el desplazamiento del robot en el siguiente segundo (avance, desplazamiento lateral y cambio de rumbo) a partir de un fotograma en escala de grises de 64x48 píxeles capturado con un teléfono, el desplazamiento del segundo anterior y una posición objetivo expresada en el marco del robot. No es un modelo visión-lenguaje-acción: no acepta entrada de lenguaje ni utiliza un backbone preentrenado.
 
-No es un modelo de lenguaje ni un modelo visión-lenguaje-acción: no hay entrada de lenguaje ni backbone preentrenado. Técnicamente es una regresión ridge sobre 65 características hechas a mano (48 medias de bloques de imagen, 8 gradientes horizontales, 4 valores de acción previa y 5 valores de objetivo), con los pesos en un fichero `model.npz` y una inferencia que solo requiere NumPy.
+Técnicamente es una regresión ridge sobre 65 características hechas a mano (48 medias de bloques de imagen, 8 valores de gradiente horizontal, 4 valores de acción previa y 5 valores de objetivo), con pesos almacenados en `model.npz` e inferencia dependiente únicamente de NumPy. Se entrenó con 524 muestras procedentes de 3 ejecuciones de exploración muestreadas a 2 fps.
 
-Su relevancia es la de un punto de partida reproducible: el autor publica junto al modelo el conjunto de datos de exploración, los registros de ejecución y las métricas de validación cruzada, incluidas las que muestran un rendimiento peor que la línea base trivial, para validar que los datos permiten entrenar una política antes de escalar a modelos mayores.
+Su relevancia es la de un baseline reproducible y deliberadamente pequeño: sirve como primera pieza verificable de una cadena de datos a política y como comprobación de que el dataset de exploración de Dash permite entrenar una política. El autor publica los resultados tal cual, incluidos los que empeoran respecto a la línea base de persistencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Regresión ridge lineal sobre 65 características hechas a mano (modelo lineal, sin red neuronal) |
-| Parametros totales | No disponible (65 coeficientes de regresión más término independiente) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica; entrada de un único fotograma de 64x48 px más acción previa y vector de objetivo |
-| Tipos de cuantizacion | No disponible (pesos almacenados en coma flotante en `model.npz`, sin versiones cuantizadas publicadas) |
-| Idiomas soportados | No aplica (el modelo no tiene entrada ni salida de lenguaje) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | NumPy (`model.npz`), más `config.json` con el diseño de características y métricas, e `inference.py` |
+| Arquitectura | Regresion ridge lineal sobre 65 caracteristicas hechas a mano (48 medias de bloques de imagen, 8 gradientes horizontales, 4 valores de accion previa, 5 valores de objetivo) |
+| Parametros totales | No disponible (el repositorio ocupa 0.0 GB; los pesos se guardan en `model.npz`, sin recuento publicado) |
+| Parametros activos | No disponible (no es un modelo MoE) |
+| Longitud de contexto | No aplica; la entrada es un fotograma de 64x48 en escala de grises, una accion previa y un vector de objetivo |
+| Tipos de cuantizacion | No disponible; los pesos son arrays de NumPy en `model.npz` |
+| Idiomas soportados | No disponible (no acepta entrada de texto) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | NumPy (`model.npz`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una regresión ridge entrenada sobre 65 características derivadas de tres fuentes: 48 medias de bloques de la imagen de 64x48 en escala de grises, 8 valores de gradiente horizontal, 4 valores de acción previa (desplazamiento del segundo anterior) y 5 valores de objetivo (avance, desplazamiento lateral, distancia, seno y coseno del rumbo). La salida son tres componentes continuas: desplazamiento hacia delante en metros, desplazamiento lateral en metros y cambio de rumbo en radianes. Los pesos publicados se reentrenan sobre las 524 muestras totales, mientras que las métricas reportadas corresponden a validación cruzada.
+El modelo no emplea un transformer, sino una regresión ridge sobre un vector de características diseñado a mano. Las 65 entradas se reparten así: 48 medias de bloques de la imagen en escala de grises de 64x48, 8 valores de gradiente horizontal, 4 valores correspondientes a la acción previa (el desplazamiento del segundo anterior en el marco del robot) y 5 valores de objetivo (avance, lateral, distancia, seno y coseno del rumbo). La salida son los tres componentes de la acción: metros hacia delante, metros laterales y cambio de rumbo en radianes. La inferencia se realiza con `inference.py` y solo requiere NumPy.
 
-Los datos de entrenamiento son 524 muestras de 3 ejecuciones de exploración (`gain-session1`, `curves-session1`, `nearest-session2`) muestreadas a 2 fps. Cada muestra empareja un fotograma de móvil con odometría; la etiqueta de acción es el desplazamiento durante el segundo siguiente en el marco del robot. Los objetivos provienen del registro de eventos del planificador de exploración. Las dos primeras muestras de cada ejecución tienen acción previa nula al no existir desplazamiento anterior. El autor subraya dos hallazgos: la imagen por sí sola apenas supera a predecir la acción media, porque las decisiones de exploración dependen del mapa de celdas visitadas que un único fotograma no contiene; y añadir el objetivo reduce el error de rumbo de 11,3 a 6,1 grados, batiendo a la línea base de persistencia en rumbo, mientras que la imagen aporta casi nada una vez presentes objetivo y acción previa.
+Los datos de entrenamiento son 524 muestras de 3 ejecuciones de exploración (gain-session1, curves-session1 y nearest-session2) muestreadas a 2 fps. Cada muestra empareja un fotograma de teléfono de 64x48 en escala de grises con odometría; la etiqueta de acción es el desplazamiento del segundo siguiente en el marco del robot y los objetivos provienen del registro de eventos del planificador de exploración. Las dos primeras muestras de cada ejecución tienen acción previa cero porque no existe un desplazamiento anterior. Los pesos publicados se reentrenaron con las 524 muestras completas, mientras que la tabla de resultados refleja validación cruzada dejando fuera una ejecución entera.
+
+El autor documenta que estas 3 ejecuciones no fueron filtradas por las puertas de calidad de datos del proyecto (definiciones gate v0, fechadas el 2026-12-29, sin umbrales numéricos ni veredictos registrados todavía), por lo que el modelo debe leerse como un baseline entrenado sin filtrado por puertas.
 
 ## Capacidades
 
-- Predicción de desplazamiento del robot en el siguiente segundo: avance en metros, desplazamiento lateral en metros y cambio de rumbo en radianes.
-- Condicionamiento por objetivo: acepta una posición objetivo en el marco del robot (avance, lateral, distancia, seno y coseno del rumbo).
-- Consumo de un fotograma de cámara de móvil en escala de grises de 64x48 px como entrada visual.
-- Inferencia autocontenida con NumPy: `inference.py` más `model.npz` no requieren dependencias de aprendizaje profundo.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión de propósito general, audio ni lenguaje natural.
-- No es un modelo de lenguaje: sin entrada ni salida de texto, sin capacidades multilingües.
+- Predicción del desplazamiento del robot en el siguiente segundo: avance en metros, desplazamiento lateral en metros y cambio de rumbo en radianes.
+- Condicionado por objetivo: acepta una posición objetivo en el marco del robot (avance, lateral, distancia, seno y coseno del rumbo) y ajusta la predicción en consecuencia.
+- Imitación de comportamiento de exploración a partir de un fotograma en escala de grises de 64x48 píxeles.
+- Inferencia autocontenida con NumPy, sin dependencias de frameworks de aprendizaje profundo.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso: es una política de un solo paso, sin planificación.
+- No tiene capacidades multilingües: no existe entrada de lenguaje.
+- No incluye modo de razonamiento explícito ni capacidades de visión más allá del fotograma de entrada.
 
 ## Casos de uso
 
-- Línea base reproducible para el conjunto de datos de exploración de Dash: permite verificar que los datos publicados (`cnpcshangbo/dash-exploration-video` con registros de las ejecuciones run-027, run-028 y run-029) pueden entrenar una política, comparando contra las líneas base de acción media y persistencia con errores leave-one-run-out.
-- Evaluación de componentes de entrada en robótica de bajo coste: el modelo permite medir el efecto aislado de imagen, acción previa y objetivo sobre el error de predicción, útil para decidir qué modalidades incluir en un modelo mayor.
-- Prototipado de políticas de navegación hacia un objetivo en robots educativos: con el vector de objetivo procedente de un planificador, el modelo estima la acción de avance y giro necesaria para acercarse a la posición deseada.
-- Investigación en imitación condicionada por objetivo con hardware mínimo: sirve de referencia metodológica (validación cruzada dejando una ejecución completa fuera) para equipos sin acceso a GPU.
-- Enseñanza de aprendizaje por imitación: por su simplicidad (regresión ridge sobre 65 características) y su licencia Apache-2.0, puede usarse como ejemplo didáctico de un pipeline completo datos-odometría-política.
-- Punto de partida para entrenar políticas sobre objetivos fijados por marcadores visuales: el autor prevé como siguiente paso una tarea en la que la imagen decida la acción (conducción hacia una etiqueta AprilTag), para la que este modelo actúa como referencia previa.
-- No es adecuado para despliegue en producción ni para control en bucle cerrado: la política no ha conducido el robot real.
+- Baseline de referencia para el dataset de exploración de Dash: permite comprobar que el dataset puede entrenar una política y ofrece cifras de error reproducibles con validación cruzada dejando fuera una ejecución, de modo que cualquier extensión posterior puede compararse directamente.
+- Evaluación de la contribución del objetivo: el modelo permite cuantificar el efecto de añadir el objetivo comparando con variantes sin objetivo, como muestra la caída del error de rumbo de 11.3 a 6.1 grados.
+- Prototipado de políticas de robot de bajo coste: al ejecutarse solo con NumPy y sobre un fotograma de 64x48, se puede desplegar en hardware modesto junto a la cámara del teléfono para experimentos de control a 2 Hz.
+- Investigación educativa en imitación condicionada por objetivo: el modelo sirve como ejemplo mínimo y auditable de imitación con condicionamiento por meta, con código de entrenamiento e inferencia separados.
+- Verificación de cadenas de datos: permite contrastar la calidad de futuras ejecuciones del dataset frente a un baseline entrenado sin filtrado por puertas de calidad.
+- Estudio de errores en modelos lineales sobre características de imagen: los resultados documentados (la imagen apenas supera la predicción de la acción media) sirven para justificar técnicamente la incorporación de contexto de mapa o de modelos no lineales.
 
 ## Benchmarks y rendimiento
 
-Los únicos resultados publicados son errores medios absolutos en predicción a un segundo vista en validación cruzada dejando una ejecución completa fuera (leave-one-run-out), de modo que ningún fotograma de la ejecución de test aparece en entrenamiento.
+Resultados offline con validación cruzada dejando fuera una ejecución entera (leave-one-run-out). Cada ejecución se excluye completa, de modo que ningún fotograma de prueba aparece en entrenamiento. Los errores son el error absoluto medio del desplazamiento del segundo siguiente.
 
-| Modelo | Avance (m) | Lateral (m) | Rumbo (deg) |
+| Modelo | Avance (m) | Lateral (m) | Rumbo (grados) |
 |---|---|---|---|
 | Acción media | 0.055 | 0.007 | 14.4 |
 | Solo imagen | 0.053 | 0.007 | 14.1 |
@@ -60,42 +63,43 @@ Los únicos resultados publicados son errores medios absolutos en predicción a 
 | Acción previa + objetivo | 0.032 | 0.010 | 6.1 |
 | Imagen + acción previa + objetivo (este modelo) | 0.033 | 0.010 | 6.1 |
 
-Lectura de los resultados: el modelo mejora la línea base de persistencia en rumbo (6,1 frente a 9,0 grados) gracias al objetivo, pero queda peor que persistencia en avance (0,033 frente a 0,026 m) y en lateral (0,010 frente a 0,006 m), porque el robot a menudo se detiene o gira en el sitio y un modelo lineal suaviza ese comportamiento. La imagen apenas aporta mejora sobre la combinación acción previa más objetivo.
+Hallazgos relevantes según el autor: añadir el objetivo reduce el error de rumbo de 11.3 a 6.1 grados y supera a la persistencia en rumbo; sin embargo, la imagen aporta casi nada cuando ya están presentes el objetivo y la acción previa. El error de avance sigue siendo peor que la persistencia (0.033 frente a 0.026 m), algo que el autor atribuye a que el robot suele detenerse o girar sobre sí mismo y a que un modelo lineal suaviza esos casos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 MB. Los pesos son 65 coeficientes en `model.npz` y la inferencia es NumPy puro, sin GPU.
-- GPU recomendadas: no se requiere GPU; el modelo se ejecuta en CPU, incluyendo portátiles y ordenadores de placa única.
-- Cabe en cualquier GPU consumer (RTX 4090, tarjetas integradas, etc.) y también sin GPU alguna.
-- Opciones de despliegue: ejecución directa de `inference.py` con NumPy; no hay soporte publicado para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
-- Latencia y throughput estimados: no disponibles en la información proporcionada. Con una entrada de 64x48 px y una regresión de 65 características, la carga de cómputo es despreciable, pero el autor no publica mediciones.
-- Para reproducir el entrenamiento (`train.py`) sí se necesita `ffmpeg` en el PATH y los vídeos de móvil y registros de ejecución descargados del dataset y del repositorio de GitHub.
+- VRAM estimada para inferencia: no disponible; el repositorio ocupa 0.0 GB y la inferencia solo requiere NumPy sobre un vector de 65 características.
+- GPU recomendadas: ninguna; CPU es suficiente.
+- Cabe en GPU de consumo: sí, y también en CPU o en dispositivos embebidos, aunque no se publican requisitos medidas de memoria.
+- Opciones de despliegue: `inference.py` con NumPy y los pesos `model.npz`; el proyecto no ofrece formatos GGUF ni integraciones publicadas con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Entradas | Contexto / datos | Licencia | Disponibilidad |
+| Modelo | Enfoque | Entrada | Parametros | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| dash-goal-conditioned-il (este modelo) | Regresión ridge lineal, 65 características | Imagen 64x48, acción previa, objetivo | 524 muestras, 3 ejecuciones, una habitación | Apache-2.0 | Hugging Face, NumPy |
-| Línea base de persistencia | Repetir la acción previa | Acción previa | Sin entrenamiento | No aplica | Definida en la model card |
-| Línea base de acción media | Constante predicha | Ninguna | Estimada de los datos | No aplica | Definida en la model card |
-| Persistencia con objetivo | Acción previa más objetivo | Acción previa, objetivo | Mismas 524 muestras | Apache-2.0 (los datos) | Resultado reportado en la model card |
+| Dash goal-conditioned IL v1 | Regresion ridge sobre caracteristicas hechas a mano | Fotograma 64x48, accion previa, objetivo | No disponible | Apache 2.0 | Hugging Face |
+| Dash goal-conditioned IL v1, variante "accion previa + objetivo" | Regresion ridge sin caracteristicas de imagen | Accion previa y objetivo | No disponible | Apache 2.0 | Publicada en la misma model card |
+| Dash goal-conditioned IL v1, variante "accion media" | Linea base sin aprendizaje | Accion media del dataset | No aplica | Apache 2.0 | Publicada en la misma model card |
+| Modelos vision-language-action | Red neuronal preentrenada | Lenguaje, imagen y estado del robot | No disponible | No disponible | No disponibles |
 
-No se dispone de otros modelos de política comparables en la información proporcionada. Frente a las líneas base, este modelo solo es claramente superior en error de rumbo respecto a persistencia; en avance y lateral, las líneas base triviales rinden mejor en los errores reportados.
+No se dispone de modelos comparables de terceros en la información proporcionada; las únicas referencias cuantitativas son las variantes del mismo modelo publicadas en su model card.
 
 ## Limitaciones y advertencias
 
-- Conjunto de datos muy reducido: 524 muestras, 3 ejecuciones, una habitación y un robot. Nada de lo aprendido generaliza fuera de ese ajuste.
-- Solo validación offline: la política no ha conducido el robot real; el comportamiento en bucle cerrado, el error acumulado y la seguridad no están probados.
-- El objetivo de entrada procede del planificador que generó los datos; una política que reciba objetivos de otra fuente puede comportarse de forma distinta.
-- Modelo lineal sobre características de imagen hechas a mano: no representa decisiones de evitación de obstáculos que dependan de la disposición de la escena.
-- Las decisiones de exploración dependen del mapa de celdas visitadas, que un único fotograma no contiene; de ahí que la imagen apenas aporte mejora.
-- Riesgo de sobreajuste al ajuste de una sola habitación: el error en avance y lateral es peor que el de la línea base de persistencia, de modo que no debe tratarse como un modelo listo para producción.
-- Licencia Apache-2.0, permisiva y apta para uso comercial del código y los pesos; no obstante, el conjunto de datos y el modelo se publican como referencia académico-experimental.
-- No hay mediciones de sesgo, de latencia en tiempo real ni de robustez a condiciones de iluminación distintas a las de las grabaciones.
+- Escala de datos mínima: 524 muestras de 3 ejecuciones, una habitación y un robot. El autor indica que nada generaliza más allá de ese entorno.
+- Solo evaluación offline: la política no ha conducido el robot real, por lo que el comportamiento en bucle cerrado, el error acumulativo y la seguridad no están probados.
+- Origen de los objetivos: las metas provienen del planificador que generó los datos; una política que reciba objetivos de otra fuente puede comportarse de forma distinta.
+- Modelo lineal sobre características de imagen hechas a mano: no puede representar decisiones de evitación de obstáculos que dependan de la disposición de la escena.
+- Error de avance superior a la persistencia: 0.033 m frente a 0.026 m en validación cruzada, por lo que no debe usarse como controlador de avance fiable.
+- Sin filtrado por puertas de calidad: las 3 ejecuciones de entrenamiento no tienen veredicto formal en gate v0 y el autor no reclama ningún beneficio de las puertas.
+- Sin capacidades de lenguaje, tool calling, agentes ni multi-paso; la entrada se limita a imágenes en escala de grises de muy baja resolución y vectores de estado y objetivo.
+- Licencia Apache 2.0: permite uso comercial con atribución, pero no se ha validado el funcionamiento del modelo fuera del experimento de laboratorio.
+- No se han identificado sesgos concretos en la información disponible, aunque el entrenamiento con 3 ejecuciones de una única sala implica un sesgo de entorno evidente.
 
 ## Enlaces
 
-- Página del modelo en Hugging Face: https://huggingface.co/cnpcshangbo/dash-goal-conditioned-il
-- Conjunto de datos en Hugging Face: https://huggingface.co/datasets/cnpcshangbo/dash-exploration-video
-- Copia archivada con DOI en Zenodo: https://doi.org/10.5281/zenodo.25737084
-- Repositorio con registros y predicciones (carpeta `datasets/dash-exploration`): https://github.com/cnpcshangbo/wonder_dash/tree/main/datasets/dash-exploration
+- Modelo en Hugging Face: https://huggingface.co/cnpcshangbo/dash-goal-conditioned-il
+- Dataset de vídeos de exploración: https://huggingface.co/datasets/cnpcshangbo/dash-exploration-video
+- Copia archivada con DOI: https://doi.org/10.5281/zenodo.25737084
+- Registros de ejecuciones y predicciones: https://github.com/cnpcshangbo/wonder_dash/tree/main/datasets/dash-exploration
+- Definiciones de las puertas de calidad de datos: https://github.com/cnpcshangbo/wonder_dash/blob/main/datasets/dash-exploration/README.md#data-quality-gates

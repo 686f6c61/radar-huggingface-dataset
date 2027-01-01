@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "sonixnguyen/cohere-transcribe-2.0-vi-accents-lora-v5a",
+  "slug": "sonixnguyen-cohere-transcribe-2-0-vi-accents-lora-v5a",
+  "author": "sonixnguyen",
+  "url": "https://huggingface.co/sonixnguyen/cohere-transcribe-2.0-vi-accents-lora-v5a",
+  "created_at": "2027-01-01T09:08:45.000Z",
+  "updated_at": "2027-01-01T09:09:18.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "automatic-speech-recognition",
+    "lora",
+    "cohere-asr-v2",
+    "vietnamese-accented-english",
+    "en",
+    "base_model:CohereLabs/cohere-transcribe-2.0",
+    "base_model:adapter:CohereLabs/cohere-transcribe-2.0",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 140151000,
+  "storage_human": "140 MB",
+  "context_length": null,
+  "base_model": "CohereLabs/cohere-transcribe-2.0",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

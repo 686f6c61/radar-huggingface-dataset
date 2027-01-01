@@ -2,85 +2,83 @@
 
 ## Resumen
 
-Hy-MT3-1.8B-4bit es una copia espejo, sin modificaciones en los ficheros de pesos, de la conversión a MLX en cuantización de 4 bits del modelo de traducción tencent/Hy-MT3-1.8B desarrollado por Tencent. El repositorio lo publica el usuario Paysnatal con el único propósito de servir como fuente de descarga alternativa de los archivos que la aplicación SaidIn para Mac descarga para realizar traducción en el dispositivo.
+Hy-MT3-1.8B-4bit es una conversión comunitaria a formato MLX en cuantización de 4 bits del modelo de traducción tencent/Hy-MT3-1.8B, publicada por el usuario Paysnatal. Está pensada para ejecutar traducción automática en local sobre Apple Silicon (Mac), integrada en la aplicación SaidIn. La conversión cuantiza las 225 matrices bidimensionales del checkpoint original a 4 bits con cuantización afín y tamaño de grupo 64, manteniendo los parámetros de normalización en BF16.
 
-El modelo subyacente es un transformer denso de 1.800 millones de parámetros (según el nombre del modelo base) de la familia hunyuan_v1_dense, distribuido en formato safetensors y preparado para ejecutarse con la librería MLX de Apple en hardware con Apple Silicon. La conversión y la cuantización a 4 bits las realizó NetProjects (Internet Projects Ltd) en el repositorio netprojects/Hy-MT3-1.8B-MLX-4bit, y esta copia mantiene exactamente los mismos bytes de ese revisión.
+El modelo deriva de la arquitectura hunyuan_v1_dense (densa, no MoE) de Tencent, con aproximadamente 1.800 millones de parámetros según el nombre del checkpoint. El repositorio ocupa 1,0 GB, coherente con una representación de 4 bits del modelo original. No se ha realizado ajuste fino ni entrenamiento adicional: es una conversión mecánica sin mejoras de calidad declaradas.
 
-Su relevancia práctica es acotada: se trata de un artefacto de respaldo para una aplicación concreta de traducción local en macOS, no de una publicación oficial del modelo. La licencia Apache 2.0 permite su uso y redistribución, pero el propio autor advierte de que esta copia no está afiliada ni respaldada por Tencent ni por el conversor, y recomienda acudir a los repositorios originales para cualquier uso distinto de SaidIn.
+Su relevancia es práctica: permite ejecutar un modelo de traducción de 1,8B en memoria unificada de equipos Mac con la librería MLX, sin depender de servicios en la nube. La licencia Apache 2.0 facilita el uso comercial, aunque el autor advierte de que es una versión independiente no respaldada por Tencent. El recuento de descargas (39) y likes (0) indica una adopción muy incipiente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | hunyuan_v1_dense (transformer denso; detalles internos no disponibles) |
-| Parametros totales | 1.800 millones (según el nombre del modelo base; recuento no verificado) |
-| Parametros activos | no disponible (modelo denso, no MoE) |
+| Arquitectura | hunyuan_v1_dense (transformer denso) |
+| Parametros totales | ~1,8B (según nombre del checkpoint; recuento no verificado) |
+| Parametros activos | no aplica (modelo denso) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4-bit (cuantización MLX); no se detallan otros formatos |
-| Idiomas soportados | no disponible (el autor no declara lista de idiomas) |
+| Tipos de cuantizacion | 4 bits afín (affine), group size 64; normalización en BF16 |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (librería mlx; tamaño del repo 1,0 GB) |
+| Formato de pesos | safetensors (MLX) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio corresponde a una conversión con MLX y cuantización a 4 bits de tencent/Hy-MT3-1.8B. La arquitectura declarada en los tags es hunyuan_v1_dense, lo que indica un modelo denso de la familia Hunyuan de Tencent con 1.800 millones de parámetros según la nomenclatura del modelo base. No se dispone de información sobre el número de capas, dimensiones de atención, tipo de normalización ni mecanismos de atención empleados en esta copia.
+El modelo base pertenece a la familia hunyuan_v1_dense de Tencent, una arquitectura transformer densa de aproximadamente 1,8B parámetros orientada a traducción automática. Esta versión concreta no añade entrenamiento: el autor indica explícitamente que no hubo ajuste fino ni entrenamiento adicional.
 
-Tampoco se han publicado en la información disponible detalles sobre los datos de entrenamiento: número de tokens, composición del corpus, técnicas de ajuste (RLHF, DPO u otras) ni innovaciones técnicas específicas. El README únicamente documenta el proceso de conversión y cuantización: la versión MLX 4-bit proviene de netprojects/Hy-MT3-1.8B-MLX-4bit (revisión a572655f) y esta copia replica esos bytes sin cambios, sustituyendo solo el README.
+La conversión se realizó con MLX 0.30.6 aplicando cuantización afín con tamaño de grupo 64 a las 225 matrices bidimensionales del checkpoint BF16 original (revisión 57bf8ed7fc31768b33da091fdfe0bd018d94567e). Se preservaron los parámetros de normalización en BF16, se añadieron los ajustes de cuantización a config.json y se adaptó tokenizer_config.json para el backend tokenizers; el tokenizador, la plantilla de chat y la configuración de generación no se modificaron. No hay más detalles sobre datos de entrenamiento, RLHF o innovaciones técnicas disponibles en la información proporcionada.
 
 ## Capacidades
 
-- Traducción automática en el dispositivo: es el uso previsto principal, tal y como indica el README al referirse a la aplicación SaidIn para Mac.
-- Ejecución local con MLX en Apple Silicon, lo que permite inferencia sin conexión y sin enviar texto a servidores externos.
-- Generación de texto en el marco de un modelo de lenguaje transformer denso (capacidades concretas de otros dominios no documentadas).
-- Soporte de tool calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no se declara la lista de idiomas soportados, aunque el propósito declarado es la traducción.
-- Capacidades especiales (modo de razonamiento, visión, audio): no disponibles en la información proporcionada.
+- Traducción automática de texto (pipeline_tag: translation), siguiendo el prompt de traducción Hy-MT3 del modelo original.
+- Compatible con el runtime MLX HunYuanDenseV1 usando el tokenizador y la plantilla de chat suministrados.
+- Ejecución en local en Apple Silicon mediante la librería MLX.
+- El resto de capacidades (tool calling, agentes, razonamiento multi-paso, multilingüismo detallado) no está documentado en la información disponible; se remite a la model card del modelo original tencent/Hy-MT3-1.8B.
 
 ## Casos de uso
 
-- Traducción local en macOS mediante la aplicación SaidIn: el paquete está pensado exactamente para que dicha aplicación descargue los pesos cuantizados a 4 bits y ejecute la traducción en el dispositivo con MLX, sin depender de servicios en la nube.
-- Copia de seguridad de la descarga de SaidIn: al ser un espejo byte a byte del artefacto original, sirve como fuente alternativa si el repositorio de NetProjects no está accesible, manteniendo la misma integridad de ficheros.
-- Traducción de documentos personales con privacidad por diseño: al ejecutarse localmente en Apple Silicon, permite traducir textos sensibles (correos, contratos, notas) sin salida de datos a terceros.
-- Traducción integrada en flujos de trabajo de escritorio: mediante la librería MLX se puede invocar el modelo desde scripts de automatización en macOS para traducir ficheros de texto o subtítulos por lotes.
-- Prototipado de aplicaciones de traducción en Apple Silicon: el formato MLX 4-bit y el tamaño de repositorio de 1,0 GB facilitan probar modelos de traducción en equipos con memoria unificada moderada.
-- Evaluación comparativa de cuantizaciones: al ser una cuantización 4-bit de un modelo de 1.800 millones de parámetros, puede usarse para medir la degradación de calidad frente a la versión original de Tencent en cargas de traducción.
+- Traducción integrada en aplicaciones de escritorio para Mac: el modelo puede embeberse en una app (como SaidIn) para traducir texto en local con MLX, sin enviar datos a servicios externos.
+- Traducción privada de documentos sensibles: al ejecutarse íntegramente en el dispositivo, es adecuado para textos con datos personales o confidenciales que no deben salir del equipo.
+- Traducción offline en portátiles Apple Silicon: con 1,0 GB de pesos, funciona sin conexión en MacBook con 8 GB o más de memoria unificada.
+- Prototipado de pipelines de traducción: como repositorio de referencia para evaluar la cuantización 4 bits de un modelo de 1,8B en MLX antes de adoptar el modelo original.
+- Traducción en entornos con restricciones de coste: Apache 2.0 y ejecución local eliminan costes por token de API.
+- Evaluación reproducible: el autor proporciona SHA-256 del peso (f97304e9768fff5052717965f787af81f3336beaabd01d731f20761f4cf6968b), útil para validar despliegues internos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: el repositorio ocupa 1,0 GB en disco para los pesos cuantizados a 4 bits; la memoria en ejecución será algo superior por el contexto y los búferes de cálculo, pero no se ha publicado una cifra concreta.
-- GPU recomendadas: no disponible; el formato MLX está orientado a Apple Silicon (series M1, M2, M3, M4 y posteriores).
-- Compatibilidad con GPU de consumo: el artefacto está preparado para MLX, por lo que no es directamente utilizable en GPU NVIDIA o AMD sin reconversión a otro formato.
-- Opciones de despliegue: MLX (librería declarada en el repositorio). No se documentan soportes para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM/memoria unificada estimada: el repositorio ocupa 1,0 GB en pesos 4 bits; se requiere memoria adicional para overhead de ejecución (no cuantificada en la información disponible). No se infiere tamaño de pesos ni VRAM a partir del recuento de parámetros.
+- GPU recomendadas: Apple Silicon (Macs con MLX); no se documentan requisitos para CUDA.
+- Cabe en GPU de consumo: sí, está orientado a equipos Mac con memoria unificada; no hay datos sobre GPUs NVIDIA.
+- Opciones de despliegue: MLX con runtime HunYuanDenseV1 compatible; no se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Paysnatal/Hy-MT3-1.8B-4bit | 1.800 millones (según nombre, no verificado) | no disponible | safetensors + MLX 4-bit | Apache 2.0 | Espejo no oficial en Hugging Face |
-| tencent/Hy-MT3-1.8B | 1.800 millones (según nombre) | no disponible | no disponible en la información | Apache 2.0 (según licencia del espejo) | Repositorio oficial de Tencent |
-| netprojects/Hy-MT3-1.8B-MLX-4bit | 1.800 millones (según nombre) | no disponible | safetensors + MLX 4-bit | Apache 2.0 (según licencia del espejo) | Repositorio del conversor |
+| Paysnatal/Hy-MT3-1.8B-4bit | ~1,8B | no disponible | safetensors MLX 4 bits | Apache 2.0 | HF (39 descargas) |
+| tencent/Hy-MT3-1.8B (original) | ~1,8B | no disponible | BF16 | no disponible en la ficha | HF |
+| netprojects/Hy-MT3-1.8B-MLX-4bit | ~1,8B | no disponible | safetensors MLX 4 bits | no disponible en la ficha | HF |
 
-La comparativa se limita a las tres variantes del mismo modelo base; no se dispone de datos de rendimiento ni de otros modelos de traducción comparables en la información proporcionada.
+Nota: el autor indica que el archivo de pesos de esta conversión es byte-idéntico al de netprojects/Hy-MT3-1.8B-MLX-4bit; ambas provienen del mismo checkpoint original. No se dispone de datos de rendimiento comparado.
 
 ## Limitaciones y advertencias
 
-- Este repositorio es un espejo no oficial: el propio autor indica que no está afiliado ni respaldado por Tencent ni por el conversor, y recomienda usar los repositorios originales para cualquier fin distinto de SaidIn.
-- Los ficheros de pesos son idénticos a los de netprojects/Hy-MT3-1.8B-MLX-4bit en la revisión a572655f; solo se ha sustituido el README.
-- La cuantización a 4 bits puede introducir pérdida de calidad en la traducción frente a la versión original sin cuantizar; no se han publicado métricas que cuantifiquen esa degradación.
-- No se declara la lista de idiomas soportados ni la longitud de contexto, por lo que no es posible garantizar el comportamiento en pares de idiomas concretos o con entradas largas.
-- No hay información sobre sesgos, riesgo de alucinación ni evaluación de seguridad del modelo base en la documentación disponible.
-- El formato MLX restringe el despliegue a hardware Apple; para otros entornos habría que partir del modelo base y reconvertir.
-- El recuento de parámetros no está verificado y procede únicamente del nombre del modelo base; no debe inferirse el consumo de memoria a partir de él.
-- La licencia Apache 2.0 permite uso comercial y redistribución, pero conviene conservar los ficheros LICENSE.txt y NOTICE incluidos en el repositorio.
+- Es una conversión comunitaria independiente: no está respaldada ni publicada por Tencent.
+- No se declara mejora de calidad; la cuantización 4 bits puede introducir degradación respecto al modelo BF16 original (no medida en la información disponible).
+- Idiomas soportados y contexto no documentados en esta ficha.
+- Requiere un runtime MLX HunYuanDenseV1 compatible; no es directamente usable en otros ecosistemas.
+- Riesgo de alucinación en traducción no evaluado; no hay benchmarks publicados.
+- Alcance del recuento de parámetros sin verificar; no inferir tamaño ni VRAM a partir de él.
+- Uso comercial permitido por Apache 2.0, pero sin garantía de autoría ni soporte del conversor comunitario.
+- Fijar una revisión concreta del repositorio y verificar el SHA-256 del peso para despliegues reproducibles.
 
 ## Enlaces
 
-- Repositorio del espejo: https://huggingface.co/Paysnatal/Hy-MT3-1.8B-4bit
-- Modelo base oficial: https://huggingface.co/tencent/Hy-MT3-1.8B (revisión 57bf8ed7fc31768b33da091fdfe0bd018d94567e: https://huggingface.co/tencent/Hy-MT3-1.8B/tree/57bf8ed7fc31768b33da091fdfe0bd018d94567e)
-- Conversión MLX 4-bit original: https://huggingface.co/netprojects/Hy-MT3-1.8B-MLX-4bit (revisión a572655f84438b228263a278e4da57e79c3a3806: https://huggingface.co/netprojects/Hy-MT3-1.8B-MLX-4bit/tree/a572655f84438b228263a278e4da57e79c3a3806)
+- Modelo: https://huggingface.co/Paysnatal/Hy-MT3-1.8B-4bit
+- Modelo base: https://huggingface.co/tencent/Hy-MT3-1.8B
+- Revisión del modelo base: https://huggingface.co/tencent/Hy-MT3-1.8B/tree/57bf8ed7fc31768b33da091fdfe0bd018d94567e
+- Conversión comunitaria equivalente: https://huggingface.co/netprojects/Hy-MT3-1.8B-MLX-4bit/tree/a572655f84438b228263a278e4da57e79c3a3806

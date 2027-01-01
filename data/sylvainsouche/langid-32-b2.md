@@ -2,49 +2,48 @@
 
 ## Resumen
 
-`SylvainSouche/langid-32-b2` es un modelo de identificacion de idioma (language identification) publicado por el autor SylvainSouche y distribuido a traves de Hugging Face con acceso restringido. Su tarea principal es la clasificacion de texto multilingue en 32 idiomas, formulada como un problema multi-etiqueta: en lugar de asignar un unico idioma por documento, puede devolver varias etiquetas de idioma simultaneamente, lo que resulta adecuado para textos mixtos o con code-switching. El identificador del modelo sugiere una arquitectura denominada `langid32` con una variante o configuracion `b2`, exportada en formato ONNX.
+`langid-32-b2` es un modelo de identificacion de idioma multilingue (language identification) publicado por el usuario SylvainSouche en Hugging Face. Su proposito es clasificar textos en uno de 32 idiomas, con soporte explicito para etiquetado multi-etiqueta, lo que permite detectar textos que contienen varios idiomas o que son ambiguos. El modelo se distribuye en formato ONNX y esta etiquetado bajo la libreria `langid32`.
 
-El modelo cubre un rango de 32 idiomas que abarca las principales lenguas europeas (entre ellas espanol, frances, aleman, italiano, portugues, neerlandes, polaco, sueco, noruego, danes, finlandes, checo, eslovaco, esloveno, croata, hungaro, rumano, bulgaro, griego, estonio, letones, lituano e islandes), asi como arabe, turco, japones, coreano y chino. La etiqueta `onnx` indica que los pesos se distribuyen en formato ONNX, lo que facilita su despliegue en entornos de inferencia ligeros y en pipelines de produccion sin necesidad de frameworks de entrenamiento.
+El modelo cubre 32 idiomas: arabe, bulgaro, catalan, checo, danes, aleman, griego, ingles, espanol, estonio, fines, frances, irlandes, croata, hungaro, islandes, italiano, japones, coreano, lituano, leton, maltes, noruego bokmal, neerlandes, noruego nynorsk, polaco, portugues, rumano, ruso, eslovaco, esloveno, sueco, turco y chino. Su relevancia practica radica en que es un componente ligero de preprocesado para pipelines NLP, enrutado de peticiones por idioma, filtrado de datasets y moderacion de contenido.
 
-Su relevancia en el momento actual reside en que se publica bajo licencia MIT, con una huella de repositorio muy reducida y orientado a inferencia en produccion, lo que lo convierte en una pieza util para etapas de preprocesamiento y enrutado en aplicaciones multilingues: deteccion de idioma previa a un modelo generativo, enrutado de peticiones por idioma, filtrado de datasets o moderacion de contenido. No obstante, el modelo es muy reciente (creado el 29 de diciembre de 2026), no presenta descargas ni likes registrados en el momento de la consulta y su acceso esta restringido mediante solicitud en Hugging Face, por lo que la informacion tecnica disponible es limitada.
+El acceso al repositorio esta restringido (gated): es necesario aceptar las condiciones en Hugging Face para descargar los pesos. El repositorio ocupa 0.0 GB segun la ficha, lo que sugiere un modelo de muy reducido tamano, coherente con una tarea de clasificacion ligera. La licencia es MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (el identificador sugiere la familia `langid32`, variante `b2`; se desconoce si es transformer, red neuronal ligera o clasificador lineal) |
-| Parametros totales | No disponible |
-| Parametros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible; los pesos se distribuyen en ONNX, lo que permite cuantizacion posterior con herramientas ONNX Runtime (no se documentan variantes concretas) |
+| Arquitectura | no disponible (clasificador ONNX; detalles de arquitectura no publicados en la informacion disponible) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no consta que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en ONNX) |
 | Idiomas soportados | 32: ar, bg, ca, cs, da, de, el, en, es, et, fi, fr, ga, hr, hu, is, it, ja, ko, lt, lv, mt, nb, nl, nn, pl, pt, ro, ru, sk, sl, sv, tr, zh |
 | Licencia | MIT |
 | Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo. Los metadatos de Hugging Face indican que pertenece a la libreria `langid32`, que la salida es multi-etiqueta y que los pesos se publican en formato ONNX. El sufijo `b2` del identificador sugiere una configuracion o tamano concreto dentro de la familia, pero no se proporciona documentacion que aclare si se trata de un transformer compacto, una red convolucional recurrente o un clasificador neuronal de menor complejidad.
+La informacion disponible no detalla la arquitectura interna del modelo: la ficha de Hugging Face solo indica el tag `onnx`, la libreria `langid32` y la tarea `language-identification` con clasificacion multi-etiqueta. No se publican el numero de capas, dimensiones ocultas, tipo de tokenizador ni el numero de parametros.
 
-Tampoco se dispone de datos sobre el corpus de entrenamiento: no se especifica el numero de tokens ni de documentos, la composicion del dataset por idioma, el mecanismo de mezcla lingue (aunque la tarea multi-etiqueta sugiere presencia de documentos con varios idiomas) ni si se aplicaron tecnicas de ajuste como RLHF o DPO, algo poco habitual en modelos de clasificacion. El dataset asociado aparece referenciado como `SylvainSouche/langid-32`, pero no se incluye informacion sobre su tamano o contenido.
+Tampoco se documentan en la informacion proporcionada los datos de entrenamiento: se referencia el dataset `SylvainSouche/langid-32`, pero no se especifican el volumen de tokens, la composicion del corpus ni si se aplicaron tecnicas de ajuste como RLHF o DPO (poco habituales en un clasificador de idioma). Toda esta informacion figura como no disponible.
 
 ## Capacidades
 
-- Identificacion de idioma de texto sobre un conjunto cerrado de 32 idiomas.
-- Clasificacion multi-etiqueta: puede asignar mas de un idioma a un mismo texto, lo que cubre casos de code-switching y documentos mixtos.
-- Soporte multilingue amplio, con cobertura de lenguas europeas, celtas (irlandes, maltes), nordicas (islandes, noruego, danes, sueco), balticas y algunas lenguas asiaticas (japones, coreano, chino) y arabe.
-- Inferencia en formato ONNX, orientada a despliegue ligero.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible; es un clasificador de tarea unica.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Identificacion de idioma en textos para 32 idiomas europeos y asiaticos (ar, bg, ca, cs, da, de, el, en, es, et, fi, fr, ga, hr, hu, is, it, ja, ko, lt, lv, mt, nb, nl, nn, pl, pt, ro, ru, sk, sl, sv, tr, zh).
+- Clasificacion multi-etiqueta: el modelo puede devolver mas de un idioma probable para un mismo texto, util en fragmentos mixtos o ambiguos.
+- Integracion mediante ONNX Runtime, lo que permite ejecucion en CPU y en dispositivos con recursos limitados.
+- Tarea de pipeline `text-classification` en Hugging Face.
+- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas, vision, tool calling ni agentes: es un clasificador, no un modelo generativo.
 
 ## Casos de uso
 
-- Enrutado previo de peticiones en un sistema multilingue: el modelo actua como clasificador de idioma antes de derivar la consulta al modelo generativo o al pipeline adecuado, aprovechando su salida multi-etiqueta para detectar mezclas de idiomas.
-- Deteccion de code-switching en textos de usuario: en aplicaciones de chat o atencion al cliente, la clasificacion multi-etiqueta permite reconocer que un mismo mensaje contiene espanol e ingles, y activar estrategias de respuesta mixta.
-- Filtrado y curado de datasets multilingues: en pipelines de preparacion de datos para entrenamiento, se utiliza para verificar la etiqueta de idioma de cada registro y descartar o segregar documentos mal etiquetados.
-- Moderacion de contenido: permite identificar el idioma antes de aplicar reglas de moderacion especificas por lengua, lo que simplifica el stack de politicas en plataformas con usuarios de 32 idiomas.
-- Analitica de producto y segmentacion: clasificar automaticamente comentarios, tickets o resenas para calcular la distribucion linguistica y habilitar informes por idioma.
-- Preprocesamiento de corpus de investigacion: en estudios de linguistica computacional o evaluacion de sistemas multilingues, el modelo sirve como linea base rapida al ser MIT y ONNX.
+- Enrutado de peticiones por idioma en una API multilingue: antes de invocar un modelo generativo o un traductor, `langid-32-b2` permite clasificar la entrada y dirigirla al pipeline especifico de idioma.
+- Filtrado y limpieza de datasets web: en la construccion de corpus de entrenamiento, el modelo sirve para etiquetar o descartar documentos que no pertenecen al idioma objetivo, con la ventaja de su formato ONNX para procesar volumenes grandes en CPU.
+- Moderacion y analisis de contenido: deteccion de idioma en comentarios o mensajes de usuario para aplicar politicas de contenido o enrutar a revisores humanos con el idioma adecuado.
+- Atencion al cliente: preclasificacion de tickets o chats entrantes para asignarlos a agentes o plantillas en el idioma correcto, incluyendo casos de mensajes mixtos gracias al modo multi-etiqueta.
+- Localizacion y control de calidad: verificacion automatica de que las traducciones o cadenas de interfaz corresponden al idioma esperado antes de publicarlas.
+- Analisis de redes sociales y monitorizacion de marca: segmentacion de menciones y opiniones por idioma para agregar metricas por region o mercado.
+- Clasificacion previa en pipelines de OCR o transcripcion: asignar idioma a documentos recuperados de archivos para seleccionar el modelo de OCR o ASR apropiado.
 
 ## Benchmarks y rendimiento
 
@@ -52,33 +51,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el tamano del repositorio aparece como 0.0 GB, sin cifras concretas de parametros ni de tamaño en disco de los ficheros ONNX.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: el formato ONNX permite inferencia con ONNX Runtime (CPU o GPU) y, potencialmente, con servidores compatibles con ONNX; no se documentan despliegues con vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a priori a un clasificador de este tipo.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible; el repositorio ocupa 0.0 GB y el formato ONNX sugiere un modelo muy pequeno apto para CPU.
+- GPU recomendadas: no disponible; no se requiere GPU para un clasificador de este tipo.
+- Compatibilidad con GPU de consumo: previsiblemente si en cualquier GPU (incluso integradas), dado el formato ONNX, aunque no hay datos publicados de latencia.
+- Opciones de despliegue: ONNX Runtime (CPU/GPU), integracion via la libreria `langid32` y pipeline `text-classification` de Hugging Face. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SylvainSouche/langid-32-b2 | No disponible | No disponible | No disponible | MIT | Acceso restringido (gated) en Hugging Face |
-| fastText lid.176 | No disponible en esta ficha | No aplica | No disponible en esta ficha | MIT (fastText) | Publico en repositorio de fastText |
-| CLD3 (Compact Language Detector) | No disponible en esta ficha | No aplica | No disponible en esta ficha | Apache 2.0 | Publico en repositorio de Google |
-| No se identifican comparables adicionales en la informacion proporcionada | — | — | — | — | — |
+| SylvainSouche/langid-32-b2 | no disponible | no disponible | 32 | MIT | Gated, ONNX |
+| fastText lid.176 | no disponible en esta ficha | n/a | 176 | MIT | Publico |
+| GlotLID | no disponible en esta ficha | n/a | 200+ | MIT | Publico |
+
+La comparativa se limita a caracteristicas generales: el modelo de SylvainSouche cubre 32 idiomas, frente a los 176 de fastText lid.176 y los mas de 200 de GlotLID, aunque no hay datos publicados de precision para ninguno de ellos en la informacion disponible, por lo que no es posible comparar rendimiento cuantitativo.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): el repositorio requiere aceptar condiciones en Hugging Face antes de descargar los pesos, lo que anade friccion a despliegues automatizados.
-- Modelo sin traccion publica en el momento de la consulta: 0 descargas y 0 likes, sin documentacion de benchmarks ni de arquitectura, por lo que su calidad no puede evaluarse a priori.
-- Sesgos: no disponible.
-- Riesgo de alucinacion: no aplicable a un clasificador de idioma, pero sin datos sobre tasa de error por idioma.
-- Limitacion de idioma: la clasificacion se restringe a los 32 idiomas listados; cualquier texto en otras lenguas no cubiertas quedara fuera de la etiqueta prevista.
-- Restricciones de licencia: licencia MIT, sin restricciones adicionales para uso comercial; las condiciones particulares de aceptacion del repositorio gated deben revisarse al solicitar acceso.
-- Caveats para produccion: sin resultados de evaluacion por idioma, sin datos de latencia ni de coste de inferencia, y sin documentacion del dataset de entrenamiento, lo que dificulta predecir su comportamiento en escenarios con dialectos, jerga o textos muy cortos.
+- Acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar el modelo, lo que puede complicar la integracion en CI/CD o entornos automatizados.
+- Documentacion escasa: no se publican arquitectura, numero de parametros, datos de entrenamiento, longitud maxima de entrada ni metricas de precision.
+- Sesgos: al entrenar presumiblemente con un corpus no documentado (dataset `langid-32`), el rendimiento puede degradarse en variedades dialectales, textos muy cortos o dominios no representados.
+- Riesgo de error en entradas cortas o mixtas: los clasificadores de idioma suelen ser poco fiables con una o dos palabras; el modo multi-etiqueta mitiga pero no elimina este problema.
+- Limitaciones de idioma: solo 32 idiomas; cualquier entrada fuera de ese conjunto puede clasificarse erroneamente en la clase mas cercana.
+- Licencia MIT: permisiva para uso comercial, pero al no haber documentacion sobre datos de entrenamiento no puede descartarse que el corpus fuente tenga restricciones adicionales.
+- No apto para generacion: es un clasificador, no debe usarse para tareas generativas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/SylvainSouche/langid-32-b2
-- Dataset asociado: https://huggingface.co/datasets/SylvainSouche/langid-32
-- No se han encontrado en la busqueda web otros enlaces (papers, blogs, repositorios o demos) referidos a este modelo.
+- Dataset referenciado: https://huggingface.co/datasets/SylvainSouche/langid-32
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion disponible.

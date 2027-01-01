@@ -2,93 +2,97 @@
 
 ## Resumen
 
-Qwen3-0.6B-FP8-g32 es una version cuantizada del modelo Qwen/Qwen3-0.6B publicada por CevaIP, el brazo de propiedad intelectual de CEVA. Se trata de un checkpoint de 751.632.440 parametros de pesos completos (aproximadamente 0,75 mil millones) cuantizado en FP8 (formato E4M3) con agrupacion de 32 elementos mediante el flujo LiteML de CEVA, concretamente con cuantizacion round-to-nearest (RTN) y escalas de activacion calibradas.
+Qwen3-0.6B-FP8-g32 es una version cuantizada a FP8 del modelo Qwen/Qwen3-0.6B, publicada por CevaIP como artefacto intermedio para el flujo de compilacion de CEVA NeuPro-M. La cuantizacion se ha realizado con CEVA LiteML (metodo round-to-nearest, escalas de activacion calculadas con calibracion) y genera un checkpoint de 253 capas cuantizadas en formato LiteML 2.0. El objetivo no es la inferencia de proposito general en GPU, sino servir de entrada a la exportacion a QDQ ONNX y a la compilacion posterior con el compilador de grafos de CEVA.
 
-El modelo no es un lanzamiento generico para produccion en la nube, sino la entrada oficial del flujo NeuPro-M de CEVA: se exporta a un grafo QDQ ONNX por etapas y se compila con el compilador de grafos de CEVA para su despliegue en hardware NeuPro-M. Su relevancia radica en que demuestra una cuantizacion FP8 agrupada (g32) sobre un transformer pequeno con una perdida de perplejidad muy contenida: +1,3 % sobre wikitext-2 respecto al modelo base en bfloat16.
+El modelo conserva la arquitectura y el tamano del original (751.632.440 pesos en metadatos del Hub, 1,0 GB de repositorio) y mantiene la licencia Apache 2.0 del modelo base. Los pesos se almacenan en FP8 E4M3 simetrico con grupos de 32 elementos y escalas en bfloat16, mientras que embeddings, normas y cache KV permanecen en bfloat16 sin cuantizar.
 
-El modelo conserva la licencia Apache 2.0 del Qwen3-0.6B original y esta pensado para evaluacion en el ecosistema NeuPro-M. No incluye datos de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la informacion disponible, solo la evaluacion de perplejidad.
+Su relevancia es acotada: sirve a desarrolladores que necesitan evaluar la perdida de calidad introducida por la cuantizacion FP8-g32 antes de llevar el modelo a hardware NeuPro-M, y documenta de forma reproducible (con receta y comandos de LiteML) el impacto medido en perplejidad y en tareas de lm-evaluation-harness, que se situa en torno al 1,3 % de aumento de perplejidad en wikitext-2 y perdidas de entre 0,40 y 1,64 puntos en exactitud.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3), cuantizado con LiteML |
+| Arquitectura | Transformer decoder-only (Qwen3, modelo base Qwen/Qwen3-0.6B) |
 | Parametros totales | 751.632.440 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la ficha; la exportacion a ONNX usa context_len 1024 |
-| Tipos de cuantizacion | FP8 (E4M3) simetrico en pesos y activaciones; pesos en grupos de 32 con escalas en bfloat16; activaciones dinamicas en grupos de 32; embeddings, norms y KV cache en bfloat16 |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (checkpoint LiteML formato 2.0, 253 capas cuantizadas); exportable a QDQ ONNX |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | Hasta 1024 tokens en la evaluacion publicada y en el ejemplo de exportacion (`--context_len 1024`); la longitud maxima del modelo base no se indica en la informacion disponible |
+| Tipos de cuantizacion | FP8 E4M3 simetrico con grupos de 32, round-to-nearest (RTN); escalas de activacion calibradas; atencion QK^T y PV con regimenes especificos; embeddings, normas y cache KV en bfloat16 |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 (heredada de Qwen/Qwen3-0.6B) |
+| Formato de pesos | Safetensors en formato LiteML 2.0; exportable a QDQ ONNX por etapas |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantizacion del Qwen/Qwen3-0.6B, un transformer decoder-only de la familia Qwen3. La cuantizacion se realizo con CEVA GenAI Model Factory 0.19.1 y LiteML 30.10.0 usando round-to-nearest (RTN) y calibracion de escalas de activacion sobre el 10 % del split de entrenamiento de wikitext-2-raw-v1 en ventanas de 1024 tokens.
+Se trata de una cuantizacion post-entrenamiento (PTQ) del modelo Qwen3-0.6B, un transformer decoder-only denso de aproximadamente 752 millones de parametros. La receta de cuantizacion aplica FP8 E4M3 simetrico en grupos de 32 a la mayoria de las capas lineales, con escalas en bfloat16 y escalas de activacion obtenidas mediante calibracion sobre el 10 % del split de entrenamiento de wikitext-2-raw-v1, en ventanas de 1024 tokens. Los modulos de atencion `matmul_qkt` y `matmul_pv` reciben un tratamiento diferenciado: en `matmul_qkt` los pesos no se cuantizan y las activaciones usan FP8 dinamico por cabeza y token junto con FP8 estatico por tensor; en `matmul_pv` los pesos tampoco se cuantizan y las activaciones emplean FP8 dinamico por grupos de 32 y FP8 estatico por tensor. Embeddings, normas y cache KV se mantienen en bfloat16.
 
-Detalles tecnicos de la cuantizacion: los pesos se almacenan en FP8 E4M3 simetrico con grupos de 32 y escalas en bfloat16; las activaciones se cuantizan en FP8 E4M3 simetrico dinamico por grupos de 32. Las operaciones de atencion tienen tratamiento especifico: en `matmul_qkt` los pesos no se cuantizan y las activaciones son FP8 dinamicas por cabeza y token, mas una escala estatica por tensor; en `matmul_pv` los pesos tampoco se cuantizan y las activaciones son FP8 dinamicas por grupos de 32, mas una escala estatica por tensor. Embeddings, normas y KV cache permanecen en bfloat16. El checkpoint contiene 253 capas cuantizadas en formato LiteML 2.0.
-
-Una restriccion arquitectonica derivada de la cuantizacion es que la longitud de secuencia debe ser multiplo de 32, porque los pesos de atencion se cuantizan en grupos de 32 a lo largo de la secuencia. Esto impide usar `model.generate()` y el harness lm-evaluation-harness en PyTorch con longitudes arbitrarias.
+No se ha realizado ningun reentrenamiento ni ajuste adicional: el checkpoint es directamente el resultado de LiteML 30.10.0 con la receta incluida en el repositorio, generado con CEVA GenAI Model Factory 0.19.1. La particularidad tecnica mas relevante es la restriccion de longitud de secuencia: al cuantizar la atencion en grupos de 32 a lo largo de la secuencia, la entrada debe tener una longitud multiplo de 32, lo que impide usar `model.generate()` con longitudes arbitrarias en PyTorch. Para la evaluacion de exactitud, las entradas se rellenaron por la derecha hasta un multiplo de 32 y el relleno se elimino de la salida.
 
 ## Capacidades
 
-- Generacion de texto conversacional en el marco de la familia Qwen3.
-- Razonamiento y matematicas basicas heredadas del modelo base Qwen3-0.6B, aunque no hay benchmarks publicados que lo verifiquen en esta version cuantizada.
-- Generacion de codigo y soporte de tool calling / function calling, segun las capacidades del Qwen3-0.6B original (no verificadas especificamente en este checkpoint).
-- Capacidades multilingues heredadas del modelo base; los idiomas concretos no estan disponibles en la informacion proporcionada.
-- Modo de razonamiento con etiquetas think, segun la familia Qwen3 (no documentado explicitamente en esta ficha).
-- Exportacion a QDQ ONNX por etapas para compilacion con el compilador de grafos de CEVA y despliegue en NeuPro-M.
-- Inferencia en PyTorch mediante LiteML, con la restriccion de longitudes multiplo de 32.
+- Generacion de texto autoregresiva en el mismo rango que el modelo base Qwen3-0.6B.
+- Razonamiento y respuesta conversacional; el repositorio incluye la etiqueta `conversational`.
+- Capacidades de codigo, matematicas y multilingues heredadas del modelo base, aunque el autor no las documenta ni las evalua especificamente.
+- Compatibilidad con `text-generation-inference` y `endpoints_compatible` segun las etiquetas del repositorio.
+- Inferencia bajo demanda: requiere tener instalado LiteML (version 30.10.0 o superior para pesos FP8) e importar `liteml.ailabs_liteml.hf` antes de `from_pretrained`.
+- Exportacion a grafos QDQ ONNX por etapas (prompt, decode y lm_head_decode) para el compilador de grafos de CEVA.
+- No se documenta soporte de tool calling, function calling, modo de razonamiento explicito, vision ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Evaluacion de cuantizacion FP8 en hardware NeuPro-M: el modelo es la entrada del flujo NeuPro-M, se exporta a QDQ ONNX con `genai-export` y se compila para medir fidelidad y rendimiento en el acelerador de CEVA.
-- Prototipado de asistentes conversacionales ligeros en entornos embebidos: con 0,75 mil millones de parametros y pesos FP8, el checkpoint cabe en memoria reducida y permite validar dialogos multi-turno en ventanas de 1024 tokens.
-- Validacion de pipelines de cuantizacion: sirve como caso de referencia para comprobar que una receta FP8-g32 con RTN mantiene la perplejidad dentro de margenes aceptables (+1,3 % en wikitext-2).
-- Generacion de texto en aplicaciones de bajo consumo: el modelo puede integrarse en dispositivos con aceleradores CEVA para tareas de resumen, clasificacion o generacion corta con contexto de 1024 tokens.
-- Banco de pruebas para tool calling en entornos compilados: permite verificar que las llamadas a funciones del Qwen3-0.6B sobreviven a la cuantizacion antes de desplegar en produccion.
-- Comparacion de fidelidad entre bfloat16 y FP8: el checkpoint facilita medir la degradacion de perplejidad y decidir si la cuantizacion es aceptable para una tarea concreta.
-- Exportacion a ONNX para integracion en pipelines de compilacion de grafos: util para equipos que necesitan un grafo QDQ por etapas con contexto de 1024 tokens como entrada del compilador.
+- Evaluacion de cuantizacion en hardware NeuPro-M: el checkpoint es el punto de partida del flujo LiteML -> QDQ ONNX -> compilador CEVA, por lo que su uso principal es medir la degradacion de calidad antes de integrar el modelo compilado en un acelerador NeuPro-M.
+- Validacion de recetas de cuantizacion FP8-g32: el repositorio incluye `recipe.yaml` y los comandos `genai-quantize` y `genai-evaluate`, de modo que un equipo puede reproducir exactamente el resultado y comparar variantes de calibracion.
+- Prototipado de inferencia en PyTorch con secuencias fijas: al exigir longitudes multiplo de 32, encaja en tareas por lotes con ventanas de 1024 tokens, como la puntuacion de perplejidad o la generacion de continuaciones de longitud fija.
+- Referencia para integracion de TGI: las etiquetas `text-generation-inference` y `endpoints_compatible` permiten desplegar el modelo a traves de una infraestructura compatible con TGI como caso de prueba de extremo a extremo.
+- Comparacion de perplejidad y exactitud frente al modelo de referencia: los datos publicados permiten usar el checkpoint como linea base cuantizada en estudios de compresion de modelos pequenos para despliegue en el borde.
+- Investigacion de sensibilidad de capas de atencion a FP8: la receta documenta regimenes distintos para `matmul_qkt`, `matmul_pv` y el resto de capas, lo que facilita experimentos sobre que modulos conviene dejar en bfloat16.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Metrica | Qwen/Qwen3-0.6B | CevaIP/Qwen3-0.6B-FP8-g32 | Recuperacion |
+Los resultados publicados comparan el modelo cuantizado con el modelo base Qwen/Qwen3-0.6B:
+
+| Benchmark | Metrica | Qwen/Qwen3-0.6B | CevaIP/Qwen3-0.6B-FP8-g32 | Cambio |
 |---|---|---|---|---|
 | wikitext-2 | perplejidad (menor es mejor) | 23,886 | 24,186 | +1,3 % |
+| arc_easy | acc_norm, % | 56,19 | 54,55 | -1,64 puntos |
+| hellaswag | acc_norm, % | 47,31 | 46,42 | -0,89 puntos |
+| piqa | acc, % | 67,63 | 66,49 | -1,14 puntos |
+| openbookqa | acc_norm, % | 31,60 | 31,20 | -0,40 puntos |
+| winogrande | acc, % | 56,91 | 55,80 | -1,11 puntos |
 
-La perplejidad se calcula sobre el split de test completo de wikitext-2-raw-v1 en ventanas no solapadas de 1024 tokens. La ultima columna es el cambio relativo. No se ha registrado ninguna ejecucion de benchmarks de tareas para esta version.
+La perplejidad se calcula sobre el split de test completo de wikitext-2-raw-v1 en ventanas no solapadas de 1024 tokens. Las exactitudes provienen de lm-evaluation-harness con el numero de shots por defecto de cada tarea. El cambio se expresa como relativo para la perplejidad y como puntos porcentuales para las exactitudes.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 1,0 GB; con pesos FP8 y escalas en bfloat16, la huella en memoria es del orden de 1 GB o algo inferior, mas la KV cache en bfloat16.
-- GPU recomendadas: no disponible. El modelo esta orientado a evaluacion en NeuPro-M de CEVA; no se especifican GPU concretas.
-- Cabe en GPU consumer: si, por tamano (0,75 mil millones de parametros en FP8), aunque la carga requiere LiteML 30.10.0 o superior y la integracion de HuggingFace importada antes de `from_pretrained`.
-- Opciones de despliegue: LiteML con transformers en PyTorch (con longitudes multiplo de 32); exportacion a QDQ ONNX por etapas con `genai-export` para el compilador de grafos de CEVA; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI en esta ficha.
+- VRAM estimada: no se indica en la informacion disponible. El repositorio ocupa 1,0 GB y el modelo tiene 751.632.440 parametros con pesos FP8 y scales en bfloat16, por lo que la huella de pesos es del orden de cientos de MB, a los que se suman embeddings, normas y cache KV en bfloat16.
+- GPU recomendadas: no disponible. El autor no publica requisitos de GPU para esta version; el destino declarado del flujo es hardware CEVA NeuPro-M, no una GPU convencional.
+- Compatibilidad con GPU de consumo: no disponible de forma explicita; la carga en PyTorch exige LiteML 30.10.0 o superior y la importacion previa de `liteml.ailabs_liteml.hf`.
+- Opciones de despliegue: PyTorch/transformers con LiteML, exportacion a QDQ ONNX por etapas mediante `genai-export` (requiere CEVA GenAI Model Factory 0.18.0 o posterior) y compilacion con el compilador de grafos de CEVA. No se documenta soporte de vLLM, llama.cpp u Ollama.
 - Latencia y throughput: no disponible.
+- Restriccion operativa relevante: la longitud de secuencia debe ser multiplo de 32; `model.generate()` no funciona con este checkpoint en PyTorch por longitudes arbitrarias.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| CevaIP/Qwen3-0.6B-FP8-g32 | 751.632.440 | no disponible (exportacion a 1024) | perplejidad wikitext-2: 24,186 | apache-2.0 | Hugging Face, requiere LiteML |
-| Qwen/Qwen3-0.6B | no disponible en la informacion | no disponible | perplejidad wikitext-2: 23,886 | apache-2.0 | Hugging Face |
-| Otros modelos de ~0,6B cuantizados en FP8 | no disponible | no disponible | no disponible | no disponible | no disponible |
+| CevaIP/Qwen3-0.6B-FP8-g32 | 751.632.440 | 1024 en evaluacion y exportacion | Apache 2.0 | Hugging Face (32 descargas, 1 like) | Cuantizado FP8-g32, requiere LiteML |
+| Qwen/Qwen3-0.6B | 0,6 B | No disponible en la informacion proporcionada | Apache 2.0 | Hugging Face | Modelo base en precision original; referencia de los benchmarks |
+| Otras cuantizaciones de Qwen3-0.6B | No disponible | No disponible | No disponible | No disponible | No se han proporcionado datos sobre alternativas comparables |
 
-La unica comparacion documentada es contra el modelo base Qwen/Qwen3-0.6B, con una degradacion de perplejidad del +1,3 %. No se dispone de datos de otros modelos comparables en la informacion proporcionada.
+No hay informacion disponible sobre otros modelos cuantizados del mismo tamano o sobre el rendimiento de alternativas en el mismo entorno de compilacion.
 
 ## Limitaciones y advertencias
 
-- La longitud de secuencia debe ser multiplo de 32; `model.generate()` y lm-evaluation-harness no funcionan en PyTorch con este checkpoint.
-- Requiere LiteML 30.10.0 o superior y la importacion de `liteml.ailabs_liteml.hf` antes de `from_pretrained`; sin ello la carga falla.
-- No hay benchmarks de tareas (MMLU, HumanEval, GSM8K) publicados para esta version; solo perplejidad en wikitext-2.
-- Los idiomas soportados no estan disponibles en la informacion proporcionada.
-- Riesgo de alucinacion y sesgos: no documentados en la ficha; son los heredados del Qwen3-0.6B base, no verificados aqui.
-- Licencia Apache 2.0, con el texto incluido en el repositorio como `LICENSE`; permite uso comercial segun los terminos de esa licencia.
-- El modelo se ofrece "as is" para evaluacion en CEVA NeuPro-M; el soporte se gestiona a traves de un representante de CEVA.
-- Creado con CEVA GenAI Model Factory 0.19.1 y LiteML 30.10.0; otras versiones pueden producir numeros distintos.
-- El checkpoint tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que es un artefacto de evaluacion reciente y poco validado por la comunidad.
+- La cuantizacion introduce degradacion medible: +1,3 % de perplejidad en wikitext-2 y perdidas de entre 0,40 y 1,64 puntos porcentuales en las tareas evaluadas.
+- La longitud de secuencia debe ser multiplo de 32 por la cuantizacion en grupos de 32 de la atencion, lo que rompe `model.generate()` con longitudes arbitrarias en PyTorch.
+- El modelo se distribuye "tal cual" para evaluacion en CEVA NeuPro-M; el soporte y los terminos de uso corren a cargo de un representante de CEVA, no hay garantia ni soporte comunitario declarado.
+- Requiere instalar LiteML (version 30.10.0 o superior para FP8) e importar `liteml.ailabs_liteml.hf` antes de `from_pretrained`; sin ese paso la carga falla.
+- No se documentan los idiomas soportados ni la aplicacion de politicas de seguridad o alineacion del modelo base en este checkpoint.
+- Riesgo de alucinacion y sesgos: no se publican analisis especificos para esta version; deben asumirse los del modelo base Qwen3-0.6B, no documentados en esta ficha.
+- Advertencia de reproducibilidad: los numeros de evaluacion dependen de CEVA GenAI Model Factory 0.19.1 y LiteML 30.10.0; otras versiones pueden dar resultados distintos. Ademas, `genai-evaluate` solo reproduce la perplejidad, no las exactitudes, porque no aplica el relleno a multiplos de 32.
+- El uso comercial esta permitido por la licencia Apache 2.0 heredada, pero conviene revisar el archivo `LICENSE` incluido en el repositorio.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/CevaIP/Qwen3-0.6B-FP8-g32
+- Modelo en Hugging Face: https://huggingface.co/CevaIP/Qwen3-0.6B-FP8-g32
 - Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen3-0.6B/blob/main/LICENSE

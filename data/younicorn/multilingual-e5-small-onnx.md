@@ -2,99 +2,99 @@
 
 ## Resumen
 
-Younicorn/multilingual-e5-small-ONNX es una conversión a formato ONNX del modelo de embeddings de frases intfloat/multilingual-e5-small, publicado por el usuario Younicorn. Se trata de un encoder tipo BERT orientado a similitud semántica entre frases (pipeline sentence-similarity) que cubre más de 90 idiomas, incluido el castellano. Su propósito es generar representaciones vectoriales densas que permitan búsqueda semántica, recuperación de información y clustering multilingüe sin necesidad de infraestructura de inferencia de modelos generativos.
+`Younicorn/multilingual-e5-small-ONNX` es una redistribución en formato ONNX del modelo de embeddings `intfloat/multilingual-e5-small`, una variante multilingüe de la familia E5 orientada a similitud semántica de frases y recuperación de información. El autor, Younicorn, no entrena un modelo nuevo: exporta los grafos ONNX del modelo base en múltiples precisiones (fp16, fp8, int16, q8, yd-q4mf16 y mxfp4) y los publica en un único repositorio para que cualquier runtime de ONNX Runtime los cargue directamente.
 
-El valor diferencial de este repositorio es que empaqueta múltiples precisiones cuantizadas (fp16, fp8, int16, q8, mxfp4 y una cuantización dinámica propia llamada yd-q4mf16) en un único conjunto de grafos ONNX, de modo que cualquier runtime compatible con ONNX (Python, C++, C#, transformers.js, onnxruntime-web) puede cargarlos directamente. El tamaño del repositorio es de 1,5 GB, pero cada variante individual ocupa entre 79 MB (yd-q4mf16) y 407 MB (int16), lo que facilita el despliegue en CPU, GPU, NPU y navegador.
+El problema que resuelve es el despliegue: el modelo original se distribuye en PyTorch, mientras que esta versión ofrece grafos listos para ONNX Runtime en CPU, GPU CUDA/TensorRT, NPU, WebGPU y WASM, con tamaños que van de 79 MB a 407 MB según la precisión. Es relevante para desarrolladores que necesitan embeddings multilingües en entornos sin PyTorch, navegador o edge, o que quieren reducir el consumo de memoria sin perder fidelidad respecto al grafo float32.
 
-La relevancia actual radica en que ofrece una alternativa lista para producción de un modelo de embeddings multilingüe ampliamente utilizado, con opciones de cuantización que reducen el consumo de memoria hasta 148 MB en CPU (q8) y 285 MB en GPU (yd-q4mf16), manteniendo una fidelidad medida por similitud coseno frente al grafo float32 de referencia.
+El modelo base es un BERT pequeño (arquitectura encoder) con 118 millones de parámetros y una ventana de contexto de 512 tokens, entrenado con el objetivo de similitud contrastiva de E5. La información proporcionada no detalla hiperparámetros del entrenamiento original.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | BERT (encoder transformer) |
-| Parámetros totales | No disponible (el modelo base intfloat/multilingual-e5-small tiene aproximadamente 118M, dato no confirmado en la información proporcionada) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | fp16, fp8 (W8A8), int16 (A16W8), q8 (int8 dinámico), yd-q4mf16 (4,85 bits de media, cómputo fp16), mxfp4 (4 bits en bloques de 32) |
-| Idiomas soportados | Más de 90 idiomas, incluidos af, am, ar, bg, bn, ca, cs, da, de, el, en, es, eu, fa, fi, fr, gl, he, hi, hu, id, it, ja, ko, nl, no, pl, pt, ro, ru, sv, sw, ta, th, tr, uk, vi, zh, entre otros |
+| Arquitectura | BERT (encoder transformer), modelo base `intfloat/multilingual-e5-small` |
+| Parametros totales | 118 millones (según el modelo base; no confirmado en la model card) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la información proporcionada (el modelo base usa 512 tokens) |
+| Tipos de cuantizacion | fp16, fp8 (E4M3, W8A8), int16 (A16W8), q8 (int8 dinámico), yd-q4mf16 (4,85 bits de media, cómputo fp16), mxfp4 (4-bit float en bloques de 32) |
+| Idiomas soportados | Multilingüe; la model card lista 95 códigos de idioma (af, am, ar, as, az, be, bg, bn, br, bs, ca, cs, cy, da, de, el, en, eo, es, et, eu, fa, fi, fr, fy, ga, gd, gl, gu, ha, he, hi, hr, hu, hy, id, is, it, ja, jv, ka, kk, km, kn, ko, ku, ky, la, lo, lt, lv, mg, mk, ml, mn, mr, ms, my, ne, nl, no, om, or, pa, pl, ps, pt, ro, ru, sa, sd, si, sk, sl, so, sq, sr, su, sv, sw, ta, te, th, tl, tr, ug, uk, ur, uz, vi, xh, yi, zh) |
 | Licencia | MIT |
-| Formato de pesos | ONNX con pesos externos (*.onnx_data) |
+| Formato de pesos | ONNX (`onnx/{componente}_{precision}.onnx` con pesos externos `.onnx_data`), incompatibles con PyTorch/safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es intfloat/multilingual-e5-small, un encoder transformer de tipo BERT entrenado para producir embeddings de frases y pasajes. La conversión realizada por Younicorn no modifica la arquitectura: genera grafos ONNX equivalentes en distintas precisiones numéricas. Los grafos float32 de referencia se usaron para construir el resto de variantes y no se publican; las variantes que perdían calidad o no aportaban ganancia fueron eliminadas.
+Esta publicación no entrena un modelo: es una conversión del encoder BERT de `intfloat/multilingual-e5-small` a grafos ONNX en seis precisiones. Cada grafo se acompaña de pesos externos en ficheros `*.onnx_data`, de modo que un programa ONNX Runtime (Python, C++, C#, transformers.js) puede cargarlos sin depender de PyTorch. Para WebGPU y WASM en navegador se requiere onnxruntime-web 1.30 o posterior.
 
-Las precisiones disponibles cubren distintos escenarios de ejecución: fp16 (pesos y cómputo en float16), fp8 (pesos y activaciones FP8 E4M3, W8A8), int16 (activaciones int16 con pesos int8, A16W8), q8 (int8 dinámico en pesos y activaciones), yd-q4mf16 (cuantización dinámica propia de 4,85 bits de media con cómputo fp16) y mxfp4 (pesos MXFP4 de 4 bits en bloques de 32 con una escala compartida, formato OCP Microscaling). No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO.
+Las precisiones han sido cribadas por el autor: las variantes que perdían calidad o no aportaban mejora se eliminaron y no se listan. Los grafos float32 son la referencia sobre la que se construyen los demás y no se publican. La fidelidad se mide como similitud coseno de la salida frente al grafo float32 sobre entradas reales. Los datos de entrenamiento del modelo base, incluido el proceso de similitud contrastiva de E5, el volumen de tokens y la composición del corpus, no se detallan en la información disponible.
 
 ## Capacidades
 
-- Generación de embeddings de frases y pasajes para similitud semántica.
-- Recuperación de información multilingüe (retrieval) y búsqueda semántica entre idiomas.
-- Clustering y deduplicación de documentos por similitud vectorial.
-- Soporte de más de 90 idiomas, lo que permite alinear consultas y documentos en lenguas distintas.
-- Ejecución en múltiples backends mediante ONNX Runtime: CPU, GPU con CUDA, TensorRT, NPU, WebNN, WASM y WebGPU.
-- Compatible con la librería onnx y con el ecosistema Sentence Transformers para el pipeline de similitud de frases.
-- No es un modelo generativo: no soporta tool calling, agentes, razonamiento multi-paso ni modos de pensamiento.
+- Generación de embeddings de frases y párrafos para tareas de similitud semántica (pipeline `sentence-similarity`).
+- Recuperación de información y búsqueda semántica multilingüe en 95 idiomas, incluido español.
+- Clasificación de pares de texto, deduplicación y agrupación semántica sobre vectores generados.
+- Compatibilidad con `Sentence Transformers` y con `text-embeddings-inference` (tags del repositorio).
+- Ejecución en navegador mediante onnxruntime-web con WebGPU (requiere versión 1.30 o posterior) y WASM.
+- Ejecución en CPU, GPU CUDA/TensorRT, NPU (int16) y WebNN (int16) según la precisión elegida.
+- No es un modelo generativo: no soporta chat, tool calling, agentes ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Búsqueda semántica multilingüe en bases documentales: el modelo genera embeddings de consultas y documentos en más de 90 idiomas, permitiendo recuperar pasajes relevantes aunque la consulta y el documento estén en lenguas distintas, con latencias de milisegundos en GPU (hasta 3228 queries/s en fp16 sobre RTX 4070 Ti).
-- Sistemas de preguntas y respuestas sobre corpus internos (RAG): se usa como componente de recuperación para seleccionar fragmentos candidatos antes de pasarlos a un modelo generativo, reduciendo el coste frente a modelos de mayor tamaño.
-- Deduplicación y agrupamiento de contenidos: cálculo de similitud coseno entre pares de textos para eliminar duplicados en catálogos, foros o bases de conocimiento, ejecutable en CPU con la variante q8 (148 MB de memoria).
-- Moderación y clasificación de similitud: comparación de mensajes de usuario contra una lista de patrones conocidos para detectar reincidencias o contenido similar, desplegable en el navegador con WebGPU o WASM.
-- Recomendación de contenido: generación de embeddings de ítems y usuarios para sistemas de recomendación basados en vecinos más cercanos, con la variante yd-q4mf16 (79 MB) para despliegues con restricciones de memoria.
-- Procesamiento en el borde (edge) y navegador: la variante q8 o yd-q4mf16 permite ejecutar búsqueda semántica local en aplicaciones web sin enviar datos a servidores, usando onnxruntime-web 1.30 o superior.
-- Análisis de similitud entre idiomas para tareas de traducción o alineación de corpus: el modelo proyecta frases equivalentes en distintos idiomas a vectores cercanos, útil para validar pares de traducción.
+- Búsqueda semántica multilingüe en producción: generar embeddings de consultas y documentos con `q8` en CPU o `fp16` en GPU y almacenarlos en un índice vectorial (FAISS, Qdrant, pgvector); el multilingüismo permite indexar una vez y consultar en varios idiomas.
+- Atención al cliente con base de conocimiento: recuperar pasajes relevantes de una FAQ a partir de la pregunta del usuario mediante similitud coseno, con fidelidad 0,999 frente a float32 en `q8`.
+- Búsqueda en navegador sin backend: desplegar `yd-q4mf16` (79 MB) o `q8` (120 MB) con onnxruntime-web en WASM o WebGPU para búsqueda local en la aplicación cliente, evitando enviar consultas a un servidor.
+- Deduplicación y clustering de corpus: calcular embeddings de millones de registros y agrupar por similitud para eliminar duplicados; `yd-q4mf16` rinde 2223,9 queries/s en GPU con 285 MB de memoria, adecuado para procesos por lotes.
+- Recomendación semántica de contenidos: vectorizar catálogos de artículos o productos y recomendar ítems similares combinando metadatos con puntuación coseno, en entornos edge o contenedores sin PyTorch.
+- Despliegue en edge o dispositivos con NPU: la variante `int16` (A16W8, 407 MB) está pensada para NPU, WebNN y WASM, útil en dispositivos con aceleración de enteros y restricciones de memoria.
+- Servicios de embeddings autoalojados: servir el grafo con `text-embeddings-inference` o un programa propio de ONNX Runtime para APIs compatibles con endpoints de embeddings.
 
 ## Benchmarks y rendimiento
 
-Los datos de calidad y rendimiento publicados en la model card se midieron sobre una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29. La fidelidad se expresa como similitud coseno de las salidas frente al grafo float32 en entradas reales (1 = idéntico), y se reportan métricas de retrieval nDCG@10 en dos conjuntos: bitext-fr-en y squad-en.
+Resultados publicados por el autor en la model card, medidos en una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29:
 
-| Precisión | Tamaño | Ejecuta en | Calidad (bitext-fr-en nDCG@10) | Calidad (squad-en nDCG@10) | Velocidad | Memoria |
+| Precisión | Tamaño | ndcg10 bitext-fr-en | ndcg10 squad-en | Fidelidad a float32 | Velocidad | Memoria |
 |---|---|---|---|---|---|---|
-| fp16 | 235 MB | GPU, CPU, WebGPU, WASM | 97,17 % | 87,22 % | 3228,2 queries/s (GPU) | 441 MB |
-| fp8 | 118 MB | TensorRT, CUDA | 96,66 % | 87,51 % | 3976,3 queries/s | 384 MB |
-| int16 | 407 MB | NPU, CPU, WebNN, WASM | 97,30 % | 87,22 % | No disponible | No disponible |
-| q8 | 118 MB | CPU, WASM | 98,38 % | 85,38 % | 186,2 queries/s | 148 MB |
-| yd-q4mf16 | 79 MB | GPU, CPU, WebGPU, WASM | 97,32 % | 87,04 % | 2223,9 queries/s (GPU) | 285 MB |
-| mxfp4 | 204 MB | TensorRT, CPU | 97,21 % | 86,74 % | No disponible | No disponible |
+| fp16 | 235 MB | 97,17 % | 87,22 % | 1,000 | 3228,2 queries/s (GPU) | 441 MB |
+| fp8 | 118 MB | 96,66 % | 87,51 % | 0,998 | 3976,3 queries/s | 384 MB |
+| int16 | 407 MB | 97,30 % | 87,22 % | 1,000 | No disponible | No disponible |
+| q8 | 120 MB | 98,38 % | 85,38 % | 0,999 | 186,2 queries/s | 149 MB |
+| yd-q4mf16 | 79 MB | 97,32 % | 87,04 % | 0,999 | 2223,9 queries/s (GPU) | 285 MB |
+| mxfp4 | 204 MB | 97,21 % | 86,74 % | 0,978 | No disponible | No disponible |
 
-Notas de la model card: la velocidad y memoria de fp8 corresponden a su ganancia sobre fp16 en TensorRT aplicada a la fila de fp16. Para mxfp4, ONNX Runtime 1.29 no dispone de kernel que compute floats de 4 bits en la máquina de pruebas, por lo que su calidad se midió decodificando los pesos a float16; no se reportan velocidad ni memoria. Los datos de memoria corresponden a la carga ligera del proceso; lotes mayores o el pool de memoria por defecto de ONNX Runtime consumen más.
+Notas del autor: la velocidad y memoria de `fp8` son la ganancia sobre `fp16` en TensorRT aplicada a la fila de `fp16`. En `mxfp4` no se pudo medir velocidad ni memoria porque ONNX Runtime 1.29 no dispone de kernel que compute float de 4 bits en la máquina de pruebas; la calidad se midió decodificando los mismos pesos a float16. Las celdas vacías corresponden a precisions no medidas en sus propias condiciones. No se han publicado resultados de MMLU, HumanEval ni GSM8K, que no aplican a un modelo de embeddings.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 148 MB (q8 en CPU) y 441 MB (fp16 en GPU) según la precisión y el backend; la variante yd-q4mf16 requiere 285 MB en GPU.
-- GPU recomendadas: el modelo se midió en una NVIDIA RTX 4070 Ti (12 GB); por su tamaño reducido cabe en cualquier GPU consumer con CUDA, incluidas RTX 3060, RTX 4060 o superiores. fp8 y mxfp4 están orientados a TensorRT y GPUs con soporte de FP4/FP8.
-- Cabe en GPU consumer: sí, todas las variantes caben holgadamente en GPUs con 4 GB o más de VRAM.
-- Opciones de despliegue: ONNX Runtime (Python, C++, C#), TensorRT, onnxruntime-web 1.30 o superior con WebGPU o WASM, transformers.js, WebNN y NPU. El repositorio incluye la etiqueta text-embeddings-inference y endpoints_compatible.
-- Latencia y throughput estimados: 3228,2 queries/s en fp16 (GPU), 3976,3 queries/s en fp8 (TensorRT), 2223,9 queries/s en yd-q4mf16 (GPU) y 186,2 queries/s en q8 (CPU), medidos en RTX 4070 Ti e i7-8700K.
+- Memoria del proceso a carga ligera: entre 149 MB (`q8`, CPU) y 441 MB (`fp16`, GPU); el autor advierte de que lotes mayores o el pool de memoria por defecto de ONNX Runtime incrementan el consumo.
+- GPU recomendadas: el autor midió con una NVIDIA RTX 4070 Ti (12 GB); `fp8` está orientado a TensorRT y CUDA, y `mxfp4` a GPUs que computen FP4. Cualquier GPU consumer con al menos 1 GB disponible puede ejecutar `fp16` o `yd-q4mf16`; los 12 GB de la 4070 Ti no son un requisito real, sino la máquina de pruebas.
+- CPU: el autor midió con un Intel i7-8700K; `q8`, `int16` y `yd-q4mf16` están orientados a CPU compatible con WASM.
+- Navegador: WebGPU y WASM requieren onnxruntime-web 1.30 o posterior; con el import `onnxruntime-web` antiguo, las capas de 8 bits de `yd-q4mf16` no cargan y algunos grafos `fp16` producen salidas incorrectas.
+- Opciones de despliegue: ONNX Runtime (Python, C++, C#), onnxruntime-web, TensorRT, `text-embeddings-inference` y `Sentence Transformers`.
+- Latencia y throughput: 3228,2 queries/s en GPU con `fp16`, 3976,3 queries/s con `fp8` en TensorRT y 186,2 queries/s en CPU con `q8`; no se han publicado latencias por query ni tamaños de lote asociados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato | Rendimiento |
-|---|---|---|---|---|---|---|
-| Younicorn/multilingual-e5-small-ONNX | No disponible (base small, ~118M no confirmado) | No disponible | Más de 90 | MIT | ONNX cuantizado | nDCG@10 85,38-98,38 % según precisión |
-| intfloat/multilingual-e5-small | ~118M (no confirmado en la información) | No disponible | Más de 90 | MIT | PyTorch/safetensors | No disponible en la información |
-| intfloat/multilingual-e5-base | No disponible | No disponible | Más de 90 | MIT | PyTorch/safetensors | No disponible en la información |
-| intfloat/multilingual-e5-large | No disponible | No disponible | Más de 90 | MIT | PyTorch/safetensors | No disponible en la información |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato / disponibilidad |
+|---|---|---|---|---|---|
+| `Younicorn/multilingual-e5-small-ONNX` | 118 millones (modelo base) | No disponible (512 en el base) | 95 | MIT | ONNX en 6 precisiones |
+| `intfloat/multilingual-e5-small` | 118 millones | 512 tokens | ~100 | MIT | PyTorch/safetensors en Hugging Face |
+| `intfloat/multilingual-e5-base` | ~278 millones | 512 tokens | ~100 | MIT | PyTorch/safetensors en Hugging Face |
+| `BAAI/bge-m3` | No disponible en la información proporcionada | No disponible | Multilingüe | No disponible | No disponible |
 
-La comparativa se limita a la familia e5 multilingüe de intfloat, de la que este repositorio es una conversión. No se dispone de datos de benchmarks de los modelos base en la información proporcionada para establecer una comparación numérica directa.
+La ventaja específica de esta publicación frente al modelo base es la disponibilidad de grafos ONNX en varias precisiones con métricas de fidelidad y memoria medidas; en calidad bruta de retrieval, los ndcg10 publicados (85,38 %-98,38 %) corresponden al propio modelo base convertido, no a un modelo distinto. No se dispone de comparativas de rendimiento con e5-base ni con bge-m3 en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un modelo de embeddings, no generativo: no produce texto ni responde preguntas; solo devuelve vectores.
-- La longitud máxima de contexto no está documentada en la información disponible; conviene consultar la model card del modelo base antes de usarlo con pasajes largos.
-- Los sesgos del modelo base intfloat/multilingual-e5-small se heredan en la conversión; no se han publicado evaluaciones de sesgo específicas para esta versión ONNX.
-- Riesgo de alucinación no aplica en el sentido generativo, pero sí existe riesgo de recuperación errónea cuando los embeddings de frases distintas son cercanos; la calidad depende de la precisión elegida (q8 reduce nDCG@10 en squad-en a 85,38 % frente a 87,22 % en fp16).
-- La variante mxfp4 no tiene kernel de cómputo disponible en ONNX Runtime 1.29 en la máquina de pruebas; su uso en producción requiere GPUs con soporte FP4.
-- En navegador, WebGPU requiere onnxruntime-web 1.30 o superior; la importación antigua de onnxruntime-web no carga las capas de 8 bits de yd-q4mf16 y puede dar salidas incorrectas en algunos grafos fp16.
-- La licencia MIT permite uso comercial, pero se recomienda verificar las condiciones del modelo base intfloat/multilingual-e5-small.
-- El repositorio tiene 86 descargas y 0 likes en el momento de la consulta; no hay evidencia de adopción amplia en producción.
+- No es un modelo generativo: no produce texto, código ni respuestas; solo embeddings. No debe evaluarse con benchmarks de generación.
+- Riesgo de alucinación no aplica en sentido clásico, pero los rankings de similitud pueden devolver pasajes semánticamente cercanos y factualmente irrelevantes; conviene combinar con filtros léxicos o metadatos.
+- La ventana de contexto no se especifica en la ficha; el modelo base está limitado a 512 tokens, por lo que textos más largos deben trocearse.
+- El rendimiento en idiomas de bajos recursos incluidos en la lista de 95 códigos no está cuantificado en los benchmarks publicados (solo bitext-fr-en y squad-en).
+- `mxfp4` no tiene velocidad ni memoria medidas en la máquina del autor; su uso en producción depende de disponer de kernels FP4, y su fidelidad a float32 es la más baja (0,978).
+- Los grafos float32 de referencia no se publican; no es posible reproducir la medición de fidelidad desde el repositorio.
+- En navegador, usar onnxruntime-web 1.30 o posterior; versiones anteriores dan salidas incorrectas con algunos grafos `fp16` y no cargan `yd-q4mf16`.
+- La licencia MIT se hereda del modelo base; no hay restricciones comerciales conocidas, pero conviene verificar los términos del modelo `intfloat/multilingual-e5-small`.
+- Repositorio con 108 descargas y 0 likes en el momento de la consulta: es una conversión de terceros, no mantenida por el autor original del modelo.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Younicorn/multilingual-e5-small-ONNX
 - Modelo base: https://huggingface.co/intfloat/multilingual-e5-small
-- Documentación de ONNX Runtime: no disponible en la información proporcionada
-- Paper o blog del autor: no disponible en la información proporcionada

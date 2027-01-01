@@ -2,107 +2,109 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-HTR-W1.1-K3Plus es una versión cuantizada de la cuantización mixta a 3,125 bits por peso (bpw) del modelo MoE DeepSeek-V4.1-Flash-1214, publicada por el usuario hstolte. Se trata de un checkpoint de 549B de parámetros totales empaquetado en formato propietario HTR-W1.1 (`K3Plus`) con safetensors de precisión asimétrica `K3.00`/`K4.00`, orientado a ejecutarse en un único nodo AMD Strix Halo con 128 GB de memoria unificada y streaming de expertos desde NVMe.
+DeepSeek-V4.1-Flash-1214-HTR-W1.1-K3Plus es una cuantizacion mixta de precision del modelo DeepSeek-V4.1-Flash-1214 (un MoE de 549B parametros) publicada por el usuario hstolte, orientada a ejecutar el modelo completo en un unico equipo AMD Strix Halo con 128 GB de memoria unificada mediante streaming por SSD NVMe. El checkpoint emplea un formato propietario empaquetado con safetensors (no GGUF ni BF16/FP8 estandar) que combina un esquema asimetrico K3/K4 guiado por el estadistico Fisher: capas calientes en `w2` a mayor precision y resto a K3, con un peso medio de 3,125 bits por parametro.
 
-El problema que resuelve es la imposibilidad de cargar un MoE de ese tamaño en memoria unificada convencional: el runtime propietario HTR-Loom-Serve-DeepSeek mantiene el tronco denso, los expertos compartidos, el `lm_head`, el borrador especulativo DSpark-5 y la caché KV en una arena UMA, mientras que el tráfico frío de expertos enrutados se sirve desde 1 o 2 SSD Gen4 mediante `io_uring` y `O_DIRECT`. Con ello se logra una fidelidad declarada del 96,47 % (QuantMark), una perplejidad de 3,668 frente a 3,664 del profesor FP8/FP4 y un throughput estimado de 24,0 tok/s en decodificación y 1.296 tok/s en prefill.
+El modelo base es el MoE multimodal de DeepSeek, aqui cuantizado para inferencia de imagen-texto-a-texto con soporte de razonamiento, codigo y tool calling (`|DSML|`). La relevancia de este checkpoint es que debe cargarse con un runtime C++20 especifico, `HTR-Loom-Serve-DeepSeek`, que no usa PyTorch ni Python en la ruta de servicio.
 
-Es relevante ahora porque demuestra que un MoE de 549B con 196,6B en Engram puede servirse en hardware de consumo profesional (Radeon 8060S / gfx1151) sin multi-GPU, sacrificando soporte de ecosistema: no es compatible con llama.cpp, vLLM ni Transformers. La licencia declarada es MIT, lo que facilita la experimentación, pero la dependencia de un runtime propio en C++20 condiciona cualquier uso en producción.
+Segun el autor, el checkpoint alcanza una fidelidad QuantMark del 96,47 % y una perplejidad KLD4 de 3,668 frente a 3,664 del teacher oficial FP8/FP4, lo que lo situa cerca de la perdida nula a 3,125 bpw y habilita ejecutar un modelo de 549B en un equipo de consumo de gama alta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (transformer con 384 expertos enrutados, top-6 + 1 compartido); 40 capas; módulos Engram de 196,6B |
+| Arquitectura | Transformer MoE (mixture of experts) con capacidades multimodales de imagen-texto; incluye DSpark-5 (decodificacion especulativa) y Engram de 196,6B |
 | Parametros totales | 549B |
-| Parametros activos | no disponible (top-6 de 384 enrutados + 1 compartido; el número exacto de activos no se indica) |
-| Longitud de contexto | no disponible (el prefill se evalúa a 4K, 8K y 16K; no se declara la ventana máxima oficial) |
-| Tipos de cuantizacion | HTR-W1.1 `K3Plus` a 3,125 bpw: `K3.00` (`k4=12`) uniforme en `w13` (gate+up); `K4.00` (`k4=16`) asimétrico en `w2` (down-projection) de las 15 capas Fisher-hot; `K3.00` en las 25 restantes |
-| Idiomas soportados | en, zh, multilingual (según la model card) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | K3Plus: cuantizacion mixta de precision asimetrica, K3.00 (k4=12) en `w13` gate+up y K4.00 (k4=16) en `w2` en las 15 capas de mayor Fisher; K3.00 en las 25 restantes; media de 3,125 bpw |
+| Idiomas soportados | en, zh, multilingue |
 | Licencia | MIT |
-| Formato de pesos | safetensors empaquetados HTR-W1.1 (`K3Plus`), no GGUF; no cargables por llama.cpp, vLLM ni Transformers |
+| Formato de pesos | safetensors empaquetados en formato HTR-W1.1 propio (no GGUF, no BF16/FP8 estandar) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es DeepSeek-V4.1-Flash-1214, un MoE con 549B de parámetros totales, 384 expertos enrutados con top-6 más un experto compartido, 40 capas y módulos Engram que suman 196,6B de parámetros. El checkpoint no se entrena: es una cuantización mixta con precisión guiada por la información de Fisher. Cada experto enrutado usa `K3.00` (`k4=12`) en las proyecciones `w13` (gate y up); la proyección `w2` (down) se eleva a `K4.00` (`k4=16`) en las 15 capas de mayor relevancia Fisher (L00, L01, L23, L27 y L29–L39, con 14,0625 MiB por experto en el Pool B) y se mantiene en `K3.00` (`k4=12`) en las 25 restantes (12,65625 MiB por experto en el Pool A). El tamaño total del repo es de 376,6 GB y el payload de pesos incluyendo DSpark-5 es de 208,1 GiB.
+El modelo base es DeepSeek-V4.1-Flash-1214, un Mixture of Experts de 549B parametros con arquitectura transformer multimodal (pipeline `image-text-to-text`). La cuantizacion aplicada por hstolte reempaqueta los pesos de los expertos en dos pools: Pool A (K3.00, k4=12, 12,65625 MiB por experto) para las 25 capas con menor activacion Fisher, y Pool B (K4.00, k4=16, 14,0625 MiB por experto) para las 15 capas de mayor Fisher (`L00, L01, L23, L27, L29–L39`). Ademas del esqueleto MoE, el repo incluye un modulo Engram de 196,6B y un borrador especulativo DSpark-5.
 
-No se proporcionan datos sobre el conjunto de entrenamiento del modelo base, el número de tokens consumidos, composición del dataset ni si hubo RLHF/DPO. La innovación destacable de esta ficha está en el plano de la ejecución: núcleos GPU `k3p` sin ramificación para gfx1151 (sin derrames a memoria privada ni operaciones de división vectorial, con concordancias FP64 de coseno 0,999999–1,000000 y 194–227 GB/s de ancho de banda en DRAM fría), prefetch anticipado del `router_topk`, prefill Layer-First Super-Block, restauración de caché tras el prefill y decodificación especulativa DSpark-5 con `--spec-shed`. El modo de visión se ejecuta de forma nativa.
+Numeros facilitados por el autor sobre el entrenamiento del modelo base: no disponible en la informacion proporcionada. La cuantizacion se valida con la metodologia QuantMark (46 modelos) y la evaluacion KLD4 sobre un conjunto de 6 dominios sin solapamiento, obteniendo perplejidad 3,668 frente a 3,664 del teacher oficial FP8/FP4, y KL exacto de 0,0390 (0,0360 en macro KLD sobre 10 dominios). No se mencionan datos sobre composicion del dataset, RLHF/DPO ni estadisticas de tokens de entrenamiento.
 
 ## Capacidades
 
-- Generación de texto y conversación multiturno, con pipeline declarado `image-text-to-text` (visión nativa).
-- Razonamiento, matemáticas y generación de código, con puntuaciones de fidelidad propias elevadas: 0,0106 KL y 97,24 % Top-1 en Razonamiento; 0,0235 KL y 97,33 % Top-1 en Código.
-- Tool calling nativo en formato `|DSML|`.
-- Decodificación especulativa DSpark-5 con borrador asociado y opción de descarte (`--spec-shed`).
-- Soporte multilingüe, con inglés, chino y otros idiomas declarados como `multilingual`.
-- Servicio vía HTTP/SSE compatible con las APIs de OpenAI y Anthropic.
-- Módulos Engram (196,6B) para memoria asociativa de contexto largo, respaldados por NVMe.
+- Generacion de texto y conversacion multirronda con soporte de imagenes (pipeline `image-text-to-text`).
+- Razonamiento multi-paso con etiquetas think (segun se menciona el soporte de razonamiento por evaluacion KLD4 con 0,0106 de KL y 97,24 % Top-1).
+- Generacion y analisis de codigo (0,0235 de KL y 97,33 % Top-1 en el bloque Code de KLD4).
+- Tool calling con marcas `|DSML|`, compatible con interfaces OpenAI y Anthropic HTTP/SSE en el runtime recomendado.
+- Capacidad multimodal: preprocesamiento de imagenes nativo en el runtime `HTR-Loom-Serve-DeepSeek`.
+- Capacidades multilingues: ingles, chino y otras lenguas sin enumerar.
+- Reanudacion exacta de prefijos en frontera 128 (procedimiento de prompt caching propio del runtime).
+- Decodificacion especulativa DSpark-5 con opcion `--spec-shed` para ajustar el presupuesto de especulacion.
+- Gestion de expertos en cache UMA (HtrExpertCache) con anticipacion de router y lectura O_DIRECT por `io_uring` sobre NVMe.
 
 ## Casos de uso
 
-- Servicio local de razonamiento en un único nodo Strix Halo: el modelo puede atender consultas con contexto largo (prefill validado hasta 16K) sin multi-GPU, aprovechando la caché UMA de ~95–105 GiB para los expertos calientes.
-- Asistentes de programación con tool calling: el DSL `|DSML|` y la alta fidelidad en el dominio Código (0,0235 KL) permiten integrar el modelo en agentes que editan ficheros, ejecutan comandos o llaman a APIs de CI/CD, servidos por HTTP compatible con OpenAI y Anthropic.
-- Atención al cliente y chat conversacional multilingüe en inglés y chino: los endpoints HTTP/SSE permiten conectarlo a frontends existentes sin adaptadores propietarios.
-- Análisis de imágenes y documentos con salida textual: el pipeline `image-text-to-text` y la visión nativa del runtime permiten describir capturas, diagramas o documentos escaneados combinados con texto.
-- Evaluación de cuantizaciones en investigación: los repositorios QuantMark y KLD4 ofrecen scripts de reproducción y 46 modelos comparados, útiles para validar metodologías de compresión a ultra-bajo bitwidth sobre MoE de 549B.
-- Prototipado con memoria persistente de contexto: los módulos Engram servidos desde NVMe permiten experimentar con recuperación asociativa a gran escala sin un clúster de memoria.
-- Laboratorio de inferencia especulativa y streaming SSD: el runtime permite medir impacto de `io_uring`/`O_DIRECT`, prefetch de expertos y especulación DSpark-5 en hardware RDNA 4.
+- Inferencia local de un MoE de 549B en un solo equipo Strix Halo de 128 GB: el checkpoint esta pensado para ejecutarse con el runtime propio y eliminar la necesidad de un servidor multi-GPU. Es adecuado por el diseno del empaquetado y el streaming por SSD a traves del cache UMA.
+- Asistentes de codigo con tool calling: el modelo usa `|DSML|` y la fidelidad de codigo medida es alta (KL 0,0235), por lo que puede integrarse en flujos con herramientas via HTTP/SSE compatible con OpenAI y Anthropic.
+- Analisis de imagen y texto combinado en entornos de accesibilidad o catalogado: el pipeline image-text-to-text permite describir imagenes y responder preguntas sobre ellas en un equipo de escritorio de gama alta.
+- Preguntas y respuestas multilingues: soporte en, zh y multilingue, adecuado para asistencia tecnica en documentacion bilingue.
+- Prototipado de agentes en local: el runtime expone reanudacion de prefijos y decodificacion especulativa DSpark-5, util para pipelines de varias iteraciones sobre prompts largos sin reenviar todo al modelo.
+- Evaluacion comparativa de cuantizaciones: el repo incluye evaluaciones QuantMark y KLD4 frente a otros checkpoints de DeepSeek-V4.1-Flash, util para estudiar el efecto de precision K3/K4 sobre dominios concretos.
+- Investigacion sobre streaming de pesos por NVMe: el checkpoint y el runtime sirven como banco de pruebas para tecnicas de offloading con cache de expertos y precarga Layer-First.
+- Despliegue de servicio compatible con las APIs de OpenAI y Anthropic: el runtime recomienda no usar transformadores ni vLLM por incompatibilidad de formato, pero expone endpoints HTTP/SSE listos para clientes habituales.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Referencia del profesor |
-|---|---|---|
-| QuantMark Fidelity (46 modelos) | 96,47 % | no disponible |
-| QuantMark Top-1 exacto (fp64) | 92,05 % | no disponible |
-| KL token-weighted exacto (fp64) | 0,0390 | no disponible |
-| KL macro en 10 dominios | 0,0360 | no disponible |
-| KLD4 perplejidad (6 dominios, sin solapamiento) | 3,668 | 3,664 (FP8/FP4 oficial) |
-| KLD4 Top-1 | 92,68 % | no disponible |
-| KLD4 Top-5 | 99,30 % | no disponible |
-| KL en Razonamiento | 0,0106 (Top-1 97,24 %) | no disponible |
-| KL en Código | 0,0235 (Top-1 97,33 %) | no disponible |
-| Candado de prefill (Layer-First Super-Block) | 604 tok/s @ 8K; 424 tok/s @ 4K; 1.296 tok/s @ 16K | no disponible |
-| Decodificación | 24,0 tok/s (unseen C++20); 18,3 tok/s (Python); 20,8 tok/s (límite T=1 en caliente) | no disponible |
-| Ancho de banda MoE en caliente | 194–227 GB/s en LPDDR5X-8000; 16,6 ms los 40 capas MoE | no disponible |
+Datos de evaluacion facilitados por el autor sobre la cuantizacion (no provienen de una fuente independiente en la informacion disponible):
 
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni similares en la información disponible.
+| Metrica | Valor | Referencia / contexto |
+|---|---|---|
+| Fidelidad QuantMark (46 modelos) | 96,47 % | benchmark QuantMark |
+| KL exacto ponderado por token (fp64) | 0,0390 | teacher FP8/FP4 oficial |
+| KL macro 10 dominios | 0,0360 | — |
+| Top-1 exacto | 92,05 % | — |
+| Perplejidad KLD4 | 3,668 | teacher 3,664; Top-1 92,68 %, Top-5 99,30 %, KL 0,0695 |
+| KL Reasoning (KLD4) | 0,0106 (Top-1 97,24 %) | bloque razonamiento |
+| KL Code (KLD4) | 0,0235 (Top-1 97,33 %) | bloque codigo |
+| Comparativa vs Gufo `UD-IQ2_XXS` (128 GB Strix Halo) | KL 0,0390 vs 0,1057 (-2,71x); +4,97 pts Top-1 | publicado en el repo de Gufo |
+| Comparativa vs Gufo `UD-Q2_K_XL` (192 GB Gorgon Halo) | KL 1,74x menor | publicado en el repo de Gufo |
+
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de modelo completo en la informacion disponible.
 
 ## Requisitos de hardware
 
-- GPU: AMD Strix Halo con Radeon 8060S (arquitectura RDNA 4 / gfx1151) y 128 GB de memoria unificada. Para este checkpoint, el runtime está especializado explícitamente en gfx1151.
-- Memoria: arena UMA de ~95–105 GiB con ~7.400–8.200 expertos calientes como caché persistente (2Q/ARC); el resto del tráfico de expertos enrutados se sirve por streaming desde NVMe.
-- Almacenamiento: 1 o 2 SSD NVMe Gen4 obligatorios para el streaming de expertos, con `io_uring` y `O_DIRECT`.
-- VRAM en GPU de consumo: no cabe en A100, H100 ni RTX 4090 en una sola tarjeta, tanto por tamaño (208,1 GiB de pesos) como por dependencia de kernels gfx1151.
-- Despliegue: exclusivamente `HawgAuto/HTR-Loom-Serve-DeepSeek` (C++20 sin Docker, sin PyTorch ni Python en el camino de servicio). No es compatible con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput conocidos: 24,0 tok/s de decodificación y 1.296 tok/s de prefill a 16K, según los datos del autor.
+- Peso del repo: 376,6 GB.
+- Peso del checkpoint en ejecucion: 208,1 GiB incluyendo DSpark-5 (197,75 GiB de MoE enrutado en streaming).
+- Cache de expertos en UMA: aproximadamente 95–105 GiB, cubriendo unos 7.400–8.200 expertos calientes (cerca del 50 % del total enrutado).
+- GPU recomendada: una AMD Strix Halo con 128 GB de memoria unificada (Radeon 8060s, `gfx1151`, RDNA 2.4). No esta prevista para A100/H100 ni RTX 4090 por incompatibilidad del runtime y del formato de pesos.
+- Almacenamiento: 1 o 2 unidades NVMe Gen4 para streaming de pesos con `io_uring` y O_DIRECT.
+- Sistema: entorno bare-host con kernels C++20 (branchless k3p Wave32-SoA sobre `gfx1151`), sin Docker, sin PyTorch y sin Python en la ruta de servicio.
+- Opciones de despliegue: exclusivamente `HTR-Loom-Serve-DeepSeek`; llama.cpp, vLLM y Transformers no cargan los safetensors empaquetados HTR-W1.1.
+- Latencia y throughput reportados por el autor: decode multiturno 29,5–35,4 tok/s; GPU-only 54,3–74,7 tok/s; techo AR 25,5 tok/s con cache caliente (`T=1`); prefill Layer-First 1.489 tok/s a 24,7K en caliente, 1.100 tok/s en frio con NVMe y 1.083 tok/s a 7,0K; 1.468–1.486 tok/s en 16K–24,7K; DSpark-5 a 21,8 tok/s en 128 GB.
 
 ## Comparativa con modelos similares
 
-No se dispone de fichas de modelos comparables de la misma categoría (MoE de ~549B cuantizado a ~3 bpw) en la información proporcionada. Los repositorios del autor incluyen una comparativa QuantMark de 46 modelos, pero no se detallan aquí sus nombres y métricas; por tanto, la tabla se deja cualitativa con los datos disponibles.
-
-| Criterio | Este modelo | Modelo base DeepSeek-V4.1-Flash-1214 | Alternativas cuantizadas |
-|---|---|---|---|
-| Parametros | 549B MoE | 549B MoE | no disponible |
-| Formato | HTR-W1.1 `K3Plus` (~3,125 bpw) | FP8/FP4 oficial | GGUF, MLX, etc. (no compatibles) |
-| Contexto declarado | no disponible | no disponible | no disponible |
-| Fidelidad frente al profesor | 96,47 % (QuantMark), PPL 3,668 vs 3,664 | referencia | no disponible |
-| Licencia | MIT | según autor original | — |
-| Compatibilidad de runtime | solo HTR-Loom-Serve-DeepSeek (gfx1151) | ecosistema estándar | variable |
+| Modelo | Parametros | Contexto | Rendimiento relevante | Licencia | Formato / runtime |
+|---|---|---|---|---|---|
+| DeepSeek-V4.1-Flash-1214-HTR-W1.1-K3Plus (este) | 549B MoE, 3,125 bpw | no disponible | QuantMark 96,47 %; KL 0,0390; PPL KLD4 3,668 | MIT | HTR-W1.1 safetensors empaquetados + HTR-Loom |
+| Gufo `UD-IQ2_XXS` (DeepSeek-V4.1-Flash, 128 GB Strix Halo) | 549B MoE, 2 bits uniformes | no disponible | KL 0,1057; Top-1 no publicado en la info disponible | no disponible en la info | cuantizacion tipo GGUF segun la fuente |
+| Gufo `UD-Q2_K_XL` (DeepSeek-V4.1-Flash, 192 GB Gorgon Halo) | 549B MoE, 2 bits mixto | no disponible | KL 0,0677 | no disponible en la info | cuantizacion tipo GGUF segun la fuente |
+| DeepSeek-V4.1-Flash-1214 (modelo base oficial, FP8/FP4) | 549B MoE | no disponible | PPL 3,664 | no disponible en la info | FP8/FP4 oficial (formato exacto no detallado) |
 
 ## Limitaciones y advertencias
 
-- El checkpoint no se carga con llama.cpp, vLLM ni Transformers: el uso industrial exige el runtime propietario HTR-Loom-Serve-DeepSeek.
-- Rendimiento fuertemente dependiente de hardware poco común (AMD Strix Halo / Radeon 8060S, gfx1151) y de NVMe Gen4; el throughput no es reproducible en GPUs NVIDIA.
-- El streaming desde SSD introduce dependencia de latencia de almacenamiento; las cifras de decodificación (24,0 tok/s) corresponden a una caché UMA del 50 % de expertos calientes.
-- Riesgo de alucinación no evaluado en la información proporcionada; no hay resultados de benchmarks generales (MMLU, HumanEval, GSM8K) que permitan estimar calidad fuera de los conjuntos QuantMark/KLD4.
-- El modelo base no documenta sesgos, datos de entrenamiento ni restricciones de uso más allá de la licencia MIT del checkpoint; debe verificarse la licencia del modelo original antes de uso comercial.
-- Soporte multiidioma limitado explícitamente a en, zh y `multilingual`; no se detalla la cobertura de español.
-- La cuantización a 3,125 bpw introduce pérdida medible aunque pequeña (PPL 3,668 vs 3,664; 92,05 % Top-1), no recomendada para evaluación académica que requiera referencia de precisión completa.
-- Las cifras de latencia y throughput son autoinformadas por el autor y no están contrastadas de forma independiente.
+- El checkpoint no es compatible con llama.cpp, vLLM, Transformers ni ninguna ruta estandar: solo funciona con `HTR-Loom-Serve-DeepSeek`, lo que ata el despliegue al hardware AMD `gfx1151` y a C++20 en bare-host.
+- No se dispone de informacion sobre sesgos del modelo base ni sobre el dataset de entrenamiento.
+- Riesgo de alucinacion: no evaluado en la informacion proporcionada; el modelo base se comporta como un LLM general y el checkpoint no incluye mitigaciones adicionales.
+- Contexto maximo no documentado en la informacion facilitada, aunque el runtime publica cifras de prefill hasta 24,7K tokens.
+- No se puede medir el impacto de la cuantizacion en tareas fuera de los dominios evaluados (KLD4 y QuantMark): el propio autor indica que las cifras son sobre conjuntos concretos y no equivalentes a benchmarks completos tipo MMLU/HumanEval.
+- La licencia es MIT segun la model card, pero no se detallan restricciones del modelo base oficial DeepSeek (no disponible en la info); conviene comprobar los terminos del repositorio padre antes de uso comercial.
+- El requisito de hardware (128 GB UMA en Strix Halo + NVMe Gen4) es elevado para un equipo individual; sin el runtime y la cache de expertos configurados, el modelo no funcionara en otra plataforma.
+- El repo ocupa 376,6 GB: la gestion del almacenamiento y la lectura O_DIRECT sobre NVMe son parte obligatoria del despliegue.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/hstolte/DeepSeek-V4.1-Flash-1214-HTR-W1.1-K3Plus
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Runtime de servicio: https://github.com/HawgAuto/HTR-Loom-Serve-DeepSeek
-- Benchmarks de cuantización: https://github.com/HawgAuto/DeepSeek-1214-HTR-Quant-Comparisons
-- Framework QuantMark: https://github.com/kindlingai/quantmark
+- Runtime: https://github.com/HawgAuto/HTR-Loom-Serve-DeepSeek
+- Release del runtime v0.0.7: https://github.com/HawgAuto/HTR-Loom-Serve-DeepSeek/releases/tag/v0.0.7
+- Benchmark QuantMark (46 modelos) y KLD4: https://github.com/HawgAuto/DeepSeek-1214-HTR-Quant-Comparisons
+- Repo QuantMark: https://github.com/kindlingai/quantmark
+- Benchmarks publicados de Gufo para DeepSeek-V4.1-Flash: https://github.com/gufo-org/gufo/blob/main/docs/models/deepseek-v4.1-flash.md

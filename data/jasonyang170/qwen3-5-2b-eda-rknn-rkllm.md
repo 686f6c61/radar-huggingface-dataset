@@ -2,90 +2,109 @@
 
 ## Resumen
 
-Qwen3.5-2B-EDA-RKNN-RKLLM es un paquete de inferencia multimodal (image-text-to-text) derivado del modelo ajustado JasonYANG170/Qwen3.5-2B-EDA y adaptado para ejecutarse en los NPU Rockchip RK3576 y RK3588 sobre Linux ARM64. Lo publica el usuario JasonYANG170 y no se trata de un modelo nuevo, sino de los pesos convertidos al formato nativo de Rockchip: un codificador visual RKNN independiente, un modelo de lenguaje RKLLM y un programa de ejecución en Python. La licencia declarada es Apache 2.0.
+Qwen3.5-2B-EDA-RKNN-RKLLM es una variante cuantizada y empaquetada para NPU Rockchip del modelo multimodal JasonYANG170/Qwen3.5-2B-EasyEDA, un ajuste fino de Qwen3.5 (2.000 millones de parametros) especializado en tareas de vision aplicadas a ingenieria electronica: lectura de simbolos de pines, extraccion de medidas de huellas (footprint), lectura de dimensiones mecanicas en planos de componentes y seleccion entre propuestas de diseno de PCB. Lo publica el usuario JasonYANG170 bajo licencia Apache 2.0 y el repositorio ocupa 5,5 GB.
 
-El interés es de nicho y muy concreto: permite llevar a placas SBC con NPU (RK3588, RK3576) tareas de diseño electrónico asistido (EDA), como leer nombres de pines de un componente, medir huellas de soldadura (footprint) a partir de dibujos de recomendación, transcribir cotas con líneas de referencia o comparar dos opciones de trazado de PCB. El autor advierte de que las conversiones ya están generadas, pero no se han validado con inferencia de extremo a extremo sobre placa física, ni con una evaluación de precisión independiente. Dimensiones, mapa de memoria, cuantización y contexto se detallan en la model card en chino; el resto de parámetros no está publicado.
+El paquete no contiene pesos BF16, sino un export especifico para el acelerador NPU de los SoC Rockchip RK3576 y RK3588 sobre Linux ARM64: un codificador visual en formato RKNN, el modelo de lenguaje en formato RKLLM cuantizado (W4A16_G128 para RK3576 y W4A8 para RK3588) y un pequeno runtime de inferencia en Python que acepta una imagen y una consigna textual y devuelve texto. La relevancia practica reside en que permite llevar un modelo vision-lenguaje de 2.000 millones a placas embebidas sin GPU, con cielos de archivos de 2,69-2,75 GB.
 
-## Especificaciones técnicas
+El autor advierte de que esta version convertida no se ha probado de extremo a extremo en placa fisica; las cifras de precision que acompanian al repositorio proceden de la evaluacion BF16 del modelo original.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Multimodal image-text-to-text; codificador visual (RKNN) independiente + modelo de lenguaje (RKLLM); base declarada Qwen3.5-2B-EDA |
-| Parámetros totales | No disponible en la model card del paquete convertido (el nombre del repositorio indica 2B para la base; no se detalla el desglose) |
-| Parámetros activos | No aplicable (no consta que sea MoE) |
-| Longitud de contexto | Máximo 2048 tokens (por defecto, según la model card) |
-| Tipos de cuantización | W4A16_G128 en RK3576 (2 núcleos NPU); W4A8 en RK3588 (3 núcleos NPU) |
-| Idiomas soportados | No disponible (la model card no lista idiomas) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | RKNN (codificador visual RKLLM-adjunto) y RKLLM (lenguaje); runtime RKNN/RKLLM de Rockchip con librería puente Linux ARM64 y fuente incluida |
-
-Tamaño del repositorio: 5,5 GB. Tamaño de los archivos de modelo por chip: 2,75 GB en RK3576 y 2,69 GB en RK3588 (la model card aclara que el tamaño de archivo no equivale al uso real de memoria, que además requiere espacio para sistema, KV cache y librerías).
+| Arquitectura | no disponible (modelo base multimodal de la familia Qwen3.5; incluido como codificador visual RKNN + modelo de lenguaje RKLLM) |
+| Parametros totales | 2.000 millones (2B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 2048 tokens (maximo configurado en el runtime) |
+| Tipos de cuantizacion | W4A16_G128 (RK3576) y W4A8 (RK3588) para la parte de lenguaje; el codificador visual se entrega como RKNN |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 (las librerias de Rockchip conservan su propio aviso en `LICENSE.rockchip`) |
+| Formato de pesos | RKNN (vision) + RKLLM (lenguaje), empaquetado para RK3576 y RK3588 |
 
 ## Arquitectura y entrenamiento
 
-El paquete corresponde a un sistema multimodal estándar de dos torres: un codificador visual convertido a RKNN (entrada de imagen redimensionada con proporción preservada y relleno a 448 × 448) y una torre de lenguaje en RKLLM que consume los tokens de imagen y texto. El modelo base de la familia Qwen3.5 no se describe en la model card salvo por su nombre; no se dan detalles de arquitectura interna (número de capas, tipo de atención, etc.). El contexto máximo operativo en esta conversión es de 2048 tokens y la generación por defecto está limitada a 256 tokens de salida. En la propia model card de base se mencionan etiquetas think desactivadas durante el entrenamiento.
+No se detalla la arquitectura interna en la informacion disponible. El repositorio describe unicamente el pipeline de despliegue: un codificador visual RKNN independiente y un modelo de lenguaje RKLLM, ambos convertidos con RKNN-Toolkit2 2.5.0 y RKLLM-Toolkit 2.0.0. El runtime incluido carga ambos componentes y acepta texto y opcionalmente una imagen; en este ultimo caso aplica un preprocesado que escala manteniendo la relacion de aspecto y rellena con padding hasta 448 x 448.
 
-En cuanto al ajuste, el autor indica que cada variante de tamaño de la familia Qwen3.5 partió de su check point general y se entrenó de forma independiente. Se congeló el codificador visual y se aplicó un LoRA conjunto sobre las capas de lenguaje para cuatro tareas EDA: lectura de nombres de pines (`symbol`), huellas de soldadura (`footprint`), transcripción de cotas (`callouts`) y lectura de dimensiones mecánicas (`dual`, `quad`, `small`), más tareas de selección de candidatos de PCB (`layout`, `route`, `layer`, `pair`, `via`, `style`). El conjunto de entrenamiento tiene 16.097 muestras, con imágenes de la misma instantánea y preguntas distintas, y ampliaciones de datos; las imágenes se redimensionan con proporción y rellenado a 448 × 448. Los detalles de frecuencia y versión del modelo base por tarea están en `training.json` del repositorio. No se documenta en la model card disponible composición completa del dataset ni métodos de alineación (RLHF/DPO).
+El modelo base es un ajuste fino de Qwen3.5 en el que se congela el codificador visual y se entrenan LoRA sobre las capas de lenguaje compartidas por cuatro tareas de EasyEDA. Cada tamano parte de su correspondiente checkpoint generico de Qwen3.5. El conjunto de entrenamiento tiene 16.097 ejemplos, e incluye la misma imagen con distintas preguntas y muestras de aumento de datos; los pesos de frecuencias por tarea y la version base estan en `training.json`. Durante el entrenamiento se desactivo el modo de razonamiento (las etiquetas think no se utilizan). No se indica el numero total de tokens vistos ni si se uso RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y diálogo multimodal imagen-texto en formato de respuestas cortas y estructuradas (JSON) cuando el prompt lo pide; sin imagen funciona como chat de texto.
-- Lectura de diagramas de circuitos: extrae nombres de pines en `symbol` como JSON ordenado por número de pin.
-- Medición de huellas: cuenta y dimensiona almohadillas (separación en fila, separación entre filas, anchura y longitud) en `footprint`.
-- Transcripción de cotas con líneas de referencia en `callouts`, distinguiendo distancias internas, externas y centrales.
-- Lectura de dimensiones mecánicas (`dual`, `quad`, `small`) con salida JSON en milímetros.
-- Tareas de decisión sobre PCB: elige entre opciones A y B (permitiendo C o no-elección según el caso) para `layout`, `route`, `layer`, `pair`, `via` y `style`.
-- El paquete incluye el programa `run_rk.py` para ejecutar las tareas con `--platform` y `--prompt` y una preprocesización documentada de imagen a 448 × 448.
-
-No se documentan en la información disponible capacidades de tool calling, agentes, multi-paso, idiomas concretos ni modos de pensamiento alternativos.
+- Generacion de texto y dialogo: el runtime permite consignas personalizadas con `--prompt` y conversacion solo textual si se omite la imagen.
+- Comprension de imagen: clasificacion de imagen + texto (`image-text-to-text`) con preprocesado a 448 x 448.
+- Lectura de simbolos de componentes (`symbol`): devuelve en JSON los nombres de pines ordenados por numero de pin.
+- Extraccion de parametros de huella (`footprint`): cuenta de pines, paso dentro de la fila, distancia entre filas, ancho y largo.
+- Lectura de cotas anotadas (`callouts`): transcribe dimensiones de planos con lineas de cota y distingue distancia interna, externa y entre centros.
+- Lectura de planos mecanicos de componentes (`dual`, `quad`, `small`): devuelve JSON de dimensiones en milimetros.
+- Seleccion entre propuestas de diseno de PCB (`layout`, `route`, `layer`, `pair`, `via`, `style`): compara dos alternativas A/B y devuelve la elegida; algunas tareas admiten una tercera opcion de rechazo.
+- No realiza tool calling ni function calling: la interfaz de inferencia es la propia de RKLLM, no se documenta soporte de herramientas.
+- No se documenta soporte de modo razonamiento ni de audio.
 
 ## Casos de uso
 
-- Revisión automática de esquemáticos en placa local: con un RK3588 o RK3576 se puede pasar un diagrama de símbolo y obtener el listado de pines en JSON (`symbol`), que luego se valida contra la hoja de datos; útil en entornos de laboratorio sin conexión.
-- Verificación de huellas (footprint): el modelo mide una imagen de recomendación de soldadura y devuelve número de almohadillas, separación y dimensiones en milímetros; se compara con la biblioteca de footprints y se marca discrepancia antes del DRC.
-- Extracción de cotas en documentación mecánica: a partir de un dibujo de dimensiones con líneas de referencia, obtiene las cotas (`callouts`) y separa distancias internas, externas y centrales para alimentar una hoja de cálculo de validación.
-- Ubicación de componentes en taller: en una placa ARM64 sin acceso a internet, el técnico toma una imagen del componente y pide su lectura en JSON (`dual`, `quad`, `small`) para no teclear las medidas manualmente.
-- Selección de candidatos de trazado: en tareas de diseño comparativo, se muestran dos opciones A/B de camino, capa o vía (`route`, `layer`, `pair`, `via`) y el modelo da una elección rápida como primer filtro antes de simulación.
-- Asistente visual de texto en placa: al no ser necesaria la imagen, el mismo ejecutable sirve como chat de texto para consultas rápidas con contexto de 2048 tokens en el dispositivo.
-- Prototipado de pipelines EDA sobre NPU: el repositorio incluye la librería puente y el código de ejecución, de modo que un equipo puede integrar la conversión y ajustar el promt en sus propios flujos antes de apostar por hardware Rockchip.
+- Revision automatica de librerias de simbolos en EasyEDA: dado el dibujo de un simbolo de componente, extraer la lista ordenada de nombres de pines en JSON y compararla con la libreria interna para detectar discrepancias antes de liberar el simbolo.
+- Verificacion de huellas (footprints) en un flujo de alta de componentes: alimentar la imagen de la huella recomendada y comprobar que la cuenta de pines, paso y distancia entre filas coinciden con la hoja de datos del fabricante; util antes de ejecutar DRC.
+- Extraccion asistida de cotas de planos mecanicos: leer dimensiones de un dibujo de encapsulado (`dual`, `quad`, `small`) en milimetros con tolerancia de 0,1 mm y volcar el resultado a una ficha de componente, revisando despues contra el datasheet oficial.
+- Ayuda a la decision en enrutado y apilado de capas: comparar dos propuestas A/B generadas por el ingeniero o por una herramienta CAD y obtener una recomendacion textual que sirva de segunda opinion en revisiones de diseno.
+- Integracion en un flujo offline de placa Rockchip: ejecutar las tareas de lectura de imagenes y transcripcion de cotas localmente en un RK3588 o RK3576 con 2,69-2,75 GB de archivos de modelo, sin conexion a internet ni GPU dedicada.
+- Clasificacion y triaje documental de componentes: dado un lote de capturas de hojas de datos y simbolos, obtener JSON estructurado para poblar una base de componentes interna con la ayuda de un parser posterior.
+- Asistente textual de consultas de diseno: con la imagen omitida, usar el modelo como modelo de lenguaje de 2.000 millones para responder preguntas cortas sobre convenciones de componentes y PCB dentro de una herramienta de escritorio embebida.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card del paquete convertido no incluye evaluación de precisión independiente ni resultados de velocidad o latencia.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+
+El autor si publica una evaluacion de precision por tarea sobre 2.084 preguntas, con la misma consigna y decodificacion voraz, comparando el modelo base con el ajuste fino conjunto; corresponde al modelo BF16 original, no a esta conversion:
+
+| Tarea | Criterio de evaluacion | Nota del autor |
+|---|---|---|
+| Lectura de simbolos, huella y planos mecanicos | Se elimina el bloque de codigo o el array de objeto unico | Los tres primeros bloques tienen muestras de test escasas |
+| Planos mecanicos | Numero de pines correcto y error <= 0,1 mm en las nueve dimensiones | Ejemplo publicado: pata leida como 0,72 mm frente a 0,835 mm de referencia, error de 0,115 mm (fuera de tolerancia) |
+| Diseno de PCB | Solo se evalua la eleccion de la propuesta candidata | No se informa de cifras concretas de precision |
+
+La precision de esta version convertida a RKNN/RKLLM no se ha evaluado por separado. Tampoco hay datos de latencia o de rendimiento (tokens por segundo).
 
 ## Requisitos de hardware
 
-- Placas objetivo: Rockchip RK3588 (3 núcleos NPU, cuantización W4A8) y RK3576 (2 núcleos NPU, cuantización W4A16_G128), ambas sobre Linux ARM64 con controlador RKNPU.
-- Archivos de modelo: 2,69 GB para RK3588 y 2,75 GB para RK3576, más el espacio del sistema, KV cache y librerías; la model card advierte de que el tamaño en disco no es el consumo real de memoria.
-- GPU dedicada: no aplica; el paquete está pensado para NPU Rockchip. No se indica compatibilidad con A100, H100, RTX 4090 u otras GPU.
-- Despliegue: el ejecutable incluido es `run_rk.py` (Python con Pillow >= 9.1 y numpy). Librerías del SDK: RKLLM-Toolkit 2.0.0 y RKNN-Toolkit2 2.5.0; runtime tomado de airockchip/rknn-llm (commit fb810a5e). En la placa hacen falta libstdc++6 y libgomp1. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles en la información proporcionada (la model card indica que la conversión no se ha probado de extremo a extremo en placa física).
+- Placas objetivo: SoC Rockchip RK3576 y RK3588 sobre Linux ARM64, con drivers RKNPU activos.
+- Memoria en disco para los archivos del modelo: 2,75 GB en RK3576 y 2,69 GB en RK3588 (el paquete completo del repositorio es de 5,5 GB porque incluye ambas conversiones). El autor aclara que el tamano de archivo no equivale a la memoria en ejecucion: sistema, cache KV y librerias suman espacio adicional.
+- Uso de NPU: 2 nucleos en RK3576 y 3 nucleos en RK3588.
+- GPU: no se utiliza GPU; no hay requisitos de VRAM porque la inferencia se ejecuta sobre NPU integrada.
+- No cabe en GPU de consumo mediante estos archivos: no se ofrece variante GGUF ni safetensors en este repositorio. Las alternativas para CPU/GPU y ONNX estan en repositorios hermanos del mismo autor.
+- Entorno de despliegue: Python con `Pillow>=9.1` y `numpy`; librerias puente Linux ARM64 incluidas en el repositorio, y en placa `libstdc++6` y `libgomp1`. Conversion con RKNN-Toolkit2 2.5.0 y RKLLM-Toolkit 2.0.0. Runtime de inferencia propio (`run_rk.py`) sobre las librerias de Rockchip.
+- Generacion por defecto: hasta 256 tokens nuevos, contexto maximo 2048.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización/formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.5-2B-EDA-RKNN-RKLLM (este paquete) | Base de 2B según nombre; desglose no disponible | 2048 | RKNN + RKLLM; W4A16_G128 (RK3576), W4A8 (RK3588) | Apache 2.0 | Hugging Face (repo de 5,5 GB) |
-| Qwen3.5-2B-EDA (modelo base ajustado) | No disponible | No disponible | No disponible | No disponible en la información | Hugging Face: JasonYANG170/Qwen3.5-2B-EDA |
-| Modelos EDA de visión general (por ejemplo, clases tipo Qwen2.5-VL o InternVL usados en EDA) | No disponible | No disponible | Safetensors/GGUF según variante | Varía (habitualmente Apache 2.0 u otras) | No verificado en la información disponible |
+| Qwen3.5-2B-EDA-RKNN-RKLLM (este) | 2B | 2048 (configurado) | RKNN + RKLLM | Apache 2.0 | Hugging Face, 8 descargas |
+| Qwen3.5-2B-EasyEDA | 2B | no disponible | no disponible (checkpoint BF16) | Apache 2.0 | Hugging Face (modelo base) |
+| Qwen3.5-2B-EasyEDA-ONNX | 2B | no disponible | ONNX | Apache 2.0 | Hugging Face |
+| Qwen3.5-2B-EasyEDA-Intel-NPU | 2B | no disponible | no disponible | Apache 2.0 | Hugging Face |
+| Qwen3.5-4B-EasyEDA (y sus variantes) | 4B | no disponible | BF16, ONNX, Intel NPU, RKNN + RKLLM | Apache 2.0 | Hugging Face |
 
-La model card no incluye comparativa con otros modelos; los datos de las filas de alternativas no constan en la información proporcionada y se omiten por no inventar valores.
+Todas las alternativas comparadas pertenecen a la misma familia y al mismo autor, por lo que comparten datos de entrenamiento y tarea. No se dispone de datos de benchmarks ni de comparativas con modelos de terceros en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No hay evaluación de precisión independiente sobre las tareas EDA ni pruebas de extremo a extremo sobre placa física; los pesos convertidos no están validados en hardware real según la propia model card.
-- Las salidas deben contrastarse con la hoja de datos del fabricante y con DRC: el autor pide expresamente la revisión de valores y pines.
-- Las tareas de PCB son de selección entre candidatos dados; no generan un fichero PCB completo. Las tareas mecánicas devuelven lecturas, no modelos tridimensionales.
-- No se pueden mezclar los archivos de conversión entre RK3576 y RK3588; hay que descargar solo el directorio del chip objetivo y el runtime.
-- Sesgo y alucinación no están documentados; por el tipo de tarea (lectura de imágenes y JSON), cabe esperar errores de transcripción en imágenes de baja calidad o símbolos poco habituales.
-- El contexto máximo de 2048 tokens y la salida por defecto de 256 tokens limitan diálogos largos y respuestas extensas.
-- Idiomas soportados no documentados; la model card está en chino y no se declara soporte del castellano ni de otros idiomas.
-- El runtime RKNN/RKLLM de Rockchip se distribuye con su propia licencia y avisos de terceros (`LICENSE.rockchip`), que deben conservarse.
-- Licencia del modelo Apache 2.0, pero la dependencia del SDK propietario de Rockchip y de controladores NPU condiciona el uso en producción; no se garantiza la portabilidad fuera de las placas soportadas.
+- La conversion a RKNN/RKLLM no se ha probado de extremo a extremo en una placa fisica; el autor lo indica expresamente. Las cifras de precision publicadas pertenecen al modelo BF16 original.
+- Los archivos de RK3576 y RK3588 no se deben mezclar: cada chip requiere su propia conversion y sus propios archivos de runtime.
+- El contexto maximo es de 2048 tokens y la generacion esta limitada por defecto a 256 tokens nuevos, lo que restringe conversaciones largas y salidas extensas.
+- Riesgo de alucinacion en la lectura de imagenes: el ejemplo publicado muestra una desviacion de 0,115 mm en la lectura de una pata cuando la tolerancia es de 0,1 mm, es decir, una lectura incorrecta dentro de una tarea evaluada.
+- Las tareas de lectura de simbolos y huellas tienen pocas muestras de test segun el propio autor, de modo que la precision reportada no es estadisticamente robusta.
+- Las tareas de PCB solo seleccionan entre opciones candidatas; el modelo no genera archivos completos de PCB. Las tareas mecanicas devuelven lecturas, no modelos 3D: harian falta herramientas de modelado.
+- El autor recomienda comprobar todos los valores y pines contra la hoja de datos del fabricante y ejecutar DRC antes de fabricar.
+- No se indican los idiomas soportados; ni la model card ni los metadatos del repositorio los documentan.
+- La licencia Apache 2.0 se aplica al modelo, pero el repositorio incluye librerias binarias de Rockchip con sus propias condiciones en `LICENSE.rockchip` que deben respetarse en redistribuciones.
+- El autor no documenta sesgos conocidos.
 
 ## Enlaces
 
-- Página del modelo en Hugging Face: https://huggingface.co/JasonYANG170/Qwen3.5-2B-EDA-RKNN-RKLLM
-- Modelo base ajustado: https://huggingface.co/JasonYANG170/Qwen3.5-2B-EDA
-- Runtime RKNN-LLM de Rockchip (commit fb810a5e): https://github.com/airockchip/rknn-llm/tree/fb810a5e1233222602a9e54611b9897cfb98de5b
-- No se han encontrado papers, blogs ni demos adicionales en la información proporcionada.
+- Hugging Face (este modelo): https://huggingface.co/JasonYANG170/Qwen3.5-2B-EDA-RKNN-RKLLM
+- Modelo original 2B: https://huggingface.co/JasonYANG170/Qwen3.5-2B-EasyEDA
+- Variante ONNX 2B: https://huggingface.co/JasonYANG170/Qwen3.5-2B-EasyEDA-ONNX
+- Variante Intel NPU 2B: https://huggingface.co/JasonYANG170/Qwen3.5-2B-EasyEDA-Intel-NPU
+- Variante RKNN + RKLLM 4B: https://huggingface.co/JasonYANG170/Qwen3.5-4B-EasyEDA-RKNN-RKLLM
+- Repositorio de Rockchip RKLLM (commit referenciado): https://github.com/airockchip/rknn-llm/tree/fb810a5e1233222602a9e54611b9897cfb98de5b
+- Ejemplos de imagen y resultados: https://huggingface.co/JasonYANG170/Qwen3.5-2B-EDA-RKNN-RKLLM/tree/main/examples

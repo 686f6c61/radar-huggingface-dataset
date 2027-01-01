@@ -2,93 +2,90 @@
 
 ## Resumen
 
-clef-2-NVFP4 es una version cuantizada en formato NVFP4 (W4A16) del modelo clef-2 de Cloudflare, publicada por Xylolabs. El modelo original es un "decision-model" multimodal (image-text-to-text) construido sobre la arquitectura qwen4_moe, orientado a tomar decisiones de texto e imagen en lugar de generar texto libre. Xylolabs distribuye estos pesos en safetensors para su uso con la clase Python `ClefModel` de Cloudflare.
+clef-2-NVFP4 es la version cuantizada en NVFP4 (W4A16) de clef-2, un modelo de decision multimodal desarrollado originalmente por Cloudflare y cuantizado por Xylolabs. El modelo parte de una arquitectura MoE de tipo `qwen4_moe` y opera sobre la tarea `image-text-to-text`, es decir, produce decisiones a partir de entradas de texto e imagen, con una cabeza de decision especifica (decision head) que constituye el nucleo funcional del modelo.
 
-La relevancia de esta publicacion es que reduce el peso del modelo original a 47,1 GB manteniendo, segun el autor, exactitud equivalente a BF16 en las 114 decisiones de texto y las 5 decisiones de imagen evaluadas (100 % de Top-1 en decisiones de texto e imagen). Es una opcion practica para desplegar clef-2 en GPU con menor huella de memoria, aunque con advertencias importantes: los archivos no funcionan todavia en vLLM y estan pensados para el entorno Python especifico de Cloudflare.
+La cuantizacion emplea ModelOpt con esquema W4A16 (pesos de 4 bits, activaciones de 16 bits) y los pesos publicados ocupan 47,1 GB. Segun la model card, la version NVFP4 iguala al modelo BF16 original en las 114 decisiones de texto y en las 5 decisiones de imagen evaluadas, con un KL medio de tokens de 0,0820 y un Top-1 medio del 90,1% frente a BF16.
 
-El repositorio tiene 465 descargas y 1 like, con licencia Apache 2.0, lo que facilita su uso comercial y modificacion.
+Su relevancia actual radica en que ofrece una alternativa de pesos reducidos para ejecutar clef-2 en entornos con memoria limitada, aunque con una advertencia importante: los archivos no funcionan todavia en vLLM, ya que la version disponible (0.36.0) no carga la cabeza de decision y el soporte aun no estaba incluido en ninguna release en la fecha de la model card. Xylolabs recomienda usar sus archivos GGUF en llama.cpp o el modelo original de Cloudflare como alternativas operativas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | qwen4_moe (MoE, modelo multimodal image-text-to-text de decisiones) |
-| Parametros totales | no disponible |
+| Arquitectura | qwen4_moe (MoE, segun tag de la model card) |
+| Parametros totales | no disponible (el recuento de parametros aparece sin verificar y no se debe inferir) |
 | Parametros activos | no disponible |
-| Longitud de contexto | al menos 32K (cache de 0,8 GB para 32K segun el autor) |
-| Tipos de cuantizacion | NVFP4 W4A16 (ModelOpt); existe tambien version GGUF en repo separado |
+| Longitud de contexto | 32.768 tokens (referencia en los ejemplos de ejecucion con `-c 32768`) |
+| Tipos de cuantizacion | NVFP4, W4A16 (pesos 4 bits, activaciones 16 bits), generado con ModelOpt |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (transformers); repo alternativo en GGUF |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (47,1 GB en repositorio); tambien disponibles versiones GGUF de Xylolabs |
 
 ## Arquitectura y entrenamiento
 
-El modelo base, Cloudflare/clef-2, corresponde a la arquitectura qwen4_moe, un transformer con mezcla de expertos, con capacidad multimodal de entrada de texto e imagen. La tarea principal es tomar decisiones ("decision-model"), es decir, emitir decisiones discretas sobre texto e imagen, no generacion libre. La version NVFP4 es una cuantizacion post-entrenamiento de 4 bits en pesos con activaciones de 16 bits (W4A16), realizada con NVIDIA ModelOpt.
+clef-2 se construye sobre una arquitectura MoE de la familia `qwen4_moe`, segun las etiquetas de la model card, y esta orientado a la modalidad `image-text-to-text`. El elemento diferenciador es una cabeza de decision (decision head) que produce salidas de decision discretas sobre entradas de texto e imagen; la model card menciona explicitamente "114 text and 5 image decisions" como las salidas que la cuantizacion NVFP4 iguala respecto a BF16.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. La cuantizacion se evalua mediante divergencia KL frente a BF16 sobre WikiText-2, chat multilingue, prosa y codigo retenidos, y decisiones de texto: KL medio de tokens de 0,0820, Top-1 medio de 90,1 %, KL en decisiones de texto de 0,0008 y Top-1 de decisiones de 100 %. La Top-1 de decisiones de imagen es tambien 100 %. El autor advierte que estas cifras corresponden a `ClefModel` (que lee cada escala tal como se almacena) y que en vLLM la precision seria menor porque vLLM fusiona capas que aqui tienen escalas separadas.
+Esta version es una cuantizacion del modelo original Cloudflare/clef-2, realizada por Xylolabs con ModelOpt en formato NVFP4 y esquema W4A16. La model card no aporta informacion sobre volumen de datos de entrenamiento, composicion del dataset ni si el modelo base uso RLHF o DPO. Si se detalla que los archivos cuantizados guardan escalas separadas para capas que vLLM fusiona, lo que penaliza la precision en ese runtime, y que la evaluacion de precision corresponde a la implementacion `ClefModel` de Cloudflare en Python, que lee cada escala tal y como esta almacenada.
 
 ## Capacidades
 
-- Toma de decisiones de texto (114 decisiones evaluadas por el autor) con Top-1 del 100 % frente a BF16.
-- Toma de decisiones de imagen (5 decisiones evaluadas) con Top-1 del 100 % frente a BF16.
-- Procesamiento multimodal de entrada texto+imagen (pipeline image-text-to-text).
-- Uso con la clase Python `ClefModel` de Cloudflare (entorno objetivo de los pesos).
-- Soporte alternativo mediante GGUF en llama.cpp (distribucion separada del mismo autor).
-- Tool calling y agentes: no disponible en la informacion proporcionada.
+- Toma de decisiones sobre texto: 114 decisiones de texto evaluadas frente a la version BF16.
+- Toma de decisiones sobre imagen: 5 decisiones de imagen evaluadas frente a la version BF16, con Top-1 del 100%.
+- Procesamiento multimodal imagen-texto (pipeline `image-text-to-text`).
+- Integracion con la libreria `transformers` y con la implementacion `ClefModel` en Python de Cloudflare.
+- Compatibilidad con `endpoints_compatible`, segun las etiquetas del repositorio.
+- No se documentan en la informacion disponible capacidades de generacion libre de texto, tool calling, agentes, matematica o thinking mode.
 
 ## Casos de uso
 
-- Clasificacion y enrutamiento de consultas en backend: dado un texto o imagen de entrada, el modelo emite una decision entre categorias; la cuantizacion NVFP4 reduce la huella de 47 GB y permite mantener la decision con Top-1 identico a BF16.
-- Moderacion de contenido multimodal: evaluar pares imagen+texto y tomar decisiones binarias o multi-clase en pipelines de contenido generado por usuarios.
-- Enrutado de peticiones entre modelos especializados: usar las decisiones de clef-2 para elegir que modelo downstream atiende cada entrada, ejecutado en GPU con el `ClefModel` de Cloudflare.
-- Pipelines de analisis documental: extraer decisiones sobre textos e imagenes de documentos (por ejemplo, validacion de campos) sin generacion de lenguaje, con menor coste computacional.
-- Evaluacion offline a escala: procesar lotes de entradas en entornos con una sola GPU grande (47,1 GB de pesos mas 0,8 GB de cache para 32K de contexto).
-- Integracion en servicios Python existentes de Cloudflare: reutilizar `ClefModel` cargando estos pesos como sustituto directo del modelo BF16.
+- Clasificacion y enrutado de solicitudes con criterios de negocio: el modelo puede evaluar entradas de texto e imagen y emitir decisiones discretas, lo que permite construir routers de contenido o politicas de moderacion donde cada decision corresponde a una de las 114 decisiones de texto o 5 de imagen documentadas.
+- Moderacion de contenido multimodal: al operar sobre pares imagen-texto, puede integrarse en pipelines de revision donde la salida es una decision categorica y no una respuesta generativa, reduciendo la superficie de error de formato.
+- Despliegue en memoria reducida: con 47,1 GB de pesos en NVFP4 y 0,8 GB de cache para una ventana de 32K, es viable en nodos con memoria inferior a la necesaria para la version BF16 del mismo modelo.
+- Evaluacion comparativa de cuantizaciones: sirve como referencia para validar si una cuantizacion NVFP4 degrada las decisiones frente a BF16, usando las metricas publicadas (KL de decision de texto de 0,0008 y Top-1 del 100%).
+- Ejecucion local con llama.cpp mediante los GGUF de Xylolabs: para prototipos en maquinas sin acceso a vLLM, el flujo `llama-server -hf Xylolabs/clef-2-GGUF:Q4_K_M -c 32768` permite levantar el modelo con contexto de 32K.
+- Automatizacion de decisiones en flujos de agentes: dado que la salida es una decision discreta, el modelo puede actuar como paso de control en cadenas automatizadas donde se requiere una eleccion determinista entre un conjunto fijo de opciones.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor en la model card (comparados con BF16 del modelo base):
-
-| Build W4A16 | Tamano (GB) | KL medio de tokens | Top-1 medio de tokens | KL decisiones texto | Top-1 decisiones texto | Gap de probabilidad medio | Top-1 decisiones imagen |
+| Build W4A16 | Tamano (GB) | KL medio de tokens | Top-1 medio de tokens | KL decision de texto | Top-1 decision de texto | Diferencia media de probabilidad | Top-1 decision de imagen |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Xylolabs NVFP4 (ModelOpt) | 47,092 | 0,0820 | 90,1 % | 0,0008 | 100,0 % | 0,00313 | 100,0 % |
+| Xylolabs NVFP4 (ModelOpt) | 47,092 | 0,0820 | 90,1% | 0,0008 | 100,0% | 0,00313 | 100,0% |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+Las metricas de KL y Top-1 se miden frente a BF16 sobre WikiText-2, chat multilingue, prosa y codigo reservados, y decisiones de texto. La comparacion con otros publicadores y el metodo detallado se remiten a `BENCHMARKS.md` en el repositorio del modelo. No se han publicado resultados de benchmarks tipo MMLU, HumanEval o GSM8K en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Los pesos ocupan 47,1 GB; el autor indica 0,8 GB adicionales de cache para un contexto de 32K, por lo que la VRAM total ronda los 48 GB para esa configuracion.
-- El tamano de 47,1 GB no entra en GPUs consumer como RTX 4090 (24 GB); requiere GPU profesional de 48 GB o superior (por ejemplo A6000, L40S de 48 GB, A100 80 GB, H100 80 GB).
-- No se han publicado cifras de latencia ni throughput en la informacion disponible.
-- Opciones de despliegue: `ClefModel` de Cloudflare (entorno objetivo) y llama.cpp mediante los GGUF de Xylolabs. vLLM no es compatible todavia (vLLM 0.36.0 carga clef-2 sin su cabeza de decision; el soporte se fusiono el 19 de diciembre de 2026 y aun no aparece en ninguna release).
-- TGI y Ollama: no disponible en la informacion proporcionada.
+- VRAM estimada para inferencia: los pesos ocupan 47,1 GB y la cache para un contexto de 32K se cifra en 0,8 GB, por lo que se requiere un dispositivo con al menos esa capacidad combinada mas el margen del runtime.
+- GPU recomendadas: no disponibles en la informacion proporcionada; por volumen de pesos, el despliegue exige aceleradores de gama alta o multiples GPU.
+- Compatibilidad con GPU de consumo: no disponible. Con 47,1 GB de pesos no cabe en una RTX 4090 (24 GB) en una sola unidad.
+- Opciones de despliegue: `ClefModel` de Cloudflare en Python (runtime de referencia para estos archivos), llama.cpp con los archivos GGUF de Xylolabs (requiere llama.cpp b13681 o posterior), y vLLM no es funcional actualmente (vLLM 0.36.0 carga clef-2 sin la cabeza de decision y el soporte no estaba en ninguna release en la fecha de la model card).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Estado de ejecucion |
 |---|---|---|---|---|---|
-| Xylolabs clef-2-NVFP4 | no disponible (47,1 GB en W4A16) | >= 32K | KL medio de tokens 0,0820; Top-1 decisiones 100 % | apache-2.0 | Hugging Face, 465 descargas |
-| Cloudflare/clef-2 (BF16) | no disponible | >= 32K | Referencia BF16 | no disponible en la informacion | Hugging Face |
-| Xylolabs clef-2-GGUF | no disponible | >= 32K | no disponible | no disponible en la informacion | Hugging Face |
-
-No se dispone de otros modelos comparables de la misma categoria en la informacion proporcionada.
+| Xylolabs/clef-2-NVFP4 | no disponible (repo de 47,1 GB) | 32.768 tokens | Apache 2.0 | safetensors NVFP4 W4A16 | Con `ClefModel`; vLLM no soportado |
+| Cloudflare/clef-2 (BF16) | no disponible | no disponible | Apache 2.0 | no disponible | Modelo original de referencia |
+| Xylolabs/clef-2-GGUF | no disponible | 32.768 tokens | Apache 2.0 | GGUF (Q4_K_M entre otras) | llama.cpp b13681 o posterior |
 
 ## Limitaciones y advertencias
 
-- Los pesos no funcionan en vLLM (0.36.0 carga clef-2 sin la cabeza de decision); el autor recomienda GGUF con llama.cpp o el modelo original Cloudflare/clef-2 mientras no haya release con soporte.
-- En vLLM la precision seria menor porque existe escalas separadas para capas que vLLM fusiona.
-- Los pesos estan pensados para la clase Python `ClefModel` de Cloudflare; no son un modelo de generacion transformable libremente.
-- La cuantizacion NVFP4 introduce ligera deriva en tareas de generacion (KL medio de tokens 0,0820, Top-1 medio 90,1 %), aunque las decisiones evaluadas mantienen Top-1 del 100 %.
-- No hay informacion sobre sesgos, idiomas soportados ni alucinacion en entradas de datos aportadas.
-- El pipeline es image-text-to-text y es un modelo de decisiones; no debe emplearse como generador de texto general.
-- La licencia Apache 2.0 permite uso comercial, pero no cubre garantias de exactitud ni obligaciones adicionales de Cloudflare sobre el modelo base.
-- El recuento de parametros no se ha podido verificar y no se debe inferir el tamano de pesos o VRAM a partir de el.
+- Incompatibilidad actual con vLLM: vLLM 0.36.0 no carga la cabeza de decision de clef-2 y el soporte no estaba en ninguna release en el momento de publicar la model card.
+- Perdida de precision en vLLM: los archivos guardan escalas separadas para capas que vLLM fusiona, lo que reduce la precision en ese runtime aunque la model card indique que los scores de `ClefModel` leen las escalas tal y como estan almacenadas.
+- Alcance funcional acotado: el modelo esta orientado a producir decisiones (114 de texto y 5 de imagen) dentro de `ClefModel`, no a generacion libre; usarlo fuera de ese contrato requiere validacion propia.
+- Idiomas soportados no documentados: la informacion disponible no detalla la cobertura linguistica.
+- Riesgo de alucinacion en tareas generativas: no evaluado ni documentado en la informacion proporcionada.
+- Sesgos conocidos: no documentados en la informacion disponible.
+- Licencia: Apache 2.0, sin restriccion explicita de uso comercial en la informacion disponible; revisar `LICENSE` en el repositorio.
+- Requisito de version de runtime: los GGUF requieren llama.cpp b13681 o posterior.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/clef-2-NVFP4
+- Repositorio en Hugging Face: https://huggingface.co/Xylolabs/clef-2-NVFP4
 - Modelo base: https://huggingface.co/Cloudflare/clef-2
-- Version GGUF: https://huggingface.co/Xylolabs/clef-2-GGUF
-- Guia de la run del model zoo: https://modelzoo.xylolabs.com/m/clef-2-nvfp4/
-- Repositorio Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Benchmarks detallados: https://huggingface.co/Xylolabs/clef-2-NVFP4/blob/main/BENCHMARKS.md
+- Archivos GGUF de Xylolabs: https://huggingface.co/Xylolabs/clef-2-GGUF
+- Guia de ejecucion del Model Zoo: https://modelzoo.xylolabs.com/m/clef-2-nvfp4/
+- Repositorio de Xylolabs (referenciado en la model card): https://github.com/XylolabsInc/tensix-bfp-gptq
+- Detalle de benchmarks: `BENCHMARKS.md` en el repositorio del modelo
+- Licencia: `LICENSE` en el repositorio del modelo

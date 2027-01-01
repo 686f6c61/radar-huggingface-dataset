@@ -2,113 +2,113 @@
 
 ## Resumen
 
-Inkling-2-Mini-GGUF es la colección de cuantizaciones en formato GGUF del modelo multimodal Inkling 2 Mini, desarrollado originalmente por Thinking Machines y cuantizado por QUASAR-QAT. El modelo base es un transformer de arquitectura MoE (mixture of experts) con 26.070.385.152 parámetros totales y capacidad de procesamiento de imagen y texto (pipeline image-text-to-text), lo que permite usarlo en tareas de visión y conversación multimodal.
+Inkling-2-Mini-GGUF es el paquete de cuantizaciones GGUF del modelo multimodal Inkling-2-Mini, desarrollado originalmente por thinkingmachines y cuantizado por QUASAR-QAT. Se trata de un modelo de arquitectura Mixture-of-Experts (MoE) con 26.070.385.152 parámetros totales en pesos completos, orientado a tareas de vision-lenguaje (pipeline `image-text-to-text`) y conversación multimodal. La ficha se actualizó el 1 de enero de 2027 y el repositorio acumula 15.932 descargas.
 
-La colección ofrece 12 tamaños de cuantización que abarcan desde 7,76 GB (IQ1_S) hasta 27,82 GB (Q8_0), todos con soporte de visión mediante proyectores multimodales separados (mmproj). El objetivo es permitir la ejecución completa en GPU —incluidas GPUs de consumo y Macs con Apple Silicon— usando cualquier build estándar de llama.cpp a partir de b12600, sin necesidad de tipos de cuantización propietarios como NVFP4.
+La relevancia del paquete radica en que ofrece 12 variantes de cuantización entre 7,76 GB y 27,82 GB, todas ejecutables íntegramente en GPU con llama.cpp a partir del build b12600, incluidos equipos Apple Silicon con Metal. Según la model card, las cuantizaciones emplean tipos GGUF clásicos (K-quants e I-quants, sin NVFP4), de modo que ningún tensor cae a CPU en builds antiguos.
 
-Su relevancia actual radica en que combina un modelo MoE multimodal de 26.000 millones de parámetros con cuantizaciones que caben en GPUs de 10-32 GB, manteniendo métricas competitivas (96,8 en GSM8K con IQ3_XXS de 11,7 GB) y una divergencia KL inferior a la de otros publicadores de GGUF del mismo modelo en tamaños equivalentes. La licencia Apache 2.0 facilita su adopción comercial.
+El modelo base incluye un proyector de visión separado (`mmproj`) y una plantilla de chat con control del esfuerzo de razonamiento ("Thinking effort level: 0-1"). La cuantización predeterminada es Q4_K_M (16,61 GB), y la variante IQ3_XXS (11,66 GB) alcanza 96,8 en GSM8K, prácticamente igual que Q8_0 (96,9) con 2,4 veces más tamaño.
 
 ## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts) sobre transformer, multimodal (visión + texto) |
-| Parametros totales | 26.070.385.152 |
-| Parametros activos | no disponible |
+| Arquitectura | Mixture-of-Experts (MoE) multimodal con proyector de visión; etiqueta `inkling2_loop` |
+| Parámetros totales | 26.070.385.152 (pesos completos, metadatos del Hub) |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, Q2_K, IQ3_XXS, Q3_K_M, IQ4_XS, Q4_K_M, Q4_K_XL, Q5_K_M, Q6_K, Q8_0 (K-quants e I-quants clásicos; sin NVFP4) |
+| Tipos de cuantización | IQ1_S, IQ1_M, IQ2_XXS, Q2_K, IQ3_XXS, Q3_K_M, IQ4_XS, Q4_K_M, Q4_K_XL, Q5_K_M, Q6_K, Q8_0 (K-quants e I-quants) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp) + proyectores multimodales mmproj (Q8_0 y F16) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (llama.cpp), con proyector de visión mmproj en Q8_0 y F16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Inkling 2 Mini emplea una arquitectura MoE con 26.070 millones de parámetros totales. La model card de la cuantización no detalla el número de parámetros activos por token, la composición del dataset de entrenamiento ni si hubo fases de RLHF o DPO. La model card menciona que el modelo base usa temperatura 1.0 y que el esfuerzo de razonamiento se controla mediante la plantilla de chat (nivel de esfuerzo de pensamiento de 0 a 1), lo que indica un modo de razonamiento configurable con etiquetas think.
+Inkling-2-Mini es un modelo MoE multimodal: el repositorio de cuantización lo etiqueta como `moe` e `inkling2_loop`, e incluye un proyector de visión que permite entrada de imagen junto con texto. El paquete distribuye el modelo en 12 archivos GGUF con tipos de cuantización clásicos de llama.cpp (K-quants e I-quants), sin NVFP4, de forma que todos los tensores permanecen en GPU incluso en builds antiguos. El proyector de visión se ofrece como archivo separado (`mmproj-Inkling-2-Mini-Q8_0.gguf`, 0,35 GB, y `mmproj-Inkling-2-Mini-F16.gguf`, 0,64 GB).
 
-La innovación técnica principal de esta publicación es la cuantización: todos los tensores usan tipos GGUF clásicos (K-quants e I-quants) para evitar que algún tensor caiga a CPU en builds antiguos de llama.cpp o en aplicaciones que empaquetan versiones anteriores. Según el autor, en pares de tamaño equivalente (dentro de 0,7 GB) la divergencia KL es entre un 6% y un 82% inferior a la de otros publicadores (Atomic Chat, bartowski, mudler, ISTA-DASLab, prithivMLmods, IsValorum, Lucebox, InterpreticAI, LM Studio), manteniendo la velocidad dentro del 3% respecto a los archivos de bartowski. No se dispone de información sobre el entrenamiento del modelo base en la información proporcionada.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicó RLHF o DPO al modelo base. La model card indica que el modelo base utiliza temperatura 1.0 y que el esfuerzo de razonamiento se configura en la plantilla de chat con un nivel de 0 a 1, lo que sugiere un modo de razonamiento controlable. QUASAR-QAT afirma que, a igual tamaño, sus archivos presentan menor divergencia KL que los de otros publicadores (Atomic Chat, bartowski, mudler, ISTA-DASLab, entre otros) y que la velocidad es equivalente (dentro del 3 % de los archivos de bartowski en cada par comparable).
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno con plantilla de chat.
-- Procesamiento de imagen y texto (image-text-to-text) mediante proyectores mmproj (Q8_0 de 0,35 GB o F16 de 0,64 GB).
-- Razonamiento con esfuerzo configurable (nivel 0-1 en la plantilla de chat, etiquetas think).
-- Matemáticas: 96,4-97,3 en GSM8K en cuantizaciones de 11,7 a 21,8 GB.
-- Generación de código: 93,9 en HumanEval+ y 81,0-82,5 en MBPP+ (Q5_K_M y Q6_K).
-- Seguimiento de instrucciones: 91,1-91,7 en IFEval (prompt strict).
-- Conocimiento y razonamiento: 82,0-82,1 en MMLU-Pro y 79,9-80,7 en GPQA-D.
-- Ejecución completa en GPU en Metal (Apple Silicon), CUDA y Vulkan, y también en CPU.
-- Compatible con endpoints y con el flag `--jinja` de llama-server.
+- Generación de texto conversacional multi-turno mediante plantilla de chat con etiquetas think y control del esfuerzo de razonamiento (0-1).
+- Comprensión de imágenes y diálogo image-text-to-text mediante el proyector de visión mmproj.
+- Razonamiento matemático: GSM8K entre 96,4 y 97,3 en 7 tamaños de 11,7 a 21,8 GB.
+- Generación de código: evaluado en HumanEval+ y MBPP+ (resultados parcialmente publicados).
+- Evaluación de instrucciones: IFEval (prompt strict) y MMLU-Pro incluidos en la batería de benchmarks.
+- Capacidad de razonamiento científico: GPQA-D (promediado sobre 5 semillas).
+- Modo de razonamiento configurable mediante etiquetas think en la plantilla de chat.
+- No se documenta soporte de tool calling ni function calling en la información disponible.
+- No se documenta soporte multilingüe ni idiomas concretos.
 
 ## Casos de uso
 
-- Asistente multimodal en local para Mac con Apple Silicon: con Q4_K_M (16,61 GB) o Q2_K (9,14 GB) el modelo cabe en 32 GB o 16 GB de memoria unificada respectivamente, permitiendo conversaciones con imágenes sin conexión a servicios en la nube.
-- Atención al cliente con soporte de imágenes: el pipeline image-text-to-text permite que el usuario envíe capturas o fotos y el modelo responda en conversaciones multi-turno; la cuantización Q4_K_M mantiene 96,2% de coincidencia top-1 con el modelo sin cuantizar.
-- Generación de código asistida en estaciones de trabajo con GPU de 24 GB: Q5_K_M (19,37 GB) o Q6_K (21,83 GB) ofrecen 93,9 en HumanEval+ y caben en RTX 3090/4090 o A6000, integrándose en flujos de autocompletado y revisión.
-- Resolución de problemas matemáticos en producción: las cuantizaciones de 11,7 a 21,8 GB puntúan 96,4-97,3 en GSM8K, adecuadas para tutores automáticos o validación de ejercicios con verificación paso a paso.
-- Evaluación y prototipado de agentes con razonamiento configurable: el nivel de esfuerzo de pensamiento (0-1) permite ajustar el coste de tokens de razonamiento según la tarea, útil en pipelines de multi-step reasoning.
-- Despliegue en servidor con llama-server y API compatible: el flag `--jinja` y la compatibilidad con endpoints permiten exponer el modelo como servicio HTTP para aplicaciones internas, con selección de cuantización según la VRAM disponible (de 10 GB a 32 GB).
-- Análisis de documentos con imágenes en entornos con GPU de consumo: IQ3_XXS (11,66 GB) cabe en GPUs de 16 GB y mantiene 93,1% de coincidencia top-1, suficiente para extracción de información de capturas y diagramas.
+- Asistente visual local en Apple Silicon: con Q4_K_M (16,61 GB) y el proyector Q8_0 cabe en un Mac de 32 GB y funciona íntegramente en Metal, permitiendo describir y razonar sobre imágenes sin enviar datos a la nube.
+- Atención al cliente multimodal: conversaciones multi-turno con adjuntos de imagen (capturas de error, fotos de producto) usando llama-server o Ollama con `--jinja`.
+- Automatización de extracción de datos de documentos escaneados: la combinación texto+imagen y el modo de razonamiento configurable permite procesar recibos o formularios con un modelo de 11,7 GB (IQ3_XXS) en GPUs de 16 GB.
+- Verificación matemática y tutoría educativa: IQ3_XXS (11,66 GB) mantiene 96,8 en GSM8K, apto para desplegarse en estaciones de trabajo modestas con calidad próxima a fp16.
+- Evaluación de código asistida en entornos sin conexión: HumanEval+ y MBPP+ se incluyen en la batería de evaluación, y el formato GGUF se integra en herramientas locales de desarrollo.
+- Despliegue en CI/CD con llama.cpp: la compatibilidad con builds b12600+ y Ollama 0.40.18+ permite encapsular el modelo en un contenedor GPU para tareas de razonamiento por lotes.
+- Investigación reproducible de cuantización: los 12 tamaños con métricas de divergencia KL frente a wikitext y chats permiten analizar el compromiso calidad/tamaño en modelos MoE multimodales.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (zero-shot, plantilla de chat, esfuerzo de pensamiento 0,7, hasta 8.192 tokens por pregunta, misma semilla por pregunta):
+Resultados publicados en la model card (zero-shot, plantilla de chat, esfuerzo de razonamiento 0,7, hasta 8.192 tokens por pregunta, misma semilla por pregunta para todos los archivos):
 
-| Archivo | Tamano | GSM8K | MMLU-Pro | IFEval (prompt strict) | HumanEval+ | MBPP+ | GPQA-D (5 semillas) |
+| Archivo | Tamaño | GSM8K | MMLU-Pro | IFEval (strict) | HumanEval+ | MBPP+ | GPQA-D (5 semillas) |
 |---|---|---|---|---|---|---|---|
-| Q6_K | 21,83 GB | 96,5 ± 0,5 | 82,1 ± 1,0 | 91,7 ± 1,2 | 93,9 ± 1,9 | 82,5 ± 2,0 | 79,9 ± 2,4 |
-| Q5_K_M | 19,37 GB | 96,4 ± 0,5 | 82,0 ± 1,0 | 91,1 ± 1,2 | 93,9 ± 1,9 | 81,0 ± 2,0 | 80,7 ± 2,3 |
+| IQ3_XXS | 11,66 GB | 96,8 | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Q8_0 | 27,82 GB | 96,9 | no disponible | no disponible | no disponible | no disponible | no disponible |
+| 7 tamaños (11,7–21,8 GB) | — | 96,4–97,3 | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-Datos adicionales de la model card:
+Las columnas MMLU-Pro, IFEval, HumanEval+, MBPP+ y GPQA-D aparecen en el encabezado de la tabla de la model card, pero sus valores concretos no estaban presentes en la información proporcionada.
 
-| Metrica | Valor |
-|---|---|
-| GSM8K (IQ3_XXS, 11,66 GB) | 96,8 |
-| GSM8K (Q8_0, 27,82 GB) | 96,9 |
-| GSM8K (7 tamanos de 11,7 a 21,8 GB) | 96,4–97,3 |
-| KLD wikitext (Q4_K_M) | 0,0079 |
-| KLD chat (Q4_K_M) | 0,0201 |
-| Coincidencia top-1 (Q4_K_M) | 96,2% |
-| Coincidencia top-1 (Q8_0) | 97,5% |
-| Decode tok/s en RTX A6000 (Q4_K_M) | 56,7 |
-| Decode tok/s en RTX A6000 (Q8_0) | 50,5 |
-| Decode tok/s en RTX A6000 (IQ1_S) | 62,4 |
+Métricas de fidelidad de cuantización (divergencia KL) y velocidad de decodificación en RTX A6000:
 
-No se han publicado resultados de benchmarks del modelo base sin cuantizar en la información disponible, ni comparativas con modelos de otros autores.
+| Archivo | Tamaño | KLD wikitext | KLD chat | Same top-1 | tok/s en A6000 |
+|---|---|---|---|---|---|
+| IQ1_S | 7,76 GB | 0,1199 | 0,0965 | 86,2 % | 62,4 |
+| IQ1_M | 8,02 GB | 0,1102 | 0,0891 | 86,5 % | 62,7 |
+| IQ2_XXS | 8,49 GB | 0,0938 | 0,0815 | 87,4 % | 62,1 |
+| Q2_K | 9,14 GB | 0,0719 | 0,0670 | 89,0 % | 61,5 |
+| IQ3_XXS | 11,66 GB | 0,0271 | 0,0410 | 93,1 % | 59,3 |
+| Q3_K_M | 13,63 GB | 0,0159 | 0,0267 | 94,5 % | 59,1 |
+| IQ4_XS | 15,68 GB | 0,0095 | 0,0212 | 95,7 % | 57,2 |
+| Q4_K_M | 16,61 GB | 0,0079 | 0,0201 | 96,2 % | 56,7 |
+| Q4_K_XL | 17,63 GB | 0,0071 | 0,0179 | 96,5 % | 56,5 |
+| Q5_K_M | 19,37 GB | 0,0050 | 0,0168 | 96,9 % | 55,4 |
+| Q6_K | 21,83 GB | 0,0043 | 0,0153 | 97,4 % | 53,9 |
+| Q8_0 | 27,82 GB | 0,0033 | 0,0154 | 97,5 % | 50,5 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: desde 10 GB (IQ1_S, 7,76 GB) hasta 32 GB (Q8_0, 27,82 GB). La model card indica los rangos: 10 GB GPU / 16 GB Mac para IQ1_S; 12 GB GPU / 16 GB Mac para IQ1_M, IQ2_XXS y Q2_K; 16 GB GPU / 24 GB Mac para IQ3_XXS y Q3_K_M; 20 GB GPU / 32 GB Mac para IQ4_XS, Q4_K_M y Q4_K_XL; 24 GB GPU / 32-36 GB Mac para Q5_K_M y Q6_K; 32 GB GPU / 48 GB Mac para Q8_0.
-- GPU recomendadas: RTX A6000 (mediciones de velocidad publicadas: 50,5-62,7 tok/s de decodificación según cuantización); cualquier GPU con 10-32 GB de VRAM para CUDA; Apple Silicon con 16-48 GB de memoria unificada para Metal.
-- Cabe en GPU de consumo: sí, desde IQ1_S (7,76 GB) en GPUs de 10 GB hasta Q8_0 (27,82 GB) en GPUs de 32 GB; Q2_K (9,14 GB) cabe en GPUs de 12 GB.
-- Opciones de despliegue: llama.cpp (b12600 o superior), llama-server con `--jinja`, LM Studio (runtime b12600+), Ollama (0.40.18+), y llama.app mediante `llama serve -hf QUASAR-QAT/Inkling-2-Mini-GGUF:Q4_K_M`. Compatible con Metal, CUDA, Vulkan y CPU.
-- Latencia y throughput: decodificación de 50,5 a 62,7 tok/s en RTX A6000 según el archivo (Q8_0 el más lento con 50,5; IQ1_M el más rápido con 62,7). Velocidad dentro del 3% de los archivos de bartowski en tamaños equivalentes. No se dispone de datos de latencia de prefill ni de throughput en otras GPUs.
+- VRAM según la model card: IQ1_S cabe en GPU de 10 GB o Mac de 16 GB; IQ2_XXS y Q2_K en GPU de 12 GB o Mac de 16 GB; IQ3_XXS y Q3_K_M en GPU de 16 GB o Mac de 24 GB; IQ4_XS, Q4_K_M y Q4_K_XL en GPU de 20 GB o Mac de 32 GB; Q5_K_M y Q6_K en GPU de 24 GB o Mac de 32–36 GB; Q8_0 en GPU de 32 GB o Mac de 48 GB.
+- Añadir el proyector de visión mmproj Q8_0 (0,35 GB) o F16 (0,64 GB) al presupuesto de memoria cuando se use entrada de imagen.
+- Throughput medido en RTX A6000: de 50,5 tok/s con Q8_0 a 62,7 tok/s con IQ1_M, según la tabla de la model card.
+- GPU consumer: las variantes de 7,76 a 8,49 GB encajan en GPUs de 8–12 GB de VRAM; las de 9,14 GB requieren al menos 12 GB; las de 11,66 y 13,63 GB encajan en 16 GB. No se cita ningún modelo concreto (RTX 4090, etc.) en la información disponible.
+- Despliegue: llama.cpp (b12600 o superior), llama-server con `--jinja`, Ollama 0.40.18+, LM Studio con runtime llama.cpp b12600+, y cualquier build stock de llama.cpp en Metal, CUDA, Vulkan o CPU. No se documenta vLLM ni TGI para este repositorio.
+- Despegue rápido: `llama serve -hf QUASAR-QAT/Inkling-2-Mini-GGUF:Q4_K_M` o `ollama run hf.co/QUASAR-QAT/Inkling-2-Mini-GGUF:Q4_K_M`.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de modelos alternativos de la misma categoría en la información proporcionada. La model card compara únicamente con otras publicaciones GGUF del mismo modelo base (Inkling 2 Mini) de otros publicadores:
+| Modelo | Parámetros | Contexto | Licencia | Formato | Rendimiento publicado |
+|---|---|---|---|---|---|
+| Inkling-2-Mini-GGUF (QUASAR-QAT) | 26,07 B totales (MoE) | no disponible | Apache 2.0 | GGUF (12 cuantizaciones) | GSM8K 96,4–97,3; KLD y tok/s según tabla |
+| thinkingmachines/Inkling-2-Mini | 26,07 B totales (MoE) | no disponible | no disponible | pesos originales | no disponible |
+| Otros publicadores GGUF del mismo modelo (bartowski, mudler, Atomic Chat, etc.) | 26,07 B totales | no disponible | Apache 2.0 (derivada) | GGUF | La model card afirma menor KLD (6–82 %) y misma velocidad (dentro del 3 %) |
 
-| Publicador | Pares de mismo tamano | KLD inferior en QUASAR-QAT |
-|---|---|---|
-| Atomic Chat | 12 | 6–56% |
-| bartowski | 6 | 8–56% |
-| mudler | 6 | 22–66% |
-| ISTA-DASLab | 4 | 13–46% |
-| prithivMLmods | 4 | 26–61% |
-| IsValorum | 2 | 50–65% |
-| Lucebox | 2 | 60–82% |
-| InterpreticAI | 1 | 56–61% |
-| LM Studio | 1 | 56–61% |
-
-La velocidad es equivalente (dentro del 3% de bartowski). No hay comparativas con modelos de otros autores (por ejemplo, otros MoE multimodales de tamaño similar) en la información disponible.
+No se han identificado en la información disponible otros modelos MoE multimodales de 26 B con los que comparar objetivamente.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad ni de tasas de alucinación; el modelo base tiene modo de razonamiento configurable, por lo que conviene fijar un límite de tokens de salida como sugiere la model card del modelo base.
-- Limitaciones de contexto o idioma: la longitud de contexto y los idiomas soportados no están disponibles en la información proporcionada; no se puede confirmar el rendimiento en castellano.
-- Restricciones de licencia: Apache 2.0 permite uso comercial con atribución y sin restricciones copyleft; se debe conservar el aviso de licencia y el archivo LICENSE.
-- Caveats para producción: las cuantizaciones de menor tamaño (IQ1_S a Q2_K) tienen divergencia KL notablemente mayor (0,0719-0,1199 en wikitext) y coincidencia top-1 de 86,2-89,0%, por lo que no son recomendables para tareas sensibles a la precisión; Q4_K_M o superiores mantienen coincidencia top-1 de 96,2-97,5%. El proyector de visión se descarga por separado salvo con `-hf`. Se requiere llama.cpp b12600 o superior (Ollama 0.40.18+ para el flujo de Ollama). La model card recomienda temperatura 1.0 y fijar un tope de tokens de salida.
-- Los benchmarks publicados corresponden al modelo cuantizado con una configuración concreta (esfuerzo de pensamiento 0,7, hasta 8.192 tokens); el rendimiento puede variar con otras configuraciones.
+- No se documentan idiomas soportados; se desconoce la cobertura multilingüe del modelo.
+- No se documenta la longitud de contexto, por lo que no puede verificarse su idoneidad para ventanas largas.
+- Riesgo de alucinación inherente a modelos generativos; no se documentan filtros ni técnicas de mitigación.
+- Los benchmarks publicados están limitados a GSM8K y a la fidelidad de cuantización (KLD, top-1, tok/s); MMLU-Pro, IFEval, HumanEval+, MBPP+ y GPQA-D aparecen en la cabecera de la tabla pero sin valores publicados en la información disponible.
+- Las cuantizaciones por debajo de IQ3_XXS presentan pérdidas notables: IQ1_S tiene solo 86,2 % de coincidencia top-1 y KLD de 0,1199 en wikitext, por lo que no son adecuadas para tareas sensibles.
+- La licencia Apache 2.0 permite uso comercial, pero las obligaciones de atribución del modelo base `thinkingmachines/Inkling-2-Mini` deben verificarse en su propia licencia, no disponible.
+- La model card recomienda fijar un límite de tokens de salida porque el modelo base así lo sugiere; de lo contrario puede producirse una generación desbordada o innecesariamente larga.
+- El control del esfuerzo de razonamiento reside en la plantilla de chat (0-1); es necesario utilizar `--jinja` o una plantilla compatible para que funcione correctamente.
+- El repositorio ocupa 212,1 GB en total, por lo que descargar todas las variantes es inviable en entornos con poco almacenamiento.
+- No se documenta soporte de tool calling ni function calling, lo que limita su uso en agentes con herramientas externas.
 
 ## Enlaces
 
@@ -116,5 +116,6 @@ La velocidad es equivalente (dentro del 3% de bartowski). No hay comparativas co
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
 - Instalador de llama.app: https://llama.app/install.sh
-- Qwen4-35B-A3B GGUF (otro modelo del mismo autor): https://huggingface.co/QUASAR-QAT/Qwen4-35B-A3B-GGUF
-- Swift-Qwen4-35B-A3B GGUF (otro modelo del mismo autor): https://huggingface.co/QUASAR-QAT/Swift-Qwen4-35B-A3B-GGUF
+- Colección QUASAR-QAT Qwen4-35B-A3B: https://huggingface.co/collections/QUASAR-QAT/qwen4-35b-a3b-gguf-quasar-qat-6b1c74d3317a016b75dc527d
+- Archivo IQ3_XXS: https://huggingface.co/QUASAR-QAT/Inkling-2-Mini-GGUF/blob/main/Inkling-2-Mini-IQ3_XXS.gguf
+- Archivo Q4_K_M (predeterminado): https://huggingface.co/QUASAR-QAT/Inkling-2-Mini-GGUF/blob/main/Inkling-2-Mini-Q4_K_M.gguf

@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "mradermacher/PMaxxxer-v1-70b-GGUF",
+  "slug": "mradermacher-pmaxxxer-v1-70b-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/PMaxxxer-v1-70b-GGUF",
+  "created_at": "2024-10-31T20:01:42.000Z",
+  "updated_at": "2027-01-01T10:35:35.000Z",
+  "license": "llama2",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "merge",
+    "mergekit",
+    "en",
+    "base_model:ChuckMcSneed/PMaxxxer-v1-70b",
+    "base_model:quantized:ChuckMcSneed/PMaxxxer-v1-70b",
+    "license:llama2",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 69,
+  "trending_score": 0,
+  "parameters": 68976648192,
+  "parameters_human": "68.98B",
+  "storage_bytes": 468768645056,
+  "storage_human": "468.8 GB",
+  "context_length": 4096,
+  "base_model": "ChuckMcSneed/PMaxxxer-v1-70b",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

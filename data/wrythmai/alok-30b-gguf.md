@@ -1,105 +1,105 @@
 # WrythmAI/Alok-30B-GGUF
 
 ## Resumen
+Alok-30B-GGUF es la suite oficial de cuantizaciones GGUF del modelo multimodal WrythmAI/Alok-30B, publicada por el propio autor WrythmAI. El paquete incluye cuatro cuantizaciones (Q8_0, Q6_K, UD-Q4_K_XL y UD-IQ4_XS) calibradas con una importance matrix de 128 fragmentos (imatrix), junto con proyectores vision/video ViT-G/14 en BF16 y Q8_0, un borrador especulativo DFlash-2 en INT4 (1,88 GB) y un Modelfile listo para Ollama.
 
-Alok-30B-GGUF es la distribucion cuantizada en formato GGUF del modelo multimodal WrythmAI/Alok-30B, desarrollado por Wrythm AI (fundada por Shivraj Gurjar). El modelo combina comprension de imagen y texto (pipeline image-text-to-text) con una ventana de contexto de 1 millon de tokens, y anade un cabezal de vision ViT-G/14 de 1,8 mil millones de parametros mediante el proyector `mmproj`.
+El modelo base tiene 27.854.794.240 parámetros (unos 27,85 mil millones) y cubre tareas de image-text-to-text con soporte de visión, vídeo y razonamiento. Su relevancia actual radica en que permite ejecutar un modelo de casi 28B en GPUs de consumo de 16 GB (la variante UD-IQ4_XS ocupa 14,99 GiB) manteniendo, según el autor, un 96 % de retención de precisión en MATH-100 en las cuatro cuantizaciones.
 
-El repositorio publica cuantizaciones calibradas con una matriz de importancia (`imatrix`) de 64 fragmentos y multiples dominios: ingenieria de software en Python y C++, matematicas de olimpiada, computacion cientifica, auditoria financiera e hindi en escritura devanagari. Los pesos completos del modelo base contienen 27.854.794.240 parametros (aproximadamente 27,85 mil millones), por lo que la denominacion comercial "30B" no coincide exactamente con el recuento de parametros del tensor de pesos.
-
-Su relevancia practica reside en que ofrece tres niveles de cuantizacion certificados (Q8_0, Q6_K y UD-Q4_K_XL) con metricas de fidelidad publicadas (KLD medio y paridad Top-1 frente al modelo BF16), lo que permite desplegar un modelo multimodal de casi 28 mil millones de parametros en GPU de consumo de 24 GB con `llama.cpp`, Ollama, LM Studio, Jan o Docker Model Runner. La licencia Apache 2.0 facilita el uso comercial.
+La licencia Apache 2.0 y los formatos estándar de llama.cpp/Ollama lo sitúan como una opción práctica para despliegue local y en servidor, con aceleración especulativa de hasta 3,07× sobre AMD Instinct MI300X.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (el repositorio no detalla la arquitectura del transformer; incluye torre de vision ViT-G/14 de 1,8B y proyector multimodal `mmproj`) |
-| Parametros totales | 27.854.794.240 (pesos completos segun metadatos del Hub) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | 1.000.000 tokens (1M) |
-| Tipos de cuantizacion | GGUF: Q8_0 (29,61 GB), Q6_K con cabeza Q8_0 (23,19 GB), UD-Q4_K_XL dinamico (18,24 GB); `mmproj` en Q8_0 (2,06 GB) y BF16 (3,85 GB) |
-| Idiomas soportados | Ingles, hindi y multilingue |
+| Arquitectura | no disponible (modelo base multimodal image-text-to-text; proyector ViT-G/14) |
+| Parametros totales | 27.854.794.240 (aprox. 27,85B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 32.768 tokens (num_ctx en el Modelfile de Ollama) |
+| Tipos de cuantizacion | Q8_0, Q6_K, UD-Q4_K_XL, UD-IQ4_XS; proyector ViT-G/14 en BF16 y Q8_0; drafter DFlash-2 en INT4 Q4_K |
+| Idiomas soportados | en, hi, multilingual |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors BF16 disponible en el repositorio WrythmAI/Alok-30B) |
+| Formato de pesos | GGUF (safetensors en el modelo base no confirmado) |
 
 ## Arquitectura y entrenamiento
+La información disponible describe el paquete como cuantizaciones GGUF de WrythmAI/Alok-30B, con calibración mediante una importance matrix de 128 fragmentos multi-dominio (`alok_v2_imatrix.dat`, 26,8 MB). Incluye proyectores multimodales ViT-G/14 para imagen y vídeo (BF16 de 3,85 GB y Q8_0 de 2,06 GB) y un borrador especulativo DFlash-2 en INT4 Q4_K de 1,88 GB para decodificación especulativa en llama.cpp. También se menciona una plantilla de chat `chat_template_v3` con enrutado de razonamiento en cuatro modos.
 
-El repositorio es una reedicion cuantizada del modelo base WrythmAI/Alok-30B y no documenta la arquitectura interna del transformer ni los datos de entrenamiento. La informacion disponible indica que el modelo es multimodal de tipo image-text-to-text, con una torre de vision ViT-G/14 de 1,8 mil millones de parametros que se carga como archivo `mmproj` independiente junto a cualquier cuantizacion del lenguaje.
-
-La innovacion tecnica mas destacada es el proceso de cuantizacion: se uso una matriz de importancia (`imatrix`, archivo `alok_imatrix.gguf` de 26,8 MB) construida con 64 fragmentos y dominios calibrados (ingenieria de software, matematicas olimpiadas, computacion cientifica, auditoria financiera, hindi devanagari). Ademas, la cuantizacion UD-Q4_K_XL aplica proteccion por sensibilidad: `output.weight` se conserva en Q8_0, y `token_embd`, `attn_v`, `attn_output` y bloque `ffn_down` de alta sensibilidad se conservan en Q6_K. El autor declara una reduccion del 38,2% en KLD respecto a Q4_K_M estandar.
-
-La plantilla de razonamiento de cuatro modos de Wrythm AI (`off` Instant, `low` Least, `medium` Middle, `high` Max) va incrustada en la cabecera de cada GGUF. Tambien existe un drafter de decodificacion especulativa asociado, Alok-30B-assistant (etiquetado como DFlash-2). No se dispone de informacion sobre tokens de entrenamiento, composicion del dataset ni si se aplicaron RLHF o DPO.
+No se han publicado en la información disponible detalles sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo etapas de RLHF o DPO. Tampoco se especifica la arquitectura interna del modelo base (transformer, MoE, híbrida, etc.).
 
 ## Capacidades
-
-- Generacion de texto conversacional multi-turno con contexto de hasta 1 millon de tokens.
-- Comprension de imagen y texto (image-text-to-text) mediante el proyector ViT-G/14.
-- Razonsamiento en cuatro modos ajustables (Instant, Least, Middle, Max) integrados en la plantilla del modelo.
-- Fortaleza declarada en ingenieria de software (Python, C++), matematicas de olimpiada, computacion cientifica y auditoria financiera gracias a la calibracion del imatrix.
-- Soporte nativo de hindi en devanagari, ademas de ingles y uso multilingue.
-- Decodificacion especulativa mediante el modelo drafter Alok-30B-assistant.
-- Compatibilidad con ecosistemas `llama.cpp`, Ollama, LM Studio, Jan y Docker Model Runner.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Generación de texto conversacional multi-turno.
+- Razonamiento con modos configurables mediante etiquetas think y enrutado en cuatro modos (`reasoning_effort="high"` documentado).
+- Capacidades multimodales de imagen y vídeo mediante el proyector ViT-G/14 (pipeline image-text-to-text).
+- Comprensión de imagen evaluada en MMMU-Pro Vision (77,63 % reportado con el proyector BF16).
+- Matemáticas avanzadas: evaluación en MATH-500 con 96/100 de acierto en la partición estratificada.
+- Multilingüe con soporte declarado de inglés, hindi y otros idiomas (etiqueta `multilingual`).
+- Compatible con llama.cpp, Ollama y endpoints compatibles (etiqueta `endpoints_compatible`).
+- Decodificación especulativa mediante el drafter DFlash-2 (hasta 220 tok/s con Q8_0 en MI300X).
 
 ## Casos de uso
-
-- Analisis de documentos escaneados y PDF: el modelo acepta imagen y texto y puede extraer informacion estructurada de facturas, informes o formularios usando el `mmproj` y el contexto largo para concatenar paginas.
-- Automatizacion de GUI y agentes de vision: con el proyector de vision puede interpretar capturas de pantalla e interactuar con interfaces, combinando con la plantilla de razonamiento ajustable para reducir coste en pasos simples.
-- Asistente de programacion local en GPU de 24 GB: la cuantizacion UD-Q4_K_XL (18,24 GB) cabe en una RTX 4090 o 3090 y esta calibrada en Python y C++, lo que permite desplegar un asistente de codigo sin depender de la nube.
-- Auditoria y revision financiera automatizada: la calibracion en auditoria financiera hace que el modelo sea adecuado para revisiones documentales asistidas, con trazabilidad de contexto largo en contratos o libros contables.
-- Atencion al cliente multilingue en ingles e hindi: la ventana de 1M tokens permite mantener historiales largos de conversacion y documentos de referencia en un solo prompt.
-- Investigacion cientifica asistida: uso como base para tareas de computacion cientifica local con integracion en notebooks y pipelines reproducibles mediante Ollama o `llama.cpp`.
-- Analisis de documentos legales largos: la ventana de 1M tokens permite pasar un contrato completo o un expediente extenso sin trocear, reduciendo perdida de contexto.
+- Asistente multimodal local en equipos de 16 GB: usar UD-IQ4_XS (14,99 GiB) con el proyector Q8_0 permite responder preguntas sobre imágenes en una GPU de consumo sin depender de la nube.
+- Atención al cliente con contexto largo: el contexto de 32.768 tokens y el formato conversacional permiten mantener hilos multi-turno extensos; el Modelfile de Ollama simplifica el despliegue.
+- Análisis de vídeo en investigación: el proyector ViT-G/14 en BF16 (3,85 GB) procesa entradas de vídeo para tareas de descripción y extracción de información visual en entornos de servidor (48 GB o más).
+- Razonamiento matemático asistido: con `reasoning_effort="high"` y 512 tokens de anclaje, el modelo logra 96/100 en MATH-100, útil para tutoría o verificación de problemas.
+- Inferencia de alto rendimiento en servidor: combinando Q8_0 (27,58 GiB) con DFlash-2 se alcanzan 220 tok/s en AMD MI300X, adecuado para servicios con muchos usuarios concurrentes.
+- Informes técnicos bilingües inglés-hindi: aprovechando la etiqueta multilingual y el soporte declarado de hindi, para documentación o soporte en mercados de habla hindi.
+- Integración en pipelines de llama.cpp: la imatrix y los checksums SHA-256 permiten reproducibilidad en entornos de I+D; el drafter especulativo reduce la latencia en tareas de generación extensa.
 
 ## Benchmarks y rendimiento
+Evaluación sobre una partición estratificada de MATH-500 (100 ítems, 20 por nivel 1-5, `reasoning_effort="high"`, 512 anclas, temp=1.0, top_p=0.95, top_k=64) en AMD Instinct MI300X con llama.cpp ROCm HIP y caché KV F16:
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor si publica metricas de fidelidad de la cuantizacion y velocidad de inferencia sobre AMD MI300X:
+| Cuantizacion | Tamano | Velocidad sola | Velocidad con DFlash-2 | Aceleracion | MATH-100 |
+|---|---:|---:|---:|---:|---:|
+| Q8_0 | 27,58 GiB | 71,7 tok/s | 220,0 tok/s | 3,07× | 96,0 % (96/100) |
+| Q6_K | 22,26 GiB | 74,6 tok/s | 217,5 tok/s | 2,92× | 96,0 % (96/100) |
+| UD-Q4_K_XL | 18,98 GiB | 81,5 tok/s | 205,7 tok/s | 2,52× | 96,0 % (96/100) |
+| UD-IQ4_XS | 14,99 GiB | 95,5 tok/s | 215,8 tok/s | 2,26× | 96,0 % (96/100) |
 
-| Archivo | Precision | Tamano | KLD medio | Paridad Top-1 | MI300X tg128 | MI300X pp512 |
-|---|---|---:|---:|---:|---:|---:|
-| Alok-30B-Q8_0.gguf | 8 bits | 29,61 GB | 0,000866 | 98,92% | 73,6 tok/s | 3.131 tok/s |
-| Alok-30B-Q6_K.gguf | 6 bits | 23,19 GB | 0,002096 | 98,63% | 76,2 tok/s | 2.116 tok/s |
-| Alok-30B-UD-Q4_K_XL.gguf | 4 bits dinamico | 18,24 GB | 0,009214 | 96,42% | 86,8 tok/s | 2.911 tok/s |
-| mmproj-Alok-30B-Q8_0.gguf | Vision projector | 2,06 GB | no disponible | Casi sin perdida | no disponible | no disponible |
-| mmproj-Alok-30B-BF16.gguf | Vision projector BF16 | 3,85 GB | 0,000000 | 100,00% | no disponible | no disponible |
+Otros resultados citados: MMMU-Pro Vision 77,63 % con el proyector BF16. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: 18,24 GB en 4 bits (UD-Q4_K_XL), 23,19 GB en 6 bits (Q6_K) y 29,61 GB en 8 bits (Q8_0), sumando el proyector de vision (2,06 GB en Q8_0 o 3,85 GB en BF16) si se usa multimodalidad.
-- GPU recomendadas: RTX 4090 o 3090 de 24 GB con UD-Q4_K_XL; RTX 5090 de 32 GB o dos T4 con Q6_K; A100 40-80 GB o MI300X con Q8_0; Apple Silicon de 32 GB para 4 bits y de 48-64 GB para 8 bits.
-- Cabe en GPU de consumo: si, en RTX 4090/3090 de 24 GB con UD-Q4_K_XL y en Mac de 32 GB; con multimodalidad concretamente 18,24 GB + 2,06 GB = 20,3 GB de pesos, dejando poco margen para el KV cache si se usan contextos muy largos.
-- Opciones de despliegue: `llama.cpp`, Ollama, LM Studio, Jan y Docker Model Runner.
-- Latencia y throughput: en MI300X, 73,6 tok/s (Q8_0), 76,2 tok/s (Q6_K) y 86,8 tok/s (UD-Q4_K_XL) con `tg128`; 2.116 a 3.131 tok/s en `pp512`. No sea publicado rendimiento en GPU de consumo ni con la torre de vision activa.
+- VRAM mínima: 14,99 GiB para UD-IQ4_XS (recomendado en GPU de 16 GB o Mac de 24 GB).
+- GPU de 24 GB (RTX 3090, RTX 4090, RX 7900 XTX) o Mac de 32 GB: UD-Q4_K_XL (18,98 GiB) más proyector Q8_0 (2,06 GB) y DFlash-2.
+- GPU de 32 GB (RTX 5090) o Mac de 48 GB: Q6_K (22,26 GiB) con proyector BF16 y DFlash-2.
+- Servidores (AMD MI300X, H100, Mac de 64 GB o más): Q8_0 (27,58 GiB) con proyector BF16 y DFlash-2.
+- Cabe en GPU de consumo a partir de 16 GB con la cuantización UD-IQ4_XS; con 24 GB se opta a UD-Q4_K_XL.
+- Despliegue: llama.cpp (ROCm HIP y presumiblemente CUDA), Ollama mediante el Modelfile incluido; compatibilidad con endpoints compatibles.
+- Rendimiento: 71,7 a 95,5 tok/s en solitario según cuantización y 205,7 a 220 tok/s con el drafter DFlash-2, todo medido en MI300X. La latencia y el throughput en GPUs de consumo no están documentados en la información disponible.
 
 ## Comparativa con modelos similares
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---:|---|---|---|---|
+| Alok-30B-GGUF (este) | 27,85B | 32.768 | Apache 2.0 | GGUF | Multimodal imagen/vídeo, razonamiento, drafter especulativo propio |
+| WrythmAI/Alok-30B (BF16) | 27,85B | no disponible | Apache 2.0 | BF16 | Modelo base sin cuantizar del que derivan estas GGUF |
+| WrythmAI/Alok-30B-assistant | no disponible | no disponible | no disponible | BF16 | Asistente DFlash-2 citado en la model card |
+| Otros modelos de ~30B | no disponible | no disponible | no disponible | no disponible | No hay datos comparativos en la información proporcionada |
 
-| Modelo | Parametros | Contexto | Modalidad | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Alok-30B-GGUF | 27,85B | 1M | Texto + imagen | Apache 2.0 | GGUF y BF16 en Hugging Face |
-| Qwen2.5-VL-7B / 32B (referencia) | 7B / 32B | 32K-128K | Texto + imagen | Apache 2.0 en la mayoria de variantes | GGUF, safetensors, vLLM, Ollama |
-| Gemma 3 27B (referencia) | 27B | 128K | Texto + imagen | Gemma license | GGUF, safetensors, Ollama |
-| Llama 3.2 Vision 11B / 90B (referencia) | 11B / 90B | 128K | Texto + imagen | Llama community license | GGUF, safetensors, Ollama |
-
-La ventana de 1M tokens de Alok-30B supera a la de los modelos comparables citados, aunque estos tienen documentacion de benchmarks y ecosistema mas amplios que no estan disponibles para Alok-30B en esta ficha.
+Alternativas fuera del catálogo de WrythmAI no se han documentado en la información disponible.
 
 ## Limitaciones y advertencias
-
-- No hay benchmarks publicados de tareas (MMLU, HumanEval, GSM8K, etc.), por lo que el rendimiento real en tareas no puede validarse a partir de datos del autor.
-- La model card no detalla la arquitectura del transformer, los datos de entrenamiento ni los procesos de alineacion (RLHF, DPO).
-- La paridad Top-1 del 96,42% en la cuantizacion de 4 bits implica una perdida no despreciable de fidelidad respecto al BF16; para tareas sensibles se recomienda Q6_K o Q8_0.
-- El contexto de 1M tokens es una capacidad declarada, pero no hay mediciones de degradacion de calidad a contextos muy largos ni de requisitos de memoria del KV cache en esos niveles.
-- Los idiomas documentados se limitan a ingles, hindi y uso multilingue generico; no se indica una calidad concreta en castellano.
-- El repositorio ocupa 317,9 GB y contiene multiples cuantizaciones; descargar el repositorio completo no es necesario, conviene bajar unicamente el archivo elegido.
-- Aunque la licencia Apache 2.0 permite uso comercial, no se detallan condiciones sobre la distribucion del drafter o del modelo base.
-- Riesgo de alucinacion: no se ofrece ninguna evaluacion de alucinacion ni tasa de errores.
-- El modelo lleva pocos dias publicado (creado el 26 de diciembre de 2026) y cuenta con 1 like y 2.849 descargas, por lo que la validacion comunitaria es minima.
+- Sesgos conocidos: no disponibles en la información proporcionada; son previsibles los habituales en modelos entrenados con datos web en inglés e hindi.
+- Riesgo de alucinación: presente como en cualquier LLM; el aviso de la model card sobre "lossless" se refiere a retención de precisión, no a ausencia de errores.
+- Limitaciones de idioma: los idiomas oficialmente declarados son inglés, hindi y la etiqueta genérica `multilingual`; no se garantiza buen rendimiento en castellano.
+- Contexto limitado a 32.768 tokens (num_ctx del Modelfile); no se documenta extensión mayor.
+- La etiqueta "100 % retention" se refiere únicamente a la partición MATH-100; no hay benchmarks generales que respalden esa cifra fuera de esa tarea.
+- La cuantización UD-IQ4_XS deja muy poco margen de VRAM en GPUs de 16 GB, lo que puede provocar fallos por memoria con contextos largos o el proyector vision añadido.
+- Los resultados de rendimiento se han medido en AMD MI300X; el throughput en GPUs de consumo no está confirmado.
+- El tamaño del repositorio es de 317,9 GB, por lo que la descarga completa es costosa; conviene descargar solo los ficheros necesarios y verificar con SHA256SUMS.txt.
+- Restricciones de licencia: Apache 2.0 permite uso comercial con atribución y sin garantías; revisar siempre el cumplimiento de la licencia del modelo base.
 
 ## Enlaces
-
-- Repositorio GGUF en Hugging Face: https://huggingface.co/WrythmAI/Alok-30B-GGUF
+- Repositorio Hugging Face: https://huggingface.co/WrythmAI/Alok-30B-GGUF
 - Modelo base BF16: https://huggingface.co/WrythmAI/Alok-30B
-- Drafter de decodificacion especulativa: https://huggingface.co/WrythmAI/Alok-30B-assistant
-- Coleccion oficial: https://huggingface.co/collections/WrythmAI/alok-30b-6b2f8e1718d2a81a94884c5a
-- Repositorio de codigo: https://github.com/wrythmai/Alok-30B
-- Sitio web de Wrythm AI: https://wrythm.tech
-- Perfil en X: https://x.com/wrythmai
+- Asistente DFlash-2: https://huggingface.co/WrythmAI/Alok-30B-assistant
+- Colección Alok-30B: https://huggingface.co/collections/WrythmAI/alok-30b-6b2f8e1718d2a81a94884c5a
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Ficheros de cuantización (descargas directas):
+  - https://huggingface.co/WrythmAI/Alok-30B-GGUF/resolve/main/Alok-30B-Q8_0.gguf
+  - https://huggingface.co/WrythmAI/Alok-30B-GGUF/resolve/main/Alok-30B-Q6_K.gguf
+  - https://huggingface.co/WrythmAI/Alok-30B-GGUF/resolve/main/Alok-30B-UD-Q4_K_XL.gguf
+  - https://huggingface.co/WrythmAI/Alok-30B-GGUF/resolve/main/Alok-30B-UD-IQ4_XS.gguf
+- Proyectores multimodales:
+  - https://huggingface.co/WrythmAI/Alok-30B-GGUF/resolve/main/mmproj-Alok-30B-BF16.gguf
+  - https://huggingface.co/WrythmAI/Alok-30B-GGUF/resolve/main/mmproj-Alok-30B-Q8_0.gguf
+- Drafter especulativo: https://huggingface.co/WrythmAI/Alok-30B-GGUF/resolve/main/dflash-Alok-30B-INT4-Q4_K.gguf
+- Matriz imatrix: https://huggingface.co/WrythmAI/Alok-30B-GGUF/resolve/main/alok_v2_imatrix.dat
+- Modelfile para Ollama: https://huggingface.co/WrythmAI/Alok-30B-GGUF/resolve/main/Modelfile
+- Checksums SHA-256: https://huggingface.co/WrythmAI/Alok-30B-GGUF/resolve/main/SHA256SUMS.txt

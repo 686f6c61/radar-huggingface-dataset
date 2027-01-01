@@ -2,110 +2,106 @@
 
 ## Resumen
 
-Qwen3.5-4B-QUASAR-Q4_0-GGUF es una cuantizacion GGUF de 4 bits del modelo multimodal Qwen/Qwen3.5-4B, publicada por QUASAR-QAT. No es una cuantizacion post-entrenamiento (PTQ) al uso: las 200 proyecciones del decodificador se han entrenado directamente sobre la retícula Q4_0 mediante quantizacion-aware training (QAT) con auto-destilacion desde el modelo BF16 congelado. El resultado se empaqueta en GGUF sin un segundo redondeo, de modo que los codigos INT4 y las escalas almacenadas son exactamente los que se optimizaron durante el entrenamiento.
+Qwen3.5-4B-QUASAR-Q4_0-GGUF es una cuantización Q4_0 de 4 bits del modelo multimodal Qwen3.5-4B (familia Qwen, de Alibaba), publicada por QUASAR-QAT en formato GGUF para llama.cpp, Ollama y LM Studio. El modelo base resuelve tareas de generación de texto y visión-lenguaje (pipeline `image-text-to-text`) con razonamiento, soporte de contexto largo y decodificación especulativa mediante un bloque MTP opcional. Esta variante concreta pesa 2,70 GB y está pensada para ejecutarse en GPU de consumo.
 
-El modelo base es un transformer de 4.205.751.296 parametros (aproximadamente 4,2 mil millones) con capacidades de vision-lenguaje, razonamiento con etiquetas think, contexto largo y decodificacion especulativa mediante un bloque MTP (multi-token prediction) opcional. La cuantizacion ocupa 2,70 GB en su variante por defecto, lo que la hace ejecutable en GPU de consumo y en equipos Apple Silicon con llama.cpp, Ollama o LM Studio.
+Su relevancia está en el método de cuantización: en lugar de aplicar cuantización post-entrenamiento (PTQ) sobre los pesos BF16, QUASAR entrena directamente las 200 proyecciones del decodificador sobre la retícula Q4_0 mediante autodestilización, y empaqueta los códigos INT4 entrenados sin una segunda ronda de redondeo. Según la model card, esto reduce el KL medio frente al original BF16 a 0,235, frente a 0,284 (bartowski Q4_0), 0,300 (Unsloth Q4_0), 0,319 (Q4_K_M del original) y 0,363 (otro QAT Q4_0 re-cuantizado), con una tasa de acuerdo top-1 del 91,3 %.
 
-Su relevancia practica es que cierra buena parte de la brecha entre un Q4_0 y el original en BF16: obtiene un KL medio de 0,235 frente a 0,319 de un Q4_K_M del original, con un 91,3 % de acuerdo top-1. Para quien despliega modelos de 4B en local, esto supone una alternativa mas fiel que las cuantizaciones Q4_0 convencionales al mismo coste de memoria.
+El repositorio incluye además el proyector de visión (`mmproj-Qwen3.5-4B-F16.gguf`) y una variante con el bloque MTP del modelo original para decodificación especulativa en compilaciones de llama.cpp que lo soporten.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only multimodal (vision-lenguaje) con bloque MTP opcional para decodificacion especulativa; detalles internos de Qwen3.5 no disponibles en la informacion proporcionada |
-| Parametros totales | 4.205.751.296 (modelo base) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (el modelo base se etiqueta como long-context, sin cifra concreta) |
-| Tipos de cuantizacion | Q4_0 (proyecciones del decodificador), Q8_0 (embeddings en el archivo por defecto), F16 (embeddings en variante, proyector de vision, normas, kernels conv1d y vectores de compuerta delta-net) |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer multimodal (decodificador con 200 proyecciones; detalles internos del base no disponibles en la información proporcionada) |
+| Parametros totales | 4.205.751.296 (4,2 mil millones, metadatos del Hub) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (la model card la califica de "long-context" sin cifra) |
+| Tipos de cuantizacion | Q4_0 nativo entrenado (INT4); embeddings Q8_0 por defecto (variante F16 disponible); normas, kernels conv1d y vectores de compuerta delta-net en F16 |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); repo de 9,6 GB con cuatro archivos |
+| Formato de pesos | GGUF (llama.cpp); proyector de visión GGUF F16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.5-4B es un transformer decoder-only con capacidad multimodal image-text-to-text, proyector de vision y soporte de razonamiento explicito mediante etiquetas think. Incluye un bloque MTP (multi-token prediction) que permite decodificacion especulativa en compilaciones de llama.cpp que lo soporten. La informacion disponible no detalla el numero de tokens de entrenamiento, la composicion del dataset ni las etapas de RLHF o DPO del modelo original.
+El modelo base Qwen3.5-4B es un modelo multimodal de tipo vision-language con pipeline `image-text-to-text`, orientado a razonamiento y contexto largo, y con un bloque MTP (multi-token prediction) pensado para decodificación especulativa. La model card no detalla la arquitectura interna completa (número de capas, cabezas, dimensión de atención ni tamaño del encoder de visión).
 
-La innovacion de esta publicacion esta en la cuantizacion. QUASAR entrena las 200 proyecciones del decodificador directamente sobre la retícula Q4_0 mediante auto-destilacion desde el modelo BF16 congelado, en lugar de redondear pesos ya entrenados. El entrenamiento reduce el KL respecto al profesor de 0,0383 (redondeo Q4_0 simple) a 0,0142. Los codigos INT4 entrenados se empaquetan en el GGUF sin pasar por `llama-quantize`, y los bloques se verificaron byte a byte contra la exportacion del entrenamiento. Los embeddings se mantienen en Q8_0 en el archivo por defecto, y normas, kernels conv1d y vectores de compuerta delta-net permanecen en F16.
+La cuantización QUASAR entrena las 200 proyecciones del decodificador directamente sobre la retícula Q4_0, usando autodestilización desde el modelo BF16 congelado como profesor. Según la model card, el entrenamiento redujo el KL frente al profesor de 0,0383 (redondeo Q4_0 directo) a 0,0142. Los códigos INT4 y las escalas entrenadas se almacenan en el GGUF tal cual, sin pasar por `llama-quantize`, y los bloques empaquetados se verificaron byte a byte contra la exportación del entrenamiento. El método se describe en el artículo QUASAR (arXiv:2608.13966), con pérdida basada en reconstrucción consciente de la pérdida (*loss-aware reconstruction*).
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno.
-- Razonamiento explicito con etiquetas think (modo thinking).
-- Comprension de imagenes y texto combinados (pipeline image-text-to-text) mediante el proyector de vision `mmproj-Qwen3.5-4B-F16.gguf`.
-- Contexto largo, segun la etiqueta long-context del modelo base.
-- Decodificacion especulativa mediante el bloque MTP opcional en compilaciones de llama.cpp compatibles.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Soporte de tool calling y function calling: no confirmado en la informacion disponible.
-- Soporte de agentes y razonamiento multi-paso: no confirmado en la informacion disponible.
+- Generación de texto conversacional y razonamiento con modo "thinking" (etiquetas think en el chat template del modelo base).
+- Entrada de imagen (vision-language): el pipeline del Hub es `image-text-to-text` y se distribuye el proyector `mmproj-Qwen3.5-4B-F16.gguf`.
+- Soporte de contexto largo (etiqueta `long-context`; longitud exacta no disponible).
+- Decodificación especulativa mediante bloque MTP opcional (archivo `-MTP.gguf`).
+- Compatible con endpoints y flujos conversacionales (`conversational`, `endpoints_compatible`).
+- Capacidad de código, matemáticas y tool calling: no se detalla explícitamente en la información proporcionada.
+- Capacidades multilingües: no disponibles.
 
 ## Casos de uso
 
-- Inferencia local en portatil: con 2,70 GB en Q4_0, el modelo cabe en GPU integradas y equipos Apple Silicon, permitiendo asistentes conversacionales sin conexion mediante Ollama o LM Studio.
-- Descripcion y analisis de imagenes en local: cargando el proyector de vision junto al modelo en `llama-server`, se pueden construir flujos de etiquetado de imagenes, extraccion de texto de capturas o moderacion visual sin enviar datos a la nube.
-- Razonamiento con traza visible: el modo thinking permite generar justificaciones paso a paso utiles en entornos educativos o de auditoria de decisiones.
-- Prototipado de pipelines multimodales: el formato GGUF y la compatibilidad con llama.cpp facilitan integrar el modelo en scripts y servicios HTTP (`llama-server`) para pruebas de concepto antes de escalar a variantes NVFP4 con vLLM.
-- Despliegue en entornos con memoria limitada: las variantes de 2,70 GB a 3,30 GB permiten elegir entre embeddings Q8_0 o F16 segun el presupuesto de VRAM y la fidelidad requerida.
-- Generacion asistida con decodificacion especulativa: usando el archivo MTP en compilaciones compatibles se reduce la latencia por token en tareas de generacion larga.
-- Sustitucion de cuantizaciones Q4_0 convencionales: al tener menor KL frente al BF16, es un reemplazo directo en despliegues existentes que ya usan llama.cpp con Q4_0.
+- Asistente local multimodal en portátil con GPU de consumo: con 2,70 GB de pesos Q4_0 y proyector F16 de 0,67 GB, cabe en GPUs de 4–6 GB y permite describir imágenes, extraer texto de capturas o responder preguntas sobre diagramas sin conexión.
+- Atención al cliente con imagen adjunta: el modelo puede gestionar conversaciones multi-turno analizando capturas de error o fotografías de producto junto con el texto del usuario, siempre que el contexto requerido quepa en la ventana del modelo base (no cuantificada aquí).
+- Evaluación de calidad de cuantizaciones en pipelines de ML: al incluir métricas KL y top-1 frente al BF16 original, sirve como referencia reproducible para comparar builds Q4_0 en llama.cpp con `llama-perplexity --kl-divergence`.
+- Despliegue en estaciones de trabajo sin GPU dedicada: el formato GGUF permite ejecución en CPU vía llama.cpp con 2,7 GB de RAM, útil para prototipos y pruebas de integración antes de pasar a GPU.
+- Agentes con decodificación especulativa: la variante `-MTP.gguf` habilita *speculative decoding* en compilaciones de llama.cpp con soporte MTP, reduciendo latencia en generación autoregresiva larga cuando la tarea lo justifica (no se publican cifras de throughput).
+- Integración rápida en entornos de escritorio: compatible con Ollama (`ollama run hf.co/QUASAR-QAT/...`) y LM Studio, lo que permite cargarlo como backend local de asistentes o plugins sin escribir código de inferencia propio.
+- Investigación en cuantización consciente del entrenamiento: el paquete incluye la comparación con builds bartowski, Unsloth y YoozLabs, útil para estudiar el efecto de entrenar sobre la retícula Q4_0 frente a re-cuantizar desde una retícula group-64.
 
 ## Benchmarks y rendimiento
 
-Evaluacion con `llama-perplexity --kl-divergence` frente al original BF16 (GGUF F16) sobre 774 prompts reservados renderizados con la plantilla de chat, en fragmentos de 4096 tokens:
+La model card publica una comparativa propia de fidelidad frente al original BF16 (F16 GGUF) con `llama-perplexity --kl-divergence` sobre 774 prompts retenidos en formato chat, bloques de 4096 tokens. Menor KL y mayor acuerdo top-1 equivalen a mayor fidelidad al original.
 
-| GGUF | Tamano | KL medio (menor mejor) | KL mediana | Top-1 (mayor mejor) |
+| GGUF | Tamaño | KL medio ↓ | KL mediano ↓ | Top-1 ↑ |
 |---|---:|---:|---:|---:|
 | QUASAR Q4_0 | 2,70 GB | 0,235 | 0,0053 | 91,3 % |
 | bartowski Q4_0 | 2,78 GB | 0,284 | 0,0075 | 90,4 % |
 | Unsloth Q4_0 | 2,58 GB | 0,300 | 0,0077 | 90,2 % |
 | YoozLabs QAT Q4_0 | 2,54 GB | 0,363 | 0,0147 | 88,4 % |
-| Q4_K_M del original BF16 | 2,78 GB | 0,319 | 0,0072 | 90,3 % |
-| Redondeo Q4_0 simple | 2,61 GB | 0,372 | 0,0108 | 89,0 % |
+| Q4_K_M (original BF16, `llama-quantize`) | 2,78 GB | 0,319 | 0,0072 | 90,3 % |
+| Q4_0 por redondeo directo (`llama-quantize`) | 2,61 GB | 0,372 | 0,0108 | 89,0 % |
 
-QUASAR presenta el KL mas bajo y el mayor acuerdo top-1 entre los archivos Q4_0 evaluados, tanto PTQ como QAT, y supera al Q4_K_M de mayor tamano usando un 3 % menos de bytes. No se han publicado resultados en benchmarks de tareas (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 3 GB para el archivo por defecto (2,70 GB de pesos mas overhead de contexto y cache KV); unos 3,3 GB con la variante F16 de embeddings; 0,67 GB adicionales si se carga el proyector de vision.
-- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM; RTX 3060, RTX 4060, RTX 4090, A100 y H100 funcionan sobradamente. El modelo esta pensado para hardware modesto.
-- GPU de consumo: si, cabe en practicamente todas las GPU de consumo actuales y en Apple Silicon con memoria unificada.
-- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`), Ollama (`ollama run hf.co/QUASAR-QAT/Qwen3.5-4B-QUASAR-Q4_0-GGUF:Q4_0`), LM Studio (buscar `QUASAR-QAT Qwen3.5-4B`). Para entrada de imagen, cargar `mmproj-Qwen3.5-4B-F16.gguf` con `--mmproj`.
-- Latencia y throughput: no disponibles en la informacion proporcionada. El bloque MTP permite decodificacion especulativa en compilaciones compatibles, lo que reduce la latencia por token, pero no se publican cifras.
+- VRAM estimada para inferencia: aproximadamente 2,7 GB de pesos más KV cache y overhead; con el proyector de visión (0,67 GB) se superan los 3,5 GB de peso total. La VRAM efectiva depende de la longitud de contexto, que no se especifica.
+- GPU recomendadas: cualquier GPU con al menos 4–6 GB de VRAM para uso solo texto; 6–8 GB si se usa visión y contexto largo.
+- Caben en GPU de consumo: sí, en RTX 3060 12 GB, RTX 4060 8 GB, RTX 4070/4080/4090 y GPUs integradas con memoria unificada suficiente (Apple Silicon). La model card menciona además una variante MLX aparte para la familia Qwen4, no para este modelo.
+- Opciones de despliegue: llama.cpp (`llama-cli`/`llama-server`), Ollama, LM Studio. Para visión, `llama-server -m Qwen3.5-4B-QUASAR-Q4_0.gguf --mmproj mmproj-Qwen3.5-4B-F16.gguf`.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | KL medio vs BF16 | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| QUASAR Q4_0 (este) | 4,2B | No disponible | 0,235 | Apache 2.0 | GGUF, llama.cpp/Ollama/LM Studio |
-| bartowski Q4_0 | 4,2B | No disponible | 0,284 | Apache 2.0 | GGUF |
-| Unsloth Q4_0 | 4,2B | No disponible | 0,300 | Apache 2.0 | GGUF |
-| YoozLabs QAT Q4_0 | 4,2B | No disponible | 0,363 | No disponible | GGUF |
+| Modelo (Q4_0 GGUF) | Tamaño | KL medio ↓ | Top-1 ↑ | Licencia | Disponibilidad |
+|---|---:|---:|---:|---|---|
+| QUASAR Q4_0 (este) | 2,70 GB | 0,235 | 91,3 % | Apache 2.0 | Hugging Face / Ollama / LM Studio |
+| bartowski Qwen3.5-4B Q4_0 | 2,78 GB | 0,284 | 90,4 % | Apache 2.0 (base) | Hugging Face |
+| Unsloth Qwen3.5-4B Q4_0 | 2,58 GB | 0,300 | 90,2 % | Apache 2.0 (base) | Hugging Face |
+| YoozLabs Qwen3.5-4B QAT Q4_0 | 2,54 GB | 0,363 | 88,4 % | Apache 2.0 (base) | Hugging Face |
+| Q4_K_M del original BF16 | 2,78 GB | 0,319 | 90,3 % | Apache 2.0 (base) | Generable con llama.cpp |
 
-Todas las alternativas derivan del mismo modelo base Qwen3.5-4B, por lo que comparten parametros y capacidades; la diferencia esta en la fidelidad de la cuantizacion y el tamano del archivo. No se dispone de comparativas con modelos de otros fabricantes en la informacion proporcionada.
+Los cinco comparten el mismo modelo base y licencia; la diferencia está en la fidelidad al original y en el tamaño del archivo. Este es el de menor KL de los Q4_0 probados y ocupa un 3 % menos de bytes que Q4_K_M, que rinde peor.
 
 ## Limitaciones y advertencias
 
-- Al ser una cuantizacion de 4 bits, introduce perdida de fidelidad frente al BF16: el KL medio de 0,235 implica divergencias en la distribucion de probabilidad, con un 8,7 % de desacuerdo top-1.
-- Las capacidades multimodales dependen de cargar el proyector de vision por separado; sin el, el modelo solo procesa texto.
-- La decodificacion especulativa con MTP requiere compilaciones de llama.cpp que soporten la funcionalidad; en otras, el archivo MTP no aporta ventaja.
-- No se documentan sesgos conocidos, tasas de alucinacion ni idiomas soportados en la informacion disponible; conviene evaluar el modelo base Qwen3.5-4B para esos aspectos.
-- La licencia Apache 2.0 permite uso comercial, pero se heredan las condiciones del modelo base; consultar el archivo LICENSE del repositorio de Qwen.
-- El rendimiento en tareas concretas (codigo, matematicas, agentes) no esta medido en la informacion disponible; los datos publicados solo cubren fidelidad de cuantizacion.
-- Verificar la integridad de los archivos GGUF tras la descarga, dado que el empaquetado de codigos INT4 sin re-redondeo es sensible a corrupciones.
+- Al ser una cuantización a 4 bits, la perversidad y el acuerdo top-1 se miden frente al original BF16; persiste una deriva sobre el modelo sin cuantizar (KL medio 0,235) que en tareas sensibles a matices puede traducirse en errores.
+- Riesgo de alucinación inherente al modelo base Qwen3.5-4B; la cuantización Q4_0 no lo mitiga y, según las métricas, lo añade ligeramente.
+- No se documentan sesgos; el modelo hereda los del base Qwen3.5-4B, así como su comportamiento en idiomas distintos del inglés.
+- La longitud exacta de contexto del base no está publicada en esta información; asumir cifras concretas sería especulativo.
+- La licencia Apache 2.0 permite uso comercial, pero conviene revisar la licencia del modelo base (`Qwen/Qwen3.5-4B`) por si impone condiciones adicionales; la model card enlaza a `LICENSE` del base.
+- El proyector de visión debe cargarse por separado (`mmproj-Qwen3.5-4B-F16.gguf`) y no todos los clientes (Ollama, LM Studio) exponen configuración de proyector igual, lo que puede limitar el uso multimodal.
+- El archivo MTP solo funciona en compilaciones de llama.cpp con decodificación especulativa MTP; en otras builds no aporta ventajas y aumenta el tamaño.
+- Algunos metadatos del Hub son declarativos (etiquetas `long-context`, `thinking`, `mtp`); no todas están verificadas con pruebas independientes en la información disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/QUASAR-QAT/Qwen3.5-4B-QUASAR-Q4_0-GGUF
+- Repositorio de Hugging Face: https://huggingface.co/QUASAR-QAT/Qwen3.5-4B-QUASAR-Q4_0-GGUF
+- Página del proyecto QUASAR: https://quasar-qat.github.io/
+- Código: https://github.com/vincentcounathe/quasar-qat
+- Artículo QUASAR (arXiv:2608.13966): https://arxiv.org/abs/2608.13966
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Licencia del modelo base: https://huggingface.co/Qwen/Qwen3.5-4B/blob/main/LICENSE
-- Pagina del proyecto: https://quasar-qat.github.io/
-- Codigo: https://github.com/vincentcounathe/quasar-qat
-- Paper QUASAR (arXiv:2608.13966): https://arxiv.org/abs/2608.13966
-- Detalles de evaluacion: https://huggingface.co/QUASAR-QAT/Qwen3.5-4B-QUASAR-Q4_0-GGUF/blob/main/EVAL.md
-- Coleccion QUASAR-QAT: https://huggingface.co/collections/QUASAR-QAT/quasar-qat-models-6aa3452a0caa78ce72bbbe0f
-- Variante NVFP4 W4A16 para vLLM: https://huggingface.co/QUASAR-QAT/Qwen3.5-4B-QUASAR-NVFP4
-- Variante NVFP4 W4A4 para Blackwell: https://huggingface.co/QUASAR-QAT/Qwen3.5-4B-QUASAR-NVFP4-W4A4
-- Cuantizacion bartowski Q4_0: https://huggingface.co/bartowski/Qwen_Qwen3.5-4B-GGUF
-- Cuantizacion Unsloth: https://huggingface.co/unsloth/Qwen3.5-4B-GGUF
-- Cuantizacion YoozLabs QAT: https://huggingface.co/YoozLabs/Qwen3.5-4B-qat-GGUF
-- Qwen4-35B-A3B GGUF (mismo autor): https://huggingface.co/QUASAR-QAT/Qwen4-35B-A3B-GGUF
-- Inkling 2 Mini GGUF (mismo autor): https://huggingface.co/QUASAR-QAT/Inkling-2-Mini-GGUF
+- Licencia del base: https://huggingface.co/Qwen/Qwen3.5-4B/blob/main/LICENSE
+- Detalles de evaluación (EVAL.md): https://huggingface.co/QUASAR-QAT/Qwen3.5-4B-QUASAR-Q4_0-GGUF/blob/main/EVAL.md
+- Colección de modelos QUASAR: https://huggingface.co/collections/QUASAR-QAT/quasar-qat-models-6aa3452a0caa78ce72bbbe0f
+- Variantes de la familia: https://huggingface.co/QUASAR-QAT/Qwen3.5-4B-QUASAR-NVFP4 y https://huggingface.co/QUASAR-QAT/Qwen3.5-4B-QUASAR-NVFP4-W4A4
+- Builds comparados: https://huggingface.co/bartowski/Qwen_Qwen3.5-4B-GGUF, https://huggingface.co/unsloth/Qwen3.5-4B-GGUF, https://huggingface.co/YoozLabs/Qwen3.5-4B-qat-GGUF

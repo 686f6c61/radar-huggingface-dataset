@@ -1,78 +1,89 @@
 # Centauri-Bloom/Bloom-Text-0.4
 
 ## Resumen
-Bloom-Text-0.4 es un checkpoint de modelo base de texto preentrenado del proyecto Centauri-Bloom, publicado en Hugging Face bajo licencia Apache 2.0. No es un modelo de chat ajustado por instrucciones: se trata de un modelo base, pensado como punto de partida para fine-tuning o para experimentacion sobre el propio preentrenamiento. Segun la model card, el modelo tiene 197.655.552 parametros (unos 198 millones) y corresponde al checkpoint de la sesion 7, paso 30.532, con 2.000.945.152 exposiciones acumuladas a tokens de entrenamiento.
 
-El repositorio incluye la configuracion y el tokenizador completos junto con los pesos en formato safetensors, ademas de un checkpoint reanudable de la sesion 7 que contiene estado del optimizador y del generador de numeros aleatorios, log de entrenamiento, manifiesto y receta. Esta publicacion es relevante para desarrolladores e investigadores que quieran reproducir o continuar el entrenamiento, ya que el material permite reanudar la sesion exactamente en el paso indicado.
+Bloom-Text-0.4 es un checkpoint de modelo de lenguaje base de tipo texto, preentrenado pero no ajustado para instrucciones ni para uso conversacional, desarrollado por el proyecto Centauri Bloom bajo el identificador Centauri-Bloom/Bloom-Text-0.4. Su propósito es servir como punto de partida para tareas de generación de texto y como base sobre la que aplicar ajuste fino posterior, dado que no incorpora alineación conversacional.
 
-Los metadatos del Hub registran 210.238.464 parametros de pesos y un tamano de repositorio de 12,1 GB, cifras superiores a las que declara la model card (197.655.552 parametros). No se han publicado detalles de arquitectura, composicion del dataset, contexto soportado ni resultados de evaluacion.
+El modelo declara 197.655.552 parámetros según la model card, aunque los metadatos del Hub indican 210.238.464 parámetros en los pesos completos, una discrepancia que conviene tener en cuenta. Se distribuye en formato `safetensors` con configuración y tokenizador incluidos, y su licencia es Apache 2.0. El repositorio ocupa 254,4 GB, un tamaño desproporcionado para el número de parámetros declarado, lo que sugiere la inclusión de checkpoints de entrenamiento con estados de optimizador y RNG.
+
+Su relevancia actual es limitada pero documentada: se trata de un experimento de preentrenamiento transparente, con manifiesto de dataset, receta e historial de sesiones publicados, lo que lo hace útil para estudiar dinámicas de entrenamiento y reproducibilidad más que para despliegue en producción. El checkpoint corresponde a la sesión 15, paso 51.748, con 3.391.356.928 exposiciones acumuladas de tokens.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo base de texto; tipo transformer no confirmado en la documentacion) |
-| Parametros totales | 197.655.552 segun la model card; 210.238.464 segun los metadatos de pesos del Hub |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos publicados en safetensors; no se publican versiones cuantizadas) |
-| Idiomas soportados | No disponible |
+| Arquitectura | no disponible (configuracion incluida en el repositorio) |
+| Parametros totales | 197.655.552 segun model card; 210.238.464 segun metadatos del Hub |
+| Parametros activos | no aplica (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`model.safetensors`), con `config.json` y `tokenizer.json`; checkpoint de entrenamiento en `training/session-7/` |
+| Formato de pesos | safetensors (con config.json y tokenizer.json) |
+
+Datos adicionales del checkpoint: sesion de entrenamiento 15, paso 51.748, 3.041 pasos en la sesion (de 48.707 a 51.748), 10,00 horas de entrenamiento registradas en una sesion, mezcla de dataset identificada como "s5" y manifiesto de dataset con SHA-256 `66deab762ca171a8596a5e7fddf3a14bace7f3bae06c3c0c905a687e65252435`. El historial de entrenamiento se marca como incompleto (`history complete: False`).
 
 ## Arquitectura y entrenamiento
-La model card no describe la arquitectura interna del modelo: solo indica que se trata de un modelo base de texto preentrenado y que la configuracion y el tokenizador estan incluidos en el repositorio. El checkpoint corresponde a la sesion 7, paso 30.532, con un total acumulado de 2.000.945.152 exposiciones a tokens durante el entrenamiento.
 
-El repositorio incorpora un checkpoint reanudable completo de la sesion 7 con estado del optimizador y del generador de numeros aleatorios, log de entrenamiento, manifiesto y receta. No se especifican el numero de capas, dimensiones, mecanismo de atencion, composicion del corpus ni si se aplico algun tipo de ajuste posterior como RLHF o DPO. Al ser un modelo base, no se documenta ningun ajuste de instrucciones.
+La model card no detalla el tipo de arquitectura (transformer denso, MoE, SSM o híbrida), aunque el pipeline declarado es `transformers` y la configuración completa se incluye en el repositorio, por lo que la arquitectura puede consultarse directamente en `config.json`. Tampoco se especifican el número de capas, dimensiones de atención, mecanismo de atención ni vocabulario.
+
+El entrenamiento acumula 3.391.356.928 exposiciones de tokens sobre la mezcla de datos "s5", con un manifiesto verificable por SHA-256. No se documenta el uso de RLHF, DPO ni ningún otro método de alineación, coherente con la naturaleza de modelo base declarada. Tampoco se mencionan innovaciones técnicas como decodificación especulativa o atención lineal. El repositorio incluye un checkpoint reanudable completo con estado de optimizador, RNG, log de entrenamiento, receta y resumen de sesión, lo que facilita la reproducibilidad del proceso.
 
 ## Capacidades
-- Generacion de texto autoregresiva como modelo base; no se documenta comportamiento de chat ni de seguimiento de instrucciones.
-- Continuacion de texto y modelado de lenguaje a partir de un prompt, sujeto a la calidad del preentrenamiento, que no se ha evaluado publicamente.
-- Capacidad potencial de servir como base para fine-tuning supervisado, dado que se publica configuracion, tokenizador y checkpoints reanudables.
-- Soporte de tool calling o function calling: no disponible.
-- Capacidades de agentes y razonamiento multi-paso: no disponibles.
-- Capacidades multilingues: no disponibles (no se declaran idiomas).
-- Capacidades especiales (modo de razonamiento, vision, audio): no disponibles.
+
+- Generación de texto autoregresiva como modelo base preentrenado.
+- Punto de partida para ajuste fino supervisado y otras técnicas de especialización.
+- No es un modelo ajustado para instrucciones ni para chat; no se documenta seguimiento de instrucciones.
+- Soporte de tool calling ni function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponibles (idiomas no declarados).
+- Capacidades de visión, audio o modo de razonamiento extendido: no disponibles.
 
 ## Casos de uso
-- Experimentacion academica con preentrenamiento de modelos pequenos: el repositorio publica la receta, el log y el checkpoint reanudable, lo que permite reproducir y continuar el entrenamiento desde el paso 30.532 sin partir de cero.
-- Fine-tuning sobre dominios especificos: al ser un modelo base de unos 198 millones de parametros, puede ajustarse en una sola GPU de consumo para tareas de clasificacion de texto, resumen o generacion de dominio restringido, aunque el rendimiento no se ha medido publicamente.
-- Estudio del estado del optimizador y del RNG incluidos en el checkpoint: util para investigar la estabilidad del entrenamiento, la reanudacion exacta y la reproducibilidad de experimentos.
-- Prototipado rapido en local con `transformers`: el formato safetensors y la configuracion incluida permiten cargar el modelo con la libreria estandar para pruebas de continuacion de texto.
-- Base para comparativas de escalado: sus 2.000 millones de exposiciones a tokens ofrecen un punto de referencia documentado para contrastar curvas de perdida frente a otros modelos de tamano similar.
-- Evaluacion de la brecha entre metadatos y model card: las cifras divergentes de parametros permiten auditar la consistencia de los repositorios publicados en el Hub como ejercicio de buenas practicas.
+
+- Ajuste fino para clasificación o etiquetado de texto: al ser un modelo base pequeño (en torno a 200 millones de parámetros), puede entrenarse con recursos modestos para tareas específicas de dominio con datasets propios.
+- Experimentación en investigación sobre preentrenamiento: el repositorio publica manifiesto de datos, receta, log y checkpoint resumible, lo que permite reproducir y auditar el proceso de entrenamiento.
+- Generación de texto en entornos con restricciones de memoria: el tamaño del modelo permite inferencia en GPU de consumo si se dispone de los pesos convertidos a cuantizaciones de 8 o 4 bits, aunque no se publican cuantizaciones oficiales.
+- Completado de texto y prototipado de autocompletado: uso directo como modelo de lenguaje base en tareas de continuación de secuencia, evaluando su calidad antes de invertir en modelos mayores.
+- Base para destilación o investigación comparativa: sirve como referencia de bajo coste para estudiar escalado, curvas de pérdida y efecto de la mezcla de datos "s5".
+- Estudio de reproducibilidad y trazabilidad de entrenamiento: el historial de sesiones y el manifiesto con hash permiten verificar qué datos se usaron en cada paso.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye evaluaciones de MMLU, HumanEval, GSM8K ni ninguna otra metrica estandar.
+
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- En precision float32, los 197,7 millones de parametros de la model card ocupan aproximadamente 0,79 GB de VRAM solo para pesos; con los 210,2 millones de los metadatos del Hub, unos 0,84 GB. Las cifras de la model card no cuadran exactamente con el tamano de repositorio de 12,1 GB, que incluye el checkpoint de entrenamiento con estado del optimizador.
-- En float16 o bfloat16, la huella de pesos ronda los 0,40-0,42 GB, por lo que cabe con holgura en cualquier GPU de consumo reciente (RTX 3060 12 GB, RTX 4060, RTX 4090) y tambien en GPUs de datacenter como A100 o H100.
-- Opciones de despliegue: libreria `transformers` es la via documentada en el repositorio; no se mencionan soporte en vLLM, llama.cpp, Ollama ni TGI, y no se publican versiones GGUF.
-- Latencia y throughput estimados: no disponibles.
-- Para reanudar el entrenamiento completo (optimizador y RNG incluidos) es necesario revisar el contenido de `training/session-7/`, ya que el estado del optimizador puede requerir varios GB adicionales de memoria.
+
+- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa, un modelo de ~200 millones de parámetros en fp16 ocuparía aproximadamente 0,4 GB de pesos, y en int8 alrededor de 0,2 GB, sin contar memoria de activaciones ni caché KV, que dependen de la longitud de contexto (no documentada).
+- GPU recomendadas: no disponibles. Por tamaño, cualquier GPU con al menos 4 GB de VRAM podría ejecutarlo en precisión completa o media, pero no hay validación publicada.
+- Cabe en GPU de consumo: previsiblemente sí en tarjetas como RTX 3060, RTX 4060 o superiores, siempre que se convierta a un formato de inferencia adecuado; no obstante, el repositorio solo contiene safetensors y no cuantizaciones GGUF.
+- Opciones de despliegue: `transformers` (librería declarada); vLLM, llama.cpp, Ollama o TGI no están confirmados como soportados al no existir versiones GGUF ni documentación al respecto.
+- Latencia y throughput: no disponibles.
+
+Advertencia de almacenamiento: aunque los pesos del modelo ocupan unos pocos cientos de MB, el repositorio completo pesa 254,4 GB por incluir checkpoints de entrenamiento con optimizador. Descargar solo `model.safetensors`, `config.json` y `tokenizer.json` evita ese consumo.
 
 ## Comparativa con modelos similares
-No hay evaluaciones publicadas que permitan comparar el rendimiento con modelos de la misma categoria. A efectos de referencia por tamano y disponibilidad:
 
-| Modelo | Parametros | Contexto | Licencia | Rendimiento publicado |
-|---|---|---|---|---|
-| Centauri-Bloom/Bloom-Text-0.4 | ~197,7 M (model card) | No disponible | Apache 2.0 | No disponible |
-| GPT-2 medium (referencia de tamano) | ~355 M | 1024 tokens | MIT | No disponible en esta ficha |
-| Pythia-160m (referencia de tamano) | ~160 M | 2048 tokens | Apache 2.0 | No disponible en esta ficha |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Centauri-Bloom/Bloom-Text-0.4 | ~198-210 M | no disponible | Apache 2.0 | Hugging Face, 164 descargas, 1 like | Modelo base de investigación con trazabilidad de entrenamiento |
+| Alternativas de ~200 M | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la información proporcionada |
 
-Nota: los modelos de referencia se citan solo por orden de magnitud de parametros; no se dispone de datos comparativos en la informacion proporcionada.
+No se dispone de información suficiente para una comparativa cuantitativa con modelos de la misma categoría; los benchmarks y el contexto de este modelo no están documentados.
 
 ## Limitaciones y advertencias
-- Es un modelo base, no ajustado a instrucciones: no debe esperarse un comportamiento fiable de chat, seguimiento de ordenes ni respuestas seguras.
-- No se ha publicado ninguna evaluacion, por lo que el riesgo de alucinacion y de salidas incoherentes es desconocido y no puede acotarse.
-- No se declaran idiomas soportados ni composicion del corpus de entrenamiento; los sesgos derivados de los datos son desconocidos.
-- No se especifica la longitud de contexto soportada; el comportamiento en prompts largos no esta garantizado.
-- Divergencia entre metadatos: la model card declara 197.655.552 parametros y el Hub registra 210.238.464; conviene verificar la configuracion antes de integrarlo.
-- El tamano del repositorio (12,1 GB) es muy superior al de los pesos del modelo, por el checkpoint de entrenamiento incluido; prever espacio en disco y ancho de banda de descarga.
-- La licencia Apache 2.0 permite uso comercial, pero no existe documentacion de rendimiento ni garantias de calidad para produccion.
-- El aviso del autor es explicito: el checkpoint es un modelo base de texto, no un modelo de chat.
+
+- Es un modelo base sin ajuste de instrucciones: no debe usarse como asistente conversacional sin ajuste previo.
+- Riesgo de alucinación no evaluado; no hay benchmarks publicados que permitan estimarlo.
+- Idiomas soportados no declarados, por lo que no se puede garantizar calidad multilingüe.
+- Longitud de contexto desconocida: no se puede planificar el uso en tareas que requieran ventanas largas.
+- Sesgos conocidos no documentados; el dataset "s5" no está descrito en composición ni procedencia más allá del hash del manifiesto.
+- Discrepancia entre el recuento de parámetros de la model card (197.655.552) y los metadatos del Hub (210.238.464): conviene verificar en `config.json`.
+- Historial de entrenamiento marcado como incompleto, lo que limita la reproducibilidad completa pese a la publicación de la receta.
+- Ecosistema muy reducido (164 descargas, 1 like) y sin cuantizaciones oficiales ni integraciones verificadas en motores de inferencia.
+- Licencia Apache 2.0 permite uso comercial, pero la ausencia de evaluación de calidad y seguridad hace desaconsejable su uso en producción sin validación propia.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/Centauri-Bloom/Bloom-Text-0.4
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.
+
+- Hugging Face: https://huggingface.co/Centauri-Bloom/Bloom-Text-0.4
+- No se han encontrado otros enlaces relevantes (paper, blog, repositorio de código o demo) en la información proporcionada.

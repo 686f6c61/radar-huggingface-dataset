@@ -9,7 +9,7 @@
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
-  "library": null,
+  "library": "tinyasr",
   "languages": [
     "fr",
     "de",
@@ -21,8 +21,8 @@
     "ko"
   ],
   "tags": [
-    "automatic-speech-recognition",
     "tinyasr",
+    "automatic-speech-recognition",
     "zipformer",
     "int4",
     "silero-vad",

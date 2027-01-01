@@ -2,111 +2,104 @@
 
 ## Resumen
 
-RehabMotion Fusion 3D es un sistema de análisis de movimiento de hombro para rehabilitación física, publicado por quynhphuong1209 en Hugging Face bajo el identificador `quynhphuong1209/3D-Computer-Vision`. No es un modelo de lenguaje: es una pipeline de visión por computador que combina dos redes preentrenadas de análisis de movimiento —MotionBERT-Lite y ST-GCN++— para clasificar ejercicios de hombro a partir de poses 2D extraídas de vídeo de móvil, y que devuelve `ABSTAIN` cuando ambas redes discrepan.
+RehabMotion Fusion 3D es un sistema de analisis de movimiento orientado a la rehabilitacion de hombro, publicado por el usuario quynhphuong1209 en Hugging Face. Combina dos redes preentrenadas de analisis de movimiento —MotionBERT-Lite y ST-GCN++ (del ecosistema PYSKL)— para clasificar ventanas de pose 2D extraidas de video de un telefono movil, y devuelve una etiqueta selectiva (`PASS`, `NEAR`, `FAIL` o `ABSTAIN`) que se abstiene cuando los dos clasificadores no coinciden o la incertidumbre es demasiado alta.
 
-El problema que resuelve es la evaluación asistida de ejercicios de fisioterapia de hombro (en concreto el péndulo de Codman y el ejercicio del palo) usando una sola grabación de teléfono. Cada red lee poses 2D: MotionBERT-Lite sobre el layout H36M-17 y ST-GCN++ sobre COCO-17, con ventanas de 16 poses. Un cabezal opcional de pose 3D estima ángulos articulares para la visualización del esqueleto.
+El modelo resuelve un problema concreto de fisioterapia: dar una segunda opinion automatica sobre si una repeticion de ejercicio de hombro (por ejemplo, el pendulo de Codman o el ejercicio del palo) se ejecuta correctamente. Es relevante ahora porque demuestra un patron de fusion de clasificadores con prediccion selectiva aplicado a biomecanica, con un flujo de trabajo pensado para funcionar en navegador mediante exportaciones ONNX, y porque incluye un procedimiento de reentrenamiento de la ultima capa con validacion leave-one-participant-out (LOPO) para adaptarlo a otros ejercicios.
 
-Es relevante porque incluye un mecanismo de predicción selectiva: el modelo emite `PASS`, `NEAR`, `FAIL` o `ABSTAIN`, absteniéndose cuando la incertidumbre supera 0,2784 o la fiabilidad es cero. El repo pesa 0,1 GB, la licencia es de tipo `other` orientada a investigación y la evaluación declarada es muy reducida (4 participantes, 8 vídeos, 631 ventanas).
+La arquitectura no es un transformer de lenguaje: son dos cabezas de clasificacion de esqueletos (una basada en DSTformer y otra en ST-GCN++) que operan sobre ventanas de 16 poses, mas un cabezal opcional de pose 3D que estima angulos articulares para el visor. El contexto no es una ventana de tokens, sino ventanas de 16 fotogramas de pose.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Fusión de dos modelos preentrenados: MotionBERT-Lite (DSTFormer, transformer para estimación de pose 3D) + ST-GCN++ (PySKL, grafo temporal de poses). Cabezal opcional de pose 3D para ángulos |
-| Parametros totales | no disponible (el autor advierte que el recuento de parámetros no está verificado) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; ventana fija de 16 poses por muestra |
-| Tipos de cuantizacion | no disponible; existen exportaciones ONNX en el Space del autor (motionbert.onnx y stgcn.onnx) para inferencia en navegador |
-| Idiomas soportados | inglés (en) en etiquetas y documentación; las clases son de ejercicios de hombro |
-| Licencia | other (mixed-see-model-card; etiqueta research-only en los tags) |
-| Formato de pesos | safetensors (model.safetensors combinado); requiere además los checkpoints originales MB_lite.bin y stgcnpp_ntu60_hrnet_j.pth |
+| Arquitectura | Fusion de MotionBERT-Lite (DSTformer, esqueleto H36M-17) y ST-GCN++ (PYSKL, esqueleto COCO-17); clasificacion de ventanas de pose 2D con prediccion selectiva |
+| Parametros totales | No disponible (el recuento es de alcance no verificado; no se infiere tamano de pesos) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible como contexto textual; las ventanas de clasificacion cubren 16 poses por ventana |
+| Tipos de cuantizacion | No disponible (hay exportaciones ONNX para navegador, sin detalle de cuantizacion) |
+| Idiomas soportados | Ingles (no aplica al contenido del modelo, que procesa video y pose) |
+| Licencia | Other / mixed-see-model-card (etiquetado como research-only en los tags) |
+| Formato de pesos | safetensors (modelo combinado), ONNX (exportaciones para navegador), .bin de MotionBERT-Lite y .pth de ST-GCN++ como checkpoints base |
 
 ## Arquitectura y entrenamiento
 
-La pipeline integra dos arquitecturas basadas en grafos de esqueleto. MotionBERT-Lite es un DSTFormer (transformer espacio-temporal) que trabaja sobre poses 2D en el layout H36M-17; ST-GCN++ es la implementación de grafo espacio-temporal de PySKL que consume el flujo de articulaciones COCO-17. Cada muestra cubre una ventana de 16 poses 2D de una única vista. El paquete `fusion_bundle.py` carga ambos modelos y aplica una regla de fusión dinámica con umbral de incertidumbre de 0,2784 y comprobación de fiabilidad.
+El sistema es un ensemble de dos clasificadores de accion basados en esqueleto. MotionBERT-Lite, de walterzhu, procesa poses 2D en el layout H36M-17 y emplea una arquitectura DSTformer (dual-stream spatio-temporal transformer). ST-GCN++, del ecosistema PYSKL, procesa poses en el layout COCO-17 con un grafo espacio-temporal. Cada ventana cubre 16 poses. Los dos modelos se cargan como dependencias base y el repositorio aporta un adaptador combinado (`model.safetensors`) junto con el codigo de preprocesamiento y fusion (`fusion_bundle.py`).
 
-El entrenamiento declarado consiste en reajustar la última capa de ambas redes sobre vídeos de rehabilitación de hombro. No se especifica el número de tokens, la composición del dataset ni si se usó RLHF o DPO (no aplica a este dominio). El autor menciona una comprobación sobre datos públicos en la que el reajuste separó repeticiones correctas de incorrectas con AUC de 0,73 a 0,74 sobre personas excluidas del entrenamiento, aunque no se detalla la fuente del conjunto. Existe una herramienta de entrenamiento en el navegador (pestaña Train del Playground) que reajusta la última capa de ambas redes sobre clips propios sin subir datos a ningún servidor.
+La regla de fusion aplica prediccion selectiva: cuando la incertidumbre supera 0,2784 o la fiabilidad es cero, el sistema emite `ABSTAIN` en lugar de una etiqueta. El reentrenamiento consiste en reajustar la ultima capa de ambas redes sobre datos propios, con una comprobacion en datos publicos que separa repeticiones correctas de incorrectas con un AUC de 0,73 a 0,74 sobre personas excluidas del entrenamiento. Se incluye un cabezal opcional de pose 3D que estima angulos articulares para el visor. No se han publicado en la informacion disponible detalles sobre volumen de datos de entrenamiento, composicion del dataset ni uso de RLHF/DPO.
 
 ## Capacidades
 
-- Clasificación de vídeo de ejercicios de hombro con cuatro salidas: `PASS`, `NEAR`, `FAIL` y `ABSTAIN`.
-- Predicción selectiva: se abstiene cuando la incertidumbre supera 0,2784 o la fiabilidad es cero.
-- Fusión de dos estimadores independientes (MotionBERT-Lite y ST-GCN++) que operan sobre dos layouts distintos de pose (H36M-17 y COCO-17).
-- Estimación opcional de ángulos articulares 3D (hombro derecho, codo derecho) para visualización del esqueleto, separada de la clasificación.
-- Generación de una figura 3D rotatoria a partir de la grabación de una sola vista.
-- Reajuste de la última capa con clips o frames propios, bien en Python (`finetune.py`, formato `.npz`) o en navegador con exportación a `model.safetensors`.
-- Exportaciones ONNX para inferencia en el navegador (integración web).
-- No soporta generación de texto, tool calling, razonamiento multi-step ni capacidades multilingües más allá del inglés en la documentación.
+- Clasificacion de video/pose para ejercicios de rehabilitacion de hombro con etiquetas selectivas (`PASS`, `NEAR`, `FAIL`, `ABSTAIN`).
+- Estimacion de pose 2D en dos layouts (H36M-17 y COCO-17).
+- Estimacion opcional de pose 3D y angulos articulares de hombro y codo para visualizacion.
+- Fusion de dos clasificadores con regla de absteccion por incertidumbre.
+- Adaptacion mediante reentrenamiento de la ultima capa a nuevos ejercicios de brazo.
+- Ejecucion en navegador mediante exportaciones ONNX (MotionBERT ONNX y ST-GCN++ ONNX) con preprocesamiento y fusion en JavaScript.
+- Interfaz de entrenamiento en navegador que reajusta la ultima capa localmente sin subir datos.
+- No es un modelo de lenguaje: no tiene generacion de texto, tool calling, agentes ni capacidades multilingues de texto.
 
 ## Casos de uso
 
-- Monitorización remota de fisioterapia: el paciente graba el péndulo de Codman o el ejercicio del palo con el móvil y la pipeline devuelve `PASS`, `NEAR`, `FAIL` o `ABSTAIN` sobre cada ventana de 16 poses, permitiendo al terapeuta filtrar solo los clips con señal dudosa.
-- Triaje de sesiones domiciliarias: la salida `ABSTAIN` actúa como indicador de confianza y permite descartar automáticamente grabaciones ambiguas antes de la revisión humana, gracias a la fusión de dos redes con umbral explícito.
-- Aplicación web de autocorrección en el navegador: las exportaciones ONNX (`motionbert.onnx`, `stgcn.onnx`) y `inference.js` permiten ejecutar la clasificación y la visualización del esqueleto localmente sin enviar vídeo al servidor.
-- Herramienta de investigación en biomecánica: el cabezal de pose 3D y los ángulos articulares permiten medir amplitudes de movimiento del hombro y del codo sobre poses 2D H36M-17 y COCO-17, con referencia a captura de movimiento en la documentación.
-- Adaptación a nuevos ejercicios de brazo: reajustando la última capa de ambas redes con clips propios (en Python o en la pestaña Train del Playground) se obtiene un `model.safetensors` para `fusion_bundle.py` sin reentrenar las redes base.
-- Auditoría de calidad de datos de rehabilitación: con ventanas de 16 poses y salidas por ventana, se pueden marcar segmentos de vídeo con movimiento incorrecto o artefactos de pose antes de construir un conjunto de entrenamiento.
-- Integración en pipelines de investigación basados en PySKL: ST-GCN++ consume COCO-17 y puede compartirse con otros flujos de reconocimiento de acción sobre esqueleto.
+- Rehabilitacion de hombro a domicilio: el paciente graba con el telefono un ejercicio de pendulo de Codman o del palo y el sistema devuelve una etiqueta de calidad de la repeticion, absteniendose cuando la confianza es baja para no dar falsos consejos.
+- Seguimiento telematico en fisioterapia: el terapeuta recibe ventanas etiquetadas y angulos articulares estimados para revisar la evolucion entre sesiones sin analizar todos los videos manualmente.
+- Demo en navegador para pacientes: el Playground procesa el video localmente con ONNX, sin subir imagenes a servidores, lo que reduce barreras de privacidad en entornos clinicos.
+- Adaptacion a protocolos de ejercicio propios: un centro de rehabilitacion recorta clips de sus pacientes, reentrena la ultima capa de ambas redes en el navegador y exporta un `model.safetensors` o un `.npz` para su propio pipeline.
+- Investigacion en reconocimiento de acciones basado en esqueleto: el repositorio sirve como referencia reproducible de fusion MotionBERT-Lite + ST-GCN++ con validacion LOPO y prediccion selectiva.
+- Analisis biomecanico preliminar: el cabezal de pose 3D aporta angulos de hombro y codo para estudios exploratorios, con la cautela de que no sustituye a captura de movimiento.
+- Control de calidad en tele-rehabilitacion grupal: procesar lotes de ventanas de 16 poses y filtrar automaticamente clips con absteccion para revision humana.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en el `model-index` (no verificados): evaluación sobre Shoulder Rehab Cohort con 4 participantes, 8 vídeos, 631 ventanas, semilla 0, validación leave-one-participant-out (LOPO). Las métricas corresponden a fusión dinámica con cobertura del 100 %.
+Datos declarados por el autor en el model-index (no verificados).
 
-| Metrica | Valor | Notas |
+| Metrica | Valor | Descripcion |
 |---|---|---|
-| Balanced accuracy (media por fold) | 61,83 % | Fusión dinámica, cobertura 100 % |
-| Balanced accuracy (pooled) | 57,19 % | Fusión dinámica, cobertura 100 % |
-| Accuracy (pooled) | 79,87 % | Fusión dinámica, cobertura 100 % |
-| Macro-F1 (pooled) | 0,5717 | Fusión dinámica, cobertura 100 % |
-| AUC (datos públicos, separación correcto/incorrecto) | 0,73-0,74 | Reajuste de última capa, personas excluidas del entrenamiento |
+| Balanced accuracy (media por fold) | 61,83 % | Fusion dinamica al 100 % de cobertura, media de balanced accuracy por fold |
+| Balanced accuracy (agregada) | 57,19 % | Fusion dinamica al 100 % de cobertura, balanced accuracy agregada |
+| Accuracy (agregada) | 79,87 % | Fusion dinamica al 100 % de cobertura, accuracy agregada |
+| Macro-F1 (agregado) | 0,5717 | Fusion dinamica al 100 % de cobertura, macro-F1 agregado |
 
-No se han publicado resultados de benchmarks en la información disponible para MMLU, HumanEval, GSM8K ni otras métricas de modelos de lenguaje, que no aplican a este tipo de modelo.
+Dataset: Shoulder Rehab Cohort (4 participantes, 8 videos, 631 ventanas, seed 0, validacion LOPO). Ademas, la model card reporta un AUC de 0,73 a 0,74 al separar repeticiones correctas e incorrectas en personas excluidas del entrenamiento tras reajustar la ultima capa sobre datos publicos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. El repositorio pesa 0,1 GB y requiere además los checkpoints de MotionBERT-Lite y de ST-GCN++ (tamaños no indicados); al tratarse de modelos de pose sobre esqueletos, la huella de memoria debería poder ejecutarse en GPU de gama media o incluso en CPU, pero no hay cifras publicadas.
-- GPU recomendadas: no disponible. No hay recomendaciones de A100, H100 ni RTX 4090 en la información.
-- Ejecución en GPU de consumo: no hay datos publicados; la existencia de exportaciones ONNX para el navegador sugiere viabilidad en hardware doméstico, sin cifras confirmadas.
-- Opciones de despliegue: Python con PyTorch (`fusion_bundle.py`, `finetune.py`), ONNX (MotionBERT ONNX y ST-GCN++ ONNX del Space), inferencia en navegador vía `inference.js` y Hugging Face Space `RehabMotion-Playground`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este dominio.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible; el repositorio ocupa 0,1 GB y los checkpoints base son ligeros, pero no se publican cifras de VRAM.
+- GPU recomendadas: no disponible; al ser un ensemble de dos clasificadores de esqueleto (DSTformer y ST-GCN++), es esperable que funcione en GPU de gama media, aunque el autor no lo especifica.
+- Cabida en GPU de consumo: no confirmado en la informacion disponible.
+- Opciones de despliegue: inferencia en Python con `fusion_bundle.py` y `finetune.py`; exportaciones ONNX para ejecucion en navegador; demo en Hugging Face Spaces (RehabMotion Playground). No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Entrada | Licencia | Disponibilidad |
+| Modelo | Tipo | Entrada | Salida | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| RehabMotion Fusion 3D | Fusión MotionBERT-Lite + ST-GCN++ para clasificación de ejercicio de hombro | no disponible | Ventana de 16 poses 2D (H36M-17 y COCO-17) | other (research-only) | Hugging Face, Space y ONNX |
-| walterzhu/MotionBERT (modelo base) | DSTFormer para pose 3D | no disponible | Secuencia de poses 2D H36M-17 | no disponible | Hugging Face |
-| ST-GCN++ (PySKL, checkpoint NTU60) | Grafo espacio-temporal para acción sobre esqueleto | no disponible | Poses COCO-17 | no disponible | Repo PySKL / OpenMMLab |
-| Modelos de rehabilitación generales | No disponible | no disponible | No disponible | no disponible | No disponible en la información proporcionada |
+| RehabMotion Fusion 3D | Fusion MotionBERT-Lite + ST-GCN++ | Ventana de 16 poses 2D | Etiqueta selectiva + angulos 3D opcionales | Other / research-only | Hugging Face |
+| MotionBERT (walterzhu) | DSTformer | Poses 2D | Pose 3D y representacion | No disponible en la informacion | Hugging Face |
+| ST-GCN++ (PYSKL) | GCN espacio-temporal | Poses 2D COCO-17 | Clase de accion | No disponible en la informacion | OpenMMLab / PYSKL |
+
+No se dispone de datos comparativos de rendimiento entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Evaluación muy pequeña: 4 participantes, 8 vídeos y 631 ventanas en LOPO; la balanced accuracy pooled es de 57,19 %, lo que indica un rendimiento bajo en clases desbalanceadas pese al 79,87 % de accuracy.
-- Todas las métricas del `model-index` figuran con `verified: false`: son datos declarados por el autor sin verificación independiente.
-- El autor advierte explícitamente que el recuento de parámetros no está verificado; no deben inferirse tamaños de pesos ni de VRAM a partir de él.
-- Licencia `other` / `mixed-see-model-card` con etiqueta `research-only`: el uso comercial está restringido o requiere consulta de la model card; no se garantiza permisividad.
-- El sistema solo está validado para dos ejercicios (péndulo de Codman y ejercicio del palo); cualquier otro ejercicio requiere reajuste de la última capa.
-- Trabaja con poses 2D de una sola vista: la oclusión, el ángulo de cámara y la precisión del estimador de pose 2D afectan a la clasificación.
-- Los ángulos 3D provienen de un modelo de pose separado y el autor indica que la animación proviene de posiciones articulares simuladas; el error frente a captura de movimiento no se detalla en la información disponible.
-- El modelo devuelve `ABSTAIN` con frecuencia cuando la incertidumbre supera 0,2784; el ejemplo incluido en la documentación produce `ABSTAIN` como salida esperada.
-- La fusión dinámica con cobertura del 100 % depende de que ambos checkpoints originales (`MB_lite.bin` y `stgcnpp_ntu60_hrnet_j.pth`) estén presentes; sin ellos el paquete combinado no funciona.
-- Sesgos y alucinaciones propios de modelos de lenguaje no aplican; el riesgo equivalente es de clasificación errónea o de ángulos sesgados por el estimador de pose.
-- Documentación y etiquetas únicamente en inglés.
+- Entrenado y validado con una cohorte muy pequena (4 participantes, 8 videos, 631 ventanas), por lo que la generalizacion a otros pacientes y condiciones es incierta.
+- La balanced accuracy agregada es del 57,19 %, cercana al azar en un problema de varias clases; la accuracy agregada del 79,87 % puede estar inflada por desbalance de clases.
+- Uso declarado como research-only en los tags y licencia mixta (mixed-see-model-card); hay que revisar la licencia antes de cualquier uso comercial o clinico.
+- El modelo emite `ABSTAIN` con frecuencia cuando los clasificadores discrepan (como en el ejemplo incluido), lo que reduce la cobertura efectiva si no se ajusta el umbral de 0,2784.
+- Depende de la calidad de la pose 2D extraida del video; oclusiones, camaras mal colocadas o ropa holgada degradan la entrada.
+- Solo cubre ejercicios de hombro (pendulo de Codman y ejercicio del palo de forma directa); otros movimientos requieren reentrenamiento de la ultima capa.
+- No es un dispositivo medico ni sustituye la valoracion de un fisioterapeuta; la estimacion de angulos 3D tiene error medido frente a captura de movimiento, pero no se aportan cifras en la informacion disponible.
+- El pipeline de inferencia usa solo vista unica (una camara).
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/quynhphuong1209/3D-Computer-Vision
-- Repositorio asociado (RehabMotion-Fusion-3D): https://huggingface.co/quynhphuong1209/RehabMotion-Fusion-3D
-- Demo en vivo (Space): https://huggingface.co/spaces/quynhphuong1209/RehabMotion-Playground
-- Herramienta de entrenamiento en navegador: https://quynhphuong1209-rehabmotion-playground.static.hf.space/index.html#train
-- Pesos combinados: https://huggingface.co/quynhphuong1209/RehabMotion-Fusion-3D/resolve/main/model.safetensors
-- GIF de ejemplo: https://huggingface.co/quynhphuong1209/RehabMotion-Fusion-3D/resolve/main/motion.gif
-- Diagrama de esqueleto: https://huggingface.co/quynhphuong1209/RehabMotion-Fusion-3D/resolve/main/skeleton.png
-- Guía técnica: GUIDE.md (en el repo del modelo)
-- MotionBERT ONNX: https://huggingface.co/spaces/quynhphuong1209/RehabMotion-Playground/blob/main/motionbert.onnx
-- ST-GCN++ ONNX: https://huggingface.co/spaces/quynhphuong1209/RehabMotion-Playground/blob/main/stgcn.onnx
-- Preprocesado y fusión: https://huggingface.co/spaces/quynhphuong1209/RehabMotion-Playground/blob/main/inference.js
+- Hugging Face: https://huggingface.co/quynhphuong1209/3D-Computer-Vision
 - Modelo base MotionBERT: https://huggingface.co/walterzhu/MotionBERT
 - Checkpoint MotionBERT-Lite: https://huggingface.co/walterzhu/MotionBERT/resolve/main/checkpoint/pretrain/MB_lite/latest_epoch.bin
-- Checkpoint ST-GCN++ NTU60: https://download.openmmlab.com/mmaction/pyskl/ckpt/stgcnpp/stgcnpp_ntu60_xsub_hrnet/j.pth
-- PySKL ST-GCN++ (configs): https://github.com/kennymckormick/pyskl/blob/main/configs/stgcn%2B%2B/README.md
+- Checkpoint ST-GCN++: https://download.openmmlab.com/mmaction/pyskl/ckpt/stgcnpp/stgcnpp_ntu60_xsub_hrnet/j.pth
+- Demo en Spaces: https://huggingface.co/spaces/quynhphuong1209/RehabMotion-Playground
+- Entrenamiento en navegador: https://quynhphuong1209-rehabmotion-playground.static.hf.space/index.html#train
+- Pesos combinados: https://huggingface.co/quynhphuong1209/RehabMotion-Fusion-3D/resolve/main/model.safetensors
+- Archivo ONNX MotionBERT: https://huggingface.co/spaces/quynhphuong1209/RehabMotion-Playground/blob/main/motionbert.onnx
+- Archivo ONNX ST-GCN++: https://huggingface.co/spaces/quynhphuong1209/RehabMotion-Playground/blob/main/stgcn.onnx
+- Preprocesamiento y fusion en JS: https://huggingface.co/spaces/quynhphuong1209/RehabMotion-Playground/blob/main/inference.js
+- Configuracion ST-GCN++ en PYSKL: https://github.com/kennymckormick/pyskl/blob/main/configs/stgcn%2B%2B/README.md

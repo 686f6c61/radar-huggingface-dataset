@@ -2,110 +2,102 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Hadamard-Q2_H_Q3_H-GGUF es una cuantización GGUF mixta de precisión reducida del modelo multimodal Qwen/Qwen4-35B-A3B (arquitectura MoE, pipeline image-text-to-text), publicada por el usuario qwasqwasqwasqwas. Emplea dos tipos de tensor propietarios, GGML_TYPE_Q2_H (2,125 bits por peso) y GGML_TYPE_Q3_H (3,125 bits por peso), basados en una rotación Hadamard online FWHT-256, y requiere compilar una rama específica de llama.cpp (Q2+Q3_hadamard de LuzginDev/llama.cpp-faster-MoE) para funcionar.
+Qwen4-35B-A3B-Hadamard-Q2_H_Q3_H-GGUF es una cuantizacion mixta en formato GGUF del modelo base Qwen/Qwen4-35B-A3B, publicada por el usuario qwasqwasqwasqwas. El modelo base es un transformer MoE de 35.000 millones de parametros totales con 3.000 millones activos, y esta version aplica una cuantizacion personalizada con rotacion Hadamard (FWHT-256) y tipos de tensor propietarios `GGML_TYPE_Q2_H` (2,125 bpw) y `GGML_TYPE_Q3_H` (3,125 bpw) para reducir el peso a 13,873 GB por shard con una perdida de fidelidad medida frente a BF16.
 
-El objetivo es comprimir los 35.000 millones de parámetros totales del modelo base (con solo 3.000 millones activos por token, al tratarse de un MoE top-8 sobre 40 capas y 256 expertos) hasta un shard de 13,873 GB, manteniendo una perplejidad muy cercana a la referencia Q5_K_S (PPL 5,0268 frente a 4,9489, un incremento del 1,57%). El resultado es relevante porque demuestra que es posible servir un MoE de 35B con cuantizaciones de ~2,5 bits por peso efectivos sin degradación severa, aunque a costa de un ecosistema de herramientas no estándar.
+El objetivo es permitir la ejecucion de un modelo MoE de 35B en GPUs de gama alta consume, manteniendo una perplejidad cercana al modelo original (PPL 5,0506 frente a 4,9489 de la referencia Q5_K_S, un +2,06%). Es relevante porque combina tecnicas de cuantizacion avanzadas (asignacion de bits por sensibilidad KL exacta, refinamiento de escalas AdamW por capa) con un fork especifico de llama.cpp optimizado para MoE.
 
-La ficha cubre únicamente los datos publicados en la model card y en los metadatos de Hugging Face; todo dato ausente se marca explícitamente como no disponible.
+La licencia Apache 2.0 y el pipeline image-text-to-text heredados de la model card indican que el modelo base soporta entrada multimodal, aunque la model card de esta cuantizacion no detalla las capacidades de vision.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts), 40 capas x 256 expertos enrutados, top-8; tensor types GGML_TYPE_Q2_H (144) y GGML_TYPE_Q3_H (145) con rotación Hadamard FWHT-256 |
-| Parametros totales | 35B (según nombre del modelo base Qwen4-35B-A3B) |
-| Parametros activos | 3B (según nombre del modelo base, A3B) |
-| Longitud de contexto | 32.768 tokens (valor usado en la evaluación y en el comando de ejemplo `-c 32768`); máximo oficial del base: no disponible |
-| Tipos de cuantizacion | Expertos enrutados en Q2_H (2,125 bpw) y Q3_H (3,125 bpw), media 2,467 bpw; tensores densos heredados en Q2_K_S; token_embd en BF16; lm_head en Q6_K; shared_expert en Q8_0; blk.40 MTP en Q8_0 |
-| Idiomas soportados | en, ru, uk (según la model card; evaluación agentic cubre RU-UK-EN) |
+| Arquitectura | Transformer MoE (base Qwen4-35B-A3B) |
+| Parametros totales | 35B (modelo base) |
+| Parametros activos | 3B (top-8 sobre 256 expertos, 40 capas) |
+| Longitud de contexto | 32.768 tokens (segun configuración de ejemplo con `-c 32768`) |
+| Tipos de cuantizacion | Q2_H (2,125 bpw), Q3_H (3,125 bpw); capas densas en Q2_K_S, Q6_K, Q8_0, BF16 |
+| Idiomas soportados | en, ru, uk |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (shard 1 de 2: 13,873 GB / 12,920 GiB; repo total 13,9 GB) |
+| Formato de pesos | GGUF (2 shards, shard 1 de 13,873 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer con mezcla de expertos: 40 capas, 256 expertos por capa y enrutamiento top-8, con 35B de parámetros totales y aproximadamente 3B activos por token. Incluye además un experto compartido (shared_expert), pesos MTP (Multi-Token Prediction) en la capa 40 y una tabla Engram/PLE (`per_layer_token_embd`) que en esta distribución se sirve como shard-2 separado. El pipeline declarado es image-text-to-text, por lo que el modelo base incorpora entrada multimodal, aunque la model card no detalla el componente de visión.
+El modelo base Qwen4-35B-A3B es un transformer con arquitectura Mixture-of-Experts: 40 capas, 256 expertos por capa y enrutamiento top-8, con 3B parametros activos por token. La cuantizacion aplicada sobre esta estructura no lo reentrena, sino que comprime los pesos de los expertos enrutados mediante un pipeline de AWQ con escalado por canal y por experto, rotacion Hadamard FWHT-256, cuantizacion vectorizada Qronos con Hessian, asignacion de bits mediante MCKP exacta por sensibilidad KL (`KL-RCO`) y refinamiento de escalas con AdamW conjuntas de SwiGLU por capa (40/40 capas validadas con mejora de MSE).
 
-La cuantización aplica un pipeline de tres fases indicado por el autor: escalado AWQ por canal y por experto, rotación Hadamard FWHT-256 online, cuantización de Hessian vectorizada con Qronos, asignación de bits RCO en crudo y refinamiento de escalas Joint SwiGLU con AdamW por capa. En el conjunto de validación `eval_32k.pt` (32K tokens de Web, Code, Math y Agentic RU-UK-EN), la validación completa en PyTorch lleva la KL@10 de 0,12418 a 0,09563 y el top-1 de 85,02% a 87,77%. No se indica el número de tokens sobre el que se ha calibrado, más allá de ese conjunto de validación. El modelo base no documenta en esta ficha su proceso de entrenamiento (pretrain, RLHF, DPO): no disponible.
+La distribucion de bits se reparte entre 79 tensores en Q2_H y 41 en Q3_H (promedio 2,467 bpw, 9,932 GB). Las capas densas, embeddings y MTP se conservan del empaquetado de kaitchup en Q2_K_S, incluyendo `token_embd.weight` en BF16 sin cuantizar, `lm_head` en Q6_K, `shared_expert` en Q8_0 y los pesos MTP de `blk.40` en Q8_0. No se dispone de datos sobre el entrenamiento del modelo base (tokens, dataset, RLHF/DPO) en la informacion proporcionada.
 
 ## Capacidades
 
-- Generación de texto multimodal (image-text-to-text): entrada de texto e imágenes, salida de texto.
-- Razonamiento y generación de código y matemáticas implícitos en la evaluación (conjuntos Web / Code / Math).
-- Decodificación especulativa mediante MTP (`--spec-type draft-mtp --spec-draft-n-max 2`), lo que acelera la generación.
-- Soporte de agentes y flujo multi-turno multilingüe: la evaluación agentic incluye RU-UK-EN.
-- Tool calling / function calling: no se documenta explícitamente en la model card (el uso de `--jinja` en llama-server sugiere plantilla Jinja con soporte de chat template, pero no se detalla soporte de herramientas).
-- Idiomas: inglés, ruso y ucraniano; el resto no están declarados.
+- Generacion de texto multimodal (pipeline image-text-to-text en la model card del base).
+- Razonamiento y generacion de codigo segun las metricas de evaluacion del autor (KL sobre eval de Web/Code/Math/RU-UK-EN Agentic).
+- Soporte de agentes multilingue en ingles, ruso y ucraniano (dominio de evaluacion RU-UK-EN Agentic).
+- Decodificacion especulativa mediante MTP (`--spec-type draft-mtp`), con pesos MTP incluidos en Q8_0.
+- Compatibilidad con llama-server y llama-cli del fork LuzginDev/llama.cpp-faster-MoE, con Jinja (`--jinja`) y Flash Attention (`-fa on`).
 
 ## Casos de uso
 
-- Inferencia local de un MoE de 35B en GPU de 24 GB: el shard 1 ocupa 13,873 GB, y con `token_embd.weight` y `per_layer_token_embd` en CPU el autor indica que se queda en ~11,94 GB en GPU, lo que permite ejecutarlo en una RTX 4090 o una A6000 con margen.
-- Servicio de chat multilingüe en inglés, ruso y ucraniano: un `llama-server` con ventana de 32K atiende conversaciones largas con contexto multi-turno y decodificación especulativa activada.
-- Análisis de imágenes con texto (image-text-to-text): el pipeline del modelo base admite descripción y preguntas sobre imágenes, útil en clasificación documental o generación de descripciones asistida.
-- Evaluación de agentes y tareas de razonamiento en producción: el autor valida específicamente sobre un conjunto Agentic en EN/RU/UK, lo que respalda su uso en flujos de agente de varios pasos.
-- Generación de código asistida en entornos con recursos limitados: el bajo coste por token (2,467 bpw medios en expertos) permite mantener una instancia de codificación en GPU de consumo manteniendo la precisión frente a la referencia Q5_K_S (top-1 coincidente del 86,72%).
-- Experimentación en cuantización de precisión mixta: el repositorio publica `bit_plan.json` con la asignación de bits por capa y el pipeline Qronos/Hadamard, lo que permite reproducir o ajustar la configuración de bits para otras cargas de trabajo.
-- Punto de partida para despliegues embebidos de Mixture of Experts: con 3B activos por token y cuantización de ~2,5 bits, es viable servir el modelo desde un único nodo sin tensor parallelism, usando `-fa on` y offload selectivo de embeddings a CPU.
+- Atencion al cliente automatizada en entornos multilingues (en/ru/uk): el modelo puede mantener conversaciones multi-turno con 32K tokens de contexto, lo que permite incluir historial largo y documentacion de soporte en el mismo prompt.
+- Generacion de codigo asistida en produccion: la arquitectura MoE con 3B parametros activos reduce el coste por token en despliegues de alto trafico, y el soporte de codigo viene respaldado por la evaluacion sobre el dominio Code.
+- Despliegue en GPU de gama alta consume: con 13,873 GB por shard y cuantizacion de 2,467 bpw, el modelo cabe en GPUs de 24 GB si se descargan embeddings y MTP a CPU (`-ot per_layer_token_embd=CPU`), útil para prototipos y entornos de un solo nodo.
+- Agentes autonomos con razonamiento multietapa: la decodificacion especulativa con MTP permite acelerar generacion en tareas de agente que requieren muchos pasos cortos.
+- Inferencia sobre documentos largos y codebases: la ventana de 32K tokens cubre repositorios medianos y documentos extensos para analisis o resumen.
+- Investigacion en cuantizacion de MoE: el repositorio documenta el pipeline completo (AWQ + Hadamard + Qronos + KL-RCO + AdamW) con evaluaciones KL y KLD, siendo referencia para replicar tecnicas de compresion extrema.
+- Servicio local en estacion de trabajo con A100-40GB: el autor publica throughput medido (pp512 = 185,74 t/s, tg128 = 74,79 t/s) que permite estimar capacidad de servicio en entornos on-premise.
 
 ## Benchmarks y rendimiento
 
-Validación PyTorch completa del autor (`eval_32k.pt`, 32K tokens; EUR/KL sobre el base):
+Evaluacion en llama.cpp CUDA (LuzginDev/llama.cpp-faster-MoE, Q2+Q3_hadamard, commit 3b844ed) sobre 24 chunks de 512 tokens de `eval_test.txt`, referencia `dondon-Q5_K_S` (PPL = 4,9489):
 
-| Metrica | Baseline Qronos (16K) | Final (32K) |
-|---|---:|---:|
-| KL@10 | 0,12418 | 0,09563 |
-| Top-1 | 85,02% | 87,77% |
+| Metrica | dondon-Q2_K_S | Q2_H_Q3_H-GSQ (v1) | Q2_H_Q3_H-GSQ (v2) |
+|---|---:|---:|---:|
+| Tamano shard 1 | 13,927 GB | 13,873 GB | 13,873 GB |
+| PPL | 5,0661 (+2,37%) | 5,0268 (+1,57%) | 5,0506 (+2,06%) |
+| Mean Δp | -0,806 ± 0,103% | -0,005 ± 0,111% | -0,204 ± 0,112% |
+| Max KLD | 12,9006 | 9,0570 | 7,3306 |
+| Mean KLD | 0,1013 ± 0,0038 | 0,1162 ± 0,0038 | 0,1145 ± 0,0037 |
+| Same top-1 | 87,761 ± 0,419% | 86,716 ± 0,434% | 86,944 ± 0,431% |
+| llama-bench pp512 (A100-40GB, tok/s) | 180,07 ± 1,20 | — | 185,74 ± 4,05 |
+| llama-bench tg128 (A100-40GB, tok/s) | 69,17 ± 0,46 | — | 74,79 ± 1,14 |
 
-Benchmark en `llama.cpp` CUDA sobre NVIDIA A100-SXM4-80GB, 24 chunks de `eval_test.txt` (`-c 512`), comparado con `dondon-Q5_K_S` (PPL de referencia 4,9489):
-
-| Metrica | dondon-Q2_K_S | Qwen4-35B-A3B-Q2_H_Q3_H-GSQ |
-|---|---:|---:|
-| Tamaño shard 1 | 13,927 GB | 13,873 GB |
-| `llama-bench pp512` (tok/s) | 3784,97 ± 269,03 | 4480,18 ± 101,76 |
-| `llama-bench tg128` (tok/s) | 115,02 ± 0,12 | 131,37 ± 0,40 |
-| PPL (sobre Q5_K_S = 4,9489) | 5,0661 (+2,37%) | 5,0268 (+1,57%) |
-| Mean Δp | -0,806 ± 0,103 % | -0,005 ± 0,111 % |
-| Max KLD | 12,9006 | 9,0570 |
-| Mean KLD vs Q5_K_S | 0,1013 ± 0,0038 | 0,1162 ± 0,0038 |
-| Same top-1 vs Q5_K_S | 87,761 ± 0,419 % | 86,716 ± 0,434 % |
-
-No se publican resultados en benchmarks de referencia estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+Validacion PyTorch frente a BF16 sobre `eval_32k.pt` (32K tokens en Web/Code/Math/RU-UK-EN Agentic): v2 con escalas AdamW obtiene KL@10 de 0,10805 en `eval[:8]` (86,16% top-1 coincidente) y 0,09174 en `eval[:16]` (87,80%). En A100-SXM4-80GB el autor reporta pp512 = 4480,18 ± 101,76 t/s y tg128 = 131,37 ± 0,40 t/s.
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~11,94 GB en GPU si se dejan `token_embd.weight` y `per_layer_token_embd` en CPU (`-ot token_embd.weight=CPU -ot per_layer_token_embd=CPU`); sin offload, el shard 1 completo (13,873 GB) más el shard 2 de PLE debe caber en GPU.
-- GPU recomendadas: el benchmark del autor se realizó con NVIDIA A100-SXM4-80GB; por tamaño de pesos cabe en RTX 4090 (24 GB), RTX 3090 (24 GB), A6000 (48 GB), L40S (48 GB) y H100 (80 GB).
-- Cabe en GPU de consumo: sí, en cualquier GPU con 16 GB o más si se aplica offload de embeddings a CPU; 24 GB recomiendan para holgura de contexto e imagen.
-- Opciones de despliegue: `llama.cpp` rama `Q2+Q3_hadamard` de LuzginDev/llama.cpp-faster-MoE (requerido, no compatible con llama.cpp upstream ni con Ollama/LM Studio/vLLM sin soporte de estos tipos de tensor); se usa `llama-server` o `llama-cli` con `--ple` y `-fa on`.
-- Throughput observado en A100-80GB: pp512 de 4480,18 ± 101,76 tok/s y tg128 de 131,37 ± 0,40 tok/s. Latencia estimada en GPU de consumo: no disponible.
-- Requiere además un shard-2 Engram/PLE de un tercero (p. ej. IQ4_NL de `kaitchup/Qwen4-35B-A3B-dondon-GGUF` o Q8_0/BF16 de Unsloth / ISTA-DASLab).
+- VRAM: aproximadamente 11,94 GB en GPU para inferencia sin contar `token_embd` ni MTP, que se descargan a CPU con `-ot per_layer_token_embd=CPU`.
+- GPU recomendadas: A100-40GB y A100-SXM4-80GB medidas por el autor; el ajuste cabe en GPUs de 24 GB (RTX 3090, RTX 4090) si se mueven embeddings y MTP a CPU.
+- Cabe en consumer GPU: si, en gama alta con 24 GB o mas, usando `-ngl 999 -fa on` y descarga selectiva de embeddings a CPU.
+- Despliegue: llama.cpp (obligatorio el fork `LuzginDev/llama.cpp-faster-MoE` rama `Q2+Q3_hadamard`), llama-server y llama-cli; no compatible con build upstream de llama.cpp, vLLM, Ollama o TGI por los tipos de tensor propietarios `Q2_H` y `Q3_H`.
+- Throughput medido: A100-40GB pp512 = 185,74 t/s y tg128 = 74,79 t/s; A100-80GB pp512 = 4480,18 t/s y tg128 = 131,37 t/s.
+- Dependencias adicionales: se requiere un segundo shard Engram/PLE (por ejemplo, `IQ4_NL` de kaitchup/Qwen4-35B-A3B-dondon-GGUF o `Q8_0`/`BF16` de Unsloth/ISTA-DASLab) para completar la inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Rendimiento publicado |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-Hadamard-Q2_H_Q3_H-GGUF | 35B totales / 3B activos | 32.768 (uso) | GGUF propietario (Q2_H / Q3_H) | Apache 2.0 | PPL 5,0268; 86,7% top-1 vs Q5_K_S |
-| kaitchup/Qwen4-35B-A3B-dondon-GGUF (Q2_K_S) | 35B / 3B | no disponible | GGUF estándar (K-quant) | Apache 2.0 (heredada) | PPL 5,0661; 87,8% top-1 vs Q5_K_S |
-| unsloth/Qwen4-35B-A3B-GGUF | 35B / 3B | no disponible | GGUF estándar | Apache 2.0 (heredada) | no disponible |
-| Qwen/Qwen4-35B-A3B (base BF16) | 35B / 3B | no disponible | safetensors | Apache 2.0 | no disponible en esta ficha |
+| Modelo | Parametros | Contexto | PPL (ref) | Licencia | Disponibilidad |
+|---|---|---:|---:|---|---|
+| Qwen4-35B-A3B-Hadamard-Q2_H_Q3_H (este) | 35B MoE / 3B activos | 32K | 5,0506 | Apache 2.0 | GGUF, requiere fork |
+| kaitchup/Qwen4-35B-A3B-dondon-GGUF (Q2_K_S) | 35B MoE / 3B activos | 32K | 5,0661 | Apache 2.0 | GGUF, llama.cpp estandar |
+| dondon-Q5_K_S (referencia) | 35B MoE / 3B activos | 32K | 4,9489 | Apache 2.0 | GGUF, llama.cpp estandar |
+| Qwen/Qwen4-35B-A3B (base BF16) | 35B MoE / 3B activos | no disponible en la ficha | — | Apache 2.0 | safetensors |
 
-La ventaja del modelo descrito es la combinación de menor PPL, mayor top-1 frente a Q2_K_S y un throughput ~13% superior en `tg128` y ~18% superior en `pp512` en A100, con casi el mismo tamaño (13,873 frente a 13,927 GB). La desventaja es la incompatibilidad con las herramientas estándar: requiere un fork de llama.cpp.
+Frente a Q2_K_S, esta cuantizacion reduce el shard 1 en 54 MB, mejora la PPL ligeramente (5,0506 frente a 5,0661) y aumenta el throughput en A100-40GB (tg128 +8,1% frente a la referencia Q2_K_S). El precio es la dependencia de un fork de llama.cpp y de un segundo shard PLE.
 
 ## Limitaciones y advertencias
 
-- Los tipos de tensor GGML_TYPE_Q2_H (144) y GGML_TYPE_Q3_H (145) no son estándar y solo funcionan con la rama `Q2+Q3_hadamard` de `LuzginDev/llama.cpp-faster-MoE`; no se pueden cargar en llama.cpp upstream, Ollama, LM Studio, vLLM ni TGI sin cambios en el código.
-- La model card solo declara idiomas en/ru/uk; el comportamiento en castellano no está documentado.
-- Es una cuantización de 2,467 bpw medios: el PPL publicado empeora un 1,57% frente a Q5_K_S y la misma top-1 se queda en el 86,7%, frente al 87,8% del modelo dondon-Q2_K_S; el mean KLD es peor (0,1162 frente a 0,1013).
-- El repositorio es un shard-1 incompleto: el shard-2 (Engram/PLE) hay que obtenerlo por separado de terceros; sin él el modelo no arranca con `--ple`.
-- Descargas y likes a fecha de consulta son 0; es una publicación reciente (28 de diciembre de 2026) sin validación comunitaria ni revisiones independientes.
-- No hay datos sobre sesgos, alucinación, comportamiento bajo jailbreaks ni evaluación MMLU/HumanEval/GSM8K; las métricas de calidad provienen solo del autor.
-- Aunque la licencia del base es Apache 2.0, el uso comercial requiere verificar las licencias de los shards de terceros (kaitchup, Unsloth, ISTA-DASLab) que aportan densos, embeddings y MTP.
-- La cuantización está optimizada para una carga descrita como Web/Code/Math/Agentic multilingüe en EN/RU/UK; el rendimiento fuera de ese tipo de tareas no está documentado.
+- Requiere compilar llama.cpp desde la rama `Q2+Q3_hadamard` de LuzginDev/llama.cpp-faster-MoE; los tipos `GGML_TYPE_Q2_H` (144) y `GGML_TYPE_Q3_H` (145) no existen en el llama.cpp upstream, por lo que no es ejecutable en Ollama, vLLM, TGI ni en herramientas estandar.
+- No es autocontenido: el shard 1 precisa un segundo shard Engram/PLE descargado de otro repositorio (`--ple` o fichero `-00002-of-00002.gguf`).
+- Licencia Apache 2.0 heredada; el modelo base Qwen4-35B-A3B puede tener terminos adicionales no detallados en la informacion disponible.
+- Benchmark limitado: solo 24 chunks de 512 tokens en `eval_test.txt`, sin cobertura detallada de tareas especificas (MMLU, HumanEval, GSM8K no reportados).
+- Riesgo de alucinacion inherente a la cuantizacion extrema (2,467 bpw): la divergencia frente a BF16 es KL@10 0,09174 en `eval[:16]`, con degradacion no cuantificada en tareas de razonamiento largo.
+- Idiomas declarados solo en/ru/uk; no se garantiza rendimiento en castellano.
+- Capacidades de vision no verificadas: el pipeline es image-text-to-text por herencia, pero la model card de la cuantizacion no documenta evaluacion multimodal.
+- La inferencia con `-ot per_layer_token_embd=CPU` implica latencias de memoria host y comportamiento sensible al hardware; los throughput publicados solo aplican a A100.
+- El repositorio tiene 2 likes y 868 descargas, sin validacion externa por parte de la comunidad.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/qwasqwasqwasqwas/Qwen4-35B-A3B-Hadamard-Q2_H_Q3_H-GGUF
+- Modelo en Hugging Face: https://huggingface.co/qwasqwasqwasqwas/Qwen4-35B-A3B-Q2_H_Q3_H-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Fork de llama.cpp requerido (rama Q2+Q3_hadamard): https://github.com/LuzginDev/llama.cpp-faster-MoE/tree/Q2+Q3_hadamard
-- Shard de densos/embeddings/MTP: https://huggingface.co/kaitchup/Qwen4-35B-A3B-dondon-GGUF
-- GGUF alternativo de Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- Otros: shards Q8_0/BF16 de PLE en Unsloth / ISTA-DASLab (enlaces concretos no disponibles en la información recibida).
+- Fork de llama.cpp requerido: https://github.com/LuzginDev/llama.cpp-faster-MoE/tree/Q2+Q3_hadamard
+- Empaquetado GGUF de referencia (dondon): https://huggingface.co/kaitchup/Qwen4-35B-A3B-dondon-GGUF
+- Empaquetado GGUF alternativo: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF

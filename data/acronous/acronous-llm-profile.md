@@ -2,88 +2,93 @@
 
 ## Resumen
 
-Acronous LLM es un perfil de ejecución (runtime profile) autocontenido y orientado a agentes, publicado por el usuario Acronous. En su versión v0.1 no contiene pesos entrenados propios: el repositorio distribuye el `Modelfile` para Ollama, un catálogo de modelos con autodescubrimiento y documentación, y se apoya en los pesos base de `Qwen/Qwen3.5-2B` bajo licencia Apache 2.0. Lo que aporta Acronous es la capa de sistema: system prompt, parámetros fijados seguros para CPU, un selector de modelos basado en benchmarks locales, RAG con grafo de conocimiento y un runtime agentic compatible con MCP.
+Acronous LLM Runtime Profile v0.1 es un perfil de ejecución para Ollama publicado por Acronous, no un conjunto de pesos entrenados. Sobre los pesos base de Qwen/Qwen3.5-2B (Apache 2.0), el repositorio aporta el Modelfile con system prompt, parámetros fijados seguros para CPU, un registro de modelos con selección automática basada en benchmarks locales, RAG con grafo de conocimiento, memoria episódica y un runtime agéntico con soporte JSON-RPC 2.0 de MCP.
 
-El interés ahora es práctico: propone un patrón de despliegue self-hosted en el que la selección de modelo se decide por mediciones reales en el propio hardware (RAM, disco, velocidad, tasa de rechazo y licencia) en lugar de por tablas publicadas. Está pensado para entornos con recursos limitados, donde modelos de más de 4,5B parámetros no caben en CPU, y con soporte declarado de inglés e hindi (indic). Su relevancia es de infraestructura más que de modelado: permite reproducir un stack agentico completo con `ollama run` en máquinas modestas.
+El objetivo es ofrecer un stack autoalojado que descubra las etiquetas de Ollama instaladas, evalúe como máximo un candidato por ciclo horario con 6 sondas locales y promueva únicamente ganadores medidos, aplicando puertas de RAM, disco, velocidad, rechazo y licencia. El auto-pull está desactivado por defecto. Está orientado a despliegues en dispositivo con recursos limitados y a usuarios que trabajan con inglés e hindi en escenarios agénticos.
 
-## Especificaciones tecnicas
+Su relevancia actual es acotada: se publica como alternativa reproducible y auditable para ejecutar un modelo de 2B con herramientas de agente en local, sin depender de APIs externas. El autor declara explícitamente que en v0.1 no hay ajuste fino de los pesos base.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (pesos base Qwen/Qwen3.5-2B; Acronous no publica arquitectura propia) |
-| Parametros totales | no disponible en detalle; modelo base de 2B (Qwen3.5-2B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (depende de las etiquetas disponibles en Ollama para `qwen3.5:2b`) |
-| Idiomas soportados | en, hi |
-| Licencia | apache-2.0 |
-| Formato de pesos | Modelfile de Ollama + `model_catalog.json`; pesos base servidos vía Ollama (`qwen3.5:2b`) |
+| Arquitectura | No disponible (perfil de ejecución sobre Qwen/Qwen3.5-2B; arquitectura del modelo base no detallada en la información proporcionada) |
+| Parámetros totales | 2B (según el modelo base Qwen/Qwen3.5-2B) |
+| Parámetros activos | No aplica (no se indica que el modelo base sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible (se ejecuta mediante etiquetas de Ollama; no se detallan cuantizaciones concretas) |
+| Idiomas soportados | Inglés (en) e hindi (hi) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Configuración de Ollama (Modelfile); pesos base de Qwen/Qwen3.5-2B gestionados por Ollama |
 
 ## Arquitectura y entrenamiento
 
-Acronous v0.1 no entrena ni ajusta los pesos: hereda los de `Qwen/Qwen3.5-2B` y añade una capa de runtime. Esa capa se compone de un `Modelfile` para Ollama con parámetros fijados seguros para CPU, un system prompt propio, un registro de modelos (`model_catalog.json`) con autodescubrimiento de etiquetas instaladas y un script `model_registry.py` que ejecuta benchmarks sobre seis sondas locales por ciclo horario, con compuertas de RAM, disco, velocidad, rechazo y licencia, promocionando únicamente los ganadores medidos. La autodescarga de modelos está desactivada por defecto.
+El repositorio no contiene pesos entrenados propios en v0.1. Los pesos base son Qwen/Qwen3.5-2B, con licencia Apache 2.0, y la contribución de Acronous se limita a la capa de ejecución: system prompt, parámetros fijados para ejecución segura en CPU, selector de modelos basado en benchmarks, RAG con grafo de conocimiento, memoria episódica y runtime agéntico con MCP (JSON-RPC 2.0).
 
-El runtime incluye además RAG con grafo de conocimiento y soporte de agentes y MCP. No se declara ningún proceso de RLHF, DPO o ajuste supervisado sobre los pesos base en esta versión; la atribución de los pesos permanece en los autores de Qwen y el código del runtime es Apache 2.0 (ver `NOTICE` en el repositorio de GitHub).
+El proceso de selección de modelos (`model_registry.py`) descubre las etiquetas de Ollama instaladas, ejecuta como máximo una evaluación por ciclo horario sobre 6 sondas locales y aplica puertas de RAM, disco, velocidad, rechazo y licencia antes de promover un candidato. El autor advierte que estas sondas son puertas de seguridad específicas del hardware, no benchmarks generales de capacidad. No se han publicado detalles sobre datos de entrenamiento, número de tokens, composición del dataset ni métodos de alineación como RLHF o DPO para el modelo base en la información disponible.
 
 ## Capacidades
 
-- Generación de texto en inglés e hindi mediante los pesos base Qwen3.5-2B.
-- Ejecución de agentes y razonamiento multi-paso sobre un runtime agentic propio.
-- Integración con MCP para exponer y consumir herramientas.
-- RAG con grafo de conocimiento como componente del runtime.
-- Selección automática de modelo según mediciones locales de hardware (RAM, disco, velocidad).
-- Perfil de ejecución autocontenido y self-hosted con Ollama, con parámetros seguros para CPU.
-- Compatibilidad con la ruta compatible con OpenAI de Ollama, con la salvedad de que `think:false` debe fijarse en el punto de llamada para Qwen3.5.
+- Generación de texto en inglés e hindi mediante el modelo base Qwen/Qwen3.5-2B.
+- Ejecución local autoalojada con Ollama (`ollama run acronous`).
+- Selección automática de modelo respaldada por benchmarks locales con puertas de recursos.
+- Recuperación aumentada (RAG) con grafo de conocimiento.
+- Memoria episódica para conversaciones y agentes.
+- Runtime agéntico con soporte de MCP sobre JSON-RPC 2.0.
+- Lectura y creación de carpetas en el dispositivo, gratuita en todos los planes; el análisis de carpetas en línea es de solo lectura y en memoria, sin almacenamiento en servidor.
+- Compatibilidad declarada con la ruta OpenAI-compatible de Ollama para Qwen3.5, con la advertencia de fijar `think:false` en el punto de llamada (etiquetas think desactivadas).
+- Interfaz distribuida como paquete de Python (`pip install acronous`) y de npm (`npm i acronous`).
 
 ## Casos de uso
 
-- Asistente local en máquinas sin GPU: con un modelo de 2B en CPU y el `Modelfile` preconfigurado, permite desplegar un asistente conversacional en portátiles o servidores pequeños sin depender de API externas.
-- Automatización con herramientas vía MCP: el runtime expone integración MCP, de modo que un agente puede invocar herramientas locales (ficheros, consultas, scripts) desde un único proceso en el propio host.
-- Búsqueda y respuesta sobre documentación interna: la capa de RAG con grafo de conocimiento permite indexar documentos corporativos y responder consultas con recuperación contextual sin salir del perímetro local.
-- Atención al usuario en inglés e hindi: el soporte declarado de ambos idiomas cubre casos de soporte bilingüe en mercados indios con un despliegue único.
-- Selección de modelo para entornos con restricciones de hardware: el registro y las compuertas de RAM/disco/velocidad permiten decidir qué variante cuantizada ejecutar en cada máquina sin pruebas manuales.
-- Demostración reproducible de stack agentico: el Space `Acronous/acronous-runtime-demo` y el repositorio de GitHub permiten a un equipo validar su flujo de agente con MCP antes de integrarlo en producción.
-- Evaluación de licencias en entornos regulados: la compuerta de licencia del registro filtra candidatos y facilita desplegar solo modelos compatibles con la política interna (Apache 2.0 en este caso).
+- Asistente de desarrollo autoalojado: el runtime se integra en un flujo local con Ollama y herramientas MCP para consultar documentación y ejecutar tareas de agente sin salida de datos a servidores externos.
+- Atención al cliente en inglés e hindi: el modelo base y el runtime permiten gestionar conversaciones multilingües en local con memoria episódica, útil para pymes con requisitos de privacidad.
+- Análisis de carpetas en el dispositivo: la lectura y creación de carpetas es gratuita en todos los planes y el análisis en línea es de solo lectura, adecuado para clasificar documentación local sin copiar ficheros a la nube.
+- Sistemas RAG sobre documentación interna: el grafo de conocimiento y el pipeline de recuperación permiten responder preguntas sobre corpus privados ejecutando todo el stack en la máquina del usuario.
+- Agentes con herramientas mediante MCP: la implementación de JSON-RPC 2.0 permite conectar servidores de herramientas locales y encadenar pasos en un flujo agéntico.
+- Selección dinámica de modelo en estaciones de trabajo con hardware heterogéneo: el registro de modelos evalúa candidatos de Ollama y aplica puertas de RAM y disco, apropiado para equipos donde no todos los modelos caben en todos los nodos.
+- Evaluación reproducible de candidatos: las 6 sondas locales sirven como puertas de seguridad por hardware para descartar modelos que no cumplen requisitos de latencia o rechazo antes de desplegarlos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explícitamente que las sondas de benchmark son compuertas de seguridad específicas del hardware, no benchmarks generales de capacidad.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible explícitamente; el modelo base es de 2B parámetros, por lo que la ejecución declarada es en CPU con RAM suficiente para la variante cuantizada elegida en Ollama.
-- GPU recomendadas: no disponibles en la información proporcionada.
-- Cabe en consumer GPU: el perfil está diseñado para CPU; no se especifican GPUs concretas.
-- El autor señala que el alojamiento solo en CPU bloquea modelos de más de 4,5B parámetros.
-- Opciones de despliegue: Ollama (`ollama create acronous -f Modelfile` tras `ollama pull qwen3.5:2b`), con ruta compatible con OpenAI de Ollama. No se mencionan vLLM, llama.cpp, TGI ni otras alternativas.
-- Latencia y throughput estimados: no disponible. El selector de modelos mide velocidad local, pero no publica cifras.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; depende de la cuantización elegida para Qwen/Qwen3.5-2B en Ollama.
+- GPU recomendadas: no disponible.
+- Cabe en GPU de consumo: no confirmado en la información disponible; el perfil está orientado a ejecución segura en CPU.
+- Limitación declarada: el alojamiento solo en CPU bloquea modelos de más de 4,5B, por lo que el perfil está pensado para modelos de 2B como el base.
+- Opciones de despliegue: Ollama con el Modelfile publicado (`ollama pull qwen3.5:2b`, `ollama create acronous -f Modelfile`, `ollama run acronous`); paquetes `acronous` en PyPI y npm.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Acronous LLM Profile v0.1 | base 2B | no disponible | apache-2.0 | Hugging Face, Ollama (`hriteshkumarpatro/acronous`), GitHub | Perfil de runtime, no pesos propios |
-| Qwen/Qwen3.5-2B | 2B | no disponible | apache-2.0 | Hugging Face, Ollama | Pesos base sobre los que opera Acronous |
-| Otros perfiles/agentes sobre Ollama de tamano 2-3B | variable | no disponible | variable | variable | No disponible en la información proporcionada |
-
-La comparativa detallada frente a modelos entrenados equivalentes no está disponible: Acronous no compite como modelo base, sino como capa de ejecución y orquestación sobre Qwen3.5-2B.
+| Acronous LLM Runtime Profile v0.1 | 2B (base Qwen/Qwen3.5-2B) | No disponible | Apache 2.0 | Hugging Face, Ollama, PyPI, npm, Space | Perfil de ejecución; sin ajuste fino en v0.1 |
+| Qwen/Qwen3.5-2B | 2B | No disponible | Apache 2.0 | Hugging Face, Ollama | Modelo base de Acronous; sin runtime agéntico propio |
+| Otros modelos comparables | No disponible | No disponible | No disponible | No disponible | No se conocen alternativas equivalentes en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- No hay ajuste fino de los pesos base en v0.1; las capacidades dependen del modelo Qwen3.5-2B elegido.
-- El alojamiento solo en CPU excluye modelos de más de 4,5B parámetros.
-- Es obligatorio fijar `think:false` en el punto de llamada cuando se usa la ruta compatible con OpenAI de Ollama para Qwen3.5; de lo contrario puede haber incompatibilidades con etiquetas think.
-- Las sondas de benchmark son compuertas de seguridad dependientes del hardware y no miden capacidad general; no deben usarse como comparativa de calidad frente a otros modelos.
-- No se documentan sesgos, tasas de alucinación ni longitud de contexto máxima en la información disponible.
-- Restricción de licencia: el código del runtime es Apache 2.0 y los pesos heredan la licencia Apache 2.0 de Qwen; debe revisarse el `NOTICE` del repositorio de GitHub para los términos de atribución.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: nivel de validación comunitaria bajo.
-- El conjunto `Acronous/indic-folder-instruct` se anuncia como pendiente de publicación pública; su disponibilidad no está garantizada.
+- En v0.1 no hay ajuste fino de los pesos base: las capacidades idiomáticas y de razonamiento dependen íntegramente de Qwen/Qwen3.5-2B.
+- El hospedaje solo con CPU impide ejecutar modelos de más de 4,5B.
+- Con la ruta OpenAI-compatible de Ollama, Qwen3.5 requiere fijar `think:false` en el punto de llamada para evitar problemas de compatibilidad (etiquetas think desactivadas).
+- Las sondas de benchmark son puertas de seguridad específicas del hardware y no miden capacidad general.
+- Riesgo de alucinación inherente al modelo base de 2B; no se documenta en la información disponible ningún mecanismo de verificación de respuestas.
+- Idiomas soportados limitados a inglés e hindi; no se declara cobertura de castellano.
+- El auto-pull de modelos está desactivado por defecto, por lo que el usuario debe instalar manualmente los candidatos.
+- Repositorio con 0 descargas y 1 me gusta en el momento de la consulta: madurez y soporte comunitario muy limitados.
+- Se recomienda revisar el fichero `NOTICE` del repositorio de GitHub para las condiciones de atribución de los pesos base.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Acronous/Acronous-LLM-Profile
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
 - GitHub: https://github.com/hriteshkumarpatro-design/Acronous-LLM
+- Dataset: https://huggingface.co/datasets/Acronous/indic-folder-instruct
+- Space de demostración: https://huggingface.co/spaces/Acronous/acronous-runtime-demo
 - Ollama: `ollama run hriteshkumarpatro/acronous`
-- Space de demostración: `Acronous/acronous-runtime-demo`
-- Dataset (pendiente de publicación): `Acronous/indic-folder-instruct`
-- Modelo base: `Qwen/Qwen3.5-2B`
+- PyPI: `pip install acronous`
+- npm: `npm i acronous`

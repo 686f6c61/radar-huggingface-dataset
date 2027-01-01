@@ -5,7 +5,7 @@
   "author": "gzmo",
   "url": "https://huggingface.co/gzmo/Dory2.0-4B-Wave14-DAPO-GGUF",
   "created_at": "2026-12-28T07:33:39.000Z",
-  "updated_at": "2026-12-30T14:47:36.000Z",
+  "updated_at": "2027-01-01T09:42:46.000Z",
   "license": "nvidia-open-model-license",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -35,7 +35,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 1580,
+  "downloads_30d": 3262,
   "trending_score": 0,
   "parameters": 4116202816,
   "parameters_human": "4.12B",

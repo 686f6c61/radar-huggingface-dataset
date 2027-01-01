@@ -2,98 +2,93 @@
 
 ## Resumen
 
-PointmapVLA-LIBERO es un modelo vision-lenguaje-accion (VLA) para robótica desarrollado por DAVIAN-Robotics, publicado en Hugging Face el 15 de octubre de 2026. Se trata del checkpoint de ajuste fino sobre las cuatro suites de LIBERO (spatial, object, goal y 10) del modelo PointmapVLA, y corresponde al resultado de LIBERO y al resultado cero-disparo de LIBERO-Plus presentados en el artículo asociado.
+PointmapVLA-LIBERO es un checkpoint de un modelo de vision-lenguaje-accion (VLA) desarrollado por DAVIAN-Robotics, publicado bajo licencia MIT y aceptado en ICLR 2027. Se construye sobre el backbone vision-lenguaje Qwen3.5-4B y añade un codificador de pointmaps metricos (una copia de la torre de vision alimentada con coordenadas XYZ en el marco de la base del robot) junto con un experto de accion DiT de 32 capas con flow-matching por capas. El modelo completo tiene 5.440 millones de parametros en bf16 y predice bloques de 8 acciones de 10 dimensiones para el robot Franka Panda en los entornos simulados LIBERO.
 
-El modelo parte del backbone visual-lenguaje Qwen3.5-4B, al que añade un codificador de mapas de puntos (una copia de la torre de visión alimentada con mapas de puntos XYZ métricos en el marco de la base del robot, cuyas características se suman a nivel de parche a los tokens RGB) y un experto de acciones DiT de 32 capas con flow-matching por capas y 4 pasos de Euler en inferencia. El conjunto suma 6.080 millones de parámetros en bf16 y ocupa unos 10,9 GB en el repositorio.
-
-Es relevante porque demuestra un enfoque de representación espacial geométrica explícita (mapas de puntos) combinada con un experto de difusión de acciones para manipulación robótica, alcanzando un 99,0 % de éxito en LIBERO y un 92,4 % en LIBERO-Plus cero-disparo con una única política para las cuatro suites, y con licencia MIT sobre pesos y código.
+El checkpoint ha sido ajustado especificamente sobre las cuatro suites de LIBERO (spatial, object, goal y 10), con una unica politica para todas ellas, a partir del modelo preentrenado PointmapVLA-Pretrained. Es relevante ahora porque reporta un 99,0 % de tasa de exito en LIBERO y un 92,4 % en LIBERO-Plus en evaluacion zero-shot, cifras que lo situan en la frontera de los modelos VLA evaluados en simulacion. Su principal innovacion es el uso explicito de pointmaps metricos como entrada adicional a las imagenes RGB, lo que aporta informacion geometrica 3D sin necesidad de reconstruccion externa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Backbone VLM Qwen3.5-4B + codificador de mapas de puntos + experto de acciones DiT de 32 capas con flow-matching por capas |
-| Parametros totales | 6,08 B (bf16) |
-| Parametros activos | No disponible (no es un modelo MoE) |
+| Arquitectura | Backbone VLM Qwen3.5-4B + codificador de pointmaps + experto de accion DiT de 32 capas con flow-matching |
+| Parametros totales | 5.440 millones (5,44 B) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible en la informacion proporcionada (pesos publicados en bf16) |
-| Idiomas soportados | No disponible (instrucciones en texto; no se especifican idiomas) |
-| Licencia | MIT (codigo y pesos de esta release); los pesos derivan de Qwen3.5-4B, distribuido bajo Apache 2.0 |
-| Formato de pesos | safetensors (3 shards, ~11 GB, bf16) + `model.safetensors.index.json` |
+| Tipos de cuantizacion | No disponible en la model card; pesos publicados en bf16 |
+| Idiomas soportados | No disponibles |
+| Licencia | MIT |
+| Formato de pesos | safetensors (3 shards, ~11 GB en bf16) |
 
 ## Arquitectura y entrenamiento
 
-PointmapVLA combina tres componentes: el backbone Qwen3.5-4B (configuracion, tokenizador y procesador en `base_vlm/`), un codificador de mapas de puntos que replica la torre de visión y procesa mapas de puntos XYZ métricos en el marco de la base del robot, cuyas características se suman por parche a los tokens RGB, y un experto de acciones DiT de 32 capas con flow-matching por capas que ejecuta 4 pasos de Euler en inferencia. El modelo predice bloques de 8 acciones LIBERO (10 dimensiones) a partir de dos vistas de camara (agentview y wrist), la instruccion y un estado de efector final de 11 dimensiones. El head del modelo de lenguaje esta atado al embedding de tokens y se almacena una sola vez, con re-atado en la carga.
+PointmapVLA combina tres componentes: el backbone Qwen3.5-4B (interface vision-lenguaje), un codificador de pointmaps que es una copia de la torre de vision alimentada con pointmaps XYZ metricos en el marco de la base del robot (cuyas caracteristicas se suman por parche a los tokens RGB) y un experto de accion DiT de 32 capas con flow-matching por capas que se ejecuta con 4 pasos de Euler en inferencia. El checkpoint predice bloques de 8 acciones de 10 dimensiones (posicion del efector final 3, rotacion r6 6, pinza 1) a partir de dos vistas de camara (agentview y wrist), la instruccion en lenguaje natural y un estado del efector final de 11 dimensiones.
 
-El entrenamiento parte de `PointmapVLA-Pretrained` (pretraining en Stage 1 + Stage 2 sobre 76,3 millones de frames de robot y 10,7 millones de muestras de VQA espacial 3D) y aplica ajuste fino durante 30.000 pasos de optimizador con lote global de 128 (4 GPUs x 32), AdamW, esquema coseno con 1.500 pasos de calentamiento, tasas de aprendizaje de 1e-5 (backbone y codificador de mapas de puntos) y 1e-4 (experto de acciones y proyecciones), DeepSpeed ZeRO-2 y bf16. Los datos son `DAVIAN-Robotics/libero-r6` y `DAVIAN-Robotics/libero-r6-pointmap` (1.693 episodios sobre 40 tareas, 2 camaras), y una unica politica cubre las cuatro suites. Al cargar desde el checkpoint preentrenado se remapearon cuatro tensores de la cabeza de acciones dependientes del layout: los slots compartidos de efector final y pinza se copiaron y los nuevos se inicializaron desde cero; el resto de pesos se transfirio sin cambios. No se menciona el uso de RLHF ni DPO.
+El modelo parte del checkpoint PointmapVLA-Pretrained, entrenado en dos fases sobre 76,3 millones de fotogramas de robot y 10,7 millones de muestras de VQA espacial 3D. El ajuste fino para LIBERO se realizo durante 30.000 pasos de optimizador con batch global 128 (4 GPU x 32), AdamW, schedule coseno con 1.500 pasos de calentamiento, learning rates de 1e-5 para backbone y codificador de pointmaps y 1e-4 para el experto de accion y las proyecciones, DeepSpeed ZeRO-2 y bf16. Los datos de ajuste son los conjuntos libero-r6 y libero-r6-pointmap: 1.693 episodios sobre 40 tareas con 2 camaras. Al cargar desde el checkpoint preentrenado se remapearon cuatro tensores de la cabeza de accion cuyo tamano depende del layout; el resto de pesos se transfirio sin cambios.
 
 ## Capacidades
 
-- Prediccion de acciones roboticas en espacio continuo: bloques de 8 acciones de 10 dimensiones (posicion del efector final 3, rotacion r6 6, pinza 1) a partir de dos vistas de camara.
-- Integracion de entrada de mapas de puntos XYZ metricos en el marco de la base del robot, con mascara de validez por pixel.
-- Condicionamiento por instruccion en lenguaje natural (prompt con plantilla de chat por defecto; etiquetas think desactivables, sin clave `enable_thinking`, a diferencia del checkpoint de RoboCasa).
-- Soporte de multiples suites de manipulacion: spatial, object, goal y LIBERO-10 con un solo conjunto de pesos.
-- Generacion de acciones mediante flow-matching con 4 pasos de Euler (inferencia de pocos pasos).
-- Conversion de accion r6 a eje-angulo y desnormalizacion de acciones y estados gestionadas por el servidor de politica del repositorio (`dataset_statistics.json`).
-- Capacidades VLM subyacentes heredadas del backbone Qwen3.5-4B: no detalladas en la informacion disponible.
-- Tool calling / function calling: no disponible.
-- Capacidades de agentes o razonamiento multi-paso: no disponibles como capacidad declarada.
+- Generacion de acciones roboticas en bloques de 8 pasos y 10 dimensiones (posicion, rotacion r6 y pinza) para un efector final Franka Panda.
+- Comprension de instrucciones en lenguaje natural ("put the bowl on the plate").
+- Fusion de dos vistas de camara (agentview y wrist) con pointmaps metricos XYZ en el marco de la base del robot.
+- Integracion de estado del efector final de 11 dimensiones como entrada adicional.
+- Ejecucion con modo de pensamiento del chat template por defecto (sin clave `enable_thinking`), segun la model card.
+- Inferencia por flow-matching con 4 pasos de Euler, sin necesidad de pasos adicionales de refinamiento.
+- Una unica politica compartida para las cuatro suites de LIBERO (spatial, object, goal, 10).
 
 ## Casos de uso
 
-- Evaluacion de referencia en LIBERO: ejecutar el harness `scripts/eval/run_eval_libero.sh` con `CKPT=DAVIAN-Robotics/PointmapVLA-LIBERO` para reproducir el 99,0 ± 0,1 % de exito sobre las 4 suites (2.000 episodios). Es adecuado porque el checkpoint es exactamente el que respalda el resultado del articulo.
-- Evaluacion cero-disparo de robustez con LIBERO-Plus: con `BENCH=libero_plus` y `GPUS=0,1` se ejecutan 10.030 tareas perturbadas y se obtiene el 92,4 ± 0,3 % de exito sin reentrenamiento, util como linea base para metodos de generalizacion.
-- Servidor de politica para entornos simulados: lanzar `deployment/model_server/server_policy.py --ckpt DAVIAN-Robotics/PointmapVLA-LIBERO --port 21000 --use_bf16 --seed 7` y conectar el entorno Franka Panda de LIBERO por socket, con K = 12 entornos paralelos y semilla 7 como en la evaluacion.
-- Investigacion sobre representaciones geometricas explicitas: comparar el codificador de mapas de puntos frente a baselines que solo usan RGB en tareas de manipulacion, aislando el efecto de la entrada XYZ en las metricas de LIBERO.
-- Aprendizaje y ajuste fino de nuevas politicas: reutilizar `PointmapVLA-Pretrained` (el modelo base de esta release) para otros layouts, robots o tareas, tomando la receta del checkpoint LIBERO (`train_files/pointmapvla_libero.yaml`) como plantilla.
-- Validacion de tuberias de conversion de acciones: usar `dataset_statistics.json` y el servidor de politica para verificar la desnormalizacion y la conversion de r6 a eje-angulo en un flujo de simulacion antes de integrar otras tareas.
+- Evaluacion de referencia en LIBERO: usar el checkpoint como linea base de comparacion en las cuatro suites con el arnes scripts/eval/run_eval_libero.sh del repositorio y 2.000 episodios (4 suites x 10 tareas x 50 ensayos).
+- Pruebas zero-shot en LIBERO-Plus: evaluar la robustez frente a perturbaciones con las 10.030 tareas perturbadas del conjunto, repartidas en 2.402 / 2.518 / 2.591 / 2.519 por suite.
+- Investigacion en representaciones 3D para robotica: servir de base para estudiar el efecto de los pointmaps metricos frente a politicas VLA solo-RGB en tareas manipulativas de LIBERO.
+- Desarrollo de agentes de servidor de politica: desplegar el modelo con deployment/model_server/server_policy.py (puerto 21000, bf16, semilla 7) para servir acciones en tiempo real a un entorno simulado paralelizado (K = 12 entornos).
+- Punto de partida para ajuste fino en otros robots o layouts: partir de PointmapVLA-Pretrained o re-ajustar este checkpoint para nuevas configuraciones de accion o estado, teniendo en cuenta el remapeo de la cabeza de accion descrito en la model card.
+- Validacion de pipelines de deep learning distribuido con DeepSpeed ZeRO-2: reproducir la receta de entrenamiento publicada (30.000 pasos, batch 128, lr 1e-5 y 1e-4, warm-up 1.500 pasos) con los ficheros pointmapvla_libero.yaml y _80gb.yaml.
+- Analisis de robustez en condiciones de depth ausente: usar la mascara pointmap_valid para probar el comportamiento del modelo cuando hay huecos en la profundidad metrico.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en el articulo (configuracion: bloque de acciones 8 ejecutado completo, 4 pasos de Euler, K = 12 entornos paralelos, semilla 7 en servidor y entorno):
+Resultados reportados en el paper (checkpoint unico, evaluacion en simulacion):
 
-| Benchmark | Tasa de exito (%) | Detalle |
-|---|---|---|
-| LIBERO (4 suites) | 99,0 ± 0,1 | 4 suites x 10 tareas x 50 ensayos = 2.000 episodios |
-| LIBERO-Plus | 92,4 ± 0,3 | Cero-disparo, mismo checkpoint; 10.030 tareas perturbadas x 1 ensayo (2402 / 2518 / 2591 / 2519 por suite) |
+| Benchmark | Tasa de exito (%) |
+|---|---|
+| LIBERO (4 suites; 2.000 episodios) | 99,0 ± 0,1 |
+| LIBERO-Plus (zero-shot; 10.030 tareas) | 92,4 ± 0,3 |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+Condiciones: bloque de accion 8 ejecutado completo, 4 pasos de Euler, K = 12 entornos en paralelo, semilla 7 en servidor y entorno. No hay en la informacion disponible resultados de benchmarks de lenguaje (MMLU, HumanEval, GSM8K) ni comparativas con otros modelos VLA.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos en bf16 ocupan unos 10,9-11 GB, por lo que se necesita aproximadamente 12-16 GB de VRAM considerando activaciones y buffering, aunque no hay cifra oficial publicada.
-- GPU recomendadas: el entrenamiento se ejecuto con 4 GPUs x 32 de lote global, sin modelo concreto especificado; el repositorio incluye una receta `_80gb.yaml` que apunta a GPUs de 80 GB (A100/H100). Para inferencia, una A100 40 GB, H100 o L40S es holgada.
-- GPU de consumo: los 11 GB de pesos en bf16 no caben en GPUs de 8 GB (RTX 3070, RTX 4060 Ti 8 GB) sin cuantizacion; en 16-24 GB (RTX 4080, RTX 4090, RTX 5080) se espera que quepa en bf16, aunque no se han publicado pruebas que lo confirmen.
-- Opciones de despliegue: servidor de politica propio (`deployment/model_server/server_policy.py`, flag `--use_bf16`), libreria `pointmapvla` / `starVLA` (`PointmapVLA.from_pretrained`). No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: no disponibles. Solo se indica que la inferencia usa 4 pasos de Euler y que la evaluacion se ejecuto con K = 12 entornos paralelos.
+- VRAM estimada en bf16: en torno a 11 GB de pesos mas activaciones y buffers de inferencia; el repo ocupa 10,9 GB. No se publica cifra oficial de VRAM total.
+- GPU recomendadas: la receta de entrenamiento usa 4 GPU con 32 muestras por GPU (apuntando a A100/H100 de 80 GB en la variante _80gb.yaml y configuracion de gradientes); para inferencia, las GPUs de la generacion Ampere o superior.
+- Cabida en GPU de consumo: los pesos bf16 caben en GPUs con 16 GB o mas (p. ej., RTX 4080/4090). No se confirma en la model card si hay variantes cuantizadas.
+- Opciones de despliegue: servidor propio deployment/model_server/server_policy.py con --use_bf16 y --seed; atencion con la variable STARVLA_FORCE_SDPA=1. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se han encontrado datos comparativos de otros modelos de la misma categoria en la informacion proporcionada (la model card solo menciona un checkpoint hermano de RoboCasa y el propio `PointmapVLA-Pretrained`).
+La model card no menciona modelos VLA comparables. Los siguientes datos son la referencia disponible para contraste interno del ecosistema, sin resultados de LIBERO verificados en la informacion suministrada:
 
-| Modelo | Parametros | Contexto | Rendimiento LIBERO | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | LIBERO | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| PointmapVLA-LIBERO | 6,08 B | No disponible | 99,0 ± 0,1 % | MIT (pesos) | Hugging Face |
-| PointmapVLA-Pretrained | No disponible | No disponible | No disponible | MIT (pesos) | Hugging Face |
-| PointmapVLA-RoboCasa | No disponible | No disponible | No disponible | No disponible | No disponible |
+| PointmapVLA-LIBERO | 5,44 B | No disponible | 99,0 % (paper) | MIT | Hugging Face (DAVIAN-Robotics) |
+| Otros modelos VLA comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Checkpoint de simulacion para LIBERO y LIBERO-Plus (Franka Panda); no validado en robots fisicos.
-- Layouts fijos: accion de 10-D (posicion EE 3, rotacion EE r6 6, pinza 1) con horizonte 8, y estado de 11-D (posicion EE 3, rotacion r6 6, pinza 2). Para otro robot o layout hay que ajustar `PointmapVLA-Pretrained`.
-- Requiere profundidad metrica con intrinsecos conocidos y extrinsicos camara-mundo para construir el mapa de puntos; el modelo se entreno con mapas de puntos presentes y no se ha evaluado sin ellos.
-- Las imagenes de LIBERO estan rotadas 180 grados, codificado en los datasets como `fx` negativo; alimentar imagenes sin esa convencion rompe la entrada.
-- La plantilla de chat usa la configuracion por defecto de thinking (sin clave `enable_thinking`), distinta a la del checkpoint de RoboCasa; usar la del parametro podria degradar el rendimiento.
-- Riesgo de alucinacion en las capacidades VLM del backbone: no se han publicado evaluaciones de seguridad, sesgos ni tasas de alucinacion en texto.
-- Sesgos conocidos: no disponibles.
-- Restricciones de licencia: esta release bajo MIT, pero los pesos derivan de Qwen3.5-4B (Apache 2.0); hay que revisar `NOTICE` en el repositorio para cumplir con las atribuciones de terceros.
-- La citation BibTeX no esta disponible todavia (se añadira con la publicacion de arXiv).
+- Checkpoint de benchmark en simulacion para LIBERO y LIBERO-Plus (Franka Panda); no validado en robots fisicos.
+- Layouts fijos: accion de 10-D (posicion EE 3, rotacion r6 6, pinza 1) con horizonte 8; estado de 11-D (posicion EE 3 en marco mundo del simulador, rotacion r6 6, pinza 2). Para otros robots o layouts se recomienda ajustar PointmapVLA-Pretrained.
+- Requiere profundidad metrica con intrinsecos conocidos y extrins-ecos camara-mundo para el pointmap; el modelo se entreno con pointmaps presentes.
+- Las entradas de imagen deben seguir la convencion LIBERO (224x224, rotadas 180 grados, agentview y wrist) y las acciones deben desnormalizarse con dataset_statistics.json.
+- Licencia MIT: permite uso comercial, pero no hay validacion fuera del entorno simulado ni idiomas declarados.
+- Riesgo de alucinacion en instrucciones o lenguajes fuera del repertorio entrenado: no disponible en la informacion.
+- Sesgos conocidos: no disponibles en la informacion.
+- No se publican cifras de contexto, cuantizacion ni latencia, lo que complica la planificacion de despliegues en produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/DAVIAN-Robotics/PointmapVLA-LIBERO
-- Repositorio de codigo, recetas y harness de evaluacion: https://github.com/DAVIAN-Robotics/PointmapVLA
+- Paper: https://arxiv.org/abs/2612.43639
+- Repositorio de codigo: https://github.com/DAVIAN-Robotics/PointmapVLA
 - Checkpoint preentrenado: https://huggingface.co/DAVIAN-Robotics/PointmapVLA-Pretrained
-- Dataset de episodios LIBERO: https://huggingface.co/datasets/DAVIAN-Robotics/libero-r6
-- Dataset con mapas de puntos: https://huggingface.co/datasets/DAVIAN-Robotics/libero-r6-pointmap
-- Articulo arXiv: pendiente de publicacion (no disponible)
+- Conjunto libero-r6: https://huggingface.co/datasets/DAVIAN-Robotics/libero-r6
+- Conjunto libero-r6-pointmap: https://huggingface.co/datasets/DAVIAN-Robotics/libero-r6-pointmap

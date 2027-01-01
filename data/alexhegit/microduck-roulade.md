@@ -2,52 +2,49 @@
 
 ## Resumen
 
-Microduck-roulade es una política de control para robot caminante (locomoción) publicada por el usuario alexhegit en Hugging Face. Se trata de un modelo de aprendizaje por refuerzo, no de un modelo de lenguaje: recibe 61 observaciones del estado del robot y emite 14 objetivos de posición articular a 50 Hz, con el objetivo de ejecutar una voltereta hacia delante (roulade) y volver a ponerse de pie. Está afinado a partir de la política `roulade` del proyecto upstream microduck_rl.
+`alexhegit/microduck-roulade` es una política de control para el robot caminante Microduck, publicada por el usuario alexhegit como mirror de un modelo mantenido en el repositorio `alexhegit/microduck-policies` (variante `roulade-xl330-unilab-v1`). El modelo implementa una habilidad motriz concreta: ejecutar una voltereta hacia delante (roulade) desde la posición de pie y volver a levantarse. Fue entrenado mediante aprendizaje por refuerzo (PPO) sobre el simulador MuJoCo y exportado en formato ONNX para su uso en la Microduck Arena.
 
-El modelo se enmarca en el evento `got-a-talent` de la Microduck Arena, una competición de controladores para el robot Microduck de Pollen Robotics. La política se entrenó con PPO sobre el simulador MuJoCo mediante el framework microduck_rl_unilab, ejecutado en una GPU AMD con ROCm. El artefacto se distribuye en formato ONNX y con licencia Apache 2.0.
+La política recibe 61 observaciones y emite 14 objetivos de posición articular a 50 Hz, lo que la sitúa como un controlador reactivo de baja latencia, no como un modelo de lenguaje. Su relevancia radica en que forma parte de un ecosistema abierto de políticas robóticas para el robot Microduck de Pollen Robotics, y en que el autor indica que fue entrenada empleando una GPU AMD con ROCm, un caso poco habitual en el entrenamiento de políticas de RL.
 
-La relevancia es acotada: es un modelo de nicho para robótica de bajo coste, con cero descargas y cero likes en el momento de la consulta, y un repositorio de tamaño prácticamente nulo (0.0 GB), lo que sugiere pesos muy ligeros o que el artefacto no está efectivamente alojado. No dispone de información sobre idiomas, benchmarks ni parámetros en el sentido de un transformer.
+El repositorio es pequeño (0,0 GB) y se mantiene únicamente por compatibilidad con entradas existentes de la Arena; las versiones nuevas se publican en `alexhegit/microduck-policies`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Política de aprendizaje por refuerzo (PPO) para control robótico; arquitectura de red no especificada |
+| Arquitectura | Política de control para RL (salida de 14 objetivos de posición articular a partir de 61 observaciones, 50 Hz); arquitectura interna de la red no disponible |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; ventana de observación de 61 valores de estado |
-| Tipos de cuantizacion | no disponible; se distribuye en ONNX (posible cuantización ONNX no documentada) |
-| Idiomas soportados | no disponible (modelo no lingüístico) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | ONNX |
-| Frecuencia de control | 50 Hz |
-| Entradas / salidas | 61 observaciones / 14 objetivos de posición articular |
-| Simulador de entrenamiento | MuJoCo (microduck_rl_unilab) |
-| Hardware de entrenamiento | GPU AMD con ROCm |
+| Parametros activos | no disponible (no es un MoE) |
+| Longitud de contexto | no aplica (control reactivo por paso, 50 Hz); no disponible |
+| Tipos de cuantizacion | no disponible (pesos ONNX; no se indican variantes cuantizadas) |
+| Idiomas soportados | no disponible (modelo de control robótico, no lingüístico) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | ONNX (`policy.onnx`; mismo SHA-256 que `roulade-xl330-unilab-v1.onnx`) |
 
 ## Arquitectura y entrenamiento
 
-No se detalla la arquitectura de red de la política en la información disponible. Por el contexto (PPO sobre MuJoCo, control de un robot caminante de pequeño tamaño), se trata de una política de control continuo que mapea un vector de 61 observaciones a 14 objetivos de posición articular, ejecutada a 50 Hz. El entrenamiento se realizó con Proximal Policy Optimization (PPO) en el simulador MuJoCo, usando el framework microduck_rl_unilab, y se ejecutó en una GPU AMD con ROCm.
+El modelo es una política de acción para robótica entrenada con PPO (Proximal Policy Optimization) sobre el simulador MuJoCo, concretamente con el framework `microduck_rl_unilab` del repositorio `rocPAI-Forge/microduck_rl_unilab`. La política fine-tunea una habilidad previa denominada `roulade` del proyecto `microduck_rl` upstream, y ejecuta una voltereta completa desde la posición de pie. La arquitectura interna de la red (número de capas, dimensiones ocultas, etc.) no se detalla en la model card.
 
-El modelo es un fine-tune de la política `roulade` del proyecto upstream microduck_rl. Según la model card, ejecuta una voltereta completa desde la posición de pie y vuelve a levantarse. No se especifican número de pasos de entrenamiento, composición del dataset de simulación, técnicas de domain randomization ni detalles de la función de recompensa.
+El entrenamiento se realizó en una GPU AMD con ROCm. La política se exportó a ONNX y se integró en la Microduck Arena (`pollen-robotics/microduck-arena`) bajo el evento `got-a-talent`. No se documentan datos sobre volumen de simulación, número de pasos, composición del dataset ni uso de técnicas como RLHF o DPO (no aplicables a este dominio). Tampoco se indican innovaciones técnicas específicas más allá del propio flujo de entrenamiento PPO y la exportación a ONNX.
 
 ## Capacidades
 
-- Control de locomoción: ejecuta una voltereta hacia delante (roulade) y recupera la posición erguida.
-- Control continuo a 50 Hz con 14 salidas de posición articular.
-- Procesamiento de 61 observaciones de estado del robot por paso de control.
-- Desplegable mediante runtime ONNX.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües: no es un modelo de lenguaje.
-- No dispone de modo thinking, visión ni audio.
+- Ejecución de una voltereta hacia delante desde la posición de pie y vuelta a levantarse.
+- Control reactivo a 50 Hz con 61 observaciones de entrada y 14 objetivos de posición articular de salida.
+- Exportación a ONNX para inferencia portable en distintos runtimes.
+- Integración directa en la Microduck Arena de Pollen Robotics.
+- No soporta generación de texto, visión, tool calling, agentes ni capacidades multilingües (modelo de robótica, no lingüístico).
+- Capacidades adicionales distintas de la habilidad de roulade: no disponibles.
 
 ## Casos de uso
 
-- Demostración en la Microduck Arena: la política está diseñada específicamente para el evento `got-a-talent`, donde se evalúa la habilidad de la voltereta en el robot Microduck.
-- Investigación en aprendizaje por refuerzo para robótica: sirve como referencia de un pipeline PPO + MuJoCo reproducible para entrenar políticas de locomoción en robots de bajo coste.
-- Pruebas de simulación a realidad: al estar en ONNX, puede integrarse en un runtime de inferencia para validar la transferencia de la política del simulador al robot físico.
-- Benchmark de entrenamiento en ROCm: ejemplo de entrenamiento de políticas con PPO sobre GPU AMD, útil para comparar el stack ROCm frente a CUDA en cargas de RL.
-- Base para fine-tuning de habilidades: al ser un fine-tune de `roulade`, puede servir de punto de partida para entrenar otras acrobacias o transiciones de postura.
-- Docencia y prototipado: modelo ligero para ilustrar el ciclo completo observación-acción en control robótico con MuJoCo y ONNX.
+- Ejecución de acrobacias en el robot Microduck: la política permite que el robot realice una voltereta desde la posición de pie y se levante, gracias a su salida de 14 objetivos articulares a 50 Hz.
+- Participación en la Microduck Arena: está pensada para el evento `got-a-talent` de la Arena de Pollen Robotics, por lo que su uso directo es la competición y demostración en ese entorno.
+- Investigación en RL para robótica: sirve como punto de partida para fine-tuning de habilidades motrices con `microduck_rl_unilab`, ya que el autor indica que se obtiene por fine-tuning de `roulade`.
+- Integración en pipelines de simulación MuJoCo: al exportarse en ONNX, puede evaluarse en simulación con MuJoCo para validar políticas antes de transferirlas al hardware.
+- Comparación de metodologías de entrenamiento: resulta útil como referencia para estudiar entrenamiento PPO con ROCm frente a CUDA, ya que el autor destaca el uso de una GPU AMD.
+- Despliegue en entornos con hardware heterogéneo: el formato ONNX permite ejecutar la política en runtimes compatibles sin depender de un stack concreto.
+- Uso educativo en robótica: el repositorio pequeño y la licencia Apache-2.0 facilitan su uso como ejemplo práctico de políticas RL exportadas a ONNX.
 
 ## Benchmarks y rendimiento
 
@@ -55,34 +52,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el repositorio ocupa 0.0 GB y el modelo es una política de control de muy baja complejidad, por lo que se espera que quepa en cualquier GPU consumer e incluso en CPU.
-- GPU recomendadas: no disponible. Para entrenamiento se usó una GPU AMD con ROCm; para inferencia basta un runtime ONNX en CPU o GPU.
-- GPU consumer: previsiblemente sí, dado el tamaño mínimo del artefacto, aunque no hay datos confirmados.
-- Opciones de despliegue: ONNX Runtime (CPU o GPU); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles; el bucle de control opera a 50 Hz, lo que exige inferencia por debajo de 20 ms por paso.
+- VRAM estimada para inferencia: no disponible; la política tiene 61 entradas y 14 salidas y un repositorio de 0,0 GB, por lo que el consumo es mínimo, aunque el tamaño exacto del modelo no se publica.
+- GPU recomendadas: no disponible; el autor menciona haber entrenado en una GPU AMD con ROCm, sin especificar modelo.
+- Compatibilidad con GPU de consumo: probablemente sí, dado el tamaño despreciable del repositorio y el formato ONNX, pero no se dispone de confirmación explícita.
+- Opciones de despliegue: inferencia ONNX (ONNX Runtime); integración en la Microduck Arena; no se documentan soportes concretos como vLLM, llama.cpp, Ollama o TGI (no aplicables a este tipo de modelo).
+- Latencia y throughput estimados: la política opera a 50 Hz de forma nominal; no se publican medidas de latencia o throughput adicionales.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Entradas / salidas | Licencia | Disponibilidad |
+| Modelo | Tipo | Observaciones/acciones | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| microduck-roulade (alexhegit) | Política RL (PPO) para Microduck | 61 obs. / 14 articulaciones a 50 Hz | Apache 2.0 | Hugging Face, ONNX |
-| roulade (upstream microduck_rl) | Política RL base | no disponible | no disponible | Repositorio microduck_rl |
-| Otras políticas de la Microduck Arena | Políticas RL para Microduck | no disponible | variable | Hugging Face Spaces |
+| `alexhegit/microduck-roulade` | Política PPO para Microduck | 61 obs / 14 acciones a 50 Hz | Apache-2.0 | Mirror en ONNX; versión mantenida en `alexhegit/microduck-policies` |
+| `roulade-xl330-unilab-v1` | Política PPO para Microduck | Mismo SHA-256 que `policy.onnx` | Apache-2.0 | Versión principal en `alexhegit/microduck-policies` |
+| Upstream `microduck_rl` (roulade) | Política PPO base | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
+No se dispone de información sobre otros modelos comparables de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo de nicho con cero descargas y cero likes; no hay evidencia de validación por terceros.
-- El repositorio ocupa 0.0 GB, por lo que no está confirmado que los pesos ONNX estén efectivamente alojados y sean descargables.
-- No se documenta la arquitectura de red, el número de parámetros ni la composición del entrenamiento, lo que dificulta la reproducibilidad.
-- Entrenado en simulación (MuJoCo); el rendimiento en el robot físico puede degradarse por la brecha simulación-realidad (sim-to-real gap).
-- Diseñado específicamente para el robot Microduck y la tarea de voltereta; no es generalizable a otros robots o habilidades sin reentrenamiento.
-- Sin datos de sesgos, alucinación o comportamiento en condiciones fuera de distribución.
-- Licencia Apache 2.0: permite uso comercial y modificación con atribución, pero el autor no ofrece garantías.
+- Sesgos conocidos: no disponibles; es un modelo de control robótico y no se documentan sesgos específicos.
+- Riesgo de alucinación: no aplicable en el sentido lingüístico; sí existe riesgo de fallo de la política ante estados fuera de la distribución de entrenamiento.
+- Limitaciones de contexto o idioma: no aplica; el modelo no es lingüístico y su entrada es el vector de 61 observaciones del robot.
+- Restricciones de licencia: Apache-2.0 permite uso comercial con atribución; no obstante, el modelo es un mirror y el mantenimiento activo está en `alexhegit/microduck-policies`.
+- Caveat importante: el autor indica que este repositorio solo se mantiene para entradas existentes de la Arena y que las versiones nuevas se publican en `alexhegit/microduck-policies`; conviene usar la versión mantenida en producción.
+- El SHA-256 de `policy.onnx` coincide con el de `roulade-xl330-unilab-v1.onnx`, por lo que cualquier cambio futuro en la versión mantenida no se reflejará aquí.
+- Solo se documenta la habilidad de roulade; no hay información sobre robustez ante perturbaciones, simulación a real ni condiciones de hardware específicas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/alexhegit/microduck-roulade
-- Microduck Arena (evento got-a-talent): https://huggingface.co/spaces/pollen-robotics/microduck-arena
-- Repositorio de entrenamiento microduck_rl_unilab: https://github.com/rocPAI-Forge/microduck_rl_unilab
+- Hugging Face: https://huggingface.co/alexhegit/microduck-roulade
+- Repositorio mantenido: https://huggingface.co/alexhegit/microduck-policies/tree/main/policies/roulade-xl330-unilab-v1
+- ONNX de la versión mantenida: https://huggingface.co/alexhegit/microduck-policies/resolve/main/policies/roulade-xl330-unilab-v1/roulade-xl330-unilab-v1.onnx
+- Microduck Arena: https://huggingface.co/spaces/pollen-robotics/microduck-arena
+- Repositorio de entrenamiento: https://github.com/rocPAI-Forge/microduck_rl_unilab

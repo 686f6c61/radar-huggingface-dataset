@@ -2,106 +2,102 @@
 
 ## Resumen
 
-Pony Diffusion V1 ConvRot es una familia de checkpoints cuantizados en un solo archivo (single-file) del modelo de difusion texto-a-imagen AstraliteHeart/pony-diffusion, derivado a su vez de Waifu-Diffusion y Stable Diffusion v1.4. El autor, SUSSYEATING, aplica cuantizacion ConvRot en tres niveles (INT8, INT6 y INT4) para reducir el peso de los pesos FP32 originales manteniendo la ejecucion nativa en ComfyUI mediante kernels comfy-kitchen.
+Pony-Diffusion-V1-ConvRot es una familia de checkpoints de un solo archivo del modelo de difusion text-to-image Pony Diffusion V1, cuantizados mediante la tecnica ConvRot en tres niveles de precision: INT8, INT6 (w6a8_int8) e INT4 (asym_w4a8_int8). Lo publica el usuario SUSSYEATING en Hugging Face como derivado cuantizado de AstraliteHeart/pony-diffusion, un modelo basado en Stable Diffusion v1.4 y Waifu-Diffusion, orientado a la generacion de imagenes de estilo ilustracion y personajes.
 
-El modelo resuelve el problema del consumo de VRAM y de tamano en disco de los checkpoints de difusion: frente a los 4.27 GB en FP32 o 2.13 GB en FP16, los archivos cuantizados ocupan entre 1.75 GB (INT4) y 1.87 GB (INT8). Las capas Conv2d, el codificador de texto CLIP ViT-L/14 y el VAE se mantienen en FP16, de modo que solo se cuantizan los pesos del UNet.
+El objetivo de la publicacion es reducir el peso de los checkpoints manteniendo la calidad visual: los archivos ocupan entre 1,75 GB (INT4) y 1,87 GB (INT8), frente a los 2,13 GB del FP16 original. La cuantizacion aplica ConvRot a las capas de la UNet, mientras que las capas Conv2d, el text encoder CLIP ViT-L/14 y el VAE se mantienen en FP16.
 
-Es relevante para usuarios de ComfyUI con GPUs de gama media (por ejemplo, RTX 5070 de 12 GB) que quieren ejecutar Pony Diffusion V1 con menor huella de memoria sin instalar nodos adicionales, aceptando una perdida de fidelidad creciente a medida que baja el ancho de bits. La licencia es CreativeML Open RAIL-M, con restricciones de uso basadas en el modelo original.
+Su relevancia actual reside en que se integra directamente en ComfyUI (version 0.45.0 o superior) mediante el nodo Load Checkpoint y los kernels nativos de comfy-kitchen, sin necesidad de nodos adicionales. Esto permite ejecutar el modelo en GPU de consumo con menos memoria, algo util para usuarios de ComfyUI que quieren acelerar la inferencia o liberar VRAM en tarjetas de 12 GB o menos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | UNet de difusion (SD 1.4 / Waifu-Diffusion), cuantizacion ConvRot; CLIP ViT-L/14 y VAE en FP16 |
+| Arquitectura | UNet de difusion de Stable Diffusion v1.4 (fine-tune de Waifu-Diffusion), con text encoder CLIP ViT-L/14 y VAE |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo texto-a-imagen, no LLM) |
-| Tipos de cuantizacion | INT8 (`int8_tensorwise`), INT6 (`w6a8_int8`), INT4 (`asym_w4a8_int8`) |
-| Idiomas soportados | no disponible (prompts en texto; el autor no declara idiomas) |
-| Licencia | creativeml-openrail-m (CreativeML Open RAIL-M) |
-| Formato de pesos | safetensors single-file para ComfyUI (`diffusion-single-file`) |
-| Tamano de archivo | INT8: 1.87 GB; INT6: 1.82 GB; INT4: 1.75 GB |
-| Repositorio | 5.4 GB |
-| Modelo base | AstraliteHeart/pony-diffusion (relacion: quantized) |
-| Pipeline | text-to-image |
+| Parametros activos | no aplica (no es un modelo MoE) |
+| Longitud de contexto | no disponible (modelo text-to-image; entrada mediante prompt de texto) |
+| Tipos de cuantizacion | INT8 (int8_tensorwise), INT6 (w6a8_int8) e INT4 (asym_w4a8_int8), todos con ConvRot |
+| Idiomas soportados | no disponible (prompts en texto; no se especifican idiomas) |
+| Licencia | CreativeML Open RAIL-M |
+| Formato de pesos | safetensors de un solo archivo para ComfyUI (diffusion-single-file) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un UNet de difusion de la familia Stable Diffusion 1.4, fine-tuneado sobre Waifu-Diffusion para generar imagenes de estilo Pony Diffusion. Esta ficha no es un entrenamiento nuevo: es una cuantizacion post-entrenamiento (PTQ) de los pesos FP32 de AstraliteHeart/pony-diffusion mediante el metodo ConvRot. La cuantizacion se aplica al UNet, mientras que las capas Conv2d, el codificador de texto CLIP ViT-L/14 y el VAE permanecen en FP16.
+El modelo base, AstraliteHeart/pony-diffusion, es un fine-tune de Stable Diffusion v1.4 entrenado a partir de Waifu-Diffusion y orientado a la generacion de imagenes de personajes e ilustracion. Esta publicacion no reentrena el modelo: aplica cuantizacion posteriores al entrenamiento (PTQ) con la tecnica ConvRot sobre los pesos upstream en FP32, convirtiendo la UNet en pesos de 8, 6 y 4 bits. Se conservan en FP16 las capas Conv2d, el text encoder CLIP ViT-L/14 y el VAE.
 
-Los tres niveles son estrictamente de un solo ancho de bits, sin capas de respaldo en INT8 mezcladas: INT8 usa cuantizacion tensorwise simetrica; INT6 usa el esquema `w6a8_int8` (pesos de 6 bits, activaciones de 8 bits); INT4 usa `asym_w4a8_int8` (pesos asimetricos de 4 bits, activaciones de 8 bits). No se dispone de informacion sobre el dataset de entrenamiento del modelo base ni sobre el proceso de calibracion de la cuantizacion.
+Segun la model card, todos los tiers estan empaquetados a un unico ancho de bits, sin capas de fallback INT8 mezcladas, y cargan directamente con los kernels de comfy-kitchen en ComfyUI. La evaluacion del autor, realizada en una RTX 5070 de 12 GB con 10 casos (6 T2I cuadrados, 2 T2I no cuadrados y 2 I2I sobre renders reales), compara los cuantizados frente al FP16 y BF16 de referencia mediante similitud coseno, SSIM, PSNR y LPIPS. No se detallan la composicion del dataset ni el proceso de entrenamiento del modelo upstream.
 
 ## Capacidades
 
-- Generacion de imagenes texto-a-imagen (T2I) en formato cuadrado y no cuadrado (por ejemplo, 768x512 y 512x768).
-- Edicion imagen-a-imagen (I2I) sobre renders reales, segun los casos de evaluacion declarados por el autor.
-- Compatible con el nodo nativo `Load Checkpoint` de ComfyUI (version >= v0.45.0) sin nodos adicionales.
-- Ejecucion mediante kernels nativos comfy-kitchen en GPU CUDA.
-- Tres niveles de compresion seleccionables segun el equilibrio calidad/memoria deseado.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades de lenguaje natural: es un modelo de difusion de imagenes.
-- No se declaran capacidades multilingues ni de audio.
+- Generacion de imagenes text-to-image (T2I) mediante prompts de texto.
+- Generacion de imagenes con dimensiones no cuadradas (se evaluo con 768x512 y 512x768).
+- Image-to-image (I2I) sobre renders reales, segun los casos de evaluacion del autor.
+- Estilos de ilustracion y personajes, heredados del fine-tune Pony Diffusion V1 sobre Stable Diffusion v1.4.
+- Ejecucion nativa en ComfyUI con el nodo Load Checkpoint (ComfyUI >= v0.45.0) y los kernels de comfy-kitchen.
+- Compatibilidad con workflows de ComfyUI proporcionados en el repositorio (text-to-image en JSON y PNG).
+- Soporte de tres tamanos de checkpoint intercambiables (INT8, INT6, INT4) segun el equilibrio entre memoria y fidelidad.
+- Tool calling o agentes: no disponible (no es un modelo de lenguaje).
 
 ## Casos de uso
 
-- Generacion de ilustraciones en ComfyUI con VRAM limitada: cargar el checkpoint INT8 en una GPU de 12 GB permite ejecutar Pony Diffusion V1 con una huella de 1.87 GB en disco y una calidad casi identica a FP16 (coseno medio 0.99659, SSIM medio 0.95947).
-- Despliegue en equipos con poca memoria: la variante INT4 (1.75 GB) reduce el peso un 59% respecto a FP32 y es adecuada cuando el objetivo es encajar el modelo junto a otros componentes en GPUs consumer.
-- Flujos de trabajo con nodos nativos de ComfyUI: al usar el nodo `Load Checkpoint` estandar, el modelo se integra en pipelines existentes sin instalar extensiones.
-- Prototipado rapido de prompts y estilos: la variante INT8 mantiene un tiempo de generacion de 1.62 s por imagen en RTX 5070, ligeramente inferior al baseline FP16 (1.68 s), lo que la hace apta para iteracion.
-- Generacion de imagenes en formatos no cuadrados: el autor evalua casos de 768x512 y 512x768, utiles para banners, fondos y composiciones panoramicas o verticales.
-- Edicion imagen-a-imagen sobre renders reales: los casos I2I evaluados permiten usar el modelo para retoques o variaciones de imagenes existentes.
-- Distribucion de checkpoints en entornos con ancho de banda limitado: los archivos de 1.75-1.87 GB son mas faciles de compartir que los 4.27 GB en FP32.
+- Generacion rapida de ilustraciones en ComfyUI: cargar el checkpoint INT8 a traves del nodo Load Checkpoint y generar imagenes cuadradas o no cuadradas con 30 pasos y sampler euler/normal, obteniendo tiempos de 1,62 s por imagen en una RTX 5070 de 12 GB.
+- Despliegue en GPU de consumo con VRAM limitada: usar el tier INT4 (1,75 GB) en tarjetas de 8-12 GB cuando el FP16 no cabe junto con otros modelos en memoria, renunciando a algo de fidelidad (SSIM media 0,83018, LPIPS 0,1108).
+- Iteracion de prompts con calidad cercana al original: el tier INT8 obtiene similitud coseno media 0,99659 y SSIM 0,95947 frente al FP16, lo que lo hace adecuado para prototipado de prompts sin la sobrecarga del modelo sin cuantizar.
+- Pipeline de I2I para retoques sobre renders reales: segun la evaluacion del autor, los checkpoints soportan casos de I2I con imagenes de render real, utiles en flujos de trabajo con ControlNet o referencias visuales.
+- Uso en ComfyUI sin nodos personalizados: al integrarse de forma nativa con los kernels comfy-kitchen, evita instalar extensiones adicionales y simplifica el mantenimiento de instalaciones ya existentes.
+- Distribucion y puesta en produccion con requisitos de almacenamiento: los archivos de 1,75-1,87 GB reducen el tamano del repositorio (5,4 GB en total) frente a los pesos FP32 de 4,27 GB, facilitando la descarga y el intercambio de checkpoints entre equipos.
 
 ## Benchmarks y rendimiento
 
-Evaluacion declarada por el autor en RTX 5070 12 GB sobre 10 casos (6 T2I cuadrados, 2 T2I no cuadrados, 2 I2I sobre renders reales), comparada con el baseline FP16 sin cuantizar:
+Resultados publicados por el autor en RTX 5070 de 12 GB, 10 casos (6 T2I cuadrados, 2 T2I no cuadrados, 2 I2I sobre renders reales), 30 pasos, euler/normal:
 
-| Tier | Coseno medio / minimo | SSIM medio / minimo | PSNR medio / minimo | LPIPS medio | Tiempo por imagen |
+| Tier | Coseno medio / minimo | SSIM medio / minimo | PSNR medio / minimo | LPIPS medio | Tiempo caliente por imagen |
 |---|---|---|---|---|---|
-| FP16 baseline | referencia | referencia | referencia | referencia | 1.68 s |
-| BF16 referencia | 0.99262 / 0.97104 | 0.94451 / 0.79428 | 33.99 / 21.23 dB | 0.0317 | 1.67 s |
-| INT8 ConvRot | 0.99659 / 0.98711 | 0.95947 / 0.82780 | 35.78 / 22.69 dB | 0.0227 | 1.62 s |
-| INT6 ConvRot | 0.99351 / 0.97468 | 0.92867 / 0.75269 | 31.34 / 20.54 dB | 0.0410 | 2.66 s |
-| INT4 ConvRot | 0.98208 / 0.95378 | 0.83018 / 0.53914 | 24.94 / 15.60 dB | 0.1108 | 2.58 s |
-
-Los datos provienen del informe del autor en la model card; no se han publicado resultados independientes. No hay benchmarks de MMLU, HumanEval o GSM8K porque no es un modelo de lenguaje.
+| FP16 Baseline | referencia | referencia | referencia | referencia | 1,68 s |
+| BF16 Reference | 0,99262 / 0,97104 | 0,94451 / 0,79428 | 33,99 / 21,23 dB | 0,0317 | 1,67 s |
+| INT8 ConvRot | 0,99659 / 0,98711 | 0,95947 / 0,82780 | 35,78 / 22,69 dB | 0,0227 | 1,62 s |
+| INT6 ConvRot | 0,99351 / 0,97468 | 0,92867 / 0,75269 | 31,34 / 20,54 dB | 0,0410 | 2,66 s |
+| INT4 ConvRot | 0,98208 / 0,95378 | 0,83018 / 0,53914 | 24,94 / 15,60 dB | 0,1108 | 2,58 s |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; el autor evalua en una RTX 5070 de 12 GB con resoluciones de hasta 768x512 y 512x768. El peso del checkpoint es de 1.75-1.87 GB, a lo que hay que sumar activaciones, CLIP y VAE en FP16.
-- GPU recomendadas: cualquier GPU CUDA compatible con ComfyUI >= v0.45.0 y kernels comfy-kitchen. El autor usa RTX 5070 12 GB.
-- GPU consumer: cabe en GPUs consumer de 12 GB o superiores; no se declara compatibilidad con GPUs de 8 GB ni con Apple Silicon.
-- Opciones de despliegue: ComfyUI nativo (nodo `Load Checkpoint`), con kernels comfy-kitchen. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de difusion single-file).
-- Latencia y throughput: 1.62 s/imagen (INT8), 2.66 s/imagen (INT6), 2.58 s/imagen (INT4) y 1.68 s/imagen (FP16) en RTX 5070, medidos en 30 pasos con sampler `euler` y scheduler `normal`.
+- VRAM estimada para inferencia: no disponible de forma explicita; el autor evalua en una GPU de 12 GB (RTX 5070) y los checkpoints ocupan entre 1,75 GB y 1,87 GB en disco, por lo que el uso de VRAM sera de varios GB adicionales por activaciones y latentes.
+- GPU recomendadas: el autor cita una RTX 5070 de 12 GB; requiere GPU CUDA con kernels comfy-kitchen. No se especifican otras GPU.
+- GPU de consumo: cabe en tarjetas de 12 GB (RTX 5070 segun la evaluacion); no se confirma compatibilidad con tarjetas menores a 8 GB.
+- Despliegue: ComfyUI >= v0.45.0 con el nodo Load Checkpoint y los kernels nativos comfy-kitchen; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no son aplicables a este tipo de modelo).
+- Latencia y throughput: en RTX 5070 de 12 GB, entre 1,62 s y 2,66 s por imagen (segun tier) con 30 pasos, sampler euler y scheduler normal.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamano en disco | Contexto / resolucion | Licencia | Disponibilidad |
+| Modelo | Formato | Tamano aprox. | Precision | Licencia | Integracion ComfyUI |
 |---|---|---|---|---|---|
-| Pony Diffusion V1 ConvRot INT8 (este) | SD 1.4 cuantizado | 1.87 GB | hasta 768x512 / 512x768 en evaluacion | CreativeML Open RAIL-M | Hugging Face |
-| Pony Diffusion V1 ConvRot INT6 (este) | SD 1.4 cuantizado | 1.82 GB | idem | CreativeML Open RAIL-M | Hugging Face |
-| Pony Diffusion V1 ConvRot INT4 (este) | SD 1.4 cuantizado | 1.75 GB | idem | CreativeML Open RAIL-M | Hugging Face |
-| AstraliteHeart/pony-diffusion (FP16) | SD 1.4 | 2.13 GB | idem | CreativeML Open RAIL-M | Hugging Face |
-| AstraliteHeart/pony-diffusion (FP32) | SD 1.4 | 4.27 GB | idem | CreativeML Open RAIL-M | Hugging Face |
+| AstraliteHeart/pony-diffusion (FP16) | safetensors | 2,13 GB | FP16 | CreativeML Open RAIL-M | Estandar |
+| AstraliteHeart/pony-diffusion (FP32) | safetensors | 4,27 GB | FP32 | CreativeML Open RAIL-M | Estandar |
+| SUSSYEATING/Pony-Diffusion-V1-ConvRot INT8 | safetensors | 1,87 GB | int8_tensorwise | CreativeML Open RAIL-M | Nativa (comfy-kitchen) |
+| SUSSYEATING/Pony-Diffusion-V1-ConvRot INT6 | safetensors | 1,82 GB | w6a8_int8 | CreativeML Open RAIL-M | Nativa (comfy-kitchen) |
+| SUSSYEATING/Pony-Diffusion-V1-ConvRot INT4 | safetensors | 1,75 GB | asym_w4a8_int8 | CreativeML Open RAIL-M | Nativa (comfy-kitchen) |
 
-No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
+No se dispone de datos de otros modelos cuantizados comparables ni de metricas de terceros en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion INT4 degrada notablemente la fidelidad: SSIM medio 0.83018 y minimo 0.53914, PSNR medio 24.94 dB y LPIPS 0.1108, frente a 0.95947 / 0.82780, 35.78 dB y 0.0227 en INT8.
-- INT6 e INT4 son mas lentos que FP16 e INT8 en la evaluacion del autor (2.66 s y 2.58 s frente a 1.62-1.68 s), por lo que la ganancia de memoria no se traduce en velocidad.
-- Requiere ComfyUI >= v0.45.0 y una GPU CUDA con kernels comfy-kitchen; no se declara compatibilidad con otras interfaces ni con CPU.
-- Licencia CreativeML Open RAIL-M: incluye restricciones de uso basadas en el modelo original (Attachment A) y obliga a propagar `LICENSE.md` y `NOTICE` en cualquier redistribucion.
-- El modelo base es un fine-tune de Waifu-Diffusion / Stable Diffusion v1.4 orientado a contenido de estilo Pony; puede heredar sesgos y sesgos de representacion del dataset original, no documentados en la informacion disponible.
-- Riesgo de alucinacion visual y artefactos propios de modelos de difusion de la familia SD 1.4, no cuantificados en la model card.
-- No se declaran idiomas soportados ni evaluaciones multilingues de los prompts.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; no hay validacion independiente de la comunidad.
-- El autor no documenta el proceso de calibracion de ConvRot ni el dataset empleado.
+- Los sesgos del modelo upstream (Pony Diffusion V1 sobre Waifu-Diffusion) no estan documentados en la informacion disponible; el fine-tune esta orientado a personajes e ilustracion, lo que limita su uso en fotografia realista.
+- Riesgo de alucinacion visual: como modelo de difusion, no garantiza fidelidad a prompts complejos ni a detalles especificos; no se detallan metricas de adherencia al texto.
+- El tier INT4 muestra una caida notoria en fidelidad frente a FP16 (SSIM medio 0,83018, minimo 0,53914, LPIPS 0,1108), por lo que no es recomendable cuando se busca maxima calidad.
+- INT6 e INT4 presentan tiempos por imagen superiores al INT8 (2,66 s y 2,58 s frente a 1,62 s) en la evaluacion del autor, probablemente por el costo de kernels de menor ancho de bits.
+- Requiere ComfyUI en version 0.45.0 o superior y GPU CUDA con kernels comfy-kitchen; no funciona con versiones anteriores sin adaptacion.
+- Restricciones de licencia: los checkpoints son derivados bajo CreativeML Open RAIL-M, con prohibiciones de uso para finalidades recogidas en el Attachment A; la redistribucion obliga a acompanar LICENSE.md y NOTICE.
+- El modelo base es una licencia con restricciones de uso y no es una licencia permisiva tipo Apache o MIT; revisar las restricciones antes de un uso comercial.
+- No se especifican idiomas soportados ni tamano de contexto; las entradas son prompts de texto sin informacion de ventana.
+- No se dispone de informacion sobre parametros totales del modelo, dataset de entrenamiento ni resultados de adherencia semantica.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/SUSSYEATING/Pony-Diffusion-V1-ConvRot
 - Modelo base: https://huggingface.co/AstraliteHeart/pony-diffusion
-- Licencia (en el repositorio): ./LICENSE.md
-- Atribuciones (en el repositorio): ./NOTICE
-- Informes de metricas (en el repositorio): ./metrics/pony_v1_int8.json, ./metrics/pony_v1_int6.json, ./metrics/pony_v1_int4.json
-- Comparativas visuales (en el repositorio): ./comparisons/pony_v1_p0_pony_meadow_4way.png, ./comparisons/pony_v1_p1_pegasus_sky_4way.png, ./comparisons/pony_v1_p2_anthro_mage_4way.png, ./comparisons/pony_v1_p6_wide_ponies_4way.png, ./comparisons/pony_v1_p7_tall_alicorn_4way.png
+- Metricas INT8: https://huggingface.co/SUSSYEATING/Pony-Diffusion-V1-ConvRot/blob/main/metrics/pony_v1_int8.json
+- Metricas INT6: https://huggingface.co/SUSSYEATING/Pony-Diffusion-V1-ConvRot/blob/main/metrics/pony_v1_int6.json
+- Metricas INT4: https://huggingface.co/SUSSYEATING/Pony-Diffusion-V1-ConvRot/blob/main/metrics/pony_v1_int4.json
+- Workflow T2I (JSON): https://huggingface.co/SUSSYEATING/Pony-Diffusion-V1-ConvRot/blob/main/workflows/pony_diffusion_v1_t2i.json
+- Licencia: https://huggingface.co/SUSSYEATING/Pony-Diffusion-V1-ConvRot/blob/main/LICENSE.md
+- NOTICE: https://huggingface.co/SUSSYEATING/Pony-Diffusion-V1-ConvRot/blob/main/NOTICE

@@ -1,101 +1,114 @@
 # eidonix/NemoChonk-Flash-422B-BVT-HYB-E4M3-2.75bpw
 
 ## Resumen
-NemoChonk-Flash-422B-BVT-HYB-E4M3-2.75bpw es una cuantización pura post-entrenamiento (PTQ, 0 QAD) del modelo mistralai/NemoChonk-Flash-422B-A24B-Preview (rev 418b84aa), publicada por el usuario eidonix. Se distribuye como pesos safetensors autónomos (manifest bvt_manifest.json más 82 shards, 165 GB) con el codec congelado BVT v4 HYB-E4M3 y una tasa residente de 2,75 bpw, calibrado sobre eidonix/eidocal-ptq (v1.1.1+, BOS-fixed).
-El objetivo es reducir un MoE de gran escala (36 capas MoE, 512 expertos por capa) a un formato de spa ra de espacio que, según el autor, permite servir el modelo completo en 2 GPU RTX PRO 6000 Blackwell Workstation Edition (85,88 GiB/GPU residentes, 0,0 GiB de offload a host) con el runtime flare 0.7.11 en TP=2. Es relevante para quienes necesitan evaluar inferencia local de alta capacidad sin recurrir a offload de memoria.
-La información pública no declara idiomas soportados ni pipeline, y la licencia figura como "other" heredada del modelo base.
 
-## Especificaciones técnicas
+NemoChonk-Flash-422B-BVT-HYB-E4M3-2.75bpw es una cuantizacion post-entrenamiento (PTQ pura, 0 QAD) del modelo base mistralai/NemoChonk-Flash-422B-A24B-Preview, publicada por el usuario eidonix. Reduce los pesos a 2,75 bits por peso (bpw) residentes mediante el codec BVT v4 con perfil HYB-E4M3, empaquetando los pesos en 82 shards safetensors (165 GB) acompanados de un manifiesto y un recibo de auditoria. El objetivo es hacer viable en hardware Blackwell de gama workstation un modelo MoE de gran escala que de otro modo no cabria en VRAM consumer/prosumer.
 
-| Parámetro | Valor |
+La relevancia practica esta en que el autor reporta metricas de servicio en vivo sobre 2x NVIDIA RTX PRO 6000 Blackwell Workstation (limite de 300 W, sin overclock), con 85,88 GiB residentes por GPU y 0,0 GiB de offload a host, manteniendo resultados de razonamiento y matematicas muy altos (AIME 60/60, MATH-500 99,00%) y verificacion de contexto largo hasta 128K. No obstante, el repositorio no documenta parametros totales, longitud de contexto oficial ni idiomas soportados del modelo base.
+
+Se trata de un artefacto de cuantizacion especializado: requiere el stack de ejecucion del autor (flashinfer/flare-recipes @dev/v4 y flare 0.7.11) y no es un checkpoint generico utilizable con vLLM, llama.cpp u Ollama. La licencia figura como "other" sin terminos detallados en la informacion disponible.
+
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (36 capas MoE, 512 expertos/capa, activación clamped_relu2 con clamp 16,0) |
-| Parámetros totales | Etiqueta nominal 422B (recuento sin verificar por el autor; no inferir de él VRAM ni tamaño de pesos) |
-| Parámetros activos | Etiqueta nominal A24B (24B activos) |
-| Longitud de contexto | Probada en needles exactos a 8K, 32K y 128K (3/3 PASS); valor máximo oficial no disponible |
-| Tipos de cuantización | 2,75 bpw residentes, codec HYB-E4M3 (bvt_pair_e4m3_v1 / bvt_v4_n32k64), layout hbyn32k64, rate schedule [0,1,3,5,6,7] con rate_k_step [3,4,5,6,7,8] y rate_s_bits [11,11,11,10,9,8] |
-| Idiomas soportados | No disponibles |
+| Arquitectura | MoE transformer (36 capas MoE, 512 expertos por capa, activacion clamped_relu2 con clamp = 16,0); arquitectura exacta del backbone no disponible |
+| Parametros totales | No disponible (el nombre sugiere 422B, no verificado) |
+| Parametros activos | No disponible (el nombre sugiere A24B, no verificado) |
+| Longitud de contexto | No disponible de forma oficial; se reportan pruebas needles a 8K, 32K y 128K y decodificacion con max_new_tokens de 65536 |
+| Tipos de cuantizacion | Cuantizacion post-entrenamiento BVT v4 con codec HYB-E4M3 (bvt_pair_e4m3_v1, bvt_v4_n32k64) a 2,75 bpw residentes; 8-bit segun tags; schedule de tasas [3, 4, 5, 6, 7, 8] con rate_s_bits [11, 11, 11, 10, 9, 8] |
+| Idiomas soportados | No disponible |
 | Licencia | other |
-| Formato de pesos | safetensors (82 shards, 165 GB) + bvt_manifest.json; recibo (receipt.json) y SHA256SUMS.txt |
+| Formato de pesos | safetensors (82 shards, 165 GB) + bvt_manifest.json + receipt.json + SHA256SUMS.txt |
 
 ## Arquitectura y entrenamiento
-El modelo base es un MoE de 36 capas con 512 expertos por capa y activación clamped_relu2 (clamp = 16,0), distribuido en shards TP=2. La cuantización aplicada es PTQ puro (ptq_step0, sin QAD) mediante el ABI congelado BVT v4 HYB-E4M3 (eidonix-ai/bvt@dev/v4, commit 79a056b). El layout hbyn32k64 usa bloques alineados a 128 bytes (SB_BYTES = 128 * k_step) con la transformación FWHT128 → K32_PERM → [t4, ni, 8], modo de signo/XOR hash_msb_d2 en un único plano de 8 KiB de SMEM (PRMT = 0) y LUT canónica P1_8K_D2 con hash 40a285275c54999379474637b900bf8081a1001f2f65405637095329caec1a49.
-La calibración se realizó sobre eidonix/eidocal-ptq (v1.1.1+, commit 44214fd, BOS-fixed). El stack de ejecución de referencia es eidonix-ai/flashinfer@dev/v4 (6a83e0cf), eidonix-ai/flare-recipes@dev/v4 (1a5613d) y flare 0.7.11. No se documenta en la información disponible qué datasets, número de tokens ni técnicas de RLHF/DPO se usaron en el entrenamiento del modelo base.
+
+El modelo es una cuantizacion PTQ pura (0 QAD) del checkpoint mistralai/NemoChonk-Flash-422B-A24B-Preview (revision 418b84aa), realizada con la ABI congelada BVT v4 (perfil HYB-E4M3, referencia eidonix-ai/bvt@dev/v4, commit 79a056b) y calibrada sobre el dataset eidonix/eidocal-ptq (v1.1.1+, commit 44214fd, BOS-fixed). El esquema de tiles hyb_n32k64 aplica alineacion de 128 B, transformada FWHT128, permutacion K32_PERM y empaquetado [t4, ni, 8]; el modo de signo/XOR es hash_msb_d2 con un plano unico, 8 KiB de SMEM y PRMT = 0. La LUT canonica P1_8K_D2 tiene hash SHA256 40a285275c54999379474637b900bf8081a1001f2f65405637095329caec1a49.
+
+La topologia MoE del modelo base consta de 36 capas MoE con 512 expertos por capa, activacion clamped_relu2 (clamp = 16,0) y shards TP=2. El stack de ejecucion de referencia es eidonix-ai/flashinfer@dev/v4 (commit 6a83e0cf), eidonix-ai/flare-recipes@dev/v4 (commit 1a5613d) y flare 0.7.11. La cuantizacion es PTQ pura (ptq_step0, 0 QAD). No se informa del presupuesto de tokens de entrenamiento del modelo base ni de si hubo RLHF o DPO, y la informacion disponible no detalla innovaciones de decodificacion especulativa salvo el uso de MTP-5 (multi-token prediction con 5 tokens de borrador) en el entorno de servicio Flare.
 
 ## Capacidades
-- Generación de texto y razonamiento: resultados medidos en AIME 24+25 (59/60, 98,33 %) y GPQA Diamond (176/198, 88,89 %).
-- Razonamiento matemático de competición con presupuesto de decodificación largo (max_new_tokens = 16384).
-- Contexto largo verificado en needles exactos a 8K, 32K y 128K.
-- Tool calling estructurado y diálogo multi-turno verificados (PASS, 0 errores).
-- Decodificación especulativa MTP con 5 tokens de borrador (MTP-5), soportada en el runtime flare.
-- Capacidades multilingües: no disponibles.
-- Visión, audio u otras modalidades: no disponibles.
-- No se mencionan etiquetas think ni modo de razonamiento explícito en la model card.
+
+- Generacion de texto y razonamiento en tareas de matematicas avanzadas (AIME 2024/2025 con 60/60 y MATH-500 con 99,00% de acierto en la evaluacion publicada).
+- Razonamiento cientifico (GPQA Diamond: 180/198, 90,91%, con 2 casos limitados por longitud en la ejecucion reportada).
+- Contexto largo verificado hasta 128K en pruebas de needles (8K/32K/128K, 3/3 pass) y ventana de decodificacion de 65536 tokens en la evaluacion.
+- Soporte de tool calling y dialogo multi-turno (marca PASS con 0 errores en la suite del autor).
+- Suite de comprobaciones de comportamiento "Gate B Sanity Suite" (6/6 pass).
+- MTP-5 como mecanismo de borrador para decodificacion especulativa en el runtime Flare.
+- Capacidades multilingues, de vision o de audio no disponibles en la informacion proporcionada.
 
 ## Casos de uso
-- Atención al cliente automatizada: conversaciones multi-turno con contexto largo verificadas hasta 128K, con tool calling estructurado validado (PASS, 0 errores) para integración en sistemas de tickets y consultas.
-- Agentes de razonamiento matemático: resolución de problemas de competición (AIME 24+25 al 98,33 %) con ventanas de decodificación de hasta 16K tokens, apto para motores de evaluación científica.
-- Resumen y análisis de documentos extensos: needles exactos a 8K/32K/128K permiten procesar informes largos sin offload de memoria en 2 GPU RTX PRO 6000 Blackwell.
-- Inferencia de alto rendimiento en local: con flare 0.7.11 en TP=2 se obtienen 868,3 tok/s agregados a concurrencia 32 (MTP-5), útil para servicios internos con requisito de baja latencia.
-- Evaluación de cuantizaciones PTQ: el modelo sirve como referencia para medir KL lumped (0,038492 en eval_confirm_1152) frente a la LUT-E4M3 heredada (-7,10 %), útil en investigación de compresión de MoE.
-- Pipelines de generación con contexto masivo: pool de KV en VRAM de 1.687.552 tokens (MTP-5) / 1.720.320 tokens (No-MTP) con 0,0 GiB de offload a host, adecuado para batching agresivo.
-- Integración en CI/CD de pruebas de regresión de calidad de cuantización: el recibo receipt.json y el scorecard auditado permiten comparar emisiones posteriores con métricas reproducibles.
+
+- Investigacion en cuantizacion de modelos MoE a muy baja precision: el repo ofrece un caso de estudio completo (codec BVT v4 HYB-E4M3, LUT canonica, schedule de tasas, receipt.json auditable) para replicar o evaluar esquemas de cuantizacion por debajo de 3 bpw.
+- Evaluacion de razonamiento y matematicas en modelos grandes: con ventana de 65536 tokens y resultados publicados en AIME y MATH-500, es util como referencia para comparar tecnicas de cuantizacion frente al modelo base sin cuantizar.
+- Servicio de inferencia con tool calling estructurado: la suite reporta PASS en llamadas a herramientas y dialogo multi-turno, integrable en pipelines de agentes via el runtime Flare.
+- Pruebas de contexto largo (RAG a 128K): las needles a 8K/32K/128K pasan y el pool de KV en VRAM pura alcanza 1,687,552 tokens (MTP-5) o 1,720,320 tokens (No-MTP), apropiado para indexado y consulta de documentos extensos.
+- Generacion de codigo y asistente tecnico en entornos de produccion: el modelo responde a prompts de hasta 65536 tokens nuevos y soporta tool calling, encajable en un servicio interno con dos GPUs Blackwell.
+- Banchmarking de hardware Blackwell: proporciona metricas de throughput en 2x RTX PRO 6000 a 300 W (prefill 5,2K-6,2K tok/s; decode MTP-5 110,9 tok/s a C=1 y 868,3 tok/s a C=32) como referencia para decisiones de capacidad.
+- Auditoria de seguridad de kernels: el recibo certifica 0 errores de compute-sanitizer, 0 spills a LOCAL y 0,0e+00 en roundtrip de 6 tasas, util como plantilla de validacion en proyectos de cuantizacion propia.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado | Detalles / decodificación |
+Calidad y razonamiento (medidos por el autor en 2x RTX PRO 6000 Blackwell, 300 W, sin overclock):
+
+| Benchmark | Resultado | Detalles |
 |---|---|---|
-| AIME 24 + 25 (n = 60) | 59/60 (98,33 %) | 0 errores; T = 0,7, top_p = 0,95, top_k = 20, max_new_tokens = 16384, seed = 42 |
-| GPQA Diamond (n = 198) | 176/198 (88,89 %) | 0 errores; T = 0,7, top_p = 0,95, top_k = 20, max_new_tokens = 16384, seed = 42 |
-| eval_confirm_1152 (No-MTP, Col B) | KL_lumped = 0,038492 (IC 95 % [0,036037, 0,041073]) | -7,10 % frente a LUT-E4M3 2,75 bpw heredada; Top-1 = 94,854 %; TV95 = 0,20562; 19.528 posiciones |
-| eval_dev_384 (No-MTP, Col B) | KL_lumped = 0,037876 (IC 95 % [0,032277, 0,044539]) | Top-1 = 94,935 %; TV95 = 0,20250; 6.515 posiciones |
-| Long-Context Needles (8K/32K/128K) | 3/3 PASS | Coincidencia exacta en `content` (T = 0,0) |
-| Gate B Sanity Suite | 6/6 PASS | Coincidencia exacta en 6 comprobaciones de comportamiento |
-| Tool-Call & Multi-Turn | PASS (0 errores) | Tool calling estructurado y diálogo multi-turno verificados |
+| AIME 24 + 25 (n = 60) | 60/60 (100,00%) | 30/30 de 2024 y 30/30 de 2025; 0 errores; 0 truncados por longitud; T = 0,7, top_p = 0,95, top_k = 20, max_new_tokens = 65536, seed = 42 (con 16K macizo previo: 59/60) |
+| GPQA Diamond (n = 198) | 180/198 (90,91%) | 0 errores; 2 truncados por longitud (con 16K: 176/198) |
+| MATH-500 (n = 500) | 495/500 (99,00%) | math_verify; 0 errores; 0 truncados por longitud |
+| eval_confirm_1152 (No-MTP) | KL_lumped = 0,038492 | IC 95% [0,036037, 0,041073]; -7,10% frente a LUT-E4M3 2,75 bpw legacy; Top-1 = 94,854%; TV95 = 0,20562; 0 faltantes (19.528 posiciones) |
+| eval_dev_384 (No-MTP) | KL_lumped = 0,037876 | IC 95% [0,032277, 0,044539]; Top-1 = 94,935%; TV95 = 0,20250 (6.515 posiciones) |
+| Long-context needles 8K/32K/128K | 3/3 PASS | Coincidencia exacta en contenido (T = 0,0) |
+| Gate B sanity suite | 6/6 PASS | Comprobaciones de comportamiento |
+| Tool-call y multi-turno | PASS (0 errores) | Tool calling estructurado y dialogo multi-turno |
 
-Métricas de servicio en vivo (flare 0.7.11, 2× RTX PRO 6000 Blackwell de 300 W, 0 overclock):
+Servicio en vivo (flare 0.7.11, 2x RTX PRO 6000, 300 W, TP=2, 85,88 GiB/GPU residentes, 0,0 GiB offload a host):
 
-| Métrica | Valor |
+| Metrica | Valor |
 |---|---|
-| Pool de KV puro en VRAM | 1.687.552 tokens (MTP-5) / 1.720.320 tokens (No-MTP); 0,0 GiB de offload a host |
-| Prefill en frío (8K/32K/128K) | 5.209,4 / 6.068,4 / 6.195,4 tok/s |
-| Decode agregado MTP-5 (C=1/4/8/32) | 110,9 / 292,4 / 439,3 / 868,3 tok/s |
-| Auditoría de seguridad de kernels | 0 errores de memcheck en compute-sanitizer; 0 B de spills LOCAL; 0,0e+00 en roundtrip de 6 tasas |
+| Pool de KV en VRAM pura | 1.687.552 tokens (MTP-5); 1.720.320 tokens (No-MTP) |
+| Prefill en frio (8K / 32K / 128K) | 5.209,4 / 6.068,4 / 6.195,4 tok/s |
+| Decode agregado MTP-5 (C = 1 / 4 / 8 / 32) | 110,9 / 292,4 / 439,3 / 868,3 tok/s |
+| Auditoria de seguridad de kernels | 0 errores de compute-sanitizer memcheck; 0 B LOCAL/spills; 0,0e+00 roundtrip de 6 tasas |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
-- Uso documentado: 2× NVIDIA RTX PRO 6000 Blackwell Workstation Edition con límite de 300 W y sin overclock (nvml_mem_vf_offset = 0, nvml_gpc_vf_offset = 0, reloj de memoria activo 13.365 MHz).
-- Memoria residente medida: 85,88 GiB por GPU con TP=2 y 0,0 GiB de offload a host; el repositorio ocupa 177,1 GB.
-- Tamaño nominal de pesos: no disponible (el recuento de parámetros está sin verificar y no debe inferirse VRAM a partir de él).
-- GPU consumer: no disponible; el modelo completo no cabe en GPUs consumer por activos y shards.
-- Opciones de despliegue: flare 0.7.11 con eidonix-ai/flashinfer@dev/v4 y eidonix-ai/flare-recipes@dev/v4, en configuración TP=2; vLLM, llama.cpp, Ollama o TGI no se citan como soportados.
-- Latencia y throughput medidos: prefill 5.209,4–6.195,4 tok/s según longitud; decode agregado MTP-5 de 110,9 a 868,3 tok/s según concurrencia (C=1 a 32).
-- La auditoría de kernels reporta 0 errores de compute-sanitizer y 0 B de spills LOCAL.
+
+- 2 GPUs NVIDIA con 86 GiB o mas de VRAM cada una; el autor reporta 85,88 GiB por GPU residentes con TP=2 y 0,0 GiB de offload a host.
+- Hardware de referencia validado: 2x NVIDIA RTX PRO 6000 Blackwell Workstation Edition (limite de 300 W, sin overclock, memoria a 13.365 MHz activa).
+- No cabe en GPU consumer (RTX 4090 con 24 GiB, RTX 5090 con 32 GiB) ni en una sola GPU workstation de 48-80 GiB si se respeta la configuracion TP=2 reportada.
+- Opciones de despliegue: unicamente el stack del autor (eidonix-ai/flashinfer@dev/v4, eidonix-ai/flare-recipes@dev/v4, flare 0.7.11) para exportar un core TP=2. No se informa soporte para vLLM, llama.cpp, Ollama o TGI.
+- Comando de exportacion documentado: ignition export eidonix/NemoChonk-Flash-422B-BVT-HYB-E4M3-2.75bpw --gpus 0-1 --max-concurrency 32 --prefill-chunk-size 16384 --mtp-draft-tokens 5 --include-no-mtp --language-model-only --host-embedding.
+- Throughput estimado: prefill 5,2K-6,2K tok/s; decode MTP-5 110,9 tok/s a concurrencia 1 y 868,3 tok/s a concurrencia 32.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento documentado | Licencia | Estado |
-|---|---|---|---|---|---|
-| NemoChonk-Flash-422B-BVT-HYB-E4M3-2.75bpw | 422B nominales (24B activos nominales, sin verificar); 2,75 bpw | 128K en needles; máximo oficial no disponible | AIME 24+25 98,33 %; GPQA Diamond 88,89 % | other | Repo HF (0 descargas, 0 likes) |
-| mistralai/NemoChonk-Flash-422B-A24B-Preview | 422B base (24B activos) | No disponible | No disponible | No disponible | Modelo base |
-| LUT-E4M3 2,75 bpw heredada | Mismo base | No disponible | KL_lumped superior (+7,10 % frente a esta versión, según el autor) | No disponible | Referencia del scorecard |
-| Otras alternativas del mismo tamaño/contexto | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Cuantizacion | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| NemoChonk-Flash-422B-BVT-HYB-E4M3-2.75bpw (este) | No disponible (nombre: 422B, activos 24B) | 2,75 bpw BVT v4 HYB-E4M3 (8-bit por tags) | 128K verificado; ventana de decodificacion 65536 | AIME 60/60; MATH-500 99,00%; GPQA-D 90,91% | other | Hugging Face, 63 descargas, 1 like |
+| mistralai/NemoChonk-Flash-422B-A24B-Preview (base) | No disponible | No cuantizado | No disponible | No disponible en la informacion | No disponible | Hugging Face |
+| LUT-E4M3 2,75 bpw legacy (referencia del autor) | No disponible | 2,75 bpw LUT-E4M3 | No disponible | KL_lumped superior (referencia -7,10% frente a HYB) | No disponible | No disponible |
+
+No hay mas modelos comparables en la informacion disponible. Como referencia de categoria general, los modelos MoE de ~400B con cuantizacion a ~3 bpw suelen requerir dos aceleradores de 80-96 GiB, pero no se dispone de datos de terceros para contrastar en esta ficha.
 
 ## Limitaciones y advertencias
-- El recuento de parámetros está sin verificar; no debe usarse para estimar VRAM ni tamaño de pesos.
-- El modelo se distribuyó con 0 descargas y 0 likes; no hay evidencia de uso comunitario ni de validación independiente de las métricas declaradas.
-- La licencia es "other": las restricciones comerciales del modelo base no están detalladas en la información disponible y deben comprobarse antes de producción.
-- El runtime de referencia (flare, flashinfer y flare-recipes de desarrollo) es una dependencia técnica específica; no hay confirmación de compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Los resultados de benchmarks provienen del scorecard del autor y están condicionados a configuraciones de decodificación concretas (T = 0,7, top_p = 0,95, top_k = 20, seed = 42), por lo que pueden no ser comparables con otros modelos.
-- La verificación de contexto largo se limita a needles exactos a 8K/32K/128K; no hay evidencia de rendimiento coherente en contexto largo con razonamiento.
-- Idiomas soportados y sesgos conocidos no estan documentados.
-- Riesgo de alucinación: no se publican tasas de error de factualidad; los tests Gate B y tool-call no miden alucinación.
-- El uso documentado se sujeta a 2 GPU Blackwell Workstation Edition de 300 W con 85,88 GiB por GPU; no se publican alternativas en hardware inferior.
+
+- Sesgos conocidos: no informados en la model card; el modelo base puede heredar sesgos no documentados.
+- Riesgo de alucinacion: no evaluado en la informacion disponible; los resultados presentados miden razonamiento y KL de cuantizacion, no fidelidad factual.
+- Limitacion de idiomas: no disponibles; no se puede confirmar el rendimiento en castellano u otros idiomas.
+- Licencia "other" sin terminos detallados: verificar el texto de la licencia antes de cualquier uso comercial; no se especifica compatibilidad con el modelo base.
+- Dependencia de stack propietario/experimental: el repositorio requiere flashinfer y flare-recipes en ramas dev/v4 (commits concretos), no hay soporte documentado para runtimes estandar (vLLM, llama.cpp, Ollama, TGI).
+- Cuantizacion no verificable de forma independiente: los benchmarks y la KL provienen de la evaluacion del propio autor; el repositorio incluye receipt.json y SHA256SUMS para trazabilidad, pero no se ha publicado una evaluacion de terceros.
+- Diferencias de rendimiento segun decodificacion: con 16K de max_new_tokens los resultados bajan (AIME 59/60, GPQA-D 176/198); el rendimiento completo requiere ventanas de 65536 tokens, lo que exige manejar eficientemente la KV cache.
+- No asumir capacidades multimodal ni de vision: no se mencionan en la model card.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/eidonix/NemoChonk-Flash-422B-BVT-HYB-E4M3-2.75bpw
+
+- Modelo en Hugging Face: https://huggingface.co/eidonix/NemoChonk-Flash-422B-BVT-HYB-E4M3-2.75bpw
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview
-- Dataset de calibración: https://huggingface.co/datasets/eidonix/eidocal-ptq
-- BVT: eidonix-ai/bvt@dev/v4 (commit 79a056b)
-- Runtime flashinfer: eidonix-ai/flashinfer@dev/v4 (commit 6a83e0cf)
-- Recetas flare: eidonix-ai/flare-recipes@dev/v4 (commit 1a5613d)
-- Recibo auditable: ./receipt.json y ./SHA256SUMS.txt en el repositorio
+- Dataset de calibracion: https://huggingface.co/datasets/eidonix/eidocal-ptq
+- Codec BVT: eidonix-ai/bvt@dev/v4 (commit 79a056b), repositorio en GitHub de eidonix-ai
+- Runtime FlashInfer: eidonix-ai/flashinfer@dev/v4 (commit 6a83e0cf)
+- Recetas Flare: eidonix-ai/flare-recipes@dev/v4 (commit 1a5613d)
+- Artefactos de auditoria en el repo: receipt.json y SHA256SUMS.txt

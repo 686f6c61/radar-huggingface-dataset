@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "kaiakira/qwen3-asr-ja-legal",
+  "slug": "kaiakira-qwen3-asr-ja-legal",
+  "author": "kaiakira",
+  "url": "https://huggingface.co/kaiakira/qwen3-asr-ja-legal",
+  "created_at": "2027-01-01T11:42:04.000Z",
+  "updated_at": "2027-01-01T11:47:32.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": null,
+  "languages": [
+    "ja"
+  ],
+  "tags": [
+    "safetensors",
+    "qwen3_asr",
+    "automatic-speech-recognition",
+    "japanese",
+    "legal",
+    "ja",
+    "base_model:holotherapper/lilfugu-transformers",
+    "base_model:finetune:holotherapper/lilfugu-transformers",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 2038052480,
+  "parameters_human": "2.04B",
+  "storage_bytes": 4087621139,
+  "storage_human": "4.1 GB",
+  "context_length": null,
+  "base_model": "holotherapper/lilfugu-transformers",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

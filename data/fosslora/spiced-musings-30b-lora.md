@@ -2,97 +2,100 @@
 
 ## Resumen
 
-Spiced-Musings-30B-LoRA es un adaptador LoRA de rango 32 extraído por el usuario fosslora a partir de Cyclone-Labs/Spiced-Musings-30B, un finetune de Muse Glimmer 1.5-30B orientado a roleplay maduro y escritura creativa, obra original del usuario Vortex5. El repositorio no contiene el adaptador original del finetune, sino una reconstrucción ajustada a la diferencia entre los dos checkpoints BF16, con un error de ajuste de aproximadamente el 0,2 % en pruebas con respuestas conocidas.
+Spiced-Musings-30B-LoRA es un adaptador LoRA de rango 32 (rango 33 en la variante con eliminación de rechazos) extraído mediante ingeniería inversa del finetune Cyclone-Labs/Spiced-Musings-30B, un ajuste de Muse Glimmer 1.5 de 30 000 millones de parámetros orientado a roleplay para adultos y escritura creativa. El adaptador no es el archivo original del autor del finetune: se ha reconstruido ajustándolo a la diferencia entre los dos checkpoints BF16 (modelo base y modelo ajustado), con un error de ajuste aproximado del 0,2 % según el autor del repositorio.
 
-El adaptador se distribuye en dos variantes según el modelo base sobre el que se aplique: una para OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored (rango 32) y otra para el Muse-Glimmer-1.5-30B original de Meta (rango 33, que añade la eliminación de rechazos de OpenUncensored reconstruida a partir de los vectores publicados). Ambas se ofrecen en formato PEFT safetensors (float32) y en GGUF F16 para llama.cpp.
+El modelo base subyacente es Muse Glimmer 1.5 30B, en su versión sin censura de OpenUncensored o en la original de Meta. El adaptador modifica las tres proyecciones MLP y la puerta de salida de atención, y se distribuye en dos variantes: una para el modelo base sin censura y otra para el original, que añade la eliminación de rechazos de OpenUncensored reconstruida a partir de sus vectores publicados.
 
-Su relevancia es práctica: permite reproducir un finetune concreto sobre el modelo base elegido sin necesidad de redistribuir los pesos completos, con un tamaño de repositorio de 1,9 GB y licencia Apache 2.0 heredada del finetune y de los modelos base. El autor advierte explícitamente de que no debe usarse el GGUF INT4 propio de Meta como base, ya que el LoRA pierde al menos un tercio de eficacia sobre esos pesos.
+Su relevancia es de nicho: permite reproducir el comportamiento de un finetune de roleplay sin necesidad de almacenar los pesos completos del modelo ajustado, ya que el adaptador ocupa entre 160 MB y 696 MB según el formato. La licencia declarada es Apache 2.0 y el contenido está marcado como no apto para todos los públicos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre un transformer del tipo Muse Glimmer 1.5-30B; el adaptador modifica las tres proyecciones MLP y la puerta de salida de atención |
-| Parametros totales | No disponible para el adaptador; el modelo base tiene 30B según su denominación |
-| Parametros activos | No disponible (no es un modelo MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | El adaptador se publica en float32 (PEFT) y float16 (GGUF); se ha probado sobre bases cuantizadas Q4_K_M en llama.cpp y no se ha probado con otras cuantizaciones |
+| Arquitectura | LoRA (PEFT) sobre un transformer de 30 000 millones de parámetros (Muse Glimmer 1.5 30B); rango 32, rango 33 en la variante plus-uncensored |
+| Parametros totales | No disponible como cifra verificada; el modelo base es de 30B y el adaptador ocupa 160-696 MB según formato |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible (las pruebas del adaptador se realizaron con textos de hasta 1 280 tokens) |
+| Tipos de cuantizacion | Adaptador: float32 (PEFT), float16 GGUF, Q8_0 GGUF (8 bits). Modelo base: Q4_K_M probado en llama.cpp; se desaconseja el INT4 GGUF de Meta |
 | Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (PEFT: adapter_model.safetensors + adapter_config.json) y GGUF (F16) para llama.cpp |
+| Licencia | Apache 2.0 (adaptador, finetune y ambos modelos base) |
+| Formato de pesos | safetensors (PEFT), GGUF (F16 y Q8_0 para llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio contiene un adaptador LoRA de rango 32 (rango 33 en la variante para el modelo original de Meta), con alpha igual al rango. El finetune de origen modificó las tres proyecciones MLP y también la puerta de salida de atención, un detalle que la model card del finetune no listaba; el adaptador cubre ambos conjuntos de matrices. Glimmer nombra dos capas como `gate_proj` y ambas están contempladas.
+El adaptador se aplica sobre Muse Glimmer 1.5 30B, un transformer denso de 30 000 millones de parámetros. El finetune original, obra de Vortex5, se entrenó sobre la versión sin censura de OpenUncensored, no sobre el modelo original de Meta. Según la model card, el finetune modifica las tres proyecciones MLP (incluida una segunda capa `gate_proj` que Glimmer denomina de forma duplicada) y la puerta de salida de atención, aspecto que la tarjeta del finetune original no listaba y que el adaptador sí cubre.
 
-El adaptador no es el archivo original de Vortex5: se ajustó a la diferencia entre los dos checkpoints BF16, teniendo en cuenta el redondeo del merge original. En pruebas con respuestas conocidas, el ajuste presentó un error de aproximadamente el 0,2 %. Comparado con la versión publicada en float32 sobre 3.948 tokens de WikiText-2 y respuestas de roleplay, el token siguiente más probable coincide en el 99,7 % de las posiciones, tanto sin fusionar como fusionado en BF16; sin el adaptador, la coincidencia es del 91,1 %. Un merge no reproduce exactamente los valores almacenados del release porque aproximadamente la mitad de las matrices modificadas se redondearon de forma aleatoria en el merge original. Las pruebas se realizaron con PEFT 0.22.0 sobre tres capas a tamaño completo, no con el modelo entero cargado, y con textos de hasta 1.280 tokens.
+El adaptador se ha obtenido ajustándolo a la diferencia entre los dos checkpoints BF16, compensando el redondeo del merge original. El parámetro alpha está fijado igual al rango. La variante plus-uncensored (rango 33) reconstruye la eliminación de rechazos de OpenUncensored a partir de los vectores publicados por ese proyecto. No se dispone de datos sobre tokens de entrenamiento, composición del dataset ni uso de RLHF o DPO en el finetune original.
 
 ## Capacidades
 
-- Generación de texto para roleplay maduro y escritura creativa, según la orientación declarada del finetune.
-- Eliminación de rechazos en la variante `plus-uncensored` (rango 33), reconstruida a partir de los vectores publicados por OpenUncensored.
-- Compatible con el ecosistema PEFT y transformers mediante carga como adaptador LoRA.
-- Compatible con llama.cpp mediante carga del GGUF F16 con la opción `--lora`.
-- Soporte de fusión (merge) del adaptador en el modelo base en BF16.
-- No se ha probado con imágenes, vLLM ni otras cuantizaciones.
-- No hay información disponible sobre tool calling, razonamiento multi-paso, capacidades multilingües ni modo de pensamiento.
+- Generación de texto para roleplay para adultos y escritura creativa, propósito declarado del finetune.
+- Conversación multi-turno con personajes, presumiblemente con contexto largo heredado del modelo base (longitud exacta no disponible).
+- Eliminación de rechazos en la variante plus-uncensored, reconstruida a partir de los vectores de OpenUncensored.
+- Inferencia mediante PEFT y transformers (probado en tres capas completas con PEFT 0.22.0), y mediante llama.cpp con el flag `--lora` para los archivos GGUF.
+- No hay evidencia de soporte de tool calling, function calling, razonamiento multi-paso, visión, audio ni otros modos especiales.
+- Capacidades multilingües no documentadas.
 
 ## Casos de uso
 
-- Roleplay conversacional maduro: el adaptador reproduce el comportamiento del finetune Spiced-Musings sobre el modelo base elegido, aplicable en entornos de chat multi-turno con personajes, siempre que el despliegue respete la restricción de contenido para adultos del repositorio.
-- Escritura creativa de ficción: permite generar narrativa y diálogo con el estilo del finetune sin descargar ni alojar un modelo fusionado adicional, útil en pipelines que alternan varios adaptadores sobre una misma base.
-- Evaluación comparativa de adaptadores: al ser un LoRA ligero (603 MB en float32 para la variante Uncensored), resulta práctico para experimentar con distintos niveles de censura sobre una base fija cargando o descargando el adaptador.
-- Despliegue en llama.cpp sobre hardware modesto: el GGUF F16 del adaptador (302 MB en la variante Uncensored, 348 MB en la variante original) se carga con `--lora` sobre un GGUF Q4_K_M del modelo base, lo que permite servir el finetune en configuraciones con cuantización de 4 bits.
-- Reproducción de investigación: el autor documenta el método de reconstrucción y las métricas de fidelidad (99,7 % de coincidencia en el token más probable), lo que permite auditar o reproducir el proceso de recuperación de un finetune a partir de dos checkpoints BF16.
-- Integración en pipelines de PEFT/transformers: carga mediante `subfolder="plus-uncensored"` para aplicar la variante con eliminación de rechazos sobre el Muse-Glimmer-1.5-30B original de Meta.
+- Desarrollo de personajes conversacionales para ficción interactiva: el adaptador reproduce el estilo del finetune de roleplay sobre el modelo base sin necesidad de cargar un checkpoint completo de 30B adicional.
+- Investigación sobre ingeniería inversa de finetunes: sirve como caso de estudio de reconstrucción de adaptadores a partir de la diferencia entre dos checkpoints BF16, con métricas de fidelidad publicadas (99,7 % de coincidencia en el siguiente token más probable).
+- Experimentación con eliminación de rechazos: la variante plus-uncensored permite comparar el comportamiento con y sin los vectores de OpenUncensored sobre el mismo modelo base.
+- Despliegue en llama.cpp con bases cuantizadas Q4_K_M: el adaptador F16 de 302-348 MB permite aplicar el finetune sobre GGUFs de 4 bits en hardware de consumo sin fusionar pesos.
+- Evaluación de cuantización de adaptadores: los archivos Q8_0 (160-173 MB) permiten medir el impacto del redondeo del adaptador, que según el autor altera el cambio en los pesos en menos del 1 %.
+- Escritura creativa asistida con modelos autoalojados: combinado con Muse Glimmer 1.5 30B en BF16 o GGUF, ofrece generación de narrativa sin dependencia de API externas.
+- Auditoría de fidelidad de merges: el repositorio documenta que alrededor de la mitad de las matrices modificadas se redondearon de forma aleatoria en el merge original, lo que lo convierte en material de referencia para estudiar artefactos de fusión.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente reporta métricas de fidelidad de la reconstrucción del adaptador:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor proporciona métricas internas de fidelidad del adaptador:
 
-| Prueba | Resultado |
+| Metrica | Resultado |
 |---|---|
-| Error de ajuste con respuestas conocidas | ~0,2 % |
-| Coincidencia del token siguiente más probable frente al release en float32 (3.948 tokens de WikiText-2 y roleplay) | 99,7 % (sin fusionar y fusionado en BF16) |
-| Coincidencia sin adaptador (línea base) | 91,1 % |
-| Efecto del GGUF F16 en llama.cpp sobre bases Q4_K_M | Desplaza las predicciones de forma comparable al finetune en float32; coincidencia alta en WikiText-2 y menor en respuestas de roleplay |
+| Error de ajuste del adaptador frente a la diferencia entre checkpoints | ~0,2 % en pruebas con respuestas conocidas |
+| Coincidencia del siguiente token más probable frente a la versión float32 del finetune (3 948 tokens de WikiText-2 y respuestas de roleplay) | 99,7 % de posiciones, sin fusionar y fusionado en BF16 |
+| Coincidencia sin adaptador (modelo base) | 91,1 % |
+| Desviación de los GGUF F16 en llama.cpp sobre bases Q4_K_M | Similar a la del finetune en float32; coincidencia alta en WikiText-2 y más laxa en roleplay |
+| Impacto del redondeo del GGUF Q8_0 en el cambio de pesos | Menos del 1 % |
+| Degradación con el INT4 GGUF de Meta | Al menos un tercio peor según pruebas del autor |
 
 ## Requisitos de hardware
 
-- VRAM para el adaptador: 603 MB en float32 (variante Uncensored) y 696 MB en float32 (variante `plus-uncensored`); 302 MB y 348 MB respectivamente en GGUF F16. Esta memoria es adicional a la que requiera el modelo base de 30B.
-- Modelo base: al tratarse de un adaptador sobre un modelo de 30B, la VRAM dominante la determina la base. No se proporcionan cifras de VRAM para el modelo completo en la información disponible.
-- GPU recomendadas: no disponible en la información proporcionada.
-- GPU de consumo: no disponible en la información proporcionada; la viabilidad en GPU de consumo depende de la cuantización del modelo base, no del adaptador.
-- Opciones de despliegue: PEFT con transformers (PEFT 0.22.0 comprobado en tres capas a tamaño completo), llama.cpp con `--lora`, y fusión del adaptador en BF16 antes de servir el modelo. No se ha probado con vLLM.
-- Latencia y throughput: no disponibles.
+- El adaptador por sí solo ocupa entre 160 MB (Q8_0 GGUF) y 696 MB (PEFT float32, variante plus-uncensored); el requisito real de VRAM lo marca el modelo base de 30B.
+- Con el modelo base en Q4_K_M, un 30B requiere aproximadamente 18-20 GB de VRAM o memoria unificada (estimación estándar, no verificada en el repositorio); en BF16, alrededor de 60 GB.
+- GPU recomendadas: A100 80 GB o H100 para BF16; RTX 4090 (24 GB) o Apple Silicon con 32 GB o más para bases Q4_K_M.
+- Cabe en GPU de consumo solo con el base cuantizado a 4 bits; no cabe en 8-12 GB.
+- Despliegue: llama.cpp con `--lora` y GGUFs del base (método probado); PEFT con transformers (verificado en tres capas con PEFT 0.22.0, no con el modelo completo). vLLM no está probado.
+- Latencia y throughput: no disponibles. Las pruebas se realizaron con textos de hasta 1 280 tokens, sin mediciones de velocidad reportadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| fosslora/Spiced-Musings-30B-LoRA | Adaptador LoRA (rango 32/33) | Adaptador; base de 30B | No disponible | Apache 2.0 | Hugging Face (safetensors y GGUF) |
-| Cyclone-Labs/Spiced-Musings-30B | Finetune completo del modelo base | 30B | No disponible | Apache 2.0 | Hugging Face |
-| OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored | Modelo base sin censura | 30B | No disponible | Apache 2.0 | Hugging Face (GGUF en mradermacher) |
-| Muse-Glimmer-1.5-30B (Meta) | Modelo base original | 30B | No disponible | Apache 2.0 | Hugging Face (GGUF en bartowski) |
+| Spiced-Musings-30B-LoRA (este) | Adaptador rango 32/33 sobre 30B | No disponible | PEFT safetensors, GGUF F16/Q8_0 | Apache 2.0 | Fidelidad del 99,7 % frente al finetune release; no probado en vLLM |
+| Cyclone-Labs/Spiced-Musings-30B | 30B | No disponible | No disponible | Apache 2.0 | Finetune completo original; pesos más pesados y sin cuantizaciones publicadas en la información disponible |
+| OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored | 30B | No disponible | GGUF disponibles de terceros (mradermacher) | Apache 2.0 | Modelo base sin censura; el adaptador principal está calibrado para este |
+| Meta Muse-Glimmer-1.5-30B | 30B | No disponible | GGUF disponibles de terceros (bartowski) | Apache 2.0 | Modelo base original; requiere la variante plus-uncensored del adaptador |
 
 ## Limitaciones y advertencias
 
-- Contenido para adultos: el repositorio está marcado como `not-for-all-audiences` y orientado a roleplay NSFW; no es adecuado para despliegues generales sin filtrado.
-- No es el adaptador original: es una reconstrucción aproximada; un merge no reproduce exactamente los valores almacenados del release por el redondeo aleatorio de aproximadamente la mitad de las matrices modificadas en el merge original.
-- Elección de base crítica: debe usarse la variante correspondiente al modelo base (Uncensored frente a original de Meta) y solo esa; mezclarlas degrada el resultado.
-- Cuantización INT4 de Meta: el autor advierte de que el LoRA pierde al menos un tercio de eficacia sobre el GGUF INT4 propio de Meta; hay que usar cuantizaciones derivadas de los pesos BF16.
-- Alcance de las pruebas limitado: solo se validó con PEFT 0.22.0 en tres capas a tamaño completo (no con el modelo entero cargado), con textos de hasta 1.280 tokens, y no se probó con imágenes, vLLM ni otras cuantizaciones.
-- En llama.cpp sobre bases Q4_K_M, la coincidencia token a token es más laxa en respuestas de roleplay porque las bases de 4 bits ya se alejan más del float32.
-- Idiomas soportados y longitud de contexto: no disponibles en la información proporcionada.
-- El recuento de parámetros del adaptador no está verificado y no debe inferirse de él el tamaño de pesos ni la VRAM.
-- Licencia: Apache 2.0 en el adaptador, el finetune y ambos modelos base, según la model card.
+- Contenido marcado como `not-for-all-adultiences`: el finetune está orientado a roleplay para adultos con material NSFW; no es adecuado para productos de cara al público general.
+- Es un adaptador, no un modelo autónomo: requiere cargar el modelo base correcto; usar la variante equivocada (Uncensored frente a original) degrada el resultado.
+- Evitar como base el INT4 GGUF de Meta: el autor reporta que el LoRA pierde al menos un tercio de efectividad sobre esos pesos.
+- Un merge de pesos no reproduce exactamente los valores del finetune original, porque cerca de la mitad de las matrices modificadas se redondearon aleatoriamente en el merge original.
+- El adaptador es una reconstrucción por ingeniería inversa, no el archivo original de Vortex5; la fidelidad medida es alta pero no total (99,7 % de coincidencias en el siguiente token sobre la muestra evaluada).
+- Solo se probó con textos de hasta 1 280 tokens; no hay verificación de comportamiento en contextos largos, con imágenes, en vLLM ni con cuantizaciones distintas de las indicadas.
+- Los GGUF Q8_0 se compararon con los F16 pero no se ejecutaron en pruebas; la evidencia de uso real es solo sobre F16 en llama.cpp.
+- Riesgo de alucinación y sesgos: no documentados para este adaptador en concreto; heredados del modelo base y del finetune, cuya model card original no detalla datos de entrenamiento.
+- Idiomas soportados no disponibles: no hay garantía de calidad fuera del inglés, idioma de las pruebas publicadas.
+- Licencia Apache 2.0 permite uso comercial del adaptador y de los modelos base, pero el contenido generado estará sujeto a las políticas del despliegue y al carácter NSFW del finetune.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/fosslora/Spiced-Musings-30B-LoRA
+- Repositorio del adaptador: https://huggingface.co/fosslora/Spiced-Musings-30B-LoRA
 - Modelo base del finetune: https://huggingface.co/Cyclone-Labs/Spiced-Musings-30B
-- Modelo base Uncensored: https://huggingface.co/OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored
-- Modelo base original de Meta: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- GGUF del modelo Uncensored: https://huggingface.co/mradermacher/Muse-Glimmer-1.5-30B-Uncensored-GGUF
-- GGUF del modelo original: https://huggingface.co/bartowski/Muse-Glimmer-1.5-30B-GGUF
-- Perfil del autor del finetune: https://huggingface.co/Vortex5
+- Modelo base sin censura: https://huggingface.co/OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored
+- Modelo base original: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
+- GGUF del modelo sin censura (mradermacher): https://huggingface.co/mradermacher/Muse-Glimmer-1.5-30B-Uncensored-GGUF
+- GGUF del modelo original (bartowski): https://huggingface.co/bartowski/Muse-Glimmer-1.5-30B-GGUF
+- Perfil de Vortex5, autor del finetune: https://huggingface.co/Vortex5

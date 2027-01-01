@@ -9,14 +9,14 @@
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
-  "library": null,
+  "library": "tinyasr",
   "languages": [
     "en"
   ],
   "tags": [
+    "tinyasr",
     "speech",
     "distillation",
-    "tinyasr",
     "bigru",
     "en",
     "dataset:mmalicki/stabletoken-fargan-en500",

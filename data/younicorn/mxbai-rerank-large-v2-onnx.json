@@ -5,7 +5,7 @@
   "author": "Younicorn",
   "url": "https://huggingface.co/Younicorn/mxbai-rerank-large-v2-ONNX",
   "created_at": "2026-12-12T04:30:40.000Z",
-  "updated_at": "2026-12-15T22:35:41.000Z",
+  "updated_at": "2026-12-31T21:50:10.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-ranking",
@@ -141,8 +141,8 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 7801283075,
-  "storage_human": "7.8 GB",
+  "storage_bytes": 9752570863,
+  "storage_human": "9.8 GB",
   "context_length": null,
   "base_model": "mixedbread-ai/mxbai-rerank-large-v2",
   "formats": [
@@ -157,31 +157,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "mixedbread-ai/mxbai-rerank-large-v1 · Hugging Face",
-      "url": "https://huggingface.co/mixedbread-ai/mxbai-rerank-large-v1",
-      "snippet": "🍞 Looking for a simple end-to-end retrieval solution? Meet Omni, our multimodal and multilingual model. Get in touch for access. This …"
-    },
-    {
-      "title": "mixedbread-ai/mxbai-rerank-large-v2 · Hugging Face",
-      "url": "https://huggingface.co/mixedbread-ai/mxbai-rerank-large-v2",
-      "snippet": "🍞 Looking for a simple end-to-end retrieval solution? Meet Omni, our multimodal and multilingual model. Get in touch for access. This …"
-    },
-    {
-      "title": "GitHub - mixedbread-ai/mxbai-rerank: Crispy reranking models by ...",
-      "url": "https://github.com/mixedbread-ai/mxbai-rerank",
-      "snippet": "Mixedbread Reranking Models Crispy reranking models from Mixedbread. State-of-the-art models for search relevance, powered by …"
-    },
-    {
-      "title": "mxbai-rerank · PyPI",
-      "url": "https://pypi.org/project/mxbai-rerank/",
-      "snippet": "Release files for mxbai-rerank 0.1.6 For a detailed explanation of source distributions (sdists) and built distributions (wheels), please …"
-    },
-    {
-      "title": "mxbai-rerank/mxbai_rerank/mxbai_rerank_v2.py at main · …",
-      "url": "https://github.com/mixedbread-ai/mxbai-rerank/blob/main/mxbai_rerank/mxbai_rerank_v2.py",
-      "snippet": "Crispy reranking models by Mixedbread. Contribute to mixedbread-ai/mxbai-rerank development by creating an account on GitHub."
-    }
-  ]
+  "sources": []
 }

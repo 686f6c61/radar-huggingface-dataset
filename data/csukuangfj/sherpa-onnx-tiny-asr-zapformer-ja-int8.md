@@ -2,86 +2,91 @@
 
 ## Resumen
 
-sherpa-onnx-tiny-asr-zapformer-ja-int8 es una exportación a ONNX con cuantización dinámica INT8 del modelo TinyASR Zapformer para japonés, publicada por el usuario csukuangfj en el ecosistema sherpa-onnx. El modelo base es TelegramMessenger/TinyASR, un sistema de reconocimiento automático del habla (ASR) pensado para ejecutarse en dispositivos con recursos limitados, tal y como indica su nombre TinyASR y el tamaño del repositorio (0,1 GB).
+csukuangfj/sherpa-onnx-tiny-asr-zapformer-ja-int8 es una exportación en ONNX con cuantización dinámica INT8 del checkpoint japonés de TinyASR, un modelo de reconocimiento automático del habla desarrollado por TelegramMessenger bajo el proyecto TinyASR. El paquete lo publica csukuangfj, mantenedor de sherpa-onnx (k2-fsa), y está pensado para inferencia eficiente en local dentro del ecosistema sherpa-onnx.
 
-La ficha describe un paquete de inferencia listo para usar en sherpa-onnx, no un modelo entrenado desde cero por csukuangfj. El autor ha tomado el checkpoint japonés de TinyASR en float32 (tras de-cuantización del checkpoint distribuido por TelegramMessenger), ha exportado el encoder, el decoder y el joiner mediante `scripts/tiny_asr/export_onnx.py` y ha aplicado cuantización dinámica de ONNX Runtime para obtener los ficheros `*.int8.onnx`. También convierte `tokens.json` en `tokens.txt` para el vocabulario del modelo.
+El modelo resuelve transcripción de audio a texto en japonés con un requisito de recursos muy reducido: el repositorio ocupa 0,3 GB en total, incluyendo los grafos ONNX cuantizados a INT8. La arquitectura subyacente se denomina Zapformer en el nombre del paquete y sigue el esquema encoder-decoder-joiner propio de los modelos transducer (conexionista temporal), típico de ASR en tiempo real con sherpa-onnx.
 
-Es relevante porque permite desplegar un ASR japonés compacto en entornos sin GPU o con CPU modesta usando ONNX Runtime, sin necesidad de reentrenar ni reconvertir pesos. La arquitectura Zapformer sugiere un encoder con atención de tipo zap (atención lineal/eficiente), orientada a reducir el coste computacional en streaming de voz, aunque la model card no detalla más la arquitectura ni el contexto.
+Es relevante para desarrolladores que necesitan ASR japonés embebible en dispositivos, aplicaciones de escritorio o servicios de baja latencia, con licencia Apache-2.0 y artefactos listos para usar sin conversión adicional. La información disponible no detalla el número de parámetros del checkpoint original ni el contexto de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Zapformer (ASR tipo transducer, encoder-decoder-joiner exportados a ONNX); base: TinyASR |
+| Arquitectura | Zapformer (encoder-decoder-joiner, transducer) exportada a ONNX |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | INT8 (cuantización dinámica de ONNX Runtime); checkpoint origen float32 de-cuantizado |
-| Idiomas soportados | japonés (ja) |
-| Licencia | GPL-3.0 |
-| Formato de pesos | ONNX cuantizado INT8 (`*.int8.onnx`) para encoder, decoder y joiner; vocabulario en `tokens.txt`; checkpoint base en safetensors float32 |
+| Longitud de contexto | no disponible (modelo de streaming/chunk-based en sherpa-onnx) |
+| Tipos de cuantizacion | INT8 (cuantizacion dinamica de ONNX Runtime sobre grafos FP32) |
+| Idiomas soportados | japones (ja) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | ONNX (`*.int8.onnx`, encoder/decoder/joiner) + `tokens.txt` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es TelegramMessenger/TinyASR, del que se dispone de un checkpoint específico para japonés (`checkpoints/float32/ja/model.dequantized.safetensors`) y un checkpoint float32 de-cuantizado. csukuangfj no entrena el modelo: parte de esos pesos y los convierte a tres grafos ONNX (encoder, decoder y joiner), típicos de una arquitectura transducer o CTC-transducer para ASR. La conversión usa `scripts/tiny_asr/export_onnx.py` del proyecto sherpa-onnx y ONNX Runtime Dynamic Quantization para generar los ficheros INT8.
+El modelo es una exportación del checkpoint des-cuantizado en float32 de la ruta `checkpoints/float32/ja/model.dequantized.safetensors` del repositorio TelegramMessenger/TinyASR (commit 7a22af6). A partir de ese checkpoint, sherpa-onnx exporta el encoder, el decoder y el joiner a grafos ONNX mediante `scripts/tiny_asr/export_onnx.py`, y aplica la cuantización dinámica de ONNX Runtime para generar los ficheros `*.int8.onnx`. El vocabulario original `tokens.json` se convierte a `tokens.txt`, formato que espera sherpa-onnx.
 
-No hay información en la model card sobre la arquitectura interna de TinyASR (número de capas, dimensiones, mecanismos de atención exactos de Zapformer), la composición del dataset de entrenamiento, el número de tokens de audios procesados ni si se aplicó RLHF o DPO. El único dato técnico verificable es el digest SHA-256 del checkpoint base: `7b9be41eb965c671307c74a477389b986192d01b4b35a2bf525268e3bc014121`.
+No se proporciona información sobre el conjunto de datos de entrenamiento, el número de tokens vistos, la composición del corpus ni si se aplicó RLHF, DPO o ajuste fino supervisado en la fase upstream. El nombre Zapformer sugiere una arquitectura de tipo transformer con atención eficiente o lineal, pero no hay detalle técnico publicado en la información disponible. El SHA-256 del checkpoint de origen es `7b9be41eb965c671307c74a477389b986192d01b4b35a2bf525268e3bc014121`, dato útil para verificar procedencia.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en japonés, con salida de transcripción a texto.
-- Pipeline `automatic-speech-recognition` con encoder, decoder y joiner ONNX compatibles con sherpa-onnx.
-- Ejecución en CPU mediante ONNX Runtime gracias a los grafos INT8.
-- Uso en streaming y offline depende del envoltorio sherpa-onnx; la model card no especifica modo.
-- No se documentan capacidades de traducción, subtitulado multilingüe ni other tasks más allá de ASR.
-- No hay información sobre tool calling, agentes, razonamiento o capacidades multimodales (el modelo es solo de audio).
+- Reconocimiento automático del habla en japonés (transcripción de audio a texto).
+- Inferencia en streaming o por bloques de audio gracias al esquema transducer con joiner, adecuado para ASR de baja latencia.
+- Ejecución en CPU y GPU vía ONNX Runtime, integrada en sherpa-onnx.
+- Modelo compacto (repositorio de 0,3 GB) pensado para despliegues en edge y dispositivos con memoria limitada.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multimodales de visión o audio generativo.
+- Capacidad multilingüe: limitada únicamente al japonés; no hay indicación de detección de idioma.
 
 ## Casos de uso
 
-- Transcripción local de audio en japonés sin GPU: el paquete ONNX INT8 se puede cargar con sherpa-onnx en una CPU de portátil o mini-PC y transcribir notas de voz, entrevistas o reuniones sin enviar el audio a la nube.
-- Aplicaciones embebidas de comandos de voz en japonés: integración de un reconocedor compacto dentro de dispositivos IoT o sistemas de domótica con memoria y cómputo restringidos.
-- Enrutado de llamadas y atención al cliente en japonés: transcripción rápida para clasificar intenciones o generar registros textuales de llamadas en un pipeline de back-office.
-- Subtitulado de vídeo o podcasts en japonés: generación de transcripciones para post-proceso y publicación en webs o redes, usando el modelo local y sin dependencia de API externa.
-- Accesibilidad y dictado por voz: asistente de escritura por voz para usuarios japoneses que necesiten dictar texto en un software de escritorio con privacidad local.
-- Investigación en ASR japonés y benchmarking de sherpa-onnx: uso del paquete como referencia reproducible para comparar cuantización INT8 frente a float32 y evaluar latencia en diferentes CPUs.
-- Pipelines de datos para entrenamiento: transcripción masiva de colecciones de audio en japonés antes de filtrar o etiquetar datos para otros modelos.
+- Transcripción en tiempo real de audio japonés en aplicaciones de escritorio: el modelo se integra como backend de sherpa-onnx y permite subtitulado en directo con latencia baja gracias al joiner transducer.
+- Asistentes de voz en dispositivos embebidos: con un paquete de 0,3 GB y ejecución en CPU vía ONNX Runtime, es adecuado para Raspberry Pi o dispositivos similares sin GPU.
+- Subtitulado de reuniones y grabaciones en japonés: se puede procesar audio en streaming y emitir hipótesis parciales mientras se captura el sonido.
+- Dictado por voz en aplicaciones móviles o de escritorio: el modelo traduce voz a texto localmente sin enviar audio a la nube, lo que reduce latencia y mejora la privacidad.
+- Indexación y búsqueda de contenido audiovisual en japonés: transcribir archivos de audio o vídeo para construir índices de búsqueda textual en catálogos de medios.
+- Sistemas de atención al cliente con reconocimiento de voz: como paso previo a un motor de NLU, transcribe la consulta del usuario en japonés antes de enrutarla.
+- Pipelines de análisis de llamadas o entrevistas: transcripción por lotes con sherpa-onnx y posterior procesamiento de texto para extracción de información.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
+El repositorio no incluye métricas de WER, CER ni latencia medidas, más allá de la referencia a un directorio de audio de prueba alojado en otro repositorio (`sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17`), que no viene acompañado de resultados numéricos.
+
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; al ser un paquete ONNX INT8 de 0,1 GB en repositorio, la huella de memoria en inferencia debería ser muy inferior a 1 GB, pero no se confirma en la información.
-- GPU recomendadas: no especificadas por el autor. Al ser ONNX Runtime, puede ejecutarse en CPU; el uso en GPU no se documenta.
-- Modelo apto para hardware consumer sin GPU dedicada: sí, por el tamaño del repositorio (0,1 GB) y la cuantización INT8, aunque no hay pruebas publicadas.
-- Opciones de despliegue: sherpa-onnx (runtime principal), ONNX Runtime. No se documenta soporte directo de vLLM, llama.cpp, Ollama o TGI, que son runtimes de LLM y no de ASR.
+- VRAM estimada: no disponible con precisión. Con cuantización INT8 y un repositorio total de 0,3 GB, la huella de memoria en inferencia es muy reducida, del orden de cientos de MB en CPU, pero no se publican cifras exactas.
+- GPU recomendadas: cualquier GPU compatible con ONNX Runtime (CUDA o TensorRT); modelos como RTX 4090, A100 o H100 no son necesarios por el tamaño del modelo.
+- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU de gama baja o integrada; también funciona en CPU, que es el escenario principal de sherpa-onnx.
+- Opciones de despliegue: sherpa-onnx (principal, con bindings para C++, Python, Android, iOS, etc.), ONNX Runtime directo. No se mencionan soporte de vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo ASR transducer.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idioma | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| csukuangfj/sherpa-onnx-tiny-asr-zapformer-ja-int8 | ASR transducer ONNX INT8 | japonés | ONNX | GPL-3.0 | Hugging Face (sherpa-onnx) |
-| TelegramMessenger/TinyASR | ASR base | varios (incluye ja) | safetensors | no disponible en la card del derivado; consultar upstream | Hugging Face |
-| sherpa-onnx-sense-voice-zh-en-ja-ko-yue | ASR (referencia del repositorio de pruebas) | zh, en, ja, ko, yue | ONNX | no disponible en la información | Hugging Face |
+| csukuangfj/sherpa-onnx-tiny-asr-zapformer-ja-int8 | no disponible | no disponible | sin benchmarks publicados | Apache-2.0 | Hugging Face, formato ONNX INT8 |
+| TelegramMessenger/TinyASR (checkpoint ja float32) | no disponible | no disponible | no disponible | Apache-2.0 (según el paquete derivado) | Hugging Face, safetensors |
+| Modelos ASR de sherpa-onnx (p. ej. SenseVoice, Zipformer) | no disponible en la información | no disponible | no disponible | Apache-2.0 en varios casos | Hugging Face / GitHub k2-fsa |
 
-No hay datos de parámetros, contexto ni benchmarks del modelo frente a alternativas en la información proporcionada, por lo que no es posible establecer una comparativa cuantitativa.
+No hay datos suficientes en la información proporcionada para una comparativa cuantitativa fiable; la única relación documentada es que este paquete deriva del checkpoint japonés de TelegramMessenger/TinyASR.
 
 ## Limitaciones y advertencias
 
-- Solo japonés: no debe usarse para otros idiomas sin evaluar previamente.
-- Licencia GPL-3.0: obliga a liberar el código derivado bajo la misma licencia; puede ser incompatible con productos propietarios que lo distribuyan.
-- Al ser un modelo derivado del checkpoint de TelegramMessenger/TinyASR, conviene verificar la licencia original del upstream antes de uso comercial.
-- Alucinaciones típicas de ASR: posibles transcripciones erróneas en audio con ruido, hablantes no nativos o acentos marcados; no hay métricas WER publicadas.
-- No hay información sobre parámetros del modelo, contexto de audio admitido ni límites de duración; hay que validar con el runtime sherpa-onnx.
-- El paquete está orientado a inferencia; no incluye datos de preprocesado de audio ni garantías de calibración INT8 (posible degradación de precisión frente al float32).
-- Modelo con 0 descargas y 0 likes en el momento de la consulta: no hay evidencias de validación en producción por parte de la comunidad.
+- Solo reconoce japonés; no hay soporte multilingüe ni detección automática de idioma.
+- No se han publicado métricas de calidad (WER/CER), por lo que no es posible evaluar su precisión frente a alternativas sin pruebas propias.
+- La cuantización INT8 puede degradar ligeramente la precisión respecto al checkpoint float32 de origen; conviene validar en el dominio concreto de uso.
+- Sesgos conocidos: no disponibles; al ser un modelo pequeño, es probable que tenga menor robustez ante ruido, acentos o vocabulario técnico, aunque no hay evidencia publicada en la información disponible.
+- Riesgo de alucinación: en ASR transducer puede haber inserciones o errores en segmentos ruidosos; no hay estudios publicados para este paquete.
+- Licencia Apache-2.0 permite uso comercial, pero conviene revisar el fichero LICENSE del repositorio, ya que el autor remite a la licencia del modelo upstream.
+- El paquete no incluye el script de exportación ni el checkpoint original; para reproducibilidad hay que acudir al repositorio TelegramMessenger/TinyASR en el commit indicado.
+- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria de su funcionamiento.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/csukuangfj/sherpa-onnx-tiny-asr-zapformer-ja-int8
-- Modelo base: https://huggingface.co/TelegramMessenger/TinyASR
-- Checkpoint japonés de-cuantizado: https://huggingface.co/TelegramMessenger/TinyASR/blob/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/checkpoints/float32/ja/model.dequantized.safetensors
-- Repositorio sherpa-onnx: https://github.com/k2-fsa/sherpa-onnx
+- Repositorio en Hugging Face: https://huggingface.co/csukuangfj/sherpa-onnx-tiny-asr-zapformer-ja-int8
+- Modelo base TelegramMessenger/TinyASR: https://huggingface.co/TelegramMessenger/TinyASR
+- Checkpoint de origen (float32, ja): https://huggingface.co/TelegramMessenger/TinyASR/blob/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/checkpoints/float32/ja/model.dequantized.safetensors
+- Árbol del repositorio base en el commit de referencia: https://huggingface.co/TelegramMessenger/TinyASR/tree/7a22af6ecb5b28aab96afb92be6b528b079a4d7d
+- sherpa-onnx (GitHub): https://github.com/k2-fsa/sherpa-onnx
 - Audio de prueba (repositorio separado): https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/tree/2365baeacb507f821a0c8120fcee3d484dba7a07/test_wavs
+- Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0

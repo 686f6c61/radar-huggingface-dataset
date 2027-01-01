@@ -2,119 +2,96 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-ZNQ-GGUF es una familia de cuantizaciones dinámicas en formato GGUF del modelo Qwen4-35B-A3B, publicada por el usuario ilmmatias. El modelo base es Qwen/Qwen4-35B-A3B, un MoE híbrido de 40 capas que combina Gated Delta Net con atención completa y 256 expertos enrutados, con unos 35.037 millones de parámetros totales en BF16 nativo.
+Qwen4-35B-A3B-ZNQ-GGUF es un conjunto de cuantizaciones dinámicas GGUF del modelo Qwen4-35B-A3B (Qwen, 35.037.607.040 parametros), elaborado por el usuario ilmmatias. Incluye diez niveles de cuantizacion ZNQ (de ZNQ7_L a ZNQ2_L), una matriz de importancia de covarianza de rango 32, logits de referencia BF16 precalculados (formato .kld) y artefactos auxiliares: cabecera MTP, proyector de vision (mmproj) y embeddings por capa (PLE) separados en un shard propio.
 
-El repositorio ofrece once niveles de cuantización ZNQ (de ZNQ7_L, prácticamente sin pérdida, hasta ZNQ2_L, por debajo de 15 GB), junto con un shard separado de Per-Layer Embeddings (PLE) y una cabecera MTP, un proyector de visión y una matriz de importancia de rango 32. El objetivo es que modelos MoE grandes de este tipo puedan ejecutarse en GPUs de consumo manteniendo la fidelidad de la distribución del modelo original, medida en KLD y acuerdo top-1 frente a logits de referencia BF16.
+El modelo base es un MoE hibrido de 40 capas que combina Gated Delta Net y atencion completa, con 256 expertos enrutados. La propuesta de esta publicacion es ofrecer cuantizaciones de alta fidelidad con metricas verificables de calidad (KLD y perplejidad frente a BF16) y un diseno de shards que reduce la huella en RAM/VRAM al mantener el PLE fuera de la memoria activa.
 
-Su relevancia práctica radica en el despliegue offline: las cuantizaciones se evalúan con métricas de divergencia frente al BF16 y permiten reducir la huella de 65,32 GiB (BF16 del modelo principal) a 13,92 GiB en ZNQ2_L, con una pérdida de acuerdo top-1 de en torno a diez puntos en el nivel más agresivo y menos de cuatro puntos en ZNQ7_L. El repositorio ocupa 621 GB porque incluye todos los niveles más los artefactos de referencia.
+Es relevante porque permite ejecutar un MoE de 35B en hardware de consumo o en servidores con VRAM limitada, con perdidas de top-1 del orden del 3% en los niveles de 7 bits y del 9,5% en los de 2 bits, y porque exige un build especifico de llama.cpp con soporte ZNQ.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE híbrida Gated Delta Net + atencion completa (40 capas, 256 expertos enrutados) |
+| Arquitectura | MoE hibrido de 40 capas: Gated Delta Net + atencion completa, 256 expertos enrutados |
 | Parametros totales | 35.037.607.040 |
-| Parametros activos | aproximadamente A3B (unos 3.000 millones activos, segun la nomenclatura del modelo) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | ZNQ7_L, ZNQ6_L, ZNQ5_L, ZNQ5_M, ZNQ4_L, ZNQ4_M, ZNQ3_L, ZNQ3_M, ZNQ2_L; PLE en ZNQ7_S; cabecera MTP en ZNQ6_M/ZNQ4_S/ZNQ5_S/F32; proyector de vision en ZNQ6_M/BF16/F32 |
-| Idiomas soportados | no disponibles en los metadatos del modelo |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (safetensors no disponible en este repositorio) |
+| Parametros activos | no disponible (el nombre indica A3B, dato no confirmado en la informacion) |
+| Longitud de contexto | no disponible (evaluado a -c 8192) |
+| Tipos de cuantizacion | ZNQ7_L, ZNQ6_L, ZNQ5_L, ZNQ5_M, ZNQ4_L, ZNQ4_M, ZNQ3_L, ZNQ3_M, ZNQ2_L; PLE en ZNQ7_S; MTP y mmproj en ZNQ6_M |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (con shards separados de PLE, MTP y mmproj) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer MoE con 40 capas que alterna Gated Delta Net y atención completa, con 256 expertos enrutados en BF16 nativo. Incluye Per-Layer Embeddings (PLE) separables, una cabecera MTP (multi-token prediction) para decodificación especulativa y un proyector de visión (mmproj) para entradas multimodales.
+El modelo base Qwen4-35B-A3B emplea una arquitectura MoE hibrida de 40 capas que alterna Gated Delta Net con atencion completa y enruta hacia 256 expertos. Los pesos nativos estan en BF16. La publicacion no detalla datos de entrenamiento del modelo base (tokens, composicion del dataset, RLHF/DPO), por lo que esa informacion queda como no disponible.
 
-Las cuantizaciones ZNQ de este repositorio se generan con una matriz de importancia de covarianza de rango 32, calculada sobre 662 fragmentos de 8.192 tokens del fichero `imatrix-5M-chatml.txt`. La fidelidad se mide contra logits de referencia BF16 precalculados (`.kld`) sobre `eval-500K-chatml.txt`, con complejidad media de referencia de 3,580351 ± 0,015740. El shard PLE se separa en un GGUF propio (`ple-ZNQ7_S`, 16,69 GiB) para poder mantenerlo fuera de RAM/VRAM vía mmap y añade solo +0,00021 de KLD frente a `ple-BF16`. Todos los pesos del modelo están en BF16 nativo antes de la cuantización.
+La innovacion de esta ficha es el proceso de cuantizacion: ZNQ dinamico con una matriz de importancia de covarianza de rango 32 generada sobre 662 chunks x 8.192 tokens del corpus imatrix-5M-chatml.txt. Se separan los Per-Layer Embeddings en un shard propio (ple-ZNQ7_S, 16,69 GiB frente a 41,0 GiB en BF16), de modo que pueden quedar offloadados o mapeados en disco sin ocupar RAM/VRAM. Tambien se incluye una cabecera MTP cuantizada (4,52 BPW) y un proyector de vision (mmproj) para entrada multimodal. La evaluacion de calidad se hace con llama-perplexity --kl-divergence a -c 8192 sobre 540.672 tokens de eval-500K-chatml.txt frente a logits de referencia BF16.
 
 ## Capacidades
 
-- Generación de texto conversacional en formato ChatML (el corpus de calibración y evaluación es chatml).
-- Razonamiento y matemáticas compatibles con el modelo base Qwen4-35B-A3B.
-- Soporte de visión mediante el proyector `mmproj` incluido (0,53 GiB en ZNQ6_M).
-- Decodificación especulativa mediante la cabecera MTP proporcionada.
-- Compatibilidad con `llama.cpp` y endpoints de inferencia (tag `endpoints_compatible`).
-- Capacidades de idioma no detalladas en la información disponible.
-- Tool calling y agentes: no disponible en la información proporcionada.
+- Generacion de texto conversacional en formato ChatML.
+- Razonamiento y generacion de codigo: capacidades del modelo base, sin benchmarks publicados en esta informacion.
+- Entrada multimodal mediante el proyector de vision incluido (mmproj-ZNQ6_M), aunque no se detallan tareas concretas de vision.
+- Decodificacion especulativa mediante la cabecera MTP cuantizada.
+- Gestion de contexto largo: soporte nativo del modelo base no disponible, evaluado a 8.192 tokens.
+- Capacidades multilingues: no disponibles.
+- Tool calling y uso como agente: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Despliegue local en GPU de consumo: los niveles ZNQ4_M (19,36 GiB) y ZNQ3_L (17,17 GiB) permiten ejecutar un MoE de 35B en tarjetas de 24 GB o 20 GB con pérdida de fidelidad controlada (0,0268 y 0,03994 de KLD respectivamente).
-- Inferencia en servidor con presupuesto de VRAM ajustado: en un servidor con 32 GB de VRAM, ZNQ7_L (32,73 GiB) ofrece prácticamente pérdida cero (0,01034 KLD, 96,65% de acuerdo top-1) frente al BF16.
-- Evaluación de calidad de cuantizaciones: el repositorio incluye el corpus `eval-500K-chatml.txt`, la matriz de importancia y los logits BF16 de referencia, lo que permite reproducir comparativas propias.
-- Generación de código y asistencia con herramientas en local: al ser MoE con unos 3B activos, el coste por token es menor que el de un denso de 35B, lo que facilita la integración en herramientas CLI y pipelines de CI/CD en máquinas sin GPUs de centro de datos.
-- Análisis de documentos con imagen: el proyector de visión en ZNQ6_M (0,53 GiB) permite ejecutar tareas de comprensión visual junto al modelo de lenguaje en el mismo despliegue.
-- Decodificación especulativa en producción: la cabecera MTP de 0,99 GiB (ZNQ6_M) reduce la latencia en generación cuando el backend `llama.cpp` soporta MTP y ZNQ.
-- Experimentación con cuantizaciones agresivas: ZNQ2_L (13,92 GiB) permite probar el modelo en GPUs de 16 GB, con un compromiso de calidad de 89,82% de acuerdo top-1, útil para prototipado o tareas de baja fidelidad.
+- Inferencia local en equipos con 24-32 GB de VRAM: usar ZNQ4_M o ZNQ3_L con el shard PLE en disco permite ejecutar un MoE de 35B en una RTX 4090 o RTX 5090 sin saturar la memoria.
+- Servidores de bajo presupuesto: ZNQ2_L (13,92 GiB) entra en GPUs de 16 GB y mantiene un 90,47% de coincidencia top-1 frente a BF16, adecuado para prototipos y pruebas de concepto.
+- Despliegues multiusuario con llama.cpp: al separar el PLE en un shard mmap, varios procesos pueden compartir los embeddings sin duplicar 17 GB de RAM por instancia.
+- Aplicaciones multimodales ligeras: el mmproj-ZNQ6_M (0,53 GiB) permite anadir entrada de imagen a un pipeline de texto ya existente con un coste de memoria minimo.
+- Aceleracion de generacion con MTP: integrar la cabecera mtp-ZNQ6_M en llama.cpp para decodificacion especulativa y reducir la latencia por token en entornos interactivos.
+- Reproduccion de evaluaciones de cuantizacion: los archivos imatrix-5M-chatml.txt, eval-500K-chatml.txt y BF16.kld permiten a un equipo verificar KLD y perplejidad de sus propias cuantizaciones contra la referencia.
 
 ## Benchmarks y rendimiento
 
-Evaluados con `llama-perplexity --kl-divergence` sobre `eval-500K-chatml.txt` frente a BF16 + `ple-BF16` (PPL base 3,580351 ± 0,015740):
+Evaluacion con llama-perplexity --kl-divergence a -c 8192 (540.672 tokens), referencia BF16 + ple-BF16 con PPL(base) = 3,455223 ± 0,015057.
 
-| Cuantizacion | Tamano principal (GiB) | PPL media | ΔPPL (%) | KLD media | Acuerdo top-1 |
-|---|---|---|---|---|---|
-| BF16 + ple-BF16 (referencia) | 65,32 | 3,5804 | 0,000% | 0,00000 | 100,00% |
-| ZNQ7_L | 32,73 | 3,5834 | +0,085% | 0,01034 | 96,65% |
-| ZNQ6_L | 28,48 | 3,5849 | +0,126% | 0,01113 | 96,50% |
-| ZNQ5_L | 25,08 | 3,5860 | +0,157% | 0,01339 | 96,12% |
-| ZNQ5_M | 23,20 | 3,5852 | +0,135% | 0,01597 | 95,76% |
-| ZNQ4_L | 20,96 | 3,5879 | +0,212% | 0,02040 | 95,23% |
-| ZNQ4_M | 19,36 | 3,5870 | +0,186% | 0,02680 | 94,53% |
-| ZNQ3_L | 17,17 | 3,5899 | +0,268% | 0,03994 | 93,36% |
-| ZNQ3_M | 15,48 | 3,5930 | +0,354% | 0,06276 | 91,67% |
-| ZNQ2_L | 13,92 | 3,6185 | +1,066% | 0,09286 | 89,82% |
+| Cuantizacion | Tamano principal (GiB) | PPL | Delta PPL (%) | KLD medio | Top-1 igual |
+|---|---:|---:|---:|---:|---:|
+| BF16 + ple-BF16 (referencia) | 65,32 | 3,4552 | 0,000% | 0,00000 | 100,00% |
+| ZNQ7_L | 32,73 | 3,4595 | +0,125% | 0,00976 | 96,73% |
+| ZNQ6_L | 28,48 | 3,4583 | +0,090% | 0,01044 | 96,63% |
+| ZNQ5_L | 25,08 | 3,4575 | +0,067% | 0,01224 | 96,32% |
+| ZNQ5_M | 23,20 | 3,4578 | +0,074% | 0,01464 | 95,96% |
+| ZNQ4_L | 20,96 | 3,4579 | +0,079% | 0,01875 | 95,47% |
+| ZNQ4_M | 19,36 | 3,4584 | +0,092% | 0,02496 | 94,81% |
+| ZNQ3_L | 17,17 | no disponible | no disponible | 0,03663 | 93,68% |
+| ZNQ3_M | 15,48 | no disponible | no disponible | 0,05838 | 92,04% |
+| ZNQ2_L | 13,92 | no disponible | no disponible | 0,08496 | 90,47% |
 
-Comparativa frente a otras cuantizaciones del mismo modelo base (mismos corpus y logits de referencia, con su shard PLE incluido):
-
-| Cuantizacion alternativa | Tamano principal (GiB) | PPL media | ΔPPL (%) | KLD media | Acuerdo top-1 |
-|---|---|---|---|---|---|
-| AtomicChat AD-Q6-Quality | 33,51 | 3,6236 | +1,209% | 0,03847 | 93,19% |
-| AtomicChat AD-Q5-Quality | 29,15 | 3,6137 | +0,933% | 0,03156 | 93,59% |
-| Unsloth UD-Q5_K_XL | 25,93 | 3,5849 | +0,128% | 0,01608 | 95,81% |
-| Unsloth UD-Q4_K_XL | 23,02 | 3,5881 | +0,215% | 0,02186 | 95,03% |
-| Unsloth UD-Q3_K_XL | 18,03 | 3,5073 | -2,040% | 0,03323 | 93,80% |
-| AtomicChat AD-IQ2-Quality-v3 | 16,36 | 4,0381 | +12,786% | 0,26254 | 83,08% |
-| Unsloth UD-Q2_K_XL | 15,05 | 3,8898 | +8,642% | 0,24773 | 83,96% |
-| Unsloth UD-IQ2_M | 14,06 | 3,8447 | +7,383% | 0,23205 | 84,56% |
-| AtomicChat AD-IQ1-Quality-v5 | 13,60 | 4,1111 | +14,824% | 0,28112 | 83,16% |
-
-Rendimiento (throughput): la model card incluye una sección con `llama-bench` sobre RX 6750 XT de 12 GB, Ryzen 9 9950X y 64 GiB de DDR5 con parámetros `-t 16 -fa on -ngl 99 -ctk f16 -ctv f16`, pero los valores numéricos no están presentes en la información proporcionada.
+Comparacion con cuantizaciones externas en el mismo corpus (tamano principal en GiB / KLD medio / top-1): Unsloth UD-Q6_K_XL 28,36 / 0,01292 / 96,24%; Unsloth UD-Q5_K_XL 25,93 / 0,01418 / 96,08%; Unsloth UD-Q4_K_XL 23,37 / 0,01702 / 95,69%; Unsloth UD-Q4_K_M 22,04 / 0,01908 / 95,43%; Unsloth UD-IQ4_XS 19,11 / 0,02695 / no disponible; AtomicChat AD-Q6-NoMTP 31,28 / 0,01229 / 96,41%; AtomicChat AD-Q5-NoMTP 25,15 / 0,01476 / 95,96%; AtomicChat AD-Q4-NoMTP 22,00 / 0,01885 / 95,45%; GSQ-RCO Q4_K_S 19,49 / 0,02565 / 94,60%.
 
 ## Requisitos de hardware
 
-- VRAM estimada para el modelo principal (sin PLE): entre 13,92 GiB (ZNQ2_L) y 32,73 GiB (ZNQ7_L); BF16 completo 65,32 GiB.
-- Shard PLE adicional: 16,69 GiB en `ple-ZNQ7_S`, pensado para cargarse vía mmap y quedar fuera de VRAM si hay RAM suficiente.
-- Cabecera MTP opcional: 0,99 GiB. Proyector de visión: 0,53 GiB.
-- GPU recomendadas: A100/H100 para BF16 y cargas concurrentes; RTX 4090 (24 GB) apta para ZNQ4_M (19,36 GiB) o ZNQ4_L (20,96 GiB) si se externaliza el PLE; GPUs de 32 GB (RTX 5090, A6000) pueden alojar ZNQ7_L.
-- Cabe en consumer GPU: sí, con el shard PLE fuera de VRAM. En RTX 4090/5090 para ZNQ4 y superiores; en GPUs de 16 GB solo ZNQ2_L (13,92 GiB) para el modelo principal.
-- Despliegue: requiere una build de `llama.cpp` con soporte ZNQ (repositorio ilmmatias/llama.cpp). Ollama, vLLM y TGI no están confirmados para formato ZNQ en la información disponible. Carga con `--shard Qwen4-35B-A3B-ple-ZNQ7_S.gguf`.
-- Throughput: la model card contiene una sección de `llama-bench` en RX 6750 XT (12 GB) con `-ngl 99`, pero los números finales no aparecen en los datos proporcionados; no disponibles.
+- VRAM estimada para inferencia (pesos principales, sin PLE): entre 13,9 GiB (ZNQ2_L) y 32,7 GiB (ZNQ7_L); los niveles intermedios ZNQ4_M (19,4 GiB) y ZNQ5_M (23,2 GiB) son los mas habituales para GPUs de consumo.
+- El shard PLE (16,69 GiB en ZNQ7_S) puede residir en disco y mapearse, de modo que no cuenta contra la VRAM activa.
+- GPUs recomendadas: A100 80GB o H100 para ZNQ7_L y ZNQ6_L con contexto completo; RTX 4090 / RTX 5090 (24 GB) para ZNQ4_M, ZNQ4_L y ZNQ3_L; GPUs de 16 GB para ZNQ2_L.
+- Opciones de despliegue: llama.cpp con build habilitado para ZNQ (repositorio ilmmatias/llama.cpp), carga mediante --shard Qwen4-35B-A3B-ple-ZNQ7_S.gguf. Otros motores (vLLM, TGI, Ollama) no se mencionan en la informacion proporcionada y podrian no soportar ZNQ.
+- Latencia y throughput: no disponible; solo se documenta la decodificacion especulativa via cabecera MTP, sin cifras de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo / cuantizacion | Tamano principal (GiB) | KLD media | Acuerdo top-1 | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-ZNQ7_L | 32,73 | 0,01034 | 96,65% | apache-2.0 | Hub HF |
-| Qwen4-35B-A3B-ZNQ5_L | 25,08 | 0,01339 | 96,12% | apache-2.0 | Hub HF |
-| Qwen4-35B-A3B-ZNQ4_L | 20,96 | 0,02040 | 95,23% | apache-2.0 | Hub HF |
-| AtomicChat AD-Q6-Quality | 33,51 | 0,03847 | 93,19% | no disponible | Hub HF |
-| Unsloth UD-Q5_K_XL | 25,93 | 0,01608 | 95,81% | no disponible | Hub HF |
-| Unsloth UD-Q4_K_XL | 23,02 | 0,02186 | 95,03% | no disponible | Hub HF |
-| Unsloth UD-Q2_K_XL | 15,05 | 0,24773 | 83,96% | no disponible | Hub HF |
-
-Todas las cuantizaciones comparadas proceden del mismo modelo base Qwen4-35B-A3B; no se dispone de comparación con modelos de otros proveedores en la información proporcionada.
+| Modelo / cuantizacion | Tamano principal | KLD medio | Top-1 | Licencia | Disponibilidad |
+|---|---:|---:|---:|---|---|
+| Qwen4-35B-A3B ZNQ5_L (esta) | 25,08 GiB | 0,01224 | 96,32% | Apache 2.0 | GGUF en este repo |
+| Unsloth UD-Q5_K_XL | 25,93 GiB | 0,01418 | 96,08% | Apache 2.0 | GGUF externo |
+| AtomicChat AD-Q5-NoMTP | 25,15 GiB | 0,01476 | 95,96% | Apache 2.0 | GGUF externo |
+| Qwen4-35B-A3B ZNQ4_M (esta) | 19,36 GiB | 0,02496 | 94,81% | Apache 2.0 | GGUF en este repo |
+| GSQ-RCO Q4_K_S | 19,49 GiB | 0,02565 | 94,60% | Apache 2.0 | GGUF externo |
 
 ## Limitaciones y advertencias
 
-- Requiere una build de `llama.cpp` modificada con soporte ZNQ; no funciona con las builds estándar de `llama.cpp`, Ollama ni vLLM sin conversión.
-- El shard PLE debe cargarse explícitamente con `--shard`; sin él, el modelo no функционирует correctamente o queda incompleto.
-- Los niveles ZNQ2_L y ZNQ3_M presentan degradación medible: 89,82% y 91,67% de acuerdo top-1 frente a BF16, respectivamente.
-- Sesgos conocidos: no disponibles.
-- Riesgo de alucinación: no disponible en la información proporcionada.
-- Idiomas soportados no documentados en el repositorio; la evaluación se ha hecho sobre corpus en formato ChatML, predominantemente inglés.
-- Longitud de contexto máxima no documentada.
-- Licencia apache-2.0, compatible con uso comercial siempre que se conserven los avisos de atribución y licencia.
-- El repositorio ocupa 621 GB por incluir todos los niveles de cuantización más corpora e imatrix; no es necesario descargarlo entero para usar un único nivel.
+- Requiere un build de llama.cpp con soporte ZNQ (fork ilmmatias/llama.cpp); los binarios oficiales de llama.cpp no cargaran estos pesos.
+- Los niveles ZNQ3 y ZNQ2 tienen perdidas notables de fidelidad: ZNQ2_L baja al 90,47% de coincidencia top-1 y KLD 0,08496, insuficiente para tareas sensibles a la precision.
+- El shard PLE ocupa 16,69 GiB en disco: quien quiera el modelo completo necesita espacio para pesos + PLE + mmproj + MTP (el repositorio suma 786,8 GB por incluir todos los niveles).
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen4-35B-A3B puede tener terminos propios no detallados aqui; conviene revisar la ficha original.
+- No hay informacion sobre sesgos, idiomas soportados ni riesgos de alucinacion del modelo base.
+- Las cifras de KLD/PPL se midieron solo con ventana de 8.192 tokens sobre un corpus ChatML en ingles; el comportamiento fuera de ese regimen no esta verificado.
+- No se han publicado benchmarks de tareas (MMLU, HumanEval, GSM8K) que avalen la calidad funcional de las cuantizaciones.
 
 ## Enlaces
 

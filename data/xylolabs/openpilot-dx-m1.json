@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/openpilot-DX-M1",
   "created_at": "2026-12-13T09:03:01.000Z",
-  "updated_at": "2026-12-26T21:32:03.000Z",
+  "updated_at": "2026-12-31T08:46:46.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 193,
+  "downloads_30d": 197,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

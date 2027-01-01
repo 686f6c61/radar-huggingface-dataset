@@ -2,110 +2,105 @@
 
 ## Resumen
 
-FO-b-CODE es un modelo de lenguaje de investigación desarrollado por dimitarpg13, etiquetado como "conservative language model" o "energy-based model" con física lagrangiana. Se trata de una variante del modelo SR2 (Semantic Simulation, generación 3) entrenada sobre código Python (dataset CodeParrot clean) como un flujo de gradiente de primer orden puro, sin dinámica de segundo orden ni término de velocidad.
+`semsimula-ladder-live-code-d384-l2-none-norc-sr2-fob` es un modelo de lenguaje experimental de la familia Semantic Simulation (SemSimula), desarrollado por el usuario `dimitarpg13`, que implementa un núcleo conservativo de primer orden (denominado FO-b) entrenado sobre código Python del corpus CodeParrot. No es un transformer: carece de bloques de atención y se basa en mecánica lagrangiana, potencial escalar y geometría riemanniana, con dinámica de gradiente de primer orden en lugar de segundo orden (sin velocidad ni inercia). El modelo forma parte de un estudio emparejado pre-registrado de tipo "ladder" que compara variantes de primer y segundo orden con el mismo presupuesto de tokens.
 
-El modelo forma parte de un estudio de ablación pre-registrado (ladder study) que compara pares de arquitecturas: la misma arquitectura entrenada con dinámica de segundo orden frente a primer orden, con presupuesto de tokens idéntico (315 millones de tokens). Su relevancia radica en medir experimentalmente cómo afecta la ausencia de inercia en el núcleo conservativo a la perplejidad y a la recuperación de identificadores en código Python.
+Con 315.392.000 tokens de entrenamiento exactos (19.250 pasos × 32 × 512) en una única sesión y una ventana de bloque de 512 tokens, el modelo alcanza una perplejidad de validación asentada de 6,5487 en CodeParrot clean. Su relevancia es fundamentalmente investigadora: sirve como ablación controlada para medir cuánto aporta la dinámica de segundo orden en modelos conservativos y cómo varía esa contribución según el corpus (TinyStories, OpenWebText, código Python) y la presencia de "pozos" de modo Poisson.
 
-Arquitectura no-transformer (sin bloque de atención), con potencial gaussiano anisotrópico, geometría de Riemann (geodésicas y métrica de Jacobi), espacio de Fock y dinámica BAOAB/CFC. El modelo declara perplejidad 6,5487 en validación sobre CodeParrot clean a bloque 512.
+El resultado principal del estudio es que, sin pozos, el modelo de primer orden queda un 9,2 % por detrás de su gemelo de segundo orden en código (6,55 frente a 6,00), la mayor brecha de todos los corpus evaluados, y que esa pérdida se concentra en la recuperación de identificadores lejanos. El modelo está publicado con licencia CC-BY-4.0 en formato PyTorch nativo y en inglés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No transformer, sin bloque de atención; modelo de lenguaje conservativo basado en potencial escalar y mecánica lagrangiana (flujo de gradiente de primer orden, potencial gaussiano anisotrópico, geometría de Riemann) |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible (evaluado a bloque 512) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Inglés (en) |
-| Licencia | cc-by-4.0 |
-| Formato de pesos | PyTorch (repo de 0,3 GB) |
+| Arquitectura | Modelo conservativo de primer orden (FO-b) basado en mecánica lagrangiana y potencial escalar anisótropo gaussiano, sin bloques de atención (no transformer) |
+| Parametros totales | No disponible (la nomenclatura `d384-l2` sugiere dimensión 384 y 2 capas, sin cifra oficial de parámetros) |
+| Parametros activos | No aplica (no es un MoE) |
+| Longitud de contexto | 512 tokens (bloque de entrenamiento y evaluación) |
+| Tipos de cuantizacion | No disponible (pesos PyTorch nativos; sin versiones GGUF ni cuantizadas publicadas) |
+| Idiomas soportados | Ingles |
+| Licencia | CC-BY-4.0 |
+| Formato de pesos | PyTorch (repositorio de 0,3 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo pertenece a la familia "semsimula" y se plantea como un núcleo conservativo con potencial escalar y formulación lagrangiana. A diferencia de un transformer, no emplea bloque de atención. La variante FO-b ("true first-order gradient flow") relaja de forma exacta los modos rígidos y suprime cualquier componente de velocidad; frente a la variante SO (segundo orden, con velocidad e inercia) es la contraparte de primer orden. Como nota adicional de la model card, el estudio explora también la inclusión de "pozos" de modo Poisson (variantes PM2) sobre el mismo corpus.
+El modelo pertenece a la generación 3 del proyecto SemSimula y se enmarca en el subestudio "first-vs-second-order", que compara dos variantes de la misma arquitectura: una con dinámica de segundo orden (SR2) y otra con flujo de gradiente de primer orden verdadero (FO-b, este modelo), en la que los modos rígidos se relajan de forma exacta y no existe variable de velocidad. La arquitectura emplea un potencial escalar con forma gaussiana anisótropa, integración tipo BAOAB (cfC) y formulación en espacio de Fock (`parflm`), descrita con detalle en el repositorio GitHub del proyecto. No hay bloques de atención convencionales, por lo que no es directamente comparable en coste computacional a un transformer.
 
-El entrenamiento se realizó en una sola sesión sobre exactamente 315.392.000 tokens (19.250 pasos × 32 × 512), con horario WSD durante 16.250 pasos seguido de 3.000 pasos al learning rate mínimo, replicando la curva empleada en TinyStories. Los datos son código Python de CodeParrot clean (split a nivel de fichero, sin solapamiento entre train y validación). El modelo gemelo de segundo orden (SO-CODE) y esta variante de primer orden parten del paso 0 con semilla 0 sobre los mismos batches, lo que permite comparación pareada por paso.
+El entrenamiento se realizó en una única sesión sobre exactamente 315.392.000 tokens (19.250 pasos × 32 × 512), empleando CodeParrot clean train con cada nivel de indentación de cuatro espacios convertido en una tabulación. El esquema de learning rate sigue la curva WSD del proyecto (16.250 pasos de warmup/decay y 3.000 pasos finales al learning rate mínimo), idéntica a la usada en las variantes de TinyStories. El gemelo de segundo orden parte del mismo seed 0 y de los mismos lotes, lo que permite una comparación emparejada por paso. No se indica el uso de RLHF ni DPO. La evaluación se realiza sobre los primeros 2 millones de tokens, a bloque 512, y la división train/valid es a nivel de fichero para evitar solapamiento.
 
 ## Capacidades
 
-- Generación de texto en inglés orientada a código Python (pipeline text-generation).
-- Modelo de investigación para experimentos de ablación de mecanismos: permite comparar científicamente dinámica de primer versus segundo orden en el núcleo conservativo.
-- Modelado de lenguaje autorregresivo sobre tokens de código Python.
-- No dispone de capacidades de tool calling, function calling, agentes, visión ni audio según la información disponible.
-- Capacidades multilingües: solo inglés.
-- Capacidad especial: variante de primer orden (relajación exacta de modos rígidos, sin velocidad), formulada sobre espacio de Fock y métrica de Jacobi.
+- Generación de texto autoregresiva sobre código Python (corpus CodeParrot) y texto general en inglés (corpus OpenWebText y TinyStories dentro del mismo estudio).
+- Capacidad de modelado de dependencias largas dentro de la ventana de 512 tokens, con especial interés en recuperación de identificadores lejanos (el autor señala que el modelo localiza esas apariciones igual de bien que su gemelo de segundo orden, pero hace menos con ellas).
+- No dispone de atención ni de mecanismos de tool calling, function calling o uso de agentes.
+- Soporte multilingüe: limitado a inglés (`en`).
+- Sin capacidades de visión, audio, razonamiento multi-paso o modo de pensamiento (thinking mode): es un modelo puramente de simulación semántica conservativa.
+- Capacidades especiales de investigación: ablación controlada de primer orden frente a segundo orden, estudio pre-registrado, repetición exacta del presupuesto de tokens y comparación con pozos de modo Poisson (`pm2`).
 
 ## Casos de uso
 
-- Reproducción de experimentos de ablación de mecanismos: permite replicar la comparación pareada frente a SO-CODE con el mismo presupuesto de tokens (315,392,000) y semilla, controlando la dinámica de primer frente a segundo orden.
-- Modelado de lenguaje sobre código Python en entornos de investigación: sirve como referencia no-transformer para estudiar la contribución de la atención comparándolo con un GPT-2 de igual tamaño (d=384, L=8).
-- Estudio de la recuperación de identificadores lejanos: el modelo declara un déficit del 9,2% en perplejidad cuyo error se concentra en identificadores, lo que permite analizar mecanismos de memoria de largo alcance en arquitecturas sin atención.
-- Validación de formulaciones de energía conservativa: utilizable como caso base para experimentos de modelos energéticos y mecánica lagrangiana en nacimiento de lenguaje.
-- Documentación de resultados pre-registrados: soporta trabajos académicos que exigen hipótesis escritas antes del entrenamiento (CODE1 a CODE5) con comportamiento observado en métricas de validación.
-- Banco de pruebas de dinámica BAOAB/CFC en inferencia: permite evaluar la estabilidad numérica de integradores de primer orden en tareas de generación sobre código.
+- Investigación reproducible sobre dinámica conservativa: sirve como referencia de primer orden en estudios comparativos con su gemelo SR2 sobre código Python, con los mismos tokens y el mismo schedule, para aislar el efecto de la dinámica de segundo orden.
+- Ablación de mecanismos no atencionales: uso como línea base en trabajos que exploran arquitecturas physics-informed alternativas a los transformers (energía, potencial escalar, lagrangiano).
+- Benchmark científico de perplejidad a bloque 512: útil para validar implementaciones de modelos conservativos y reproducir la cifra de 6,55 frente al gemelo de segundo orden 6,00.
+- Estudio de recuperación de identificadores en código: al ser Python, permite analizar si las dependencias lejanas entre variables se capturan mejor con dinámicas de orden superior, como sugiere el patrón de pérdidas descrito por el autor.
+- Enseñanza y divulgación de mecánica lagrangiana aplicada a IA: ejemplo concreto de integración BAOAB, espacio de Fock y potencial gaussiano anisótropo publicado con guion de entrenamiento y particiones controladas.
+- Análisis de sensibilidad a pozos de modo Poisson: se puede reproducir la variante con pozos (`pm2-pmx16-sr2-fob`, disponible en la colección) y estudiar cómo cambia la brecha de rendimiento, que en ese caso se invierte a favor del primer orden (−1,6 %).
+- Evaluación de escalado con más tokens: el modelo se puede contrastar con la variante entrenada con 2,13 mil millones de tokens (`FO-b-2B`), que reduce la brecha a +2,6 %, para estudiar la relación entre orden de la dinámica y presupuesto de entrenamiento.
+- Reproducibilidad de experimentos pre-registrados: al estar disponible la notebook MS5 en el repositorio del proyecto, se pueden verificar hipótesis y comparar con GPT-2 de d=384 y L=8 (perplejidad 4,96, aún no en el Hub).
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados por terceros) en model-index:
+| Modelo | Corpus | Tokens | Perplejidad | Brecha frente a segundo orden |
+|---|---|---|---|---|
+| SO-CODE (segundo orden, gemelo) | Python, CodeParrot clean | 315,392 M | 6,00 | — |
+| **FO-b-CODE (este modelo)** | Python, CodeParrot clean | 315,392 M | **6,55** (asentada; mejor 6,43 en paso 18.000) | +9,2 % |
+| FO-b-PM2-CODE (con 2 pozos Poisson) | Python, CodeParrot clean | 315,392 M | 5,62 | −1,6 % (a favor del primer orden) |
+| FO-b-TS (primer orden) | TinyStories | 315 M | 5,28 | +2,3 % |
+| FO-b-OWT (primer orden) | OpenWebText | 532,5 M | 61,16 | +4,9 % |
+| FO-b-2B (primer orden, más tokens) | OpenWebText | 2,13 B | 49,84 | +2,6 % |
+| GPT-2 matched (d=384, L=8) | CodeParrot clean | — | 4,96 | +32,0 % |
 
-| Modelo | Corpus, tokens | Perplejidad validación (bloque 512) | Variante |
-|---|---|---|---|
-| SR2 (segundo orden) | OpenWebText, 532,5M | 58,32 | segundo orden |
-| FO-b-OWT (este tipo, primer orden) | OpenWebText, 532,5M | 61,16 (+4,9%) | primer orden |
-| SO-TS (segundo orden) | TinyStories, 315M | 5,16 | segundo orden |
-| FO-b-TS | TinyStories, 315M | 5,28 (+2,3%) | primer orden |
-| SO-CODE (segundo orden) | Python code, 315M | 6,00 | segundo orden |
-| FO-b-CODE (modelo de esta ficha) | Python code, 315M | 6,55 (+9,2%) | primer orden |
-| PM2-CODE (con 2 pozos) | Python code, 315M | 5,71 | segundo orden |
-| FO-b-PM2-CODE (con 2 pozos) | Python code, 315M | 5,62 (−1,6%) | primer orden |
-| GPT-2 emparejado (d=384, L=8) | Python code, mismos tokens | 4,96 | transformer |
-
-- Detalle del modelo de esta ficha: perplejidad estabilizada 6,55 (media de evaluaciones en pasos 18.000, 18.500 y 19.000: 6,43, 6,57 y 6,65); mejor 6,43 en paso 18.000. Evaluado sobre los primeros 2 millones de tokens de los ficheros de validación de CodeParrot.
-- Pareado por paso: entre +9,1% y +9,5% en las últimas siete evaluaciones (pasos 16.000-19.000), con correlación 0,996 entre brazos; FO-b-CODE es peor en el 98% de las ventanas de validación de tamaño 512.
-- Frente a transformer emparejado (GPT-2 d=384, L=8): +32,0% peor (su gemelo SO-CODE +20,9%). El GPT-2 no está en el Hub.
-
-No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+Notas del autor: el valor asentado es la media de las evaluaciones a pasos 18.000, 18.500 y 19.000 (6,43, 6,57 y 6,65); el resultado está emparejado por paso (+9,1 % a +9,5 % en las siete evaluaciones finales) y FO-b-CODE es peor en el 98 % de las 512 ventanas de validación. El modelo GPT-2 de referencia no está aún publicado en el Hub.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en la información proporcionada. El repositorio ocupa 0,3 GB, lo que sugiere un checkpoint pequeño, pero no se especifican requisitos oficiales.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible (sin datos de cuantización ni número de parámetros).
-- Opciones de despliegue: PyTorch (library_name: pytorch) y pipeline text-generation de Hugging Face. No se declara soporte para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles. Entrenamiento: 19.250 pasos en 5,65 h en una sesión.
+- VRAM estimada: no disponible de forma oficial; con 0,3 GB de repositorio en pesos PyTorch en punto flotante (probablemente fp32 o bf16), es esperable que un modelo de dimensiones d=384 y L=2 ocupe del orden de cientos de megabytes en memoria, aunque la cifra exacta no está publicada.
+- GPU recomendadas: una GPU consumer con al menos 4-8 GB de VRAM debería bastar para inferencia; no hay requisitos oficiales publicados.
+- Cabe en GPU consumer: previsiblemente en tarjetas tipo RTX 3060, RTX 4060, RTX 4070, RTX 4090, así como en Apple Silicon, al ser un modelo pequeño sin atención densa.
+- Opciones de despliegue: la model card indica únicamente PyTorch (`library_name: pytorch`); no hay versiones GGUF, Ollama, vLLM ni TGI publicadas. Al no ser un transformer, vLLM y TGI no son compatibles sin integración específica.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Parametros | Contexto | Perplexidad (Python code, 315M tokens) | Licencia |
-|---|---|---|---|---|---|
-| FO-b-CODE (este) | Conservativo, primer orden, sin atención | No disponible | No disponible | 6,55 | cc-by-4.0 |
-| SO-CODE | Conservativo, segundo orden, sin atención | No disponible | No disponible | 6,00 | no disponible |
-| FO-b-PM2-CODE | Conservativo, primer orden, 2 pozos Poisson | No disponible | No disponible | 5,62 | no disponible |
-| GPT-2 emparejado (d=384, L=8) | Transformer | No disponible | No disponible | 4,96 | no disponible |
-
-Referencias del estudio en otros corpus: FO-b-OWT (61,16) frente a SR2 (58,32) en OpenWebText, y FO-b-TS (5,28) frente a SO-TS (5,16) en TinyStories.
+| Modelo | Tipo | Tamaño / datos | Contexto | Perplejidad (código) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| FO-b-CODE (este) | Conservativo de primer orden | d=384, L=2; 315 M tokens | 512 | 6,55 | CC-BY-4.0 | Hub |
+| SR2 FO-b-CODE (gemelo) | Conservativo de segundo orden | d=384, L=2; 315 M tokens | 512 | 6,00 | CC-BY-4.0 | Hub (`semsimula-ladder-live-code-d384-l2-none-norc-sr2`) |
+| GPT-2 matched | Transformer | d=384, L=8; mismos tokens | 512 | 4,96 | No disponible | No publicado en el Hub según el autor |
+| FO-b-PM2-CODE | Conservativo de primer orden con pozos | d=384, L=2; 315 M tokens | 512 | 5,62 | CC-BY-4.0 | Hub (`...-pm2-pmx16-sr2-fob`) |
+| FO-b-2B | Conservativo de primer orden | 2,13 B tokens (OpenWebText) | 512 | 49,84 (OWT) | CC-BY-4.0 | Hub (`...-fob-2b`) |
 
 ## Limitaciones y advertencias
 
-- Modelo de investigación, no orientado a producción; la model card no describe garantías de robustez ni de seguridad.
-- Solo inglés y solo código Python (CodeParrot clean); no se declara multidominio.
-- Perplejidad declarada por el autor sin verificación independiente (verified: false).
-- El modelo es el más retrasado de su colección frente a su gemelo de segundo orden (+9,2%), y se sitúa un 32,0% por detrás de un transformer emparejado en el mismo presupuesto de datos.
-- Riesgo de alucinación: no se documenta; al ser un modelo sin atención y entrenado solo en código Python, la generación de texto libre y otros lenguajes es esperablemente limitada.
-- Licencia cc-by-4.0: permite uso comercial con atribución, pero al tratarse de un artefacto de investigación sin documentación de uso responsable, su uso en producción debe considerarse bajo propia responsabilidad.
-- Las hipótesis CODE1-CODE5 sobre el estudio son pre-registradas y dependen de un protocolo experimental específico; no implican capacidades superiores a otros modelos.
-- No se especifican parámetros totales, contexto máximo ni requisitos de hardware.
+- Ventana de contexto muy limitada (512 tokens), lo que impide usos en producción que requieran contexto largo o conversaciones multi-turno extensas.
+- Solo inglés y solo código Python como dominio principal; no hay capacidades multilingües ni de otros lenguajes de programación.
+- Riesgo de alucinación alto en generación libre: ha sido entrenado como modelo de lenguaje de investigación, no como asistente ajustado; no dispone de RLHF, DPO ni alineación de seguridad.
+- Brecha de rendimiento significativa frente a su gemelo de segundo orden (+9,2 % de perplejidad) y frente a GPT-2 matched (+32,0 %); por tanto, no es la mejor variante del propio estudio para producción dentro de código.
+- No es un transformer: la ausencia de atención y los mecanismos de integración BAOAB implican incompatibilidad con la mayor parte del ecosistema de inferencia acelerada (vLLM, TGI, llama.cpp, Ollama) y sin garantías de rendimiento comparable.
+- No se han publicado resultados de benchmarks de tareas downstream (HumanEval, MBPP, MMLU, GSM8K); la única métrica es perplejidad a bloque 512.
+- Uso comercial: la licencia CC-BY-4.0 lo permite, pero los datos y el código de entrenamiento provienen de CodeParrot Clean; conviene verificar las condiciones de la fuente original antes de redistribuir pesos en productos.
+- Sesgos: no se documenta ningún análisis de sesgo o toxicidad del modelo ni de los datos de entrenamiento.
+- Pre-registro: el autor indica que parte de los experimentos son pre-registrados (MS5) y que algunos modelos de la colección no están aún publicados en el Hub, por lo que la reproducibilidad completa depende del repositorio GitHub.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dimitarpg13/semsimula-ladder-live-code-d384-l2-none-norc-sr2-fob
 - Gemelo de segundo orden (SO-CODE): https://huggingface.co/dimitarpg13/semsimula-ladder-live-code-d384-l2-none-norc-sr2
-- Variante con pozos Poisson (PM2-CODE): https://huggingface.co/dimitarpg13/semsimula-ladder-live-code-d384-l2-none-norc-pm2-pmx16-sr2
-- Variante primer orden con pozos (FO-b-PM2-CODE): https://huggingface.co/dimitarpg13/semsimula-ladder-live-code-d384-l2-none-norc-pm2-pmx16-sr2-fob
-- Par OpenWebText primer orden (FO-b-OWT): https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-sr2-fob
-- Par TinyStories primer orden (FO-b-TS): https://huggingface.co/dimitarpg13/semsimula-ladder-live-ts-d384-l2-none-norc-sr2-fob
-- Colección completa (first vs second order): https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-first-vs-second-order-6ad7681596d9a670c268b524
-- Notas pre-registradas (CODE1-CODE5): https://github.com/dimitarpg13/semsimula-paper/blob/main/companion_notes/depth_ladder/Code_Set_First_vs_Second_Order.md
-- Dataset CodeParrot clean train: https://huggingface.co/datasets/codeparrot/codeparrot-clean-train
-- Dataset CodeParrot clean valid: https://huggingface.co/datasets/codeparrot/codeparrot-clean-valid
+- Variante con dos pozos Poisson (PM2-CODE): https://huggingface.co/dimitarpg13/semsimula-ladder-live-code-d384-l2-none-norc-pm2-pmx16-sr2
+- Variante FO-b con pozos Poisson: https://huggingface.co/dimitarpg13/semsimula-ladder-live-code-d384-l2-none-norc-pm2-pmx16-sr2-fob
+- Variantes de OpenWebText: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-sr2 y https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-sr2-fob
+- Variantes de TinyStories: https://huggingface.co/dimitarpg13/semsimula-ladder-live-ts-d384-l2-none-norc-sr2 y https://huggingface.co/dimitarpg13/semsimula-ladder-live-ts-d384-l2-none-norc-sr2-fob
+- Variantes con 2,13 B tokens: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-sr2-2b y https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-sr2-fob-2b
+- Colección First-vs-Second-Order (Gen 3): https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-first-vs-second-order-6ad7681596d9a670c268b524
+- Nota pre-registrada MS5: https://github.com/dimitarpg13/semsimula-paper/blob/main/companion_notes/depth_ladder/Code_Set_First_vs_Second_Order.md
+- Repositorio del paper: https://github.com/dimitarpg13/semsimula-paper
+- Dataset CodeParrot clean: https://huggingface.co/datasets/codeparrot/codeparrot-clean-train y https://huggingface.co/datasets/codeparrot/codeparrot-clean-valid

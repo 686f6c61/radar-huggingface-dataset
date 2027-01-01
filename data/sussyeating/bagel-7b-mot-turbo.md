@@ -2,97 +2,88 @@
 
 ## Resumen
 
-BAGEL-7B-MoT-Turbo es una variante destilada y acelerada del modelo multimodal BAGEL-7B-MoT original de ByteDance-Seed, publicada en Hugging Face por el usuario SUSSYEATING. El modelo conserva la arquitectura MoT (Mixture-of-Transformers) del original, que combina un transformer de lenguaje con un transformer de difusion dentro de una arquitectura any-to-any capaz de manejar texto e imagen como entrada y salida. La version "Turbo" incorpora una destilacion orientada a reducir los pasos de difusion, acelerando la generacion de imagen y edicion sin requerir el proceso completo de muestreo del modelo base.
+BAGEL-7B-MoT-Turbo es una variante destilada para inferencia rapida del modelo multimodal BAGEL-7B-MoT de ByteDance-Seed, publicada por el usuario SUSSYEATING en Hugging Face. Se distribuye como archivo unico para diffusion-single-file, orientado a ComfyUI, y conserva el pipeline any-to-any del modelo base: generacion de imagen a partir de texto, edicion de imagen, image-to-image e image-text-to-text.
 
-El modelo se distribuye como archivo unico compatible con ComfyUI (`diffusion-single-file`), lo que facilita su integracion en flujos de generacion de imagen y edicion. El repo ocupa 29.2 GB con pesos en full precision o fp16, lo que implica un peso de descarga elevado y probablemente requiere quantizacion o conversion a fp8/bf16 para ejecucion en GPUs de consumo. La licencia CC-BY-ND-4.0 (NoDerivadas) es restrictiva: prohibe redistribuir versiones modificadas y limita el uso derivado, lo que afecta directamente a su uso en produccion comercial o en productos propietarios.
+El modelo base emplea una arquitectura Mixture-of-Transformers (MoT) con 7.000 millones de parametros totales, disenada para manejar de forma conjunta tokens de texto y de imagen dentro de un mismo transformer. La variante Turbo aplica destilacion para reducir el numero de pasos de muestreo y acelerar la generacion de imagenes, manteniendo las capacidades multimodales del original.
 
-La relevancia actual radica en que la familia BAGEL de ByteDance ha ganado traccion como alternativa open-weights a modelos propietarios para tareas any-to-any (entrada y salida multimodal), y esta variante Turbo reduce la latencia de generacion, un cuello de botella clave en flujos de imagen generativa interactivos.
+Es relevante ahora porque permite ejecutar un modelo multimodal de 7B con generacion de imagen acelerada en flujos de trabajo locales (ComfyUI), sin depender de APIs cerradas. La licencia CC-BY-ND-4.0 limita su uso comercial y prohibe obras derivadas, y el acceso al repositorio esta restringido (gated).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Transformers (MoT), multimodal any-to-any con modulo de difusion |
-| Parametros totales | 7B (segun nombre del modelo, no confirmado en la informacion) |
-| Parametros activos | no disponible |
+| Arquitectura | Mixture-of-Transformers (MoT) multimodal, destilada para inferencia rapida |
+| Parametros totales | 7.000 millones (7B, segun denominacion del modelo) |
+| Parametros activos | no disponible (no se especifica si es MoE disperso en la ficha) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | No documentados en la ficha; el repo usa `diffusion-single-file` (formato unificado para ComfyUI). Se infiere que admite conversion a fp16/bf16/fp8/GGUF, pero no confirmado |
+| Tipos de cuantizacion | no disponible (formato single-file de diffusion; no se detallan variantes GGUF/FP8) |
 | Idiomas soportados | no disponible |
-| Licencia | CC-BY-ND-4.0 (Creative Commons BY-NoDerivatives 4.0) |
-| Formato de pesos | `diffusion-single-file` (archivo unico compatible con ComfyUI), probablemente safetensors embebido |
-| Modelo base | ByteDance-Seed/BAGEL-7B-MoT |
-| Tipo de modelo | Finetune/destilacion del modelo base |
-| Tamano del repo | 29.2 GB |
-| Acceso | Restringido (gated): requiere aceptar condiciones en Hugging Face |
+| Licencia | CC-BY-ND-4.0 (Creative Commons Attribution-NoDerivatives 4.0) |
+| Formato de pesos | diffusion-single-file (compatible con ComfyUI) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es Mixture-of-Transformers (MoT), propuesta en la familia BAGEL, que en lugar de usar un decoderario puro de lenguaje o un UNet/diT independiente para difusion, integra los parametros de un transformer de lenguaje (7B) y de un transformer de difusion dentro de un unico modelo. Los dos submodelos comparten el espiritu de un MoE pero operan sobre modalidades distintas: las embeddings de texto y de imagen se procesan con mecanismos específicos y se combinan mediante atencion conjunta, permitiendo tareas any-to-any (texto→imagen, imagen→texto, imagen→imagen, texto→texto) con un solo conjunto de pesos.
+El modelo base ByteDance-Seed/BAGEL-7B-MoT utiliza una arquitectura Mixture-of-Transformers (MoT), en la que dos expertos de transformer (uno para texto y otro para vision) comparten atencion sobre una secuencia unificada de tokens multimodales. Esto permite tareas any-to-any: texto a imagen, imagen a imagen, edicion guiada por instrucciones y comprension conjunta de texto e imagen.
 
-Esta variante "Turbo" es un finetune/destilacion del BAGEL-7B-MoT original, orientada a acelerar la fase de difusion. El termino "distilled" en los tags confirma que se aplico alguna tecnica de destilacion (probablemente destilacion de pasos de difusion o de un teacher con mas pasos). No se dispone de informacion detallada sobre el dataset de destilacion, el numero de tokens de entrenamiento ni si hubo RLHF, DPO o tecnicas de alignment posteriores en esta variante. Tampoco hay informacion sobre composicion del dataset ni datos de licenciamiento del corpus de entrenamiento.
+La variante Turbo es un finetune destilado del modelo base, orientado a acelerar la generacion (menos pasos de difusion o muestreo). No se dispone en la informacion proporcionada de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO. Tampoco se detalla el metodo exacto de destilacion empleado por el autor del repositorio.
 
 ## Capacidades
 
 - Generacion de imagen a partir de texto (text-to-image).
-- Edicion de imagen guiada por texto (image-to-image, image editing).
-- Comprension de imagen y texto combinados (image-text-to-text).
-- Generacion de texto y descripcion de imagenes (capacidad de VLM).
-- Modo any-to-any: entrada y salida pueden ser texto o imagen en la misma sesion.
-- No hay datos sobre soporte de tool calling ni function calling en la informacion disponible.
-- No hay datos sobre soporte de agentes ni razonamiento multi-paso en la informacion disponible.
-- Idioma no especificado; el modelo base BAGEL de ByteDance esta orientado principalmente a ingles y chino, pero este dato no esta confirmado para esta variante.
-- Compatible con ComfyUI mediante formato de archivo unico.
+- Edicion de imagen guiada por instrucciones en lenguaje natural.
+- Image-to-image.
+- Comprension multimodal image-text-to-text (descripcion, respuesta a preguntas sobre imagenes).
+- Pipeline any-to-any combinando entradas y salidas de texto e imagen.
+- Inferencia acelerada por destilacion (orientada a menor numero de pasos).
+- Integracion directa con ComfyUI mediante archivo unico de diffusion.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible (idiomas no especificados).
 
 ## Casos de uso
 
-- Generacion de imagenes en interfaz de diseno grafico: integrado en ComfyUI como nodo de generacion, el modelo produce imagenes condicionadas por prompt con menor latencia que el modelo base al usar el modo Turbo de destilacion.
-- Edicion de imagenes en produccion de contenido: permite modificar una imagen existente (cambiar fondo, objetos, estilo) mediante instrucciones textuales, adecuado para workflows creativos iterativos donde la velocidad importa.
-- Descripcion automatica de imagenes (image captioning): el submodelo de texto interpreta imagenes y genera descripciones, util para catalogacion y accesibilidad.
-- Prototipado de interfaz visual: desarrolladores pueden generar mockups y variantes visuales a partir de texto para validar disenos antes de implementarlos.
-- Aumento de datos para entrenamiento: generar variantes de imagenes existentes (image-to-image) para ampliar datasets de vision con menos coste que el modelo base.
-- Investigacion academica en modelos any-to-any: al ser un modelo abierto con pesos publicos, sirve como referencia para estudiar destilacion de difusion en arquitecturas MoT.
-- Flujos creativos multimedia en ComfyUI: combinacion de nodos de texto, imagen y edicion en un mismo grafo para tareas como generar fondo, editar objeto y componer escena.
-- No recomendado para produccion comercial con requisitos de redistribucion o modificacion por la licencia CC-BY-ND-4.0.
+- Generacion de imagenes en ComfyUI: el archivo single-file se carga directamente como nodo de diffusion, permitiendo prototipado rapido de pipelines text-to-image sin configurar un entorno de inferencia completo.
+- Edicion de imagenes por instrucciones: dado que soporta edicion guiada por texto, puede usarse para retoque iterativo (cambiar fondo, anadir objetos) en flujos creativos.
+- Image-to-image para variaciones de diseno: util en generacion de variantes de un concepto visual a partir de una imagen de referencia.
+- Descripcion y analisis de imagenes (image-text-to-text): etiquetado automatico o generacion de descripciones para catalogos y datasets.
+- Prototipado de investigacion multimodal: por su tamano de 7B y su naturaleza any-to-any, sirve como banco de pruebas para experimentos de generacion y comprension conjunta en local.
+- Aceleracion de pipelines de generacion: al ser una variante destilada Turbo, reduce el tiempo de muestreo frente al modelo base, adecuado para iteracion rapida en entornos de desarrollo.
+- Educacion y demos: ejecutable en equipos con GPU de consumo (segun cuantizacion y VRAM), permite demostraciones locales de modelos multimodales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No hay datos de MMLU, HumanEval, GSM8K, GenEval, CLIP score ni metricas de calidad de imagen en la ficha de Hugging Face. El tag "fast" sugiere una mejora de latencia respecto al base, pero no se concretan numeros.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en la ficha. Por contexto, un modelo de 7B en bf16 requiere aproximadamente 14 GB solo para pesos, mas activaciones y KV cache; el repo de 29.2 GB sugiere que los pesos se distribuyen en fp32 o con estados de optimizador/checkpoint, por lo que la inferencia en fp32 no cabria en GPUs de consumo (necesitaria ~28 GB solo de pesos).
-- Cuantizacion a 8 bits o 4 bits seria necesaria para GPUs de 12-16 GB, pero no se documentan quantizaciones oficiales.
-- GPU recomendadas: no disponible. Por tamano, GPUs con 24 GB o mas (RTX 4090, A5000, L40S) serian necesarias para fp16/bf16 sin cuantizar; A100 40/80 GB y H100 para entrenamiento o inferencia a gran escala.
-- En consumer GPU: con cuantizacion agresiva (4 bits) podria caber en RTX 3060/4060 de 12 GB o RTX 4080/4090, pero no hay datafichas de quantizaciones verificadas.
-- Opciones de despliegue: `diffusion-single-file` para ComfyUI; no se documentan soporte nativo en vLLM, llama.cpp, Ollama o TGI (son infraestructuras orientadas a LLM, no a modelos de difusion multimodal).
-- Latencia y throughput: no disponibles. El tag "fast" no tiene cifras asociadas.
+- VRAM estimada para inferencia: no disponible en la ficha; el repositorio ocupa 29,2 GB, lo que sugiere pesos en precision alta (posiblemente FP16/BF16 o multiarchivo). Con cuantizacion a 8 bits, un modelo de 7B ronda los 7-8 GB, y a 4 bits unos 4-5 GB, pero no se confirma en la informacion.
+- GPU recomendadas: no disponibles de forma explicita. Por tamano (7B), cabria en RTX 4090 (24 GB) y, con cuantizacion, en GPUs consumer de 8-12 GB; en entornos profesionales, A100/H100.
+- Cabe en consumer GPU: probablemente si con cuantizacion, aunque no se especifica.
+- Opciones de despliegue: ComfyUI (formato diffusion-single-file). No se indica soporte de vLLM, llama.cpp, Ollama ni TGI (son orientados a LLM y este es un modelo de difusion multimodal).
+- Latencia y throughput estimados: no disponible; la destilacion Turbo busca reducir pasos de muestreo, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tipo | Licencia | Acceso |
+| Modelo | Parametros | Contexto | Modalidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SUSSYEATING/BAGEL-7B-MoT-Turbo | 7B (no confirmado) | no disponible | MoT any-to-any destilado | CC-BY-ND-4.0 | Gated |
-| ByteDance-Seed/BAGEL-7B-MoT (base) | 7B | no disponible en esta ficha | MoT any-to-any | no disponible en esta ficha | Publico |
-| Otros modelos any-to-any comparables (p. ej. Chameleon de Meta, Show-o, Transfusion) | 7B-34B | variable | mixtos | variable | no disponible en esta ficha |
+| SUSSYEATING/BAGEL-7B-MoT-Turbo | 7B | no disponible | any-to-any (texto/imagen) | CC-BY-ND-4.0 | Gated en HF |
+| ByteDance-Seed/BAGEL-7B-MoT | 7B | no disponible | any-to-any (texto/imagen) | no disponible en esta ficha | HF (modelo base) |
+| Modelos de difusion texto-imagen de 7B (p. ej. SDXL, Flux): comparacion no disponible | no disponible | no disponible | texto/imagen | variable | variable |
 
-La principal diferencia frente al modelo base es la destilacion orientada a velocidad (Turbo), con menor latencia de generacion a costa de, previsiblemente, cierta perdida de calidad frente al base. La licencia CC-BY-ND-4.0 es mas restrictiva que las licencias permisivas (Apache 2.0, MIT) de otros modelos open-weights, lo que limita su uso comercial en productos derivados.
+No se dispone de datos suficientes en la informacion proporcionada para una comparativa cuantitativa con alternativas. La comparacion mas directa es con su modelo base BAGEL-7B-MoT, del que hereda arquitectura y capacidades, con la diferencia de la destilacion Turbo orientada a velocidad.
 
 ## Limitaciones y advertencias
 
-- Licencia CC-BY-ND-4.0: prohibicion de distribuir versiones modificadas y limitaciones para obras derivadas; revisar compatibilidad con uso comercial antes de adoptar.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face y no es instalable por cualquiera sin aprobacion.
-- Sin datos de sesgos: no hay documentacion sobre sesgos de generacion de imagen (estereotipos, sesgos de genero/raza) ni sobre contenido inapropiado.
-- Riesgo de alucinacion: los modelos de difusion multimodal pueden generar imagenes con atributos incorrectos o descripciones inconsistentes; no hay evaluacion de fidelidad disponible.
-- Idiomas no especificados; si el modelo base esta optimizado para ingles/chino, otros idiomas pueden degradarse.
-- Contexto no documentado: no se conoce la longitud maxima de prompts de texto soportada.
-- Tamano del repo (29.2 GB) y falta de cuantizaciones oficiales documentadas: la inferencia en consumer GPU puede requerir conversion manual no verificada.
-- El tag "fast" y la destilacion no estan cuantificados; no hay garantia de que la calidad visual sea equivalente al modelo base.
-- No hay benchmarks publicados que respalden comparaciones con modelos propietarios.
+- Licencia CC-BY-ND-4.0: permite uso no comercial con atribucion, pero prohibe obras derivadas y restringe el uso comercial; revisar condiciones antes de produccion.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face para descargar.
+- Riesgo de alucinacion: como modelo multimodal generativo, puede producir descripciones o ediciones incorrectas; no se han publicado evaluaciones de fiabilidad.
+- Idiomas: no se especifican los idiomas soportados; el comportamiento multilingue es incierto.
+- Contexto: no se indica la longitud de contexto, lo que limita el diseno de aplicaciones con prompts largos.
+- Destilacion: al ser Turbo destilado, puede perder calidad frente al modelo base en tareas complejas; no se aportan comparativas de calidad.
+- Autor: repositorio publicado por un usuario individual (SUSSYEATING) sobre un modelo de ByteDance; no hay garantia de mantenimiento ni de soporte oficial.
+- Datos de hardware y benchmarks ausentes: no se puede estimar latencia ni requisitos de VRAM con precision.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/SUSSYEATING/BAGEL-7B-MoT-Turbo
+- Hugging Face: https://huggingface.co/SUSSYEATING/BAGEL-7B-MoT-Turbo
 - Modelo base: https://huggingface.co/ByteDance-Seed/BAGEL-7B-MoT
-- Repositorio BAGEL de ByteDance (referencia): no incluido en la informacion disponible
-- Paper de BAGEL (referencia): no incluido en la informacion disponible
-- ComfyUI: no incluido en la informacion disponible

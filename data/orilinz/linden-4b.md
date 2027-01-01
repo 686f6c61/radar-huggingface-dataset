@@ -2,93 +2,108 @@
 
 ## Resumen
 
-Linden-4B es un modelo multimodal de 4.547 millones de parámetros publicado por el usuario OrilinZ en Hugging Face, orientado a la extracción de características y a la toma de decisiones sobre un estado compartido de texto o imagen. No es un modelo generativo conversacional al uso: recibe un estado (texto o imágenes ordenadas) junto con un conjunto de preguntas tipadas y, en un único forward pass, emite decisiones para todas ellas, incluyendo elecciones, valoraciones y cajas delimitadoras (bounding boxes).
+Linden-4B es un checkpoint intermedio de un modelo multimodal de 4.547 millones de parámetros publicado por OrilinZ (Hypervolve) el 8 de diciembre de 2026 como parte de una búsqueda autónoma denominada M-RSI (Machine Recursive Self-Improvement). El modelo está orientado a la extracción de características y a la toma de decisiones: responde varias preguntas sobre un mismo texto o imagen en una única pasada de inferencia, eligiendo entre opciones, asignando valoraciones y devolviendo cajas delimitadoras (bounding boxes).
 
-El modelo se presenta como el checkpoint original calibrado de «Antigravity» y su backbone combina tres ramas entrenadas con pesos del 45 %, 30 % y 25 %. El entrenamiento empleó componentes denominados Valen, SingVL y Piccolo, LoRA de rango 64 y destilación visual de SingVL. La capa final de decisión incorpora una temperatura ajustada sobre 2.404 elecciones de entrenamiento (T = 0.758247).
+Linden-4B se obtuvo fusionando tres ramas entrenadas con pesos del 45 %, 30 % y 25 %, aplicando destilación visual desde SingVL y calibrando las probabilidades de elección con una temperatura de 0,758247 ajustada sobre 2.404 elecciones de entrenamiento. En el leaderboard Decision Index 0.4.1 (31 de diciembre de 2026) obtiene 56,27 en la puntuación completa de texto y 68,87 en la completa de visión.
 
-La relevancia del modelo radica en su planteamiento de evaluación mediante el «Decision Index Public v0.3», donde declara puntuaciones de 70,07 en texto y 76,54 en visión, con 140.178 y 12.210 peticiones exitosas respectivamente. El perfil evaluado utiliza 65.536 tokens compilados de contexto, aunque la configuración empaquetada del modelo establece por defecto 16.384 tokens.
+El interés actual del modelo radica en su enfoque: no es un generador de texto generalista, sino un cabezal de decisión multimodal (clasificación entre opciones, rating y localización visual) diseñado para tareas de grounding y selección con contexto de hasta 64K tokens.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Backbone multimodal con tres ramas entrenadas (pesos 45 %, 30 %, 25 %); detalles de capas no disponibles |
-| Parametros totales | 4.547.291.949 |
-| Parametros activos | no disponible (no se declara como MoE) |
-| Longitud de contexto | 65.536 tokens en el perfil evaluado; 16.384 tokens por defecto en la config empaquetada |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible como licencia unica; componentes upstream bajo Apache 2.0, el snapshot de pesos SingVL no declara licencia de pesos |
+| Arquitectura | Backbone compartido de decisión y grounding (detalles de capas no disponibles) |
+| Parámetros totales | 4.547.291.949 |
+| Parámetros activos | No disponible (no consta que sea MoE) |
+| Longitud de contexto | 64K tokens (según la ejecución Public del Decision Index) |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible |
 | Formato de pesos | safetensors |
+| Librería | transformers (custom_code) |
 | Pipeline | feature-extraction |
-| Tamano del repo | 9,1 GB |
-| Biblioteca | transformers (requiere custom_code) |
+| Tamaño del repositorio | 9,1 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura combina tres ramas entrenadas cuyos pesos se integran con proporciones del 45 %, 30 % y 25 %. El backbone se apoya en componentes denominados Valen, SingVL y Piccolo, e incorpora destilación visual desde SingVL. El ajuste fino se realizó con LoRA de rango 64. La capa de decisión final aplica una temperatura calibrada (T = 0.758247) ajustada sobre 2.404 elecciones de entrenamiento, de modo que las probabilidades de decisión se emiten a temperatura 1.0 en el perfil evaluado.
+Linden-4B se describe como un checkpoint calibrado ("Antigravity") producido por el sistema autónomo M-RSI Research Loop, que seleccionó checkpoints padre, ajustó el equilibrio entre datos de texto y visuales y probó estrategias de entrenamiento y fusión. La arquitectura combina tres ramas entrenadas fusionadas con pesos del 45 %, 30 % y 25 %; el entrenamiento empleó componentes Valen, SingVL y Piccolo, LoRA de rango 64 y destilación visual desde SingVL. Las cabezas de decisión y grounding comparten backbone.
 
-El modelo no se entrena para generar texto libre, sino para responder preguntas tipadas sobre un estado compartido en un único forward pass. La selección del modelo y el diseño de la receta se guiaron con resultados de desarrollo sobre 70.173 peticiones de texto del Decision Index y 6.103 de visión. El autor declara haber comprobado cinco ficheros de receta de entrenamiento y calibración contra el conjunto Public completo, sin encontrar coincidencias exactas de estado y pregunta en texto ni en visión; el propio autor advierte que el chequeo no cubre pretraining de donantes, paráfrasis ni imágenes recodificadas.
+Para la calibración se ajustó una temperatura de 0,758247 sobre 2.404 elecciones de entrenamiento, integrada en la capa de decisión final; el motor de inferencia opera a temperatura 1,0. El motor permite responder múltiples preguntas sobre el mismo texto o imagen en un único forward pass. El entrenamiento se guió con resultados de desarrollo sobre 70.173 peticiones de texto y 6.103 peticiones de visión del Decision Index; los autores verificaron cinco ficheros de receta de entrenamiento y calibración contra el conjunto Public completo y no encontraron coincidencias exactas (el alcance de la comprobación no cubre pretraining de los donantes, paráfrasis ni imágenes recodificadas).
 
 ## Capacidades
 
-- Respuesta a preguntas tipadas sobre un estado compartido de texto o de imágenes ordenadas.
-- Emisión de decisiones en un único forward pass para todas las preguntas de una petición.
-- Producción de elecciones (choices), valoraciones (ratings) y cajas delimitadoras (bounding boxes).
-- Procesamiento multimodal con hasta 1.638.400 píxeles por imagen en el perfil evaluado.
-- Manejo de contexto largo de hasta 65.536 tokens compilados en el perfil evaluado.
-- Extracción de características (pipeline feature-extraction).
-- No se declaran capacidades de generación de texto libre, tool calling, agentes ni modo de razonamiento explícito.
+- Selección entre opciones: elige la respuesta correcta entre alternativas en una única pasada.
+- Asignación de valoraciones (ratings) sobre textos o imágenes.
+- Localización visual: devuelve bounding boxes.
+- Multipregunta en una sola pasada: responde varias preguntas sobre el mismo texto o imagen.
+- Procesamiento multimodal (texto e imagen) con grounding.
+- Toma de decisiones (decision-making) como tarea principal, más que generación libre de texto.
+- Soporte de contexto de 64K tokens en la ejecución Public del Decision Index.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Modo de razonamiento extendido (thinking): no disponible.
+- Capacidades de audio: no disponibles.
 
 ## Casos de uso
 
-- Análisis de documentos con preguntas estructuradas: dado un texto largo (hasta 65.536 tokens) y un conjunto de preguntas tipadas, el modelo devuelve todas las decisiones en un solo forward pass, lo que resulta adecuado para extracción por lotes sin generación autoregresiva.
-- Etiquetado visual con cajas delimitadoras: sobre imágenes de hasta 1.638.400 píxeles, el modelo puede emitir bounding boxes para preguntas de localización, útil en pipelines de anotación asistida o control de calidad visual.
-- Valoración automática de contenido: la salida de ratings permite puntuar elementos de un estado compartido (por ejemplo, calidad o relevancia) de forma consistente y calibrada gracias a la temperatura fijada en la capa de decisión.
-- Selección entre opciones en formularios o encuestas: el modelo responde preguntas de elección sobre un estado textual, aplicable a clasificación de respuestas o enrutamiento de casos.
-- Evaluación comparativa reproducible: al integrarse con el motor `linden_engine:Linden64K` y el runner fijado del autor, sirve para reproducir el Decision Index y comparar recetas de calibración.
-- Investigación en calibración de decisiones: la combinación de LoRA rango 64, destilación visual y temperatura ajustada lo convierte en un banco de pruebas para estudiar cómo la calibración afecta a las probabilidades de decisión en tareas multimodales.
+- Selección automática de respuestas en sistemas de preguntas cerradas: dada una pregunta y un conjunto de opciones sobre un documento, el modelo elige la opción en un solo forward pass, lo que reduce la latencia frente a pipelines de generación libre.
+- Valoración de contenido (rating) sobre textos e imágenes: útil en moderación o control de calidad donde se requiere una puntuación numérica por elemento.
+- Grounding visual y anotación de cajas delimitadoras: localización de objetos o regiones de interés en imágenes para pipelines de etiquetado semi-automático.
+- Revisión de documentos con varias consultas simultáneas: con contexto de 64K tokens, se pueden plantear múltiples preguntas sobre el mismo texto en una sola pasada, adecuado para extracción estructurada de campos.
+- Control y decisión en entornos interactivos: el tag "decision-making" y los ejemplos de la familia apuntan a elegir acciones (atacar, esquivar, recuperar) en duelos o escenarios simulados.
+- Triaje multimodal en producción: combinar una pregunta de texto y una imagen (p. ej. clasificación y localización de un defecto) en una única llamada al modelo.
+- Búsqueda y evaluación de checkpoints: como checkpoint típico de un bucle M-RSI, sirve de referencia para experimentar con recetas de fusión de ramas y calibración de temperaturas.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Modalidad | Puntuacion | Peticiones exitosas |
-|---|---|---:|---:|
-| Decision Index Public v0.3 | Texto | 70,07 | 140.178 / 140.178 |
-| Decision Index Public v0.3 | Vision | 76,53885639616787 | 12.210 / 12.210 |
+Resultados publicados en el Decision Index 0.4.1 (31 de diciembre de 2026):
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+| Panel | Full | Public | Componentes privados |
+|---|---:|---:|---|
+| Texto | 56,27 | 70,07 | Same Skills 60,02 · New Domains 39,30 |
+| Visión | 68,87 | 76,60 | Privado 61,14 |
+
+Notas: "Text Full" combina Same Skills (60 %) y New Domains (40 %) ecualizados. "Vision Full" pondera por igual Public y Private. La ejecución original v0.3 Public obtuvo 70,07 en texto y 76,54 en visión, completando las 140.178 peticiones de texto y 12.210 de visión.
+
+No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; con 4.547 millones de parámetros en safetensors (9,1 GB de repo), una carga en precisión completa requiere del orden de 9 GB solo para pesos, sin contar activaciones ni el contexto de 65.536 tokens, que eleva notablemente el consumo.
-- GPU recomendadas: no disponibles en la informacion proporcionada; por tamano, cabria esperar GPUs de 24 GB o superiores para contexto largo, pero el autor no lo especifica.
-- Cabe en GPU de consumo: no confirmado; probablemente ajustado en GPUs de 24 GB con cuantizacion, aunque no se declaran tipos de cuantizacion.
-- Opciones de despliegue: el autor indica el uso del motor `linden_engine:Linden64K` con el runner fijado; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Tamaño del repositorio: 9,1 GB en safetensors, lo que implica que los pesos en fp16/bf16 ocupan aproximadamente ese orden de magnitud.
+- VRAM estimada: no disponible de forma oficial; un modelo de ~4,5B parámetros en bf16 requiere del orden de 9-10 GB solo para pesos, más overhead de activaciones y contexto de hasta 64K tokens, que puede elevar sustancialmente el consumo.
+- GPU recomendadas: no disponible en la información proporcionada; por tamaño, GPUs de 24 GB o superiores (p. ej. RTX 4090, A100, H100) son candidatas razonables, pero no hay datos oficiales.
+- Cabe en consumer GPU: probable en GPUs de 24 GB en bf16 sin cuantizar; con cuantización a 8 bits o 4 bits podría caber en GPUs de 16 GB o menos, aunque no se publican cuantizaciones.
+- Opciones de despliegue: transformers (librería declarada) con custom_code; no se indica soporte para vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---:|---|---|---|---|
-| Linden-4B | 4.547 M | 65.536 (evaluado) / 16.384 (por defecto) | Decisiones tipadas multimodales | No disponible (componentes Apache 2.0; SingVL sin licencia de pesos) | Hugging Face, requiere custom_code |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de información sobre modelos comparables de la misma categoría (decisión multimodal con grounding y contexto de 64K). La model card menciona Samara-4B como modelo de la misma familia, pero no se ofrecen datos comparativos de parámetros, contexto ni licencia.
 
-No se dispone de informacion sobre modelos comparables de la misma categoria en la documentacion proporcionada.
+| Modelo | Parámetros | Contexto | Decision Index (Texto / Visión) | Licencia |
+|---|---|---|---|---|
+| Linden-4B | 4,55B | 64K | 56,27 / 68,87 (Full) | No disponible |
+| Samara-4B (familia) | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- El modelo no es generativo: no produce texto libre ni conversacion; solo emite decisiones tipadas sobre un estado compartido.
-- La licencia no esta unificada: los componentes upstream cubiertos son Apache 2.0, pero el snapshot de pesos SingVL no declara licencia de pesos, lo que genera incertidumbre para uso comercial.
-- El autor reconoce que su comprobacion de contaminacion no cubre pretraining de donantes, parafrasis ni imagenes recodificadas, por lo que no puede garantizar ausencia total de solapamiento con el conjunto Public.
-- La configuracion empaquetada usa 16.384 tokens por defecto, mientras que el perfil evaluado emplea 65.536; usar el modelo sin el motor indicado puede alterar el comportamiento respecto a los resultados publicados.
-- Requiere codigo personalizado (`custom_code`) y el motor `linden_engine:Linden64K`; no es un modelo plug-and-play con transformers estandar.
-- No se declaran idiomas soportados ni sesgos conocidos; sin esa informacion no puede evaluarse su comportamiento multilingue ni su equidad.
-- Riesgo de alucinacion no caracterizado: al no ser generativo, el riesgo se traslada a decisiones mal calibradas fuera de la distribucion de entrenamiento.
-- Sin descargas ni likes en el momento de la consulta y con fecha de creacion futura (2026-12-08), lo que limita la validacion independiente por la comunidad.
+- Licencia no disponible: no se puede confirmar el uso comercial ni las restricciones asociadas.
+- Idiomas soportados no disponibles: no hay garantía de cobertura multilingüe; la model card está en inglés.
+- Modelo especializado en decisión y grounding, no en generación libre de texto: puede no comportarse como un LLM generalista.
+- Riesgo de alucinación en las opciones elegidas y en las valoraciones; el modelo está calibrado con una temperatura fija (0,758247) y el motor opera a 1,0, por lo que desviarse de esa configuración puede alterar la calibración.
+- La verificación de solapamiento con el conjunto Public solo cubre coincidencias exactas en cinco ficheros de receta; quedan fuera pretraining de donantes, paráfrasis e imágenes recodificadas.
+- Es un checkpoint intermedio de una búsqueda autónoma (M-RSI), no necesariamente una versión final optimizada.
+- Requiere código personalizado (custom_code) en transformers, lo que puede complicar el despliegue en infraestructuras estándar.
+- El contexto de 64K aumenta el consumo de memoria y la latencia; conviene validar el rendimiento real antes de producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/OrilinZ/Linden-4B
-- Resultados y runner de reproduccion (Decision Index): https://huggingface.co/datasets/OrilinZ/Linden-4B-Decision-Index-results
-- Snapshot de pesos upstream SingVL: https://huggingface.co/inclusionAI/SingVL_S1_4B/tree/c0846efa6a53bd21537f0f78e262dadcdabf39f7
-- Texto de licencia Apache 2.0 incluido en el repo: licenses/Linden-Apache-2.0.txt
+- Hugging Face: https://huggingface.co/OrilinZ/Linden-4B
+- Hypervolve: https://hypervolve.ai/
+- Blog técnico M-RSI: https://hypervolve.ai/research/m-rsi
+- Trayectoria de investigación Samara-4B: https://hypervolve.ai/research/m-rsi#samara
+- Playground interactivo: https://huggingface.co/spaces/hypervolve-ai/Samara-4B-Playground
+- Entrada en el leaderboard Decision Index: https://multimodalart-jev-decision-index.static.hf.space/index.html?model=linden-4b
+- Resultados de texto (v03.json): https://huggingface.co/spaces/multimodalart/jev-decision-index/blob/283911ef15a51189f1e4d31f7d9dfeba6b45622f/data/v03.json
+- Resultados de visión (vision.json): https://huggingface.co/spaces/multimodalart/jev-decision-index/blob/283911ef15a51189f1e4d31f7d9dfeba6b45622f/data/vision.json
+- PR de la ejecución v0.3 Public: https://github.com/apolinario/decision-index/pull/615
+- Replay de la búsqueda M-RSI: https://hypervolve.ai/publication/downstream-evolve/decision-model/release-replay.html?v=autoplay-2&legend=compact
